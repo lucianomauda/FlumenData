@@ -284,9 +284,9 @@ Agents **never** commit, push or change versions outside `versions.env`.
 - [x] 0.1 Governance (CLAUDE.md, agents, settings, plan)
 - [x] 0.2 Host bootstrap
 - [x] 0.3 Version resolution and compatibility matrix
-- [ ] 1.1 Compose skeleton + justfile + secrets
+- [x] 1.1 Compose skeleton + justfile + secrets
 - [ ] 1.2 RustFS + storage-init
-- [ ] 1.3 PostgreSQL 18.7
+- [x] 1.3 PostgreSQL 18.7
 - [ ] 1.4 Hive Metastore 4.2.1
 - [ ] 1.5 Spark 4.2.1 image
 - [ ] 1.6 Spark cluster (Connect, History, scale)
