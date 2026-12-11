@@ -280,7 +280,7 @@ Agentes **nunca** fazem commit, push ou alteram versões fora do `versions.env`.
 ## 10. Checklist de progresso
 
 - [x] 0.1 Governança (CLAUDE.md, agentes, settings, plano)
-- [ ] 0.2 Bootstrap do host
+- [x] 0.2 Bootstrap do host
 - [ ] 0.3 Resolução de versões e matriz de compatibilidade
 - [ ] 1.1 Esqueleto Compose + justfile + segredos
 - [ ] 1.2 RustFS + storage-init
