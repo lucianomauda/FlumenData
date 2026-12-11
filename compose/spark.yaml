@@ -1,0 +1,23 @@
+# Spark cluster (spark-master, spark-worker-1, spark-connect, spark-history are
+# core; spark-worker-2 uses `profiles: [scale]`).
+# Placeholder created by task 1.1; task 1.6 (spark-engineer) fills it.
+# Conventions to follow:
+#   extends: {file: compose/_common.yaml, service: hardened}
+#   images built by docker buildx bake, run with `pull_policy: never`;
+#   mem_limit per plan section 4.1; worker size comes from SPARK_WORKER_MEMORY
+#   and SPARK_WORKER_CORES (.env);
+#   depends_on: storage-init with `condition: service_completed_successfully`
+#   (and hive-metastore with service_healthy); S3 access with S3_ACCESS_KEY /
+#   S3_SECRET_KEY only (never the RustFS root credentials).
+#
+# Published ports. The Spark master UI, the History Server and Spark Connect
+# have NO authentication of their own (Spark Connect lets whoever reaches it run
+# code), so they bind to LOCAL_BIND_ADDRESS, never to BIND_ADDRESS:
+#   "${LOCAL_BIND_ADDRESS:-127.0.0.1}:${SPARK_CONNECT_PORT:-15002}:15002"
+# (SPARK_MASTER_UI_PORT, SPARK_CONNECT_PORT and SPARK_HISTORY_PORT are declared
+# in .env.example). They reach the LAN only through the authenticated Caddy
+# gateway (profile gateway, phase 5). JupyterLab, which has a token, will use
+# BIND_ADDRESS.
+#
+# `just scale-on` runs: docker compose --profile scale up -d --wait spark-worker-2
+services: {}

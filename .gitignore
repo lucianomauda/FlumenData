@@ -17,6 +17,8 @@ config/
 storage/
 .env
 .env.*.local
+.env.*
+!.env.example
 *.log
 
 # Compose artefacts
@@ -35,3 +37,6 @@ storage/
 # Claude Code (personal/local only; .claude/agents and .claude/settings.json are versioned)
 .claude/settings.local.json
 .claude/worktrees/
+
+# FlumenData 2.0 runtime data (DATA_DIR default)
+/data/

@@ -1,0 +1,12 @@
+# Hive Metastore (core, no profile attribute).
+# Placeholder created by task 1.1; task 1.6 (spark-engineer) adds `hive-metastore`
+# here. Conventions to follow:
+#   extends: {file: compose/_common.yaml, service: hardened}
+#   image built by docker buildx bake (images/hive) and run with
+#   `pull_policy: never`; mem_limit: 1g;
+#   depends_on: postgres-init and storage-init, both with
+#   `condition: service_completed_successfully`;
+#   database metastore on postgres:5432 with METASTORE_DB_PASSWORD;
+#   S3 access with S3_ACCESS_KEY / S3_SECRET_KEY only (never the RustFS root
+#   credentials); TCP healthcheck on 9083; port 9083 is never published.
+services: {}

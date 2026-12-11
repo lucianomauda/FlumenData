@@ -1,0 +1,62 @@
+# =============================================================================
+# FlumenData 2.0 - compose entry point
+# =============================================================================
+# This file only wires the stack together; services live in compose/*.yaml.
+#
+# Variable loading
+#   Interpolation needs two files: versions.env (image pins, owned by the
+#   version-researcher) and .env (host configuration + secrets, created by
+#   `just init` / scripts/gen-secrets.sh). Compose only reads ".env" on its own,
+#   so each `include:` entry below carries `env_file: [versions.env, .env]`
+#   (supported by the include directive). A plain `docker compose up` and every
+#   `just` recipe therefore behave identically, with no --env-file flags and no
+#   COMPOSE_ENV_FILES. The later file wins, and variables exported in the shell
+#   win over both, which is why scripts/check-pins.sh rejects a shell or .env
+#   value for any key that versions.env declares. The project's own .env is
+#   still read for COMPOSE_PROFILES and other COMPOSE_* settings.
+#   `project_directory: .` makes relative paths in the fragments (DATA_DIR,
+#   conf/..., ./data) resolve against the repository root instead of compose/.
+#
+# Shared service settings
+#   YAML anchors do not cross files, so the settings every service needs
+#   (restart policy, log rotation, no-new-privileges, init) live in
+#   compose/_common.yaml and fragments reuse them with `extends`:
+#       extends: {file: compose/_common.yaml, service: hardened}
+#   (the file path is relative to the repository root, because of
+#   project_directory). _common.yaml is deliberately NOT included here: it
+#   defines templates, not services.
+#
+# Profiles (optional components; no profile = core, always on)
+#   scale, sql, bi, orchestration, bench, gateway, uc
+#   Enable with `just up <profile>...`, COMPOSE_PROFILES in .env, or
+#   `docker compose --profile <name> up -d`.
+# =============================================================================
+
+name: flumendata
+
+x-env-files: &env-files
+  - versions.env
+  - .env
+
+include:
+  - path: compose/database.yaml
+    project_directory: .
+    env_file: *env-files
+  - path: compose/storage.yaml
+    project_directory: .
+    env_file: *env-files
+  # Task 1.6 (spark-engineer): Hive Metastore, fed by images/hive.
+  - path: compose/catalog.yaml
+    project_directory: .
+    env_file: *env-files
+  # Task 1.6 (spark-engineer): Spark master/workers/connect/history.
+  - path: compose/spark.yaml
+    project_directory: .
+    env_file: *env-files
+  # Later phases add: notebooks, sql, bi, orchestration, bench, gateway, uc.
+
+# One user-defined bridge network for the whole stack. Services reach each
+# other by service name; nothing else is attached to it.
+networks:
+  default:
+    name: flumendata_net
