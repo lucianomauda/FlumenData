@@ -72,6 +72,8 @@ plugins:
           CLI Reference: Referência CLI
           Development: Desenvolvimento
           Testing: Testes
+          Roadmap: Roteiro
+          FlumenData 2.0 plan: Plano FlumenData 2.0
 
 markdown_extensions:
   - admonition
@@ -140,3 +142,5 @@ nav:
       - CLI Reference: configuration/commands.md
   - Development:
       - Testing: development/testing.md
+  - Roadmap:
+      - FlumenData 2.0 plan: roadmap/v2-plan.md

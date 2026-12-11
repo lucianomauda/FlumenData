@@ -31,3 +31,7 @@ storage/
 *.war
 *.tar.gz
 *.zip
+
+# Claude Code (personal/local only; .claude/agents and .claude/settings.json are versioned)
+.claude/settings.local.json
+.claude/worktrees/
