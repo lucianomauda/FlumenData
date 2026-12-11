@@ -1,0 +1,158 @@
+# S3-compatible object storage (core): RustFS (ADR-001) + one one-shot that
+# prepares it (buckets and the workload identity).
+#
+# RustFS environment variable names were verified against the image pinned as
+# RUSTFS_IMAGE: `rustfs server --help` (RUSTFS_ADDRESS, RUSTFS_ACCESS_KEY,
+# RUSTFS_SECRET_KEY, RUSTFS_CONSOLE_ENABLE, RUSTFS_CONSOLE_ADDRESS,
+# RUSTFS_VOLUMES), /etc/rustfs/entrypoint.sh (credentials, RUSTFS_OBS_LOG_DIRECTORY)
+# and the names compiled into /usr/bin/rustfs (RUSTFS_CORS_ALLOWED_ORIGINS,
+# RUSTFS_CONSOLE_CORS_ALLOWED_ORIGINS, RUSTFS_FTP_ENABLE, RUSTFS_FTPS_ENABLE,
+# RUSTFS_WEBDAV_ENABLE, RUSTFS_OBS_*, RUSTFS_CHECK_UPDATE). Upstream references:
+# the Dockerfile of the pinned release (github.com/rustfs/rustfs) and
+# https://github.com/rustfs/docs.rustfs.com/pull/167 for RUSTFS_CHECK_UPDATE.
+#
+# Clients reach it at http://rustfs:9000 with path-style access.
+services:
+  rustfs:
+    extends:
+      file: compose/_common.yaml
+      service: hardened
+    image: ${RUSTFS_IMAGE:?RUSTFS_IMAGE is defined in versions.env}
+    mem_limit: 512m
+    # Runs as the host user that owns DATA_DIR. The image's own user (10001)
+    # could not write to a bind mount created by an unprivileged host user, and
+    # fixing the owner would need root on the host. `just init` writes
+    # HOST_UID/HOST_GID to .env. With another uid the image's /logs directory is
+    # not writable, so file logging is off (logs go to stdout).
+    user: "${HOST_UID:?run \"just init\" to set HOST_UID in .env}:${HOST_GID:?run \"just init\" to set HOST_GID in .env}"
+    read_only: true
+    tmpfs:
+      - /tmp
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+    environment:
+      RUSTFS_ACCESS_KEY: ${RUSTFS_ROOT_USER:?run "just init" to generate secrets in .env}
+      RUSTFS_SECRET_KEY: ${RUSTFS_ROOT_PASSWORD:?run "just init" to generate secrets in .env}
+      RUSTFS_VOLUMES: /data
+      RUSTFS_ADDRESS: ":9000"
+      RUSTFS_CONSOLE_ENABLE: "true"
+      RUSTFS_CONSOLE_ADDRESS: ":9001"
+      # The image defaults the console CORS origin to "*"; pin it (and the S3
+      # API's) to explicit origins. Override with RUSTFS_CORS_ORIGINS in .env
+      # (comma-separated) when users reach the console under another name.
+      RUSTFS_CONSOLE_CORS_ALLOWED_ORIGINS: ${RUSTFS_CORS_ORIGINS:-http://${PUBLIC_HOST:-localhost}:${RUSTFS_CONSOLE_PORT:-9001}}
+      RUSTFS_CORS_ALLOWED_ORIGINS: ${RUSTFS_CORS_ORIGINS:-http://${PUBLIC_HOST:-localhost}:${RUSTFS_CONSOLE_PORT:-9001}}
+      # Alternate protocol listeners stay off (the default build can serve
+      # FTP/FTPS and WebDAV). No port for them is published either.
+      RUSTFS_FTP_ENABLE: "false"
+      RUSTFS_FTPS_ENABLE: "false"
+      RUSTFS_WEBDAV_ENABLE: "false"
+      # No startup request to the vendor's version service (a log-only check).
+      RUSTFS_CHECK_UPDATE: "false"
+      # Empty = log to stdout only (see "user" above).
+      RUSTFS_OBS_LOG_DIRECTORY: ""
+      RUSTFS_OBS_LOGGER_LEVEL: warn
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${RUSTFS_API_PORT:-9000}:9000"
+      - "${BIND_ADDRESS:-127.0.0.1}:${RUSTFS_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      # Created by `just init` (mode 700); never auto-created by Docker as root.
+      - type: bind
+        source: ${DATA_DIR:-./data}/rustfs
+        target: /data
+        bind:
+          create_host_path: false
+    healthcheck:
+      # Readiness (IAM, locks, storage quorum), not just "process is up".
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9000/health/ready >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+      start_interval: 2s
+
+  # One-shot, runs on every `up`, idempotent; exits 0 when done. Uses the
+  # `rc` CLI bundled in the RustFS image, authenticated as root.
+  #
+  # 1. Creates the buckets listed in S3_BUCKETS (each name is validated first).
+  # 2. Creates or updates the least-privilege WORKLOAD identity
+  #    (S3_ACCESS_KEY / S3_SECRET_KEY) with policy "flumen-workload": object
+  #    read/write/delete/multipart plus ListBucket/GetBucketLocation, only on
+  #    the buckets in S3_BUCKETS. No bucket creation or deletion, no admin
+  #    actions.
+  #
+  # WORKLOAD CREDENTIALS: downstream services (Spark, Hive Metastore, Trino,
+  # Superset, Airflow, bench, ...) gate on this service with
+  # `condition: service_completed_successfully` and receive ONLY
+  # S3_ACCESS_KEY / S3_SECRET_KEY (map them to AWS_ACCESS_KEY_ID /
+  # AWS_SECRET_ACCESS_KEY or fs.s3a.* settings). The root credentials stay in
+  # rustfs and in this service; never hand them to a workload.
+  # S3 clients that would otherwise try to create the bucket on first write
+  # (rclone, for example) must be told not to (rclone: no_check_bucket=true).
+  #
+  # The commands come from the bundled CLI's own help (`rc bucket create
+  # --ignore-existing`, `rc admin policy create`, `rc admin user add`,
+  # `rc admin user passwd --password-from-env`, `rc admin policy attach
+  # --user`); RC_HOST_<alias> and RC_CONFIG_DIR are the variables its
+  # /etc/rustfs/entrypoint.sh bootstrap code uses. Secrets travel in the
+  # environment; the only secret on a command line is a random throw-away
+  # value that `user add` insists on and `user passwd` replaces at once.
+  storage-init:
+    extends:
+      file: compose/_common.yaml
+      service: hardened
+    image: ${RUSTFS_IMAGE:?RUSTFS_IMAGE is defined in versions.env}
+    mem_limit: 128m
+    restart: "no"
+    user: "65534:65534"
+    read_only: true
+    tmpfs:
+      - /tmp
+    depends_on:
+      rustfs:
+        condition: service_healthy
+    environment:
+      ROOT_USER: ${RUSTFS_ROOT_USER:?run "just init" to generate secrets in .env}
+      ROOT_PASSWORD: ${RUSTFS_ROOT_PASSWORD:?run "just init" to generate secrets in .env}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?run "just init" to generate secrets in .env}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?run "just init" to generate secrets in .env}
+      S3_BUCKETS: ${S3_BUCKETS:-lakehouse storage spark-events bench}
+      RC_CONFIG_DIR: /tmp/rc
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        set -f   # no glob expansion of bucket names
+        enc_user="$$(jq -rn --arg v "$$ROOT_USER" '$$v | @uri')"
+        enc_pass="$$(jq -rn --arg v "$$ROOT_PASSWORD" '$$v | @uri')"
+        export RC_HOST_fd="http://$$enc_user:$$enc_pass@rustfs:9000"
+
+        for b in $$S3_BUCKETS; do
+          case "$$b" in *..*) echo "invalid bucket name: $$b" >&2; exit 1 ;; esac
+          printf '%s\n' "$$b" | grep -Eq '^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$$' \
+            || { echo "invalid bucket name: $$b" >&2; exit 1; }
+        done
+        for b in $$S3_BUCKETS; do
+          rc bucket create "fd/$$b" --ignore-existing
+        done
+
+        jq -n --arg b "$$S3_BUCKETS" '
+          ($$b | split(" ") | map(select(length > 0))) as $$bs
+          | {Version: "2012-10-17", Statement: [
+              {Effect: "Allow",
+               Action: ["s3:ListBucket", "s3:GetBucketLocation", "s3:ListBucketMultipartUploads"],
+               Resource: ($$bs | map("arn:aws:s3:::" + .))},
+              {Effect: "Allow",
+               Action: ["s3:GetObject", "s3:PutObject", "s3:DeleteObject",
+                        "s3:AbortMultipartUpload", "s3:ListMultipartUploadParts"],
+               Resource: ($$bs | map("arn:aws:s3:::" + . + "/*"))}]}' > /tmp/policy.json
+        # "policy create" on an existing policy replaces its document.
+        rc admin policy create fd flumen-workload /tmp/policy.json
+        if ! rc admin user info fd "$$S3_ACCESS_KEY" >/dev/null 2>&1; then
+          throwaway="$$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+          rc admin user add fd "$$S3_ACCESS_KEY" "$$throwaway"
+        fi
+        rc admin user passwd fd "$$S3_ACCESS_KEY" --password-from-env S3_SECRET_KEY
+        rc admin policy attach fd flumen-workload --user "$$S3_ACCESS_KEY"
+        echo "storage-init: buckets and workload identity ready"

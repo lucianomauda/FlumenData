@@ -1,0 +1,127 @@
+#!/usr/bin/env bash
+# Creates .env from .env.example (only if .env does not exist) and fills every
+# empty secret with a random value. Idempotent: values that are already set are
+# never touched, so running it again changes nothing.
+#
+# Refuses to run as root (the generated HOST_UID/HOST_GID would be 0 and RustFS
+# would write root-owned files); set FLUMEN_ALLOW_ROOT=1 to override.
+#
+# Usage: scripts/gen-secrets.sh        (from anywhere)
+set -euo pipefail
+
+if [ "$(id -u)" -eq 0 ] && [ "${FLUMEN_ALLOW_ROOT:-}" != "1" ]; then
+  echo "error: do not run this as root (HOST_UID would be 0). Run it as your own user, or set FLUMEN_ALLOW_ROOT=1." >&2
+  exit 1
+fi
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+example="$root/.env.example"
+env_file="$root/.env"
+
+command -v openssl >/dev/null || { echo "error: openssl is required" >&2; exit 1; }
+[ -f "$example" ] || { echo "error: $example not found" >&2; exit 1; }
+
+umask 077
+
+tmp=""
+trap '[ -z "$tmp" ] || rm -f "$tmp"' EXIT
+
+created=0
+if [ ! -f "$env_file" ]; then
+  cp "$example" "$env_file"
+  created=1
+fi
+chmod 600 "$env_file"
+
+# KEY:generator. key = 20-char access key id, hex = 48 hex chars (safe inside
+# JDBC/SQLAlchemy URLs), b64 = 32 random bytes as base64 (44 chars),
+# fernet = url-safe base64 of 32 bytes (44 chars).
+secrets=(
+  "POSTGRES_PASSWORD:hex"
+  "METASTORE_DB_PASSWORD:hex"
+  "SUPERSET_DB_PASSWORD:hex"
+  "AIRFLOW_DB_PASSWORD:hex"
+  "RUSTFS_ROOT_PASSWORD:hex"
+  "S3_ACCESS_KEY:key"
+  "S3_SECRET_KEY:hex"
+  "JUPYTER_TOKEN:hex"
+  "SUPERSET_SECRET_KEY:b64"
+  "SUPERSET_ADMIN_PASSWORD:hex"
+  "AIRFLOW_ADMIN_PASSWORD:hex"
+  "AIRFLOW_FERNET_KEY:fernet"
+  "AIRFLOW_API_SECRET_KEY:b64"
+  "AIRFLOW_JWT_SECRET:b64"
+)
+
+# Prints a new value on stdout. Fails (non-zero) if openssl fails or the value
+# does not have the expected length.
+generate() {
+  local kind="$1" value="" want=0
+  case "$kind" in
+    hex)    want=48; value="$(openssl rand -hex 24)" || value="" ;;
+    key)    want=20; value="fd$(openssl rand -hex 9)" || value="" ;;
+    b64)    want=44; value="$(openssl rand -base64 32 | tr -d '\n')" || value="" ;;
+    fernet) want=44; value="$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '\n')" || value="" ;;
+    *)      echo "error: unknown generator $kind" >&2; return 1 ;;
+  esac
+  if [ "${#value}" -ne "$want" ]; then
+    echo "error: generator $kind produced ${#value} characters, expected $want" >&2
+    return 1
+  fi
+  printf '%s' "$value"
+}
+
+# Current value of KEY in .env (empty when absent or unset).
+get() { sed -n "s/^$1=//p" "$env_file" | head -n 1; }
+
+# Set KEY=VALUE: replace the existing "KEY=" line, or append if the key is absent.
+# Values are passed through the environment so no shell or sed escaping applies.
+set_value() {
+  local key="$1" value="$2"
+  tmp="$(mktemp "$env_file.XXXXXX")"
+  K="$key" V="$value" awk '
+    BEGIN { k = ENVIRON["K"]; v = ENVIRON["V"]; done = 0 }
+    index($0, k "=") == 1 && !done { print k "=" v; done = 1; next }
+    { print }
+    END { if (!done) print k "=" v }
+  ' "$env_file" > "$tmp"
+  chmod 600 "$tmp"
+  mv "$tmp" "$env_file"
+  tmp=""
+}
+
+filled=()
+for entry in "${secrets[@]}"; do
+  key="${entry%%:*}"
+  if [ -z "$(get "$key")" ]; then
+    value="$(generate "${entry##*:}")"
+    set_value "$key" "$value"
+    filled+=("$key")
+  fi
+done
+
+# Not secrets, but host specific: the owner of the bind-mounted data.
+if [ -z "$(get HOST_UID)" ]; then set_value HOST_UID "$(id -u)"; filled+=(HOST_UID); fi
+if [ -z "$(get HOST_GID)" ]; then set_value HOST_GID "$(id -g)"; filled+=(HOST_GID); fi
+
+if [ "$created" -eq 1 ]; then
+  echo "Created $env_file from .env.example (mode 600)."
+else
+  echo "Using existing $env_file (existing values were not changed)."
+fi
+if [ "${#filled[@]}" -gt 0 ]; then
+  echo "Generated: ${filled[*]}"
+else
+  echo "Nothing to generate: every secret is already set."
+fi
+cat <<EOF
+
+Credentials are stored in:  $env_file   (never committed, mode 600)
+  RustFS console / admin:   RUSTFS_ROOT_USER / RUSTFS_ROOT_PASSWORD  (admin only)
+  Workload S3 key:          S3_ACCESS_KEY / S3_SECRET_KEY  (limited to S3_BUCKETS)
+  PostgreSQL superuser:     POSTGRES_USER / POSTGRES_PASSWORD  (shell: just psql)
+  JupyterLab token:         JUPYTER_TOKEN
+  Superset / Airflow admin: SUPERSET_ADMIN_PASSWORD / AIRFLOW_ADMIN_PASSWORD
+Service database passwords are applied to PostgreSQL by the postgres-init
+one-shot on every \`just up\`.
+EOF

@@ -1,0 +1,156 @@
+# FlumenData 2.0 - project CLI. Every recipe is a thin wrapper over
+# `docker compose`; the compose files do the real work. Works on any Linux host
+# (bash, docker with the compose plugin, just). Run `just` to list the recipes.
+#
+# Variables for Compose come from versions.env + .env through the `include`
+# entries in compose.yaml, so plain `docker compose ...` behaves the same.
+
+set shell := ["bash", "-euo", "pipefail", "-c"]
+set positional-arguments
+
+# FlumenData-owned subdirectories of DATA_DIR (the only places `clean --data`
+# may delete). Keep this list in one place; init creates exactly these.
+owned_dirs := "rustfs"
+
+# Marker written by `init` into DATA_DIR; `clean --data` refuses to touch a
+# directory without it.
+marker := ".flumendata-data"
+
+# List recipes.
+default:
+    @just --list
+
+# Private guard: recipes that need Compose variables require .env.
+[private]
+_env:
+    @test -f .env || { echo "No .env yet: run 'just init' first." >&2; exit 1; }
+
+# First-time setup: .env with random secrets (never overwrites) + data directories.
+init:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    scripts/gen-secrets.sh
+    d="$(sed -n 's/^DATA_DIR=//p' .env | head -n 1)"; d="${d:-./data}"
+    for sub in {{ owned_dirs }}; do mkdir -p "$d/$sub"; done
+    chmod 700 "$d/rustfs"
+    touch "$d/{{ marker }}"
+    echo "Data directory: $(cd "$d" && pwd -P)"
+    scripts/check-pins.sh
+
+# Build the project images (docker-bake.hcl); versions.env is passed as bake
+# variables (the file is parsed, never sourced). Works without .env.
+build *targets:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    mapfile -t pins < <(grep -E '^[A-Z][A-Z0-9_]*=' versions.env)
+    env "${pins[@]}" docker buildx bake -f docker-bake.hcl "$@"
+
+# Start the core plus the given profiles: just up | just up sql bi | just up scale.
+# Waits until services are healthy and one-shots exited 0.
+up *profiles: _env
+    #!/usr/bin/env bash
+    set -euo pipefail
+    scripts/check-pins.sh
+    flags=(); for p in "$@"; do flags+=(--profile "$p"); done
+    docker compose ${flags[@]+"${flags[@]}"} up -d
+    scripts/wait-stack.sh ${flags[@]+"${flags[@]}"}
+
+# Stop and remove containers and networks (volumes and data are kept).
+down: _env
+    docker compose --profile '*' down --remove-orphans
+
+# Show containers.
+ps: _env
+    docker compose --profile '*' ps -a
+
+# Follow logs (all services, or the ones named): just logs postgres
+logs *svc: _env
+    docker compose --profile '*' logs -f --tail=100 "$@"
+
+# One line per service: state and health.
+health: _env
+    docker compose --profile '*' ps -a --format 'table {{ "{{.Service}}" }}\t{{ "{{.State}}" }}\t{{ "{{.Status}}" }}'
+
+# Validate the configuration without printing it (secrets stay hidden). Profiles
+# may be named (just config sql bi); default is all. Add --full to print the
+# interpolated file, which CONTAINS SECRETS.
+config *args: _env
+    #!/usr/bin/env bash
+    set -euo pipefail
+    scripts/check-pins.sh
+    full=0; flags=()
+    for a in "$@"; do
+      if [ "$a" = "--full" ]; then full=1; else flags+=(--profile "$a"); fi
+    done
+    [ "${#flags[@]}" -gt 0 ] || flags=(--profile '*')
+    if [ "$full" -eq 1 ]; then
+      echo "WARNING: the output below contains passwords and keys from .env." >&2
+      docker compose "${flags[@]}" config
+    else
+      docker compose "${flags[@]}" config -q && echo "Configuration is valid."
+    fi
+
+# psql as the PostgreSQL superuser; arguments go to psql: just psql -d metastore
+psql *args: _env
+    docker compose exec postgres sh -c 'exec psql -U "$POSTGRES_USER" "$@"' psql "$@"
+
+# Start Spark worker 2 (profile "scale"); needs about 4.5 GB more memory.
+scale-on: _env
+    scripts/check-pins.sh
+    docker compose --profile scale up -d --wait spark-worker-2
+
+# Stop and remove Spark worker 2.
+scale-off: _env
+    docker compose --profile scale rm -sf spark-worker-2
+
+# Smoke tests arrive with task 1.7 (tests/).
+test:
+    @echo "No smoke tests yet: task 1.7 adds tests/ and this recipe." >&2; exit 1
+
+# Remove containers and networks; data is kept. Asks first (skip with --yes).
+#   just clean --data   ALSO deletes the PostgreSQL volume and the FlumenData
+#                       directories under DATA_DIR (RustFS objects). Needs the
+#                       marker written by `just init`, and you must type the
+#                       full path of DATA_DIR to confirm. Not skippable.
+clean *flags: _env
+    #!/usr/bin/env bash
+    set -euo pipefail
+    yes=0; data=0
+    for f in "$@"; do
+      case "$f" in
+        --yes) yes=1 ;;
+        --data) data=1 ;;
+        *) echo "unknown flag: $f (use --yes, --data)" >&2; exit 2 ;;
+      esac
+    done
+
+    if [ "$data" -eq 1 ]; then
+      # Validate everything before any destructive action.
+      raw="$(sed -n 's/^DATA_DIR=//p' .env | head -n 1)"; raw="${raw:-./data}"
+      d="$(realpath -m -- "$raw")"
+      repo="$(pwd -P)"; home="$(realpath -m -- "${HOME:-/nonexistent}")"
+      if [ -z "$d" ] || [ "$d" = "/" ] || [ "$d" = "$home" ] || [ "$d" = "$repo" ] \
+         || case "$repo/" in "$d"/*) true ;; *) false ;; esac; then
+        echo "Refusing: DATA_DIR resolves to '$d' (root, home, or contains the repository)." >&2
+        exit 1
+      fi
+      [ -d "$d" ] || { echo "DATA_DIR '$d' does not exist; nothing to delete." >&2; exit 1; }
+      [ -f "$d/{{ marker }}" ] || {
+        echo "Refusing: '$d' has no {{ marker }} marker (created by 'just init')." >&2; exit 1; }
+      echo "This removes ALL FlumenData containers, networks, the PostgreSQL volume and:"
+      for sub in {{ owned_dirs }}; do echo "  $d/$sub"; done
+      read -r -p "Type the full DATA_DIR path to confirm: " answer
+      [ "$answer" = "$d" ] || { echo "Aborted."; exit 1; }
+    elif [ "$yes" -ne 1 ]; then
+      echo "This removes all FlumenData containers and networks (volumes and data are kept)."
+      read -r -p "Type 'yes' to continue: " answer
+      [ "$answer" = "yes" ] || { echo "Aborted."; exit 1; }
+    fi
+
+    if [ "$data" -eq 1 ]; then
+      docker compose --profile '*' down -v --remove-orphans
+      for sub in {{ owned_dirs }}; do rm -rf -- "${d:?}/$sub"; done
+      echo "Deleted the PostgreSQL volume and the FlumenData directories under $d"
+    else
+      docker compose --profile '*' down --remove-orphans
+    fi
