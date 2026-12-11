@@ -251,7 +251,7 @@ The agents live in `.claude/agents/` and follow `CLAUDE.md`.
 
 ## 8. Workflow (Definition of Done)
 
-1. The **orchestrator** (main Claude Code session) creates the task branch from `v2` (`v2/<phase>.<id>-<slug>`, e.g. `v2/1.2-rustfs`).
+1. The **orchestrator** (main Claude Code session) creates the task branch from `v2` (`task/<phase>.<id>-<slug>`, e.g. `task/1.2-rustfs`).
 2. The **executor** implements and delivers a report: changed files, how it was validated, open items.
 3. The **qa-engineer** validates in the real environment: build, `docker compose up --wait`, smoke tests.
 4. The **reviewers** run in parallel:

@@ -251,7 +251,7 @@ Os agentes ficam em `.claude/agents/` e seguem `CLAUDE.md`.
 
 ## 8. Fluxo de trabalho (Definition of Done)
 
-1. O **orquestrador** (sessão principal do Claude Code) cria a branch da tarefa a partir de `v2` (`v2/<fase>.<id>-<slug>`, ex.: `v2/1.2-rustfs`).
+1. O **orquestrador** (sessão principal do Claude Code) cria a branch da tarefa a partir de `v2` (`task/<fase>.<id>-<slug>`, ex.: `task/1.2-rustfs`).
 2. O **executor** implementa e entrega um relatório: arquivos alterados, como validou, pendências.
 3. O **qa-engineer** valida no ambiente real: build, `docker compose up --wait`, smoke tests.
 4. Os **revisores** rodam em paralelo:

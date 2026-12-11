@@ -16,7 +16,7 @@ FlumenData is a Databricks-like lakehouse homelab on Docker Compose: Spark + Del
 
 ## Conventions
 
-- **Branches:** integration branch `v2`; one branch per task: `v2/<phase>.<id>-<slug>` (e.g. `v2/1.2-rustfs`), merged into `v2`; final PR `v2` → `main`.
+- **Branches:** integration branch `v2`; one branch per task: `task/<phase>.<id>-<slug>` (e.g. `task/1.2-rustfs`), merged into `v2` with `--no-ff`; final PR `v2` → `main`. (Git cannot have both `v2` and `v2/...` branches.)
 - **Commits:** Conventional Commits in English, matching history (`feat(spark): ...`, `fix(compose): ...`, `docs: ...`, `chore(deps): ...`). Body explains *why*. No trailers.
 - **Compose:** single `compose.yaml` that `include`s `compose/*.yaml`; optional components use `profiles`; no `container_name`; YAML anchors (`x-...`) for repeated blocks; healthchecks on every long-running service; init work as one-shot services with `depends_on: condition: service_completed_successfully`; credentials via environment variables, configs as static files under `conf/`.
 - **Images:** one directory per image under `images/`; built with `docker buildx bake`; non-root runtime user; no package manager caches left behind.
