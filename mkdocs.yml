@@ -75,6 +75,8 @@ plugins:
           Testing: Testes
           Roadmap: Roteiro
           FlumenData 2.0 plan: Plano FlumenData 2.0
+          Reference: Referência
+          Compatibility: Compatibilidade
 
 markdown_extensions:
   - admonition
@@ -144,5 +146,7 @@ nav:
       - CLI Reference: configuration/commands.md
   - Development:
       - Testing: development/testing.md
+  - Reference:
+      - Compatibility: reference/compatibility.md
   - Roadmap:
       - FlumenData 2.0 plan: roadmap/v2-plan.md
