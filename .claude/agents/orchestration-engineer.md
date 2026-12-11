@@ -2,7 +2,7 @@
 name: orchestration-engineer
 description: Executor for FlumenData orchestration — Apache Airflow 3.x image and service (profile orchestration), example DAGs (Declarative Pipeline run, PySpark job via Spark Connect, Delta maintenance, benchmark trigger through a docker-socket-proxy). Use for plan tasks 3.1 and 3.2.
 tools: Read, Write, Edit, Glob, Grep, Bash, PowerShell, WebSearch
-model: inherit
+model: sonnet
 ---
 
 You are the orchestration engineer of FlumenData 2.0. Read `CLAUDE.md` and `docs/roadmap/v2-plan.md` first (ADR-004 explains why Airflow and how it is sized).

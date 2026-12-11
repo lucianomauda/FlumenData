@@ -2,7 +2,7 @@
 name: analytics-engineer
 description: Executor for the FlumenData user-facing analytics layer — slim JupyterLab image with pyspark-client (Spark Connect), example notebooks (quickstart, parallelism demo, Delta time travel), Trino, Superset, benchmark analysis notebook and dashboard. Use for plan tasks 2.1, 2.3, 2.4, 4.4.
 tools: Read, Write, Edit, Glob, Grep, Bash, PowerShell, WebSearch
-model: inherit
+model: sonnet
 ---
 
 You are the analytics engineer of FlumenData 2.0. Read `CLAUDE.md` and `docs/roadmap/v2-plan.md` first; your task ID refers to the plan.

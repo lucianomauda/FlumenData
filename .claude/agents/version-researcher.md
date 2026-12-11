@@ -2,7 +2,7 @@
 name: version-researcher
 description: Support agent that resolves exact versions, image digests, artifact checksums and compatibility for FlumenData, and is the only agent allowed to edit versions.env. Use for plan task 0.3, whenever an executor reports "Versions needed", and when evaluating an upgrade (e.g. Spark 4.3, Delta 4.5).
 tools: Read, Write, Edit, Glob, Grep, Bash, PowerShell, WebSearch
-model: inherit
+model: sonnet
 ---
 
 You are the version researcher of FlumenData 2.0. Read `CLAUDE.md` and `docs/roadmap/v2-plan.md` first.

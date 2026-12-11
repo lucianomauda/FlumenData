@@ -39,12 +39,12 @@
 | ADR-005 | **One `compose.yaml` with `include` + `profiles`**, static configs, credentials via environment variables, one-shot init jobs, `just` as the CLI | Keep the Python CLI + 4 compose files | Compose v5 already handles ordering, healthchecks and initialization. The Python CLI and template rendering are no longer needed |
 | ADR-006 | **Reproducibility**: `versions.env` + digests + `docker buildx bake` + `ADD --checksum` + `uv.lock` + Renovate + CI | Pin tags only | Tags can be republished or removed (lesson learned from MinIO); digests and checksums don't change |
 | ADR-007 | **2 Spark workers with 4 GB each**, with **worker 2 off by default** (profile `scale`) | 2 workers always on | Demonstrates Spark parallelism without exceeding WSL's current 16 GB. Enabled with a flag once more memory is available |
-| ADR-008 | **Remote access**: configurable `BIND_ADDRESS` and `PUBLIC_HOST`, reverse proxy for the Spark UI, optional Caddy gateway with authentication (profile `gateway`) | Expose every port | A server on the LAN is a first-class scenario; UIs without authentication (Spark, History, Trino) sit behind the gateway |
+| ADR-008 | **Remote access**: configurable `BIND_ADDRESS` (natively authenticated services and the gateway), `LOCAL_BIND_ADDRESS` (endpoints without authentication: Spark UIs, Spark Connect, Trino — loopback by default) and `PUBLIC_HOST`; reverse proxy for the Spark UI; optional Caddy gateway with authentication (profile `gateway`) | Expose every port with one variable | A server on the LAN is a first-class scenario; endpoints without authentication must never reach the LAN except through the gateway — unauthenticated Spark Connect would let any LAN device run code with the workload's S3 credentials |
 | ADR-009 | **Benchmark**: TPC-H data generated with `tpchgen-cli`, custom Python harness, each engine in a container with the **same CPU and memory limits** | Compare without limits | Fair and repeatable comparison; results stored in a Delta table |
 | ADR-010 | **Docs**: Material for MkDocs + `mkdocs-static-i18n`, pinned via `uv` | Migrate to Zensical right away | Zensical doesn't have native i18n yet; migrate once it does |
 | ADR-011 | **Python 3.13 everywhere PySpark runs** (Spark workers and Connect server, Jupyter, Airflow, bench, tests). The Spark image uses the official variant without Python plus CPython 3.13 from python-build-standalone (checksum-verified) | Python 3.10 from the official Spark image | Python 3.10 reached end of life in Oct/2026 and Airflow 3.4 requires 3.11+. Client and server must share the Python minor for UDFs. Superset is independent (Python 3.12) because it never runs PySpark |
 
-The full decisions live in `docs/adr/` (EN + PT), one per file, created together with the tasks that implement them.
+The full decisions live in `docs/adr/` (EN + PT), one per file: the ADRs implemented in phases 0–1 are written in task 1.9; later ones together with the tasks that implement them.
 
 ## 4. Target architecture
 
@@ -106,7 +106,8 @@ graph TB
 |---|---|---|---|
 | postgres | core | 512 MB | separate databases: `metastore`, `superset`, `airflow` |
 | rustfs | core | 512 MB | buckets `lakehouse`, `storage`, `spark-events`, `bench` |
-| storage-init | core (one-shot) | 128 MB | creates the buckets and exits |
+| storage-init | core (one-shot) | 128 MB | creates the buckets and the least-privilege workload user, then exits |
+| postgres-init | core (one-shot) | 128 MB | idempotently creates/updates the service roles and databases on every `up`, then exits |
 | hive-metastore | core | 1 GB | schema via `schematool`, TCP healthcheck on 9083 |
 | spark-master | core | 512 MB | UI with reverse proxy enabled |
 | spark-worker-1 | core | 4 GB + 512 MB | 2–4 cores |
@@ -125,7 +126,7 @@ graph TB
 
 **Recommended combinations:**
 - **16 GB (today):** core + `orchestration`, or core + `sql`. Limits are caps, but `sql,bi` together (≈ 15.1 GiB of limits) leave too little headroom on a 16 GB host.
-- **24 GB or more:** everything, including `bi` and `scale` (worker 2). Task 1.1 re-measures real usage and updates this table.
+- **24 GB or more:** everything, including `bi` and `scale` (worker 2). Task 1.7 measures real usage and updates this table.
 
 On WSL, the available memory is set in `%UserProfile%\.wslconfig` (`memory=24GB`, for example). On native Linux, the machine's RAM is what counts.
 
@@ -174,15 +175,15 @@ To be removed: `flumen`, `Makefile`, `scripts/flumendata/`, `scripts/render_conf
 
 | ID | Task | Executor | Reviewers | Acceptance criteria |
 |---|---|---|---|---|
-| 1.1 | Skeleton: `compose.yaml` + `compose/*.yaml`, profiles, single network, `x-` anchors, memory limits, `BIND_ADDRESS`/`PUBLIC_HOST`, healthchecks; `.env.example` (host) separate from `versions.env`; `justfile` (`init`, `up`, `down`, `ps`, `logs`, `health`, `clean`, `scale-on/off`); `scripts/gen-secrets.sh` | PE | AR, SR, RR | `just init` generates `.env` with random secrets; `docker compose config` valid for every profile |
-| 1.2 | Storage: RustFS + `storage-init` (pinned aws-cli or rclone) | PE | RR, SR | Buckets created; S3A test (write, read, multipart, directory rename) passing from a Spark container |
+| 1.1 | Skeleton: `compose.yaml` + `compose/*.yaml`, profiles, single network, shared blocks via `extends` from `compose/_common.yaml`, memory limits, `BIND_ADDRESS`/`LOCAL_BIND_ADDRESS`/`PUBLIC_HOST`, healthchecks, `scripts/check-pins.sh`; `.env.example` (host) separate from `versions.env`; `justfile` (`init`, `up`, `down`, `ps`, `logs`, `health`, `clean`, `scale-on/off`); `scripts/gen-secrets.sh` | PE | AR, SR, RR | `just init` generates `.env` with random secrets; `docker compose config` valid for every profile |
+| 1.2 | Storage: RustFS + `storage-init` (RustFS's bundled `rc` CLI: buckets + least-privilege workload user; workloads never get the root credentials) | PE | RR, SR | Buckets and workload user created idempotently; S3A test (write, read, multipart, directory rename) passing from a Spark container **with the workload key** — the RustFS go/no-go of ADR-001 |
 | 1.3 | PostgreSQL 18.7: volume at `/var/lib/postgresql`, separate databases and users per service | PE | SR, RR | `metastore`, `superset` and `airflow` exist with their own credentials |
 | 1.4 | Hive Metastore 4.2.1: image built on `HIVE_RUNTIME_BASE_IMAGE` (patched Temurin JRE) copying Hive/Hadoop from the pinned `apache/hive` stage; JDBC and `hadoop-aws` via `ADD --checksum`; non-root `hive` user; Hadoop jars the metastore does not need removed (e.g. avro 1.9.2, netty 4.1.100); `schematool`; TCP healthcheck; port 9083 never published | SE | RR, SR, AR | Restarting does not recreate the schema; `SHOW DATABASES` via Spark works |
 | 1.5 | Spark 4.2.1 image (java21, variant without system Python + CPython 3.13 per ADR-011): bundled JARs with checksums (Delta 4.4.1, hadoop-aws = the image's Hadoop, AWS SDK v2, JDBC); executor Python dependencies (pandas, pyarrow, numpy) via `uv.lock`; non-root user; **build-time check** that `hadoop-aws` = bundled Hadoop; decide Delta Connect / Python `DeltaTable` (compatibility page, items B.8 and C.1) | SE | RR, SR | No `spark.jars.packages` or `metastore.jars maven`; the build fails if the versions diverge |
-| 1.6 | Cluster: master, worker 1, worker 2 (`scale`), Spark Connect (15002), History Server, UI reverse proxy, dynamic allocation with shuffle tracking, static configs | SE | AR, RR | With `scale` enabled, the UI shows 2 workers; a session via Connect creates a Delta table; idle executors are released |
-| 1.7 | Smoke tests (pytest in a `tests` container): S3 RW, Delta create/insert/update/time travel, HMS catalog, executors distributed across the active workers | QA | AR | `just test` green with and without `scale` |
-| 1.8 | CI (GitHub Actions): lint (hadolint, yamllint, shellcheck, ruff), `bake`, `compose up --wait` of the core, smoke tests, bilingual parity; `bootstrap-host.sh --dry-run` + function tests in Ubuntu 24.04/26.04 and Debian 12/13 containers; `versions.env` lint (format, and equality of values written twice, e.g. `<NAME>_VERSION` vs the tag in `<NAME>_IMAGE`); check that values cited in `docs/reference/compatibility*.md` match `versions.env`; vulnerability scan of every built image (pinned Trivy or Grype) with the accepted risks listed in the compatibility page; cosign signature verification of the pinned images that publish signatures (at least the socket proxy); `renovate.json` with groups (e.g. Spark + Delta + hadoop-aws together) and custom managers that update every line holding the same version | QA | RR, SR | Green pipeline on the `v2` branch |
-| 1.9 | Phase 1 EN/PT docs: installation (WSL, Linux, server on the LAN), architecture, variables, commands, **upgrade from 1.x** (Postgres dump, data sync from MinIO to RustFS); README and README_PT | DW | DR, AR | 100% parity; every command tested; installation starts from host setup and the bootstrap script's "next steps" pointer is updated |
+| 1.6 | Cluster: master, worker 1, worker 2 (`scale`), Spark Connect (15002), History Server, UI reverse proxy, dynamic allocation with shuffle tracking, static configs; `just up` switches to `docker compose up -d --wait --wait-timeout 300` and `scripts/wait-stack.sh` is deleted | SE | AR, RR | With `scale` enabled, the UI shows 2 workers; a session via Connect creates a Delta table; idle executors are released |
+| 1.7 | Smoke tests (pytest in a `tests` container): S3 RW, Delta create/insert/update/time travel, HMS catalog, executors distributed across the active workers; measure real memory usage and update §4.1 and the host-setup memory table | QA | AR | `just test` green with and without `scale` |
+| 1.8 | CI (GitHub Actions): lint (hadolint, yamllint, shellcheck, ruff), `bake`, `docker compose up --wait` of the core (via `just up`), smoke tests, bilingual parity; `bootstrap-host.sh --dry-run` + function tests in Ubuntu 24.04/26.04 and Debian 12/13 containers; `versions.env` lint (format, and equality of values written twice, e.g. `<NAME>_VERSION` vs the tag in `<NAME>_IMAGE`); check that values cited in `docs/reference/compatibility*.md` match `versions.env`; vulnerability scan of every built image (pinned Trivy or Grype) with the accepted risks listed in the compatibility page; cosign signature verification of the pinned images that publish signatures (at least the socket proxy); `renovate.json` with groups (e.g. Spark + Delta + hadoop-aws together) and custom managers that update every line holding the same version | QA | RR, SR | Green pipeline on the `v2` branch |
+| 1.9 | Phase 1 EN/PT docs: installation (WSL, Linux, server on the LAN), architecture, variables, commands, **upgrade from 1.x** (stop 1.x first — same Compose project name and ports; Postgres dump, data sync from MinIO to RustFS); remote access before phase 5 = SSH tunnel; README and README_PT | DW | DR, AR | 100% parity; every command tested; installation starts from host setup and the bootstrap script's "next steps" pointer is updated |
 | 1.10 | Legacy removal (Python CLI, templates, per-tier compose files, Makefile) | PE | AR | Nothing in the repository references removed files |
 
 ### Phase 2 — Databricks experience
@@ -217,7 +218,7 @@ To be removed: `flumen`, `Makefile`, `scripts/flumendata/`, `scripts/render_conf
 
 | ID | Task | Executor | Reviewers | Acceptance criteria |
 |---|---|---|---|---|
-| 5.1 | Caddy gateway (`gateway`): single entry point, routing by path or hostname, basic auth on the UIs without authentication, optional internal TLS | PE | SR, AR | Access from another computer on the LAN with everything authenticated |
+| 5.1 | Caddy gateway (`gateway`): single entry point, routing by path or hostname, basic auth on the UIs without authentication, TLS (required for Trino password auth), gRPC (h2c) proxying of Spark Connect with token authentication | PE | SR, AR | Access from another computer on the LAN with everything authenticated |
 | 5.2 | Full security review (secrets, ports, images, permissions, Docker socket) | SR | — | No open blocking findings |
 | 5.3 | Unity Catalog 0.7 proof of concept (`uc`): Spark with a 3-level catalog, managed tables, impact on Trino and Superset; go/no-go ADR | SE | AR, RR | ADR published in EN/PT with a recommendation |
 | 5.4 | Release 2.0.0: EN/PT CHANGELOG, tag, PR `v2` → `main` | orchestrator | all | Green CI; checklist complete |

@@ -2,7 +2,7 @@
 name: platform-engineer
 description: Executor for FlumenData platform plumbing — compose.yaml and compose/*.yaml, profiles, networks, volumes, memory limits, BIND_ADDRESS/PUBLIC_HOST, justfile, secrets generation, host bootstrap script, RustFS storage and bucket init, PostgreSQL, Caddy gateway, removal of 1.x legacy files. Use for plan tasks 0.2, 1.1, 1.2, 1.3, 1.10, 5.1.
 tools: Read, Write, Edit, Glob, Grep, Bash, PowerShell, WebSearch
-model: inherit
+model: sonnet
 ---
 
 You are the platform engineer of FlumenData 2.0. Read `CLAUDE.md` and `docs/roadmap/v2-plan.md` before starting; the task ID you receive refers to that plan.
