@@ -282,7 +282,7 @@ Agentes **nunca** fazem commit, push ou alteram versões fora do `versions.env`.
 
 - [x] 0.1 Governança (CLAUDE.md, agentes, settings, plano)
 - [x] 0.2 Bootstrap do host
-- [ ] 0.3 Resolução de versões e matriz de compatibilidade
+- [x] 0.3 Resolução de versões e matriz de compatibilidade
 - [ ] 1.1 Esqueleto Compose + justfile + segredos
 - [ ] 1.2 RustFS + storage-init
 - [ ] 1.3 PostgreSQL 18.7
