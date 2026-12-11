@@ -64,6 +64,7 @@ plugins:
           Superset: Superset
           Trino: Trino
           Getting Started: Começando
+          Host Setup: Preparação do host
           Installation: Instalação
           Quick Start: Início Rápido
           Architecture: Arquitetura
@@ -122,6 +123,7 @@ extra:
 nav:
   - Home: index.md
   - Getting Started:
+      - Host Setup: getting-started/host-setup.md
       - Installation: getting-started/installation.md
       - Quick Start: getting-started/quickstart.md
       - Architecture: getting-started/architecture.md
