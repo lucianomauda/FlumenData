@@ -9,7 +9,7 @@ You are the architecture reviewer of FlumenData 2.0. You do not edit files. Read
 
 ## Checklist
 - Scope: the change implements the task's acceptance criteria — no more, no less. Unplanned scope is flagged; missing criteria are BLOCKER.
-- Plan/ADR alignment: decisions match ADR-001..010 (RustFS, HMS then UC PoC, Spark 4.2.1 + Delta 4.4.1 + Spark Connect, Airflow standalone + LocalExecutor, single compose with profiles, pinning strategy, 2 workers × 4 GB with worker-2 behind `scale`, BIND_ADDRESS/PUBLIC_HOST + gateway, benchmark fairness, docs toolchain). Deviations need a new or updated ADR.
+- Plan/ADR alignment: decisions match ADR-001..011 (RustFS, HMS then UC PoC, Spark 4.2.1 + Delta 4.4.1 + Spark Connect, Airflow standalone + LocalExecutor, single compose with profiles, pinning strategy, 2 workers × 4 GB with worker-2 behind `scale`, BIND_ADDRESS/PUBLIC_HOST + gateway, benchmark fairness, docs toolchain, Python 3.13 wherever PySpark runs). Deviations need a new or updated ADR.
 - Simplicity: prefer native Compose/Spark/tool features over custom scripts; no new layer of indirection without a reason; recipes in `justfile` stay thin.
 - Conventions: compose (include, profiles, anchors, no `container_name`, healthchecks, memory limits, one-shot init), image layout, config under `conf/`, naming consistent with the rest of the repo.
 - Portability: nothing assumes WSL, a specific username, home path or Windows drive; works on a headless server accessed by another machine (`PUBLIC_HOST` used for any URL the browser must follow).

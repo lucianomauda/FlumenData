@@ -34,7 +34,7 @@
 |---|---|---|---|
 | ADR-001 | **RustFS 1.0.x** replaces MinIO | SeaweedFS (fallback), Garage | MinIO Community archived and its images removed from Docker Hub (Sep/2026). RustFS is the closest thing to a drop-in: S3 API, web console, Apache-2.0, GA on Sep 16, 2026. S3A/Delta validation right in task 1.2; if it fails, SeaweedFS |
 | ADR-002 | **Hive Metastore 4.2.1** in phases 1–4; **Unity Catalog OSS 0.7** as a proof of concept in phase 5 | Unity Catalog from phase 1; Iceberg + Lakekeeper/Polaris | HMS keeps Trino 100% functional (Delta read and write). Open-source Trino removed the UC integration in version 473; UC is evaluated in isolation before becoming the default |
-| ADR-003 | **Spark 4.2.1 + Delta 4.4.1**, with **Spark Connect** as the entry point | Spark 4.3.0 | Delta 4.5 (which supports Spark 4.3) is still an RC and the UC connector only goes up to 4.2. Migrating to 4.3 stays in the backlog |
+| ADR-003 | **Spark 4.2.1 + Delta 4.4.1**, with **Spark Connect** as the entry point | Spark 4.3.0 | Delta 4.5 (which supports Spark 4.3) is still an RC. Migrating to 4.3 stays in the backlog |
 | ADR-004 | **Airflow 3.4** (LocalExecutor, profile `orchestration`) | Dagster, Prefect, Kestra | User preference, market adoption and the analogy with Databricks Jobs. Runs in a single container (`airflow standalone`) to fit in memory; splitting the components is a documented option. Dagster is documented as a lightweight alternative |
 | ADR-005 | **One `compose.yaml` with `include` + `profiles`**, static configs, credentials via environment variables, one-shot init jobs, `just` as the CLI | Keep the Python CLI + 4 compose files | Compose v5 already handles ordering, healthchecks and initialization. The Python CLI and template rendering are no longer needed |
 | ADR-006 | **Reproducibility**: `versions.env` + digests + `docker buildx bake` + `ADD --checksum` + `uv.lock` + Renovate + CI | Pin tags only | Tags can be republished or removed (lesson learned from MinIO); digests and checksums don't change |
@@ -42,6 +42,7 @@
 | ADR-008 | **Remote access**: configurable `BIND_ADDRESS` and `PUBLIC_HOST`, reverse proxy for the Spark UI, optional Caddy gateway with authentication (profile `gateway`) | Expose every port | A server on the LAN is a first-class scenario; UIs without authentication (Spark, History, Trino) sit behind the gateway |
 | ADR-009 | **Benchmark**: TPC-H data generated with `tpchgen-cli`, custom Python harness, each engine in a container with the **same CPU and memory limits** | Compare without limits | Fair and repeatable comparison; results stored in a Delta table |
 | ADR-010 | **Docs**: Material for MkDocs + `mkdocs-static-i18n`, pinned via `uv` | Migrate to Zensical right away | Zensical doesn't have native i18n yet; migrate once it does |
+| ADR-011 | **Python 3.13 everywhere PySpark runs** (Spark workers and Connect server, Jupyter, Airflow, bench, tests). The Spark image uses the official variant without Python plus CPython 3.13 from python-build-standalone (checksum-verified) | Python 3.10 from the official Spark image | Python 3.10 reached end of life in Oct/2026 and Airflow 3.4 requires 3.11+. Client and server must share the Python minor for UDFs. Superset is independent (Python 3.12) because it never runs PySpark |
 
 The full decisions live in `docs/adr/` (EN + PT), one per file, created together with the tasks that implement them.
 
@@ -123,8 +124,8 @@ graph TB
 | unity-catalog | `uc` | 1 GB | proof of concept only |
 
 **Recommended combinations:**
-- **16 GB (today):** core + either `sql,bi` or `orchestration`.
-- **24 GB or more:** everything, including `scale` (worker 2).
+- **16 GB (today):** core + `orchestration`, or core + `sql`. Limits are caps, but `sql,bi` together (≈ 15.1 GiB of limits) leave too little headroom on a 16 GB host.
+- **24 GB or more:** everything, including `bi` and `scale` (worker 2). Task 1.1 re-measures real usage and updates this table.
 
 On WSL, the available memory is set in `%UserProfile%\.wslconfig` (`memory=24GB`, for example). On native Linux, the machine's RAM is what counts.
 
@@ -166,7 +167,7 @@ To be removed: `flumen`, `Makefile`, `scripts/flumendata/`, `scripts/render_conf
 | ID | Task | Executor | Reviewers | Acceptance criteria |
 |---|---|---|---|---|
 | 0.1 | Governance: `CLAUDE.md`, agents, `.claude/settings.json` without co-authorship, this plan | orchestrator | AR | Files on the `v2` branch ✅ |
-| 0.2 | `scripts/bootstrap-host.sh`: installs Docker Engine 29.x + Compose v5 from the official repository (Ubuntu/Debian), pinned version; checks cgroup v2; `.wslconfig` docs | PE | SR, AR | Idempotent script; **the user runs it with `sudo`** and `docker compose version` reports v5 |
+| 0.2 | `scripts/bootstrap-host.sh`: installs Docker Engine 29.x + Compose v5 + Buildx (official repository, Ubuntu/Debian) and `just`, all pinned; verifies the apt key fingerprint; checks cgroup v2; host setup docs (incl. `.wslconfig`) | PE | RR, SR, AR, DR | Idempotent script; **the user runs it with `sudo`**, the output shows the pinned Docker/Compose versions and a second run changes nothing |
 | 0.3 | Resolve versions: fill `versions.env` with the exact version + digest of each image, the checksum of each JAR/binary and the compatibility matrix (Spark ↔ bundled Hadoop ↔ hadoop-aws ↔ AWS SDK v2 ↔ Delta ↔ UC) | VR | RR | No floating tags; Hadoop version **read from the Spark image itself**; matrix in `docs/reference/compatibility.md` + `.pt.md` |
 
 ### Phase 1 — Reproducible core
@@ -177,11 +178,11 @@ To be removed: `flumen`, `Makefile`, `scripts/flumendata/`, `scripts/render_conf
 | 1.2 | Storage: RustFS + `storage-init` (pinned aws-cli or rclone) | PE | RR, SR | Buckets created; S3A test (write, read, multipart, directory rename) passing from a Spark container |
 | 1.3 | PostgreSQL 18.7: volume at `/var/lib/postgresql`, separate databases and users per service | PE | SR, RR | `metastore`, `superset` and `airflow` exist with their own credentials |
 | 1.4 | Hive Metastore 4.2.1: image with JDBC and `hadoop-aws` via `ADD --checksum`, `schematool`, TCP healthcheck | SE | RR, AR | Restarting does not recreate the schema; `SHOW DATABASES` via Spark works |
-| 1.5 | Spark 4.2.1 image (java21): bundled JARs with checksums (Delta 4.4.1, hadoop-aws = the image's Hadoop, AWS SDK v2, JDBC); executor Python dependencies (pandas, pyarrow, numpy) via `uv.lock`; non-root user; **build-time check** that `hadoop-aws` = bundled Hadoop | SE | RR, SR | No `spark.jars.packages` or `metastore.jars maven`; the build fails if the versions diverge |
+| 1.5 | Spark 4.2.1 image (java21, variant without system Python + CPython 3.13 per ADR-011): bundled JARs with checksums (Delta 4.4.1, hadoop-aws = the image's Hadoop, AWS SDK v2, JDBC); executor Python dependencies (pandas, pyarrow, numpy) via `uv.lock`; non-root user; **build-time check** that `hadoop-aws` = bundled Hadoop | SE | RR, SR | No `spark.jars.packages` or `metastore.jars maven`; the build fails if the versions diverge |
 | 1.6 | Cluster: master, worker 1, worker 2 (`scale`), Spark Connect (15002), History Server, UI reverse proxy, dynamic allocation with shuffle tracking, static configs | SE | AR, RR | With `scale` enabled, the UI shows 2 workers; a session via Connect creates a Delta table; idle executors are released |
 | 1.7 | Smoke tests (pytest in a `tests` container): S3 RW, Delta create/insert/update/time travel, HMS catalog, executors distributed across the active workers | QA | AR | `just test` green with and without `scale` |
-| 1.8 | CI (GitHub Actions): lint (hadolint, yamllint, shellcheck, ruff), `bake`, `compose up --wait` of the core, smoke tests, bilingual parity; `renovate.json` with groups (e.g. Spark + Delta + hadoop-aws together) | QA | RR, SR | Green pipeline on the `v2` branch |
-| 1.9 | Phase 1 EN/PT docs: installation (WSL, Linux, server on the LAN), architecture, variables, commands, **upgrade from 1.x** (Postgres dump, data sync from MinIO to RustFS); README and README_PT | DW | DR, AR | 100% parity; every command tested |
+| 1.8 | CI (GitHub Actions): lint (hadolint, yamllint, shellcheck, ruff), `bake`, `compose up --wait` of the core, smoke tests, bilingual parity; `bootstrap-host.sh --dry-run` + function tests in Ubuntu 24.04/26.04 and Debian 12/13 containers; `versions.env` lint (format, and equality of values written twice, e.g. `<NAME>_VERSION` vs the tag in `<NAME>_IMAGE`); check that values cited in `docs/reference/compatibility*.md` match `versions.env`; vulnerability scan of every built image (pinned Trivy or Grype) with the accepted risks listed in the compatibility page; `renovate.json` with groups (e.g. Spark + Delta + hadoop-aws together) and custom managers that update every line holding the same version | QA | RR, SR | Green pipeline on the `v2` branch |
+| 1.9 | Phase 1 EN/PT docs: installation (WSL, Linux, server on the LAN), architecture, variables, commands, **upgrade from 1.x** (Postgres dump, data sync from MinIO to RustFS); README and README_PT | DW | DR, AR | 100% parity; every command tested; installation starts from host setup and the bootstrap script's "next steps" pointer is updated |
 | 1.10 | Legacy removal (Python CLI, templates, per-tier compose files, Makefile) | PE | AR | Nothing in the repository references removed files |
 
 ### Phase 2 — Databricks experience
