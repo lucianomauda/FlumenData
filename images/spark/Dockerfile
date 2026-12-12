@@ -44,11 +44,20 @@ FROM ${UV_IMAGE} AS uv
 # and gson jars are not used by the client, but guava is needed (Spark shades its own).
 # ---------------------------------------------------------------------------
 FROM ${HIVE_IMAGE} AS hive-client
+ARG SOURCE_DATE_EPOCH
 USER root
+# The jars are selected by name prefix (a case statement: no pipe that could hide a
+# failure). /out gets the epoch as its mtime, so a cached older record of this stage
+# cannot leak a pre-epoch directory time into the image.
 RUN set -eux; \
-    export LC_ALL=C; \
     mkdir /out; cd /opt/hive/lib; \
-    cp -p $(ls *.jar | grep -v -E '^(graal-sdk|js-|js-scriptengine|truffle-api|regex-|icu4j|atlas-|derby|hive-iceberg-handler|hive-standalone-metastore-rest-catalog|opentelemetry-|okhttp|okio|spring-|kotlin-|grpc-netty-shaded|native-osx|brotli4j|service-|log4j-|protobuf-java-|gson-|jetty-|pac4j-|jline-|sqlline-|groovy-all-|tez-api-|hive-llap-|zookeeper|curator-|orc-tools-|json-smart|accessors-smart|oauth2-oidc-sdk|jjwt-|content-type|lang-tag)') /out/
+    for f in *.jar; do \
+      case "$f" in \
+        graal-sdk*|js-*|truffle-api*|regex-*|icu4j*|atlas-*|derby*|hive-iceberg-handler*|hive-standalone-metastore-rest-catalog*|opentelemetry-*|okhttp*|okio*|spring-*|kotlin-*|grpc-netty-shaded*|native-osx*|brotli4j*|service-*|log4j-*|protobuf-java-*|gson-*|jetty-*|pac4j-*|jline-*|sqlline-*|groovy-all-*|tez-api-*|hive-llap-*|zookeeper*|curator-*|orc-tools-*|json-smart*|accessors-smart*|oauth2-oidc-sdk*|jjwt-*|content-type*|lang-tag*) ;; \
+        *) cp -p "$f" /out/ ;; \
+      esac; \
+    done; \
+    touch -d "@${SOURCE_DATE_EPOCH}" /out
 
 # ---------------------------------------------------------------------------
 # CPython per architecture (checksum per architecture, one stage each).
@@ -190,7 +199,12 @@ ADD --chmod=0644 --checksum=sha256:${POSTGRES_JDBC_SHA256} \
 # the static configuration; credentials only come from environment variables.
 COPY --from=python-env --chown=0:0 /opt/python /opt/python
 COPY --from=hive-client --chown=0:0 /out /opt/hive-metastore-client
-COPY --chown=0:0 conf/spark/ /opt/spark/conf/
+# The configuration and the two scripts (spark-entrypoint, spark-healthcheck) are
+# installed by the RUN below from bind mounts, not by COPY: COPY keeps the host's
+# mtimes and modes (a dev tree and a fresh clone would build different images, and
+# a umask 002 checkout would make the conf group-writable and fail verify-build),
+# while `install` sets owner and mode explicitly and the exporter clamps the new
+# files to SOURCE_DATE_EPOCH.
 
 # HADOOP_USER_NAME fixes the identity that Hadoop's simple authentication reports:
 # the owner of metastore databases and tables, the "User" shown by the Spark and
@@ -210,9 +224,26 @@ ENV HADOOP_USER_NAME=spark
 #    not on the server classpath and only serve spark-connect-shell.
 #  - No setuid/setgid binaries remain.
 #  - verify-build.sh then asserts all of it, as the runtime user too.
+#  - The static configuration (conf/spark/*) goes to /opt/spark/conf and, as a
+#    fallback for runs that do not mount a /tmp tmpfs, to /tmp/spark-conf, the
+#    SPARK_CONF_DIR the image sets (spark-entrypoint builds the real one there, with
+#    the RPC secret, when SPARK_AUTH_SECRET is given). Scripts: spark-entrypoint
+#    (the image ENTRYPOINT) and spark-healthcheck.
 RUN --mount=type=bind,source=images/spark/verify-build.sh,target=/tmp/verify-build.sh \
     --mount=type=bind,source=images/spark/uv.lock,target=/tmp/uv.lock \
+    --mount=type=bind,source=conf/spark,target=/tmp/src/conf \
+    --mount=type=bind,source=images/spark/entrypoint.sh,target=/tmp/src/entrypoint.sh \
+    --mount=type=bind,source=images/spark/healthcheck.sh,target=/tmp/src/healthcheck.sh \
     set -eux; \
+    install -d -o 0 -g 0 -m 0755 /opt/spark/conf /tmp/spark-conf; \
+    for f in /tmp/src/conf/*; do \
+      install -o 0 -g 0 -m 0644 "$f" /opt/spark/conf/; \
+      install -o 0 -g 0 -m 0644 "$f" /tmp/spark-conf/; \
+    done; \
+    install -o 0 -g 0 -m 0755 /tmp/src/entrypoint.sh /usr/local/bin/spark-entrypoint; \
+    install -o 0 -g 0 -m 0755 /tmp/src/healthcheck.sh /usr/local/bin/spark-healthcheck; \
+    touch -d "@${SOURCE_DATE_EPOCH}" /opt/spark/conf /tmp/spark-conf /opt/spark/conf/* /tmp/spark-conf/* \
+        /usr/local/bin/spark-entrypoint /usr/local/bin/spark-healthcheck; \
     rm -f /opt/spark/jars/derby*.jar; \
     rm -rf /opt/spark/jars/connect-repl; \
     groupadd --gid "${RUNTIME_UID}" sparkrt; \
@@ -242,7 +273,12 @@ ENV PATH=/opt/python/bin:${PATH} \
     PYTHONUNBUFFERED=1 \
     SPARK_LOG_DIR=/opt/spark/work-dir/logs \
     SPARK_WORKER_DIR=/opt/spark/work-dir/worker \
-    SPARK_PID_DIR=/opt/spark/work-dir/pid
+    SPARK_PID_DIR=/opt/spark/work-dir/pid \
+    SPARK_CONF_DIR=/tmp/spark-conf
+
+# spark-entrypoint (see images/spark/entrypoint.sh) builds SPARK_CONF_DIR from the
+# configuration plus the RPC secret, then runs the base image's own entrypoint.
+ENTRYPOINT ["spark-entrypoint"]
 
 # Never start a Spark service as root (0) or as "spark" (185): the base entrypoint
 # switches a root start to 185, the owner of /opt/spark, and a process running as
