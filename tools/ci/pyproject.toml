@@ -1,0 +1,30 @@
+# Python tools of the CI and of the local checks (plan task 1.8): ruff, yamllint
+# and the MkDocs toolchain (Material theme and the i18n plugin). The scripts under
+# scripts/ci/ and scripts/check-bilingual.py use only the standard library plus
+# what these packages bring.
+#
+# Locked with hashes in uv.lock; the CI image (tools/ci/Dockerfile) installs from
+# the lock only. Regenerate with `scripts/ci/lock-tools.sh` (the pinned uv in the
+# pinned Python container, like `just lock`); never edit uv.lock by hand. The
+# Python minor is the one of PYTHON_VERSION in versions.env and the Dockerfile
+# fails when they differ.
+[project]
+name = "flumendata-ci-tools"
+version = "0.0.0"
+description = "Lint and documentation tools of the FlumenData CI"
+requires-python = "==3.13.*"
+dependencies = [
+    "ruff",
+    "yamllint",
+    # mkdocs 2.x is a rewrite without the plugin API that Material and the i18n
+    # plugin use; stay on 1.x until both support it.
+    "mkdocs<2",
+    "mkdocs-material",
+    "mkdocs-static-i18n",
+]
+
+[tool.uv]
+package = false
+# No exclude-newer: the hashed uv.lock is the pin. Renovate's lock maintenance runs
+# its own uv; `scripts/ci/lint.sh relock` re-locks with the pinned uv and fails on any
+# difference, so a lock written by another uv version is caught.

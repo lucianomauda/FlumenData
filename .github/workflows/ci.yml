@@ -1,0 +1,297 @@
+name: CI
+
+# FlumenData CI (plan task 1.8). The jobs only call scripts under scripts/ci/ (and
+# `just`), so every check runs the same way on a developer machine. Tool versions
+# are never written here: tools run as digest-pinned images from versions.env, and
+# the steps read the few values they need from it (scripts/ci/load-versions.sh).
+# The only literals are the GitHub Actions, pinned by full commit SHA with the
+# release in a comment (CLAUDE.md rule 3, exceptions); Renovate keeps them current.
+# No job uses secrets: pull requests from forks run the same pipeline.
+#
+# Weekly schedule (Monday 03:17 UTC) additionally runs, besides every push job: the
+# download checks of versions.env (checksums of both architectures, image digests and
+# platforms) and a --no-cache rebuild whose digests must equal the cached build's.
+
+on:
+  push:
+    branches: [main, v2]
+  pull_request:
+    branches: [main, v2]
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  lint:
+    name: Lint (hadolint, shellcheck, yamllint, ruff, actionlint)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: scripts/ci/lint.sh hadolint shellcheck yamllint ruff actionlint
+
+  versions:
+    name: versions.env, Renovate, locks, check-pins tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: scripts/ci/lint.sh versions trivyignore renovate pins relock
+
+  pins-remote:
+    name: versions.env against the internet (checksums, image digests)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # Hundreds of MB: only when versions.env or a Dockerfile changed, and weekly.
+      - id: changed
+        run: scripts/ci/changed.sh versions.env 'images/**/Dockerfile' 'images/Dockerfile*'
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      - if: steps.changed.outputs.run == 'true'
+        run: scripts/ci/check-pins-remote.sh
+
+  docs:
+    name: Docs (versions cited, bilingual parity, mkdocs --strict)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: scripts/ci/lint.sh docs-versions bilingual mkdocs
+
+  bootstrap:
+    name: bootstrap-host.sh (${{ matrix.image }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [UBUNTU_2404_IMAGE, UBUNTU_2604_IMAGE, DEBIAN_12_IMAGE, DEBIAN_13_IMAGE]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: scripts/ci/test-bootstrap-host.sh "${{ matrix.image }}"
+
+  signatures:
+    name: cosign (Trivy, socket proxy)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: scripts/ci/verify-signatures.sh
+
+  bake:
+    name: Build images (docker buildx bake)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    outputs:
+      digests: ${{ steps.record.outputs.digests }}
+    steps:
+      # Full history: `just build` derives SOURCE_DATE_EPOCH and the revision label
+      # from `git log -- <image inputs>`; a shallow clone would return HEAD for every
+      # path and change the image digests. Pull requests build the head commit, not the
+      # merge commit, so the digests match a local build of the same commit.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - run: scripts/ci/load-versions.sh BUILDKIT_IMAGE
+      # The BuildKit of the pinned Docker Engine (the group "docker-engine").
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver-opts: image=${{ env.BUILDKIT_IMAGE }}
+      - run: scripts/ci/check-buildkit.sh
+      # TODO(task 1.7): install the pinned Buildx and Compose plugins (and set
+      # CI_STRICT_TOOLS=1) before the stack job is enabled; until then the runner's
+      # versions are recorded and a mismatch is only a warning annotation.
+      - run: scripts/ci/check-tools.sh
+      - run: scripts/ci/install-just.sh
+      - name: Build cache key
+        id: key
+        run: echo "inputs=${{ hashFiles('images/**', 'conf/hive/**', 'conf/spark/**', 'versions.env', 'docker-bake.hcl') }}" >>"$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/buildx-cache
+          key: buildx-${{ steps.key.outputs.inputs }}
+          restore-keys: buildx-
+      - name: just build
+        run: |
+          just build \
+            --metadata-file "${RUNNER_TEMP}/bake-metadata.json" \
+            --set "*.cache-from=type=local,src=${RUNNER_TEMP}/buildx-cache" \
+            --set "*.cache-to=type=local,dest=${RUNNER_TEMP}/buildx-cache-new,mode=max"
+          # Keep only the cache of this build (the old one would grow without bound).
+          rm -rf "${RUNNER_TEMP}/buildx-cache"
+          mv "${RUNNER_TEMP}/buildx-cache-new" "${RUNNER_TEMP}/buildx-cache"
+      # BuildKit digests (store independent) + engine, store, buildx and compose versions.
+      - name: Record the image digests of this commit
+        id: record
+        run: scripts/ci/record-images.sh record "${RUNNER_TEMP}/bake-metadata.json" image-record.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image-record-${{ github.event.pull_request.head.sha || github.sha }}
+          path: image-record.txt
+          retention-days: 90
+      # Weekly: the cache must not hide a non-reproducible step.
+      - name: --no-cache rebuild gives the same digests
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: scripts/ci/repro-check.sh "${DIGESTS}"
+        env:
+          DIGESTS: ${{ steps.record.outputs.digests }}
+
+  scan:
+    name: Trivy scan of the built images
+    needs: bake
+    runs-on: ubuntu-24.04
+    # The Spark image needs about an hour (--timeout 60m); the database download comes on top.
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - run: scripts/ci/load-versions.sh BUILDKIT_IMAGE
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver-opts: image=${{ env.BUILDKIT_IMAGE }}
+      - run: scripts/ci/install-just.sh
+      - name: Build cache key
+        id: key
+        run: |
+          echo "inputs=${{ hashFiles('images/**', 'conf/hive/**', 'conf/spark/**', 'versions.env', 'docker-bake.hcl') }}" >>"$GITHUB_OUTPUT"
+          echo "day=$(date -u +%F)" >>"$GITHUB_OUTPUT"
+      # Restore only: the bake job owns the cache, so this rebuild is all cache hits.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/buildx-cache
+          key: buildx-${{ steps.key.outputs.inputs }}
+          restore-keys: buildx-
+      - name: just build (from the cache of the bake job)
+        run: |
+          just build --metadata-file "${RUNNER_TEMP}/bake-metadata.json" \
+            --set "*.cache-from=type=local,src=${RUNNER_TEMP}/buildx-cache"
+      # The images scanned are the images the bake job recorded.
+      - name: Image digests equal the bake job's record
+        run: scripts/ci/record-images.sh compare "${RUNNER_TEMP}/bake-metadata.json" "${DIGESTS}"
+        env:
+          DIGESTS: ${{ needs.bake.outputs.digests }}
+      # Vulnerability database and Java DB (about 3.6 GB), refreshed once a day.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/trivy
+          key: trivy-${{ steps.key.outputs.day }}
+          restore-keys: trivy-
+      - name: Verify Trivy (cosign) and scan
+        run: scripts/ci/scan.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: trivy-reports-${{ github.event.pull_request.head.sha || github.sha }}
+          path: scan-reports/
+          if-no-files-found: ignore
+
+  stack:
+    name: Core stack + smoke tests
+    needs: bake
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      # Only BUILDKIT_IMAGE is exported to the job environment: scripts/check-pins.sh
+      # rejects a process environment that overrides the keys of versions.env that
+      # the compose files use.
+      - run: scripts/ci/load-versions.sh BUILDKIT_IMAGE
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver-opts: image=${{ env.BUILDKIT_IMAGE }}
+      # TODO(task 1.7): install the pinned Buildx and Compose plugins and set
+      # CI_STRICT_TOOLS=1 here before this job is enabled (see the bake job).
+      - run: scripts/ci/check-tools.sh
+      - run: scripts/ci/install-just.sh
+      - name: Build cache key
+        id: key
+        run: echo "inputs=${{ hashFiles('images/**', 'conf/hive/**', 'conf/spark/**', 'versions.env', 'docker-bake.hcl') }}" >>"$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/buildx-cache
+          key: buildx-${{ steps.key.outputs.inputs }}
+          restore-keys: buildx-
+      # `just up` builds through the same recipe; the cache makes it a no-op.
+      - name: just build (from the cache of the bake job)
+        run: |
+          just build --metadata-file "${RUNNER_TEMP}/bake-metadata.json" \
+            --set "*.cache-from=type=local,src=${RUNNER_TEMP}/buildx-cache"
+      - name: Image digests equal the bake job's record
+        run: scripts/ci/record-images.sh compare "${RUNNER_TEMP}/bake-metadata.json" "${DIGESTS}"
+        env:
+          DIGESTS: ${{ needs.bake.outputs.digests }}
+      # The smoke tests (task 1.7) do not exist until `just test` and tests/ do: until
+      # then this job only checks the detection and stops, so task 1.7 only has to make
+      # the steps below pass.
+      - name: Detect the smoke tests
+        id: detect
+        run: |
+          if [ -d tests ] && just --summary | tr ' ' '\n' | grep -qx test; then
+            echo "ready=true" >>"$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >>"$GITHUB_OUTPUT"
+            echo "::notice::Smoke tests not available yet (no tests/ directory or no 'just test' recipe): stack job skipped until task 1.7."
+          fi
+      - name: just init
+        if: steps.detect.outputs.ready == 'true'
+        run: just init
+      # The generated secrets must not reach the log or the uploaded artifacts.
+      - name: Mask the generated secrets
+        if: steps.detect.outputs.ready == 'true'
+        run: scripts/ci/mask-secrets.sh mask
+      # A hosted runner has 16 GB (4 vCPU) for public repositories; the CI sizing
+      # lives in scripts/ci/size-for-ci.sh (overrides of .env only).
+      - name: Size the stack for the runner
+        if: steps.detect.outputs.ready == 'true'
+        run: scripts/ci/size-for-ci.sh
+      - name: just up (core, waits for healthy)
+        if: steps.detect.outputs.ready == 'true'
+        run: just up
+      - name: just test
+        if: steps.detect.outputs.ready == 'true'
+        run: just test
+      - name: Collect logs
+        if: failure() && steps.detect.outputs.ready == 'true'
+        run: scripts/ci/collect-logs.sh ci-logs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure() && steps.detect.outputs.ready == 'true'
+        with:
+          name: stack-logs-${{ github.event.pull_request.head.sha || github.sha }}
+          path: ci-logs/
+          if-no-files-found: ignore
+      - name: just down
+        if: always() && steps.detect.outputs.ready == 'true'
+        run: just down
