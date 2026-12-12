@@ -26,11 +26,13 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 mapfile -t keys < <(sed -n 's/^\([A-Z][A-Z0-9_]*\)=.*/\1/p' versions.env)
 mapfile -t pinned < <(sed -n 's/^[A-Z][A-Z0-9_]*_IMAGE=//p' versions.env)
 # Variables the compose files interpolate (${NAME...}).
+# The single quotes are intended: the patterns match a literal "${".
+# shellcheck disable=SC2016
 mapfile -t used < <(cat compose.yaml compose/*.yaml | grep -o '\${[A-Z][A-Z0-9_]*' | sed 's/^\${//' | sort -u)
 bad=0
 
 for k in "${keys[@]}"; do
-  if [ -f .env ] && grep -Eq "^[[:space:]]*(export[[:space:]]+)?$k[[:space:]]*[=:]" .env; then
+  if [ -f .env ] && grep -Eq "^[[:space:]]*(export[[:space:]]+)?${k}[[:space:]]*[=:]" .env; then
     echo "check-pins: .env defines $k, which versions.env owns; remove it from .env" >&2
     bad=1
   fi
@@ -45,17 +47,45 @@ for k in "${keys[@]}"; do
   fi
 done
 
-# Effective value of a setting: the process environment wins over .env.
+# Lines of .env that define a key, in every form Compose accepts: "KEY=", "KEY:",
+# "export KEY=" and leading whitespace (the same pattern as part (a) above).
+env_defs() {
+  [ -f .env ] || return 0
+  grep -E "^[[:space:]]*(export[[:space:]]+)?${1}[[:space:]]*[=:]" .env || true
+}
+
+# Effective value of a setting, as Compose reads it: the process environment wins
+# over .env, and within .env the LAST definition wins. The value is trimmed, a
+# trailing " # comment" of an unquoted value is dropped and one pair of quotes removed.
 setting() {
   if [ -n "${!1+x}" ]; then printf '%s' "${!1}"; return; fi
-  [ -f .env ] && sed -n "s/^$1=//p" .env | head -n 1
-  return 0
+  local line v
+  line="$(env_defs "$1" | tail -n 1)"
+  [ -n "$line" ] || return 0
+  v="${line#*[=:]}"
+  v="$(sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' <<<"$v")"
+  case "$v" in
+    \"*\") v="${v#\"}"; v="${v%\"}" ;;
+    \'*\') v="${v#\'}"; v="${v%\'}" ;;
+    *) v="$(sed -e 's/[[:space:]]\{1,\}#.*$//' -e 's/[[:space:]]*$//' <<<"$v")" ;;
+  esac
+  printf '%s' "$v"
 }
+
+# A guarded setting must be defined at most once: with two definitions the one the
+# guard reads and the one Compose uses could differ.
+for g in LOCAL_BIND_ADDRESS BIND_ADDRESS RUSTFS_CORS_ORIGINS; do
+  n="$(env_defs "$g" | wc -l)"
+  if [ "$n" -gt 1 ]; then
+    echo "check-pins: $g is defined $n times in .env; define it once" >&2
+    bad=1
+  fi
+done
 
 lba="$(setting LOCAL_BIND_ADDRESS)"
 case "$lba" in
   ""|::1|\[::1\]) ;;
-  *) if ! printf '%s' "$lba" | grep -Eq '^127(\.[0-9]{1,3}){3}$'; then
+  *) if ! grep -Eq '^127(\.[0-9]{1,3}){3}$' <<<"$lba"; then
        echo "check-pins: LOCAL_BIND_ADDRESS='$lba' is not a loopback address (127.0.0.0/8 or ::1); those endpoints have no authentication" >&2
        bad=1
      fi ;;
