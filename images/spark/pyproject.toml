@@ -1,0 +1,32 @@
+# Python dependencies of the Spark image: the interpreter that runs Python UDFs
+# on executors (pandas/Arrow UDFs) and the Python workers of the Spark Connect
+# server. Locked with hashes in uv.lock; the image installs from the lock only.
+#
+# pyspark-client is locked ONLY so that its third-party dependencies (grpcio,
+# protobuf, pandas, pyarrow, numpy, ...) are resolved together and so that the
+# build can check that the locked version equals SPARK_VERSION (versions.env).
+# It is not installed: the image already ships PySpark itself in
+# /opt/spark/python, and a second copy would shadow it.
+#
+# Regenerate with `just lock spark` (bake target lock; uv runs from the pinned
+# UV_IMAGE inside the pinned PYTHON_SLIM_IMAGE). Never edit uv.lock by hand.
+# A new Spark version means changing the pyspark-client pin below to the same
+# value as SPARK_VERSION.
+[project]
+name = "flumendata-spark-python"
+version = "0.0.0"
+description = "Python dependencies of the FlumenData Spark image"
+requires-python = "==3.13.*"
+dependencies = [
+    "pyspark-client==4.2.1",
+    # PySpark does not yet fully support the next major version of pandas.
+    "pandas<3",
+    "pyarrow",
+    "numpy",
+]
+
+[tool.uv]
+package = false
+# Reproducible resolution: nothing published after the date versions.env was
+# resolved can enter the lock.
+exclude-newer = "2026-12-11T00:00:00Z"

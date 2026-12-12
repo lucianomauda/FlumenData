@@ -20,4 +20,6 @@
 # BIND_ADDRESS.
 #
 # `just scale-on` runs: docker compose --profile scale up -d --wait spark-worker-2
+#   Image of every Spark role: flumendata.local/spark:${SPARK_VERSION} (built by `just build`,
+#   `pull_policy: never`).
 services: {}

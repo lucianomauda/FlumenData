@@ -1,0 +1,6 @@
+# The build context is the repository root; send only what the Dockerfile uses.
+*
+!images/spark/pyproject.toml
+!images/spark/uv.lock
+!images/spark/verify-build.sh
+!conf/spark/

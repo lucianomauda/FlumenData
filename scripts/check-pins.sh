@@ -12,8 +12,8 @@
 #   (b) an image of the resolved configuration (all profiles) has no @sha256:
 #       digest, or is not exactly one of the *_IMAGE values in versions.env.
 #       The only exceptions are the images this repository builds, with the
-#       exact tags flumendata/hive:<HIVE_VERSION> and
-#       flumendata/spark:<SPARK_VERSION> (values from versions.env);
+#       exact tags flumendata.local/hive:<HIVE_VERSION> and
+#       flumendata.local/spark:<SPARK_VERSION> (values from versions.env);
 #   (c) LOCAL_BIND_ADDRESS is not a loopback address (it publishes endpoints
 #       that have no authentication), or RUSTFS_CORS_ORIGINS contains "*".
 #
@@ -72,7 +72,7 @@ if [ -f .env ]; then
     || { echo "check-pins: docker compose config failed" >&2; exit 1; }
   while IFS= read -r img; do
     [ -n "$img" ] || continue
-    if [ "$img" = "flumendata/hive:$hive_v" ] || [ "$img" = "flumendata/spark:$spark_v" ]; then
+    if [ "$img" = "flumendata.local/hive:$hive_v" ] || [ "$img" = "flumendata.local/spark:$spark_v" ]; then
       continue
     fi
     case "$img" in

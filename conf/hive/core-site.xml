@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  FlumenData - Hadoop configuration of the Hive Metastore (S3A for s3a://
+  warehouse locations). Credentials come from AWS_ACCESS_KEY_ID /
+  AWS_SECRET_ACCESS_KEY through the AWS SDK v2 environment provider; nothing
+  secret is written here.
+-->
+<configuration>
+  <property>
+    <name>fs.s3a.endpoint</name>
+    <value>${env.AWS_ENDPOINT_URL:-http://rustfs:9000}</value>
+  </property>
+  <property>
+    <name>fs.s3a.endpoint.region</name>
+    <value>${env.AWS_REGION:-us-east-1}</value>
+  </property>
+  <property>
+    <name>fs.s3a.path.style.access</name>
+    <value>true</value>
+  </property>
+  <property>
+    <name>fs.s3a.connection.ssl.enabled</name>
+    <value>false</value>
+  </property>
+  <property>
+    <name>fs.s3a.aws.credentials.provider</name>
+    <value>software.amazon.awssdk.auth.credentials.EnvironmentVariableCredentialsProvider</value>
+  </property>
+</configuration>

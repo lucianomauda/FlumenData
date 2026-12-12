@@ -1,0 +1,254 @@
+# check=skip=InvalidDefaultArgInFrom
+# FlumenData Spark image (plan task 1.5, ADR-003, ADR-011).
+#
+# Used by every Spark role (master, workers, Spark Connect server, history
+# server, Declarative Pipelines runs); the role is chosen by the compose command.
+#
+# Everything is pinned and checked at build time; nothing is downloaded when a
+# container runs. Build with `just build spark` (docker-bake.hcl turns
+# versions.env into the build args below). Build context: the repository root.
+#
+#  - Base: SPARK_IMAGE, the official variant WITHOUT Python (no system Python).
+#  - Python: CPython PYTHON_VERSION from python-build-standalone, the only
+#    interpreter in the image (PYSPARK_PYTHON). Executor libraries (pandas,
+#    pyarrow, numpy, the grpc stack) come from images/spark/uv.lock, with hashes.
+#  - JARs: Delta, hadoop-aws, AWS SDK v2 bundle, analytics accelerator and the
+#    PostgreSQL JDBC driver, each fetched with ADD --checksum.
+#  - Hive Metastore client jars, copied from the pinned HIVE_IMAGE.
+#  - verify-build.sh fails the build if hadoop-aws differs from the Hadoop
+#    bundled with Spark, if the Python minor differs from PYTHON_VERSION, if the
+#    locked pyspark-client differs from SPARK_VERSION, if a second Python exists,
+#    or if the Hive client shim, the Delta artifact or the Scala suffix disagree
+#    with the rest of the image, and (as the runtime user too) if anything outside
+#    work-dir, /tmp and the like is writable, a setuid binary exists, or the
+#    runtime user has a privileged group.
+#  - Hardening: a dedicated runtime user that owns nothing but work-dir, no setuid
+#    binaries, a security upgrade of the C library packages from the pinned
+#    snapshot.
+
+ARG SPARK_IMAGE
+ARG UV_IMAGE
+ARG HIVE_IMAGE
+ARG TARGETARCH
+
+FROM ${UV_IMAGE} AS uv
+
+# ---------------------------------------------------------------------------
+# Hive Metastore client jars. Spark's built-in Hive client is too old for the
+# metastore we run: the server dropped the legacy Thrift calls it uses (e.g.
+# get_table, "Invalid method name"). Spark ships a shim for the newer client
+# (SPARK_HIVE_METASTORE_SHIM), so the client is the Hive jars of the pinned
+# HIVE_IMAGE, selected with spark.sql.hive.metastore.jars=path (no Maven, no
+# runtime download). Only what the client side needs is kept: the server-only,
+# CLI and authentication jars are left out; logging comes from Spark, the protobuf
+# and gson jars are not used by the client, but guava is needed (Spark shades its own).
+# ---------------------------------------------------------------------------
+FROM ${HIVE_IMAGE} AS hive-client
+USER root
+RUN set -eux; \
+    export LC_ALL=C; \
+    mkdir /out; cd /opt/hive/lib; \
+    cp -p $(ls *.jar | grep -v -E '^(graal-sdk|js-|js-scriptengine|truffle-api|regex-|icu4j|atlas-|derby|hive-iceberg-handler|hive-standalone-metastore-rest-catalog|opentelemetry-|okhttp|okio|spring-|kotlin-|grpc-netty-shaded|native-osx|brotli4j|service-|log4j-|protobuf-java-|gson-|jetty-|pac4j-|jline-|sqlline-|groovy-all-|tez-api-|hive-llap-|zookeeper|curator-|orc-tools-|json-smart|accessors-smart|oauth2-oidc-sdk|jjwt-|content-type|lang-tag)') /out/
+
+# ---------------------------------------------------------------------------
+# CPython per architecture (checksum per architecture, one stage each).
+# ---------------------------------------------------------------------------
+FROM scratch AS python-amd64
+ARG PYTHON_VERSION
+ARG PYTHON_STANDALONE_RELEASE
+ARG PYTHON_STANDALONE_SHA256_X86_64
+ADD --checksum=sha256:${PYTHON_STANDALONE_SHA256_X86_64} \
+    https://github.com/astral-sh/python-build-standalone/releases/download/${PYTHON_STANDALONE_RELEASE}/cpython-${PYTHON_VERSION}%2B${PYTHON_STANDALONE_RELEASE}-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz \
+    /python.tar.gz
+
+FROM scratch AS python-arm64
+ARG PYTHON_VERSION
+ARG PYTHON_STANDALONE_RELEASE
+ARG PYTHON_STANDALONE_SHA256_AARCH64
+ADD --checksum=sha256:${PYTHON_STANDALONE_SHA256_AARCH64} \
+    https://github.com/astral-sh/python-build-standalone/releases/download/${PYTHON_STANDALONE_RELEASE}/cpython-${PYTHON_VERSION}%2B${PYTHON_STANDALONE_RELEASE}-aarch64-unknown-linux-gnu-install_only_stripped.tar.gz \
+    /python.tar.gz
+
+FROM python-${TARGETARCH} AS python-dist
+
+# ---------------------------------------------------------------------------
+# Python environment: interpreter + locked libraries. uv exists only in this
+# stage; the final image gets just /opt/python.
+# ---------------------------------------------------------------------------
+FROM ${SPARK_IMAGE} AS python-env
+ARG SOURCE_DATE_EPOCH
+USER root
+COPY --from=python-dist /python.tar.gz /tmp/python.tar.gz
+COPY --from=uv /uv /usr/local/bin/uv
+COPY images/spark/pyproject.toml images/spark/uv.lock /tmp/lock/
+ENV UV_CACHE_DIR=/tmp/uv-cache UV_PYTHON_DOWNLOADS=never UV_NO_MANAGED_PYTHON=1
+# SOURCE_DATE_EPOCH makes Python write hash-based .pyc files (no build time in
+# them). pip, the IDE, Tk and the self-tests are not needed to run PySpark and
+# only add attack surface and size.
+RUN set -eux; \
+    tar -xzf /tmp/python.tar.gz -C /opt; \
+    # pyspark-client is locked for resolution and the version check only; the
+    # image ships PySpark in /opt/spark/python, so it is not installed.
+    cd /tmp/lock; \
+    uv export --python /opt/python/bin/python --locked --no-emit-project --no-emit-package pyspark-client \
+        --no-header --format requirements-txt -o /tmp/requirements.txt; \
+    SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH}" uv pip install --python /opt/python/bin/python --break-system-packages \
+        --require-hashes --only-binary :all: --no-deps --compile-bytecode \
+        -r /tmp/requirements.txt; \
+    cd /opt/python; \
+    rm -rf bin/pip* lib/python3.*/site-packages/pip lib/python3.*/site-packages/pip-* \
+           lib/python3.*/ensurepip lib/python3.*/idlelib lib/python3.*/tkinter lib/python3.*/turtledemo \
+           lib/python3.*/turtle.py lib/python3.*/__pycache__/turtle.* lib/python3.*/lib-dynload/_tkinter* \
+           bin/idle3* lib/libtcl* lib/libtk* lib/tcl* lib/tk* lib/itcl* lib/thread* ; \
+    chmod -R go-w /opt/python
+
+# ---------------------------------------------------------------------------
+# Final image.
+# ---------------------------------------------------------------------------
+FROM ${SPARK_IMAGE}
+
+ARG SOURCE_DATE_EPOCH
+ARG UBUNTU_SNAPSHOT
+ARG SPARK_VERSION
+ARG SCALA_BINARY_VERSION
+ARG PYTHON_VERSION
+ARG HADOOP_VERSION
+ARG HIVE_VERSION
+ARG SPARK_HIVE_METASTORE_SHIM
+ARG MAVEN_REPO=https://repo1.maven.org/maven2
+ARG DELTA_VERSION
+ARG DELTA_SPARK_ARTIFACT
+ARG DELTA_SPARK_SHA256
+ARG DELTA_STORAGE_SHA256
+ARG DELTA_KERNEL_API_SHA256
+ARG DELTA_KERNEL_DEFAULTS_SHA256
+ARG DELTA_KERNEL_UNITYCATALOG_SHA256
+ARG DELTA_UNITYCATALOG_VERSION
+ARG DELTA_UNITYCATALOG_CLIENT_SHA256
+ARG DELTA_UNITYCATALOG_HADOOP_SHA256
+ARG JACKSON_DATATYPE_JDK8_VERSION
+ARG JACKSON_DATATYPE_JDK8_SHA256
+ARG HADOOP_AWS_VERSION
+ARG HADOOP_AWS_SHA256
+ARG AWS_SDK_BUNDLE_VERSION
+ARG AWS_SDK_BUNDLE_SHA256
+ARG ANALYTICS_ACCELERATOR_S3_VERSION
+ARG ANALYTICS_ACCELERATOR_S3_SHA256
+ARG POSTGRES_JDBC_VERSION
+ARG POSTGRES_JDBC_SHA256
+ARG RUNTIME_UID=10002
+
+USER root
+
+# Security upgrade of the C library packages only, from the pinned Ubuntu
+# snapshot (docs/reference/compatibility.md, "Reproducible apt"): the base image's
+# glibc predates a published fix. The sources are replaced by the snapshot, so
+# nothing resolves from the live archive. Apt logs and caches are removed.
+RUN set -eux; \
+    printf '%s\n' \
+      "deb https://snapshot.ubuntu.com/ubuntu/${UBUNTU_SNAPSHOT}/ jammy main universe" \
+      "deb https://snapshot.ubuntu.com/ubuntu/${UBUNTU_SNAPSHOT}/ jammy-updates main universe" \
+      "deb https://snapshot.ubuntu.com/ubuntu/${UBUNTU_SNAPSHOT}/ jammy-security main universe" \
+      > /etc/apt/sources.list; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends --only-upgrade libc6 libc-bin locales; \
+    rm -rf /var/lib/apt/lists/* /var/cache/apt /var/log/apt /var/log/dpkg.log /var/log/alternatives.log \
+           /var/cache/ldconfig/aux-cache /var/cache/debconf/*-old
+
+# Delta Lake and the runtime dependencies of delta-spark that Spark does not ship.
+ADD --chmod=0644 --checksum=sha256:${DELTA_SPARK_SHA256} \
+    ${MAVEN_REPO}/io/delta/${DELTA_SPARK_ARTIFACT}/${DELTA_VERSION}/${DELTA_SPARK_ARTIFACT}-${DELTA_VERSION}.jar /opt/spark/jars/
+ADD --chmod=0644 --checksum=sha256:${DELTA_STORAGE_SHA256} \
+    ${MAVEN_REPO}/io/delta/delta-storage/${DELTA_VERSION}/delta-storage-${DELTA_VERSION}.jar /opt/spark/jars/
+ADD --chmod=0644 --checksum=sha256:${DELTA_KERNEL_API_SHA256} \
+    ${MAVEN_REPO}/io/delta/delta-kernel-api/${DELTA_VERSION}/delta-kernel-api-${DELTA_VERSION}.jar /opt/spark/jars/
+ADD --chmod=0644 --checksum=sha256:${DELTA_KERNEL_DEFAULTS_SHA256} \
+    ${MAVEN_REPO}/io/delta/delta-kernel-defaults/${DELTA_VERSION}/delta-kernel-defaults-${DELTA_VERSION}.jar /opt/spark/jars/
+ADD --chmod=0644 --checksum=sha256:${DELTA_KERNEL_UNITYCATALOG_SHA256} \
+    ${MAVEN_REPO}/io/delta/delta-kernel-unitycatalog/${DELTA_VERSION}/delta-kernel-unitycatalog-${DELTA_VERSION}.jar /opt/spark/jars/
+ADD --chmod=0644 --checksum=sha256:${DELTA_UNITYCATALOG_CLIENT_SHA256} \
+    ${MAVEN_REPO}/io/unitycatalog/unitycatalog-client/${DELTA_UNITYCATALOG_VERSION}/unitycatalog-client-${DELTA_UNITYCATALOG_VERSION}.jar /opt/spark/jars/
+ADD --chmod=0644 --checksum=sha256:${DELTA_UNITYCATALOG_HADOOP_SHA256} \
+    ${MAVEN_REPO}/io/unitycatalog/unitycatalog-hadoop/${DELTA_UNITYCATALOG_VERSION}/unitycatalog-hadoop-${DELTA_UNITYCATALOG_VERSION}.jar /opt/spark/jars/
+ADD --chmod=0644 --checksum=sha256:${JACKSON_DATATYPE_JDK8_SHA256} \
+    ${MAVEN_REPO}/com/fasterxml/jackson/datatype/jackson-datatype-jdk8/${JACKSON_DATATYPE_JDK8_VERSION}/jackson-datatype-jdk8-${JACKSON_DATATYPE_JDK8_VERSION}.jar /opt/spark/jars/
+
+# S3A: hadoop-aws must equal the bundled Hadoop (verified below), plus its
+# compile-scope dependencies.
+ADD --chmod=0644 --checksum=sha256:${HADOOP_AWS_SHA256} \
+    ${MAVEN_REPO}/org/apache/hadoop/hadoop-aws/${HADOOP_AWS_VERSION}/hadoop-aws-${HADOOP_AWS_VERSION}.jar /opt/spark/jars/
+ADD --chmod=0644 --checksum=sha256:${AWS_SDK_BUNDLE_SHA256} \
+    ${MAVEN_REPO}/software/amazon/awssdk/bundle/${AWS_SDK_BUNDLE_VERSION}/bundle-${AWS_SDK_BUNDLE_VERSION}.jar /opt/spark/jars/
+ADD --chmod=0644 --checksum=sha256:${ANALYTICS_ACCELERATOR_S3_SHA256} \
+    ${MAVEN_REPO}/software/amazon/s3/analyticsaccelerator/analyticsaccelerator-s3/${ANALYTICS_ACCELERATOR_S3_VERSION}/analyticsaccelerator-s3-${ANALYTICS_ACCELERATOR_S3_VERSION}.jar /opt/spark/jars/
+
+# PostgreSQL JDBC (jobs reading or writing PostgreSQL over JDBC).
+ADD --chmod=0644 --checksum=sha256:${POSTGRES_JDBC_SHA256} \
+    ${MAVEN_REPO}/org/postgresql/postgresql/${POSTGRES_JDBC_VERSION}/postgresql-${POSTGRES_JDBC_VERSION}.jar /opt/spark/jars/
+
+# The only Python (and its locked libraries), the Hive Metastore client jars, and
+# the static configuration; credentials only come from environment variables.
+COPY --from=python-env --chown=0:0 /opt/python /opt/python
+COPY --from=hive-client --chown=0:0 /out /opt/hive-metastore-client
+COPY --chown=0:0 conf/spark/ /opt/spark/conf/
+
+# HADOOP_USER_NAME fixes the identity that Hadoop's simple authentication reports:
+# the owner of metastore databases and tables, the "User" shown by the Spark and
+# History UIs, the owner of S3A objects. Without it that identity would be the OS
+# user, and would change with any refactor of the runtime user. The compose services
+# (task 1.6) must not override it; verify-build.sh asserts the value.
+ENV HADOOP_USER_NAME=spark
+
+# Runtime user, hardening and build-time checks (see the header). Bind mounts keep
+# the script and the lock out of the image layers.
+#  - The runtime user is dedicated: its own uid and group, no supplementary groups,
+#    no login shell. It owns nothing but work-dir (its HOME): the Spark
+#    distribution stays owned by the base image's "spark" user (read-only for
+#    everybody else), so the process that runs Spark cannot modify Spark.
+#  - Derby (Spark's embedded metastore database) is never used: the catalog is a
+#    remote metastore. The Spark Connect REPL client jars (jars/connect-repl) are
+#    not on the server classpath and only serve spark-connect-shell.
+#  - No setuid/setgid binaries remain.
+#  - verify-build.sh then asserts all of it, as the runtime user too.
+RUN --mount=type=bind,source=images/spark/verify-build.sh,target=/tmp/verify-build.sh \
+    --mount=type=bind,source=images/spark/uv.lock,target=/tmp/uv.lock \
+    set -eux; \
+    rm -f /opt/spark/jars/derby*.jar; \
+    rm -rf /opt/spark/jars/connect-repl; \
+    groupadd --gid "${RUNTIME_UID}" sparkrt; \
+    useradd --uid "${RUNTIME_UID}" --gid sparkrt --no-create-home --home-dir /opt/spark/work-dir \
+            --shell /usr/sbin/nologin sparkrt; \
+    chage -d "$((SOURCE_DATE_EPOCH / 86400))" sparkrt; \
+    rm -f /etc/passwd- /etc/group- /etc/shadow- /etc/gshadow-; \
+    mkdir -p /opt/spark/work-dir/logs /opt/spark/work-dir/worker /opt/spark/work-dir/pid /opt/spark/work-dir/local; \
+    chown -R sparkrt:sparkrt /opt/spark/work-dir; \
+    chmod 0750 /opt/spark/work-dir /opt/spark/work-dir/logs /opt/spark/work-dir/worker \
+               /opt/spark/work-dir/pid /opt/spark/work-dir/local; \
+    find / -xdev -perm /6000 -type f -exec chmod a-s {} +; \
+    SPARK_VERSION=${SPARK_VERSION} SCALA_BINARY_VERSION=${SCALA_BINARY_VERSION} \
+    PYTHON_VERSION=${PYTHON_VERSION} HIVE_VERSION=${HIVE_VERSION} \
+    SPARK_HIVE_METASTORE_SHIM=${SPARK_HIVE_METASTORE_SHIM} \
+    HADOOP_VERSION=${HADOOP_VERSION} HADOOP_AWS_VERSION=${HADOOP_AWS_VERSION} \
+    DELTA_VERSION=${DELTA_VERSION} DELTA_SPARK_ARTIFACT=${DELTA_SPARK_ARTIFACT} \
+    RUNTIME_UID=${RUNTIME_UID} \
+    UV_LOCK=/tmp/uv.lock \
+    sh /tmp/verify-build.sh
+
+ENV PATH=/opt/python/bin:${PATH} \
+    HOME=/opt/spark/work-dir \
+    PYSPARK_PYTHON=/opt/python/bin/python \
+    PYSPARK_DRIVER_PYTHON=/opt/python/bin/python \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    SPARK_LOG_DIR=/opt/spark/work-dir/logs \
+    SPARK_WORKER_DIR=/opt/spark/work-dir/worker \
+    SPARK_PID_DIR=/opt/spark/work-dir/pid
+
+# Never start a Spark service as root (0) or as "spark" (185): the base entrypoint
+# switches a root start to 185, the owner of /opt/spark, and a process running as
+# its owner could rewrite the distribution. The compose services (task 1.6) run
+# this image with its own user and, with a read-only root filesystem, give it a
+# writable volume on /opt/spark/work-dir and a tmpfs on /tmp. Everything Spark
+# writes (logs, worker directory, pid files, spark.local.dir) lives in work-dir.
+# The base ENTRYPOINT (/opt/entrypoint.sh) and WORKDIR are inherited.
+USER ${RUNTIME_UID}:${RUNTIME_UID}
