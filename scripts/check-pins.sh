@@ -7,15 +7,29 @@
 #       KEY=, KEY =, KEY: or "export KEY" (a value there would beat the pin); or
 #       the PROCESS ENVIRONMENT sets a versions.env key that the compose files
 #       actually interpolate (shell variables win over the include env_file in
-#       compose.yaml). Other exported names, such as PYTHON_VERSION or
-#       SPARK_VERSION set by official images or CI, are harmless and ignored;
+#       compose.yaml). Exported names that the compose files do not interpolate,
+#       such as PYTHON_VERSION set by official images or CI, are harmless and
+#       ignored; SPARK_VERSION and HIVE_VERSION ARE interpolated (image tags), so
+#       an exported value of those is rejected;
 #   (b) an image of the resolved configuration (all profiles) has no @sha256:
 #       digest, or is not exactly one of the *_IMAGE values in versions.env.
 #       The only exceptions are the images this repository builds, with the
 #       exact tags flumendata.local/hive:<HIVE_VERSION> and
 #       flumendata.local/spark:<SPARK_VERSION> (values from versions.env);
 #   (c) LOCAL_BIND_ADDRESS is not a loopback address (it publishes endpoints
-#       that have no authentication), or RUSTFS_CORS_ORIGINS contains "*".
+#       that have no authentication), or RUSTFS_CORS_ORIGINS / PUBLIC_HOST
+#       contains "*"; .env has a byte-order mark or a non-breaking space (forms
+#       that hide a key from the text checks); versions.env defines a guarded
+#       setting (it is loaded by every include);
+#   (d) the RESOLVED configuration (`docker compose --profile '*' config`, what
+#       Compose really uses, whatever the spelling in .env) publishes a port
+#       wrongly: an empty, 0.0.0.0 or :: host_ip; a non-loopback host_ip for a
+#       service that is not in the allow-list of natively authenticated services
+#       (AUTH_SERVICES below: only those may use BIND_ADDRESS); any port of a
+#       never-published service (postgres, hive-metastore, workers) or any
+#       published/target port of the never-publish set (5432, 9083, 7077, 6066,
+#       8081, 7078, 7079, 4040); or a resolved RUSTFS CORS origin containing "*".
+#       Only keys and verdicts are printed, never resolved values (secrets).
 #
 # Usage: scripts/check-pins.sh        (needs .env for parts (b) and (c) of .env)
 set -euo pipefail
@@ -47,6 +61,30 @@ for k in "${keys[@]}"; do
   fi
 done
 
+# Settings guarded by this script.
+guarded=(LOCAL_BIND_ADDRESS BIND_ADDRESS RUSTFS_CORS_ORIGINS PUBLIC_HOST)
+
+# A byte-order mark or a non-breaking space hides a key from the text checks below; reject
+# them instead of guessing how Compose treats them.
+if [ -f .env ]; then
+  if LC_ALL=C grep -q $'\xEF\xBB\xBF' .env; then
+    echo "check-pins: .env starts with a byte-order mark (UTF-8 BOM); save it without one" >&2
+    bad=1
+  fi
+  if LC_ALL=C grep -q $'\xC2\xA0' .env; then
+    echo "check-pins: .env contains a non-breaking space; use plain spaces" >&2
+    bad=1
+  fi
+fi
+
+# versions.env is loaded by every include: it must not carry a guarded setting.
+for g in "${guarded[@]}"; do
+  if grep -Eq "^[[:space:]]*(export[[:space:]]+)?${g}[[:space:]]*[=:]" versions.env; then
+    echo "check-pins: versions.env defines $g, a guarded setting that belongs to .env" >&2
+    bad=1
+  fi
+done
+
 # Lines of .env that define a key, in every form Compose accepts: "KEY=", "KEY:",
 # "export KEY=" and leading whitespace (the same pattern as part (a) above).
 env_defs() {
@@ -74,7 +112,7 @@ setting() {
 
 # A guarded setting must be defined at most once: with two definitions the one the
 # guard reads and the one Compose uses could differ.
-for g in LOCAL_BIND_ADDRESS BIND_ADDRESS RUSTFS_CORS_ORIGINS; do
+for g in "${guarded[@]}"; do
   n="$(env_defs "$g" | wc -l)"
   if [ "$n" -gt 1 ]; then
     echo "check-pins: $g is defined $n times in .env; define it once" >&2
@@ -94,6 +132,63 @@ cors="$(setting RUSTFS_CORS_ORIGINS)"
 case "$cors" in
   *\**) echo "check-pins: RUSTFS_CORS_ORIGINS must not contain '*'" >&2; bad=1 ;;
 esac
+# PUBLIC_HOST feeds the default CORS origin (http://<PUBLIC_HOST>:<port>).
+case "$(setting PUBLIC_HOST)" in
+  *\**) echo "check-pins: PUBLIC_HOST must not contain '*' (it builds the default CORS origin)" >&2; bad=1 ;;
+esac
+
+# Natively authenticated services: the only ones that may publish on BIND_ADDRESS (LAN).
+# Everything else is a no-authentication endpoint and may only publish on loopback.
+# Extend this list when a service with its own login joins the stack (jupyterlab, superset,
+# airflow, the Caddy gateway).
+AUTH_SERVICES="rustfs,jupyterlab,superset,airflow-apiserver,caddy,gateway"
+# Never published, whatever the host_ip: services (regex) and ports.
+NEVER_SERVICES='^(postgres|postgres-init|hive-metastore|storage-init|spark-worker-[0-9]+)$'
+NEVER_PORTS="5432 9083 7077 6066 8081 7078 7079 4040"
+
+# Verdicts on the resolved configuration; prints "service: problem" lines, never values.
+resolved_verdicts() {
+  awk -v auth="$AUTH_SERVICES" -v never_svc="$NEVER_SERVICES" -v never_ports="$NEVER_PORTS" '
+    function flush() {
+      if (inport) {
+        n_ports++
+        if (svc ~ never_svc) print svc ": must not publish any port"
+        if ((" " never_ports " ") ~ (" " target " ") || (" " never_ports " ") ~ (" " published " "))
+          print svc ": publishes a port of the never-publish set (target " target ", published " published ")"
+        if (hostip == "" || hostip == "0.0.0.0" || hostip == "::" || hostip == "[::]")
+          print svc ": publishes " target " on all interfaces (empty or wildcard host_ip)"
+        else if (hostip !~ /^127(\.[0-9]+){3}$/ && hostip != "::1" && hostip != "[::1]" && index("," auth ",", "," svc ",") == 0)
+          print svc ": has no native authentication, so port " target " may only be published on loopback"
+      }
+      inport = 0; hostip = ""; target = ""; published = ""
+    }
+    /^services:/ { ins = 1; next }
+    /^[A-Za-z]/ { flush(); ins = 0 }
+    ins && /^  [A-Za-z0-9_.-]+:[ ]*$/ { flush(); svc = $1; sub(/:$/, "", svc); sect = ""; n_svc++; next }
+    ins && /^    network_mode:/ {
+      mode = $2; gsub(/["\047]/, "", mode)
+      if (mode == "host") print svc ": network_mode host exposes every listener on all interfaces (no ports entry needed)"
+    }
+    ins && /^    [A-Za-z_]+:/ { flush(); sect = $1; sub(/:.*/, "", sect); next }
+    ins && sect == "ports" {
+      line = $0
+      if (line ~ /^      - /) { flush(); inport = 1 }
+      sub(/^[ ]*(- )?/, "", line)
+      if (line ~ /^host_ip:/) { sub(/^host_ip:[ ]*/, "", line); gsub(/["\047]/, "", line); hostip = line }
+      else if (line ~ /^target:/) { sub(/^target:[ ]*/, "", line); gsub(/["\047]/, "", line); target = line }
+      else if (line ~ /^published:/) { sub(/^published:[ ]*/, "", line); gsub(/["\047]/, "", line); published = line }
+      next
+    }
+    ins && sect == "environment" && /^      RUSTFS_(CONSOLE_)?CORS_ALLOWED_ORIGINS:/ {
+      key = $1; sub(/:$/, "", key)
+      if (index($0, "*") > 0) print svc ": " key " contains \"*\" (resolved CORS origin)"
+      next
+    }
+    END {
+      flush()
+      if (n_svc == 0) print "the resolved configuration has no services"
+    }' <<<"$1"
+}
 
 if [ -f .env ]; then
   hive_v="$(sed -n 's/^HIVE_VERSION=//p' versions.env | head -n 1)"
@@ -116,6 +211,16 @@ if [ -f .env ]; then
       bad=1
     fi
   done <<< "$images"
+
+  # What Compose really resolves (all profiles), whatever the spelling in .env.
+  resolved="$(docker compose --profile '*' config --format yaml)" \
+    || { echo "check-pins: docker compose config failed" >&2; exit 1; }
+  verdicts="$(resolved_verdicts "$resolved")"
+  unset resolved
+  if [ -n "$verdicts" ]; then
+    while IFS= read -r v; do echo "check-pins: resolved config: $v" >&2; done <<<"$verdicts"
+    bad=1
+  fi
 else
   echo "check-pins: .env not found, skipping the image check (run 'just init')" >&2
 fi

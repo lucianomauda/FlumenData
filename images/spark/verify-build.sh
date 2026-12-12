@@ -103,3 +103,14 @@ echo "ok: runtime user $user ($RUNTIME_UID) owns nothing but work-dir, has no pr
 # 8. The Hadoop identity is pinned (the compose services must not override it).
 [ "${HADOOP_USER_NAME:-}" = spark ] || fail "HADOOP_USER_NAME is '${HADOOP_USER_NAME:-}', expected spark"
 echo "ok: HADOOP_USER_NAME=spark"
+
+# 9. The compose healthchecks need curl with HTTP/2 (the Spark Connect check speaks
+#    gRPC through `curl --http2-prior-knowledge`).
+command -v curl >/dev/null || fail "curl is missing (the compose healthchecks need it)"
+curl -V | grep -qw HTTP2 || fail "curl has no HTTP2 support (the Spark Connect healthcheck needs it)"
+echo "ok: curl with HTTP2"
+
+# 10. No runtime dependency resolution in the baked configuration (rule 2).
+bad=$(grep -E '^[[:space:]]*(spark\.jars\.packages|spark\.jars\.repositories|spark\.jars\.ivy|spark\.jars\.ivySettings)[[:space:]]|^[[:space:]]*spark\.sql\.hive\.metastore\.jars[[:space:]]+maven' "$SPARK_CONF" || true)
+[ -z "$bad" ] || fail "$SPARK_CONF resolves dependencies at runtime: $bad"
+echo "ok: no spark.jars.packages / repositories / metastore.jars=maven in $SPARK_CONF"

@@ -45,18 +45,44 @@ include:
   - path: compose/storage.yaml
     project_directory: .
     env_file: *env-files
-  # Task 1.6 (spark-engineer): Hive Metastore, fed by images/hive.
+  # Hive Metastore (images/hive).
   - path: compose/catalog.yaml
     project_directory: .
     env_file: *env-files
-  # Task 1.6 (spark-engineer): Spark master/workers/connect/history.
+  # Spark master, workers, Spark Connect, History Server (images/spark).
   - path: compose/spark.yaml
     project_directory: .
     env_file: *env-files
   # Later phases add: notebooks, sql, bi, orchestration, bench, gateway, uc.
 
-# One user-defined bridge network for the whole stack. Services reach each
-# other by service name; nothing else is attached to it.
+# Networks (segmentation, plan condition H1)
+#
+#   default   "flumendata_net": the CLIENT side. Everything a user-facing client
+#             (JupyterLab, Airflow task containers, the benchmark runner, Superset)
+#             may talk to: Spark Connect (15002), RustFS (S3, authenticated),
+#             PostgreSQL (one scram-authenticated role per service) and later Trino.
+#             The one-shots postgres-init and storage-init live only here.
+#   cluster   "flumendata_cluster": the ENGINE side. Hive Metastore (9083), Spark
+#             RPC (master 7077, workers, executors, the Connect driver and its
+#             block manager) and the Spark UIs. Joined ONLY by the services that
+#             need it: hive-metastore, the Spark roles, and the two backends they
+#             read and write (rustfs, postgres), which sit on both networks.
+#             Trino joins it later (it needs the metastore). A client container
+#             on `default` has no route to this network, so HMS and Spark RPC are
+#             unreachable from it by construction, not by firewall rule.
+#
+#   Only spark-connect is on both networks as a Spark role: clients reach it on
+#   `default`, the executors reach its driver on `cluster` through the alias
+#   spark-driver (its RPC and block-manager sockets are bound to that address only).
+#   The cluster network is not `internal: true` because Docker cannot publish a
+#   port from a container whose networks are all internal, and the master UI and
+#   the History Server publish one (on LOCAL_BIND_ADDRESS). It is a normal bridge
+#   with its own NAT, so every container on it, including executors that run user
+#   code, HAS outbound internet access. Nothing in the stack downloads anything at
+#   runtime, but the network does not prevent it; closing that path (an egress
+#   filter on the host) is outside this compose file.
 networks:
   default:
     name: flumendata_net
+  cluster:
+    name: flumendata_cluster

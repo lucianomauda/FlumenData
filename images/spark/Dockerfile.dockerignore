@@ -3,4 +3,6 @@
 !images/spark/pyproject.toml
 !images/spark/uv.lock
 !images/spark/verify-build.sh
+!images/spark/healthcheck.sh
+!images/spark/entrypoint.sh
 !conf/spark/

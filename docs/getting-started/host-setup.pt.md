@@ -19,7 +19,7 @@ O script mede a memória disponível para o Linux e mostra a classe dela. No WSL
 | Classe de memória | O que rodar |
 |---|---|
 | Abaixo de 16 GB | Não recomendado: só o core já precisa de cerca de 11 GB |
-| 16 GB | O core mais `orchestration`, ou o core mais `sql`; mantenha `bi` e `scale` desligados (`sql` e `bi` juntos somam cerca de 15,1 GiB de limites, folga pequena demais) |
+| 16 GB | O core mais `orchestration`, ou o core mais `sql`; mantenha `bi` e `scale` desligados (`sql` e `bi` juntos somam cerca de 15,4 GiB de limites, folga pequena demais) |
 | 24 GB ou mais | Tudo, incluindo `bi` e `scale` (worker 2 do Spark) |
 
 O kernel reserva parte da RAM para si, então um host de 16 GB informa cerca de 15,5 GiB; o script leva isso em conta ao escolher a classe. Esses números vêm dos limites de memória do plano; a tarefa 1.1 mede o uso real e atualiza esta tabela.

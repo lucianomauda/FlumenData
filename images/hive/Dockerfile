@@ -47,9 +47,14 @@ RUN set -eux; \
     test "${HIVE_HADOOP_VERSION}" = "${HIVE_HADOOP_AWS_VERSION}"; \
     test -f "/opt/hive/lib/hive-standalone-metastore-server-${HIVE_VERSION}.jar"; \
     # Hive's avro must be newer than the one removed from Hadoop.
-    hadoop_avro="$(basename "$(ls /opt/hadoop/share/hadoop/common/lib/avro-[0-9]*.jar)" .jar)"; \
-    hive_avro="$(basename "$(ls /opt/hive/lib/avro-[0-9]*.jar | head -n 1)" .jar)"; \
-    test "$(printf '%s\n%s\n' "$hadoop_avro" "$hive_avro" | sort -V | tail -n 1)" = "$hive_avro"; \
+    set -- /opt/hadoop/share/hadoop/common/lib/avro-[0-9]*.jar; \
+    test "$#" -eq 1; \
+    hadoop_avro="$(basename "$1" .jar)"; \
+    set -- /opt/hive/lib/avro-[0-9]*.jar; \
+    hive_avro="$(basename "$1" .jar)"; \
+    printf '%s\n%s\n' "$hadoop_avro" "$hive_avro" > /tmp/avro-versions; \
+    sort -V -C /tmp/avro-versions; \
+    rm -f /tmp/avro-versions; \
     test "$hadoop_avro" != "$hive_avro"; \
     cd /opt/hadoop/share/hadoop; \
     rm -rf tools; \
@@ -64,7 +69,9 @@ RUN set -eux; \
           hdfs/hadoop-hdfs-httpfs-*.jar hdfs/hadoop-hdfs-native-client-*.jar \
           hdfs/hadoop-hdfs-nfs-*.jar hdfs/hadoop-hdfs-rbf-*.jar; \
     for f in hdfs/lib/*.jar; do \
-      if [ -e "common/lib/$(basename "$f")" ] || ls "$f" | grep -q -E '/(avro|jackson|netty|jetty|leveldbjni|zookeeper|curator)-'; then rm -f "$f"; fi; \
+      b="${f##*/}"; \
+      if [ -e "common/lib/$b" ]; then rm -f "$f"; continue; fi; \
+      case "$b" in avro-*|jackson-*|netty-*|jetty-*|leveldbjni-*|zookeeper-*|curator-*) rm -f "$f" ;; esac; \
     done; \
     cd /opt/hadoop; \
     rm -rf share/doc sbin; \
@@ -131,16 +138,22 @@ ADD --chmod=0644 --checksum=sha256:${HIVE_AWS_SDK_BUNDLE_SHA256} \
 ADD --chmod=0644 --checksum=sha256:${POSTGRES_JDBC_SHA256} \
     ${MAVEN_REPO}/org/postgresql/postgresql/${POSTGRES_JDBC_VERSION}/postgresql-${POSTGRES_JDBC_VERSION}.jar /opt/hive/lib/
 
-# Static configuration and scripts (replace the official templates).
-COPY --chown=0:0 conf/hive/core-site.xml conf/hive/metastore-site.xml /opt/hive/conf/
-COPY --chmod=0755 images/hive/entrypoint.sh /usr/local/bin/hive-entrypoint
-COPY --chmod=0755 images/hive/healthcheck.sh /usr/local/bin/hive-healthcheck
-
 # Non-root user (the base image runs as root and has an "ubuntu" user at uid 1000),
 # with the password-change day fixed to the commit date so the image is
 # reproducible; then no setuid/setgid binaries are left (the service never needs
-# privileges).
-RUN set -eux; \
+# privileges). The static configuration and the scripts (they replace the official
+# templates) are installed here from bind mounts with explicit owner and mode, not
+# COPY-ed: COPY would keep the host's mtimes and modes, so a dev tree and a fresh
+# clone (or a umask 002 checkout) would build different images.
+RUN --mount=type=bind,source=conf/hive,target=/tmp/src/conf \
+    --mount=type=bind,source=images/hive/entrypoint.sh,target=/tmp/src/entrypoint.sh \
+    --mount=type=bind,source=images/hive/healthcheck.sh,target=/tmp/src/healthcheck.sh \
+    set -eux; \
+    install -o 0 -g 0 -m 0644 /tmp/src/conf/core-site.xml /tmp/src/conf/metastore-site.xml /opt/hive/conf/; \
+    install -o 0 -g 0 -m 0755 /tmp/src/entrypoint.sh /usr/local/bin/hive-entrypoint; \
+    install -o 0 -g 0 -m 0755 /tmp/src/healthcheck.sh /usr/local/bin/hive-healthcheck; \
+    touch -d "@${SOURCE_DATE_EPOCH}" /opt/hive/conf/core-site.xml /opt/hive/conf/metastore-site.xml \
+        /usr/local/bin/hive-entrypoint /usr/local/bin/hive-healthcheck; \
     groupadd --gid 10001 hive; \
     useradd --uid 10001 --gid hive --home-dir /home/hive --create-home --shell /usr/sbin/nologin hive; \
     chage -d "$((SOURCE_DATE_EPOCH / 86400))" hive; \

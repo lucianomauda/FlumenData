@@ -1,9 +1,18 @@
 #!/usr/bin/env bash
-# Size the core stack for a CI runner by overriding settings in .env (never
-# versions.env, never the compose files). Defaults fit a 16 GB hosted runner with
-# the core profile only; override with CI_ENV_OVERRIDES (space-separated KEY=VALUE).
-# Only keys already present in .env are changed, so a typo or a setting that no
-# longer exists fails instead of being ignored.
+# Optional CI overrides of .env settings (never versions.env, never the compose files).
+#
+# By default NOTHING is overridden: the core profile fits a 16 GB hosted runner (4 vCPU)
+# with its normal limits. Core container limits (compose, task 1.6): postgres 512m +
+# rustfs 512m + hive-metastore 1g + spark-master 512m + spark-worker-1 4.5g
+# (SPARK_WORKER_MEM_LIMIT, about SPARK_EXECUTOR_MEMORY + 1.5g) + spark-connect 2.5g +
+# spark-history 768m = 10496 MiB (10.25 GiB), which leaves room for the runner OS and Docker.
+# SPARK_EXECUTOR_MEMORY drives both the memory the worker offers and the executor heap;
+# SPARK_WORKER_MEMORY no longer exists.
+#
+# To size a smaller runner, set CI_ENV_OVERRIDES to space-separated KEY=VALUE pairs, for
+# example CI_ENV_OVERRIDES="SPARK_EXECUTOR_MEMORY=2g SPARK_WORKER_MEM_LIMIT=3584m". Only keys
+# already present in .env are changed, so a typo or a retired setting fails instead of being
+# ignored.
 #
 # Usage: scripts/ci/size-for-ci.sh
 set -euo pipefail
@@ -13,7 +22,11 @@ cd "$REPO_ROOT"
 [ -f .env ] || { echo "size-for-ci: .env not found (run 'just init' first)" >&2; exit 1; }
 
 # shellcheck disable=SC2206  # word splitting of the list is intended
-overrides=(${CI_ENV_OVERRIDES:-SPARK_WORKER_MEMORY=3g})
+overrides=(${CI_ENV_OVERRIDES:-})
+if [ "${#overrides[@]}" -eq 0 ]; then
+  echo "size-for-ci: no overrides; the core stack fits a 16 GB runner with its default limits"
+  exit 0
+fi
 for kv in "${overrides[@]}"; do
   key="${kv%%=*}"; value="${kv#*=}"
   grep -q "^${key}=" .env || { echo "size-for-ci: $key is not set in .env" >&2; exit 1; }
