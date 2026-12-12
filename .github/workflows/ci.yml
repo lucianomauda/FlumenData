@@ -47,7 +47,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: scripts/ci/lint.sh versions trivyignore renovate pins relock
+      - run: scripts/ci/lint.sh versions trivyignore renovate pins conf relock
 
   pins-remote:
     name: versions.env against the internet (checksums, image digests)
@@ -272,8 +272,9 @@ jobs:
       - name: Mask the generated secrets
         if: steps.detect.outputs.ready == 'true'
         run: scripts/ci/mask-secrets.sh mask
-      # A hosted runner has 16 GB (4 vCPU) for public repositories; the CI sizing
-      # lives in scripts/ci/size-for-ci.sh (overrides of .env only).
+      # A hosted runner has 16 GB (4 vCPU) for public repositories and the core fits it
+      # with its default limits; scripts/ci/size-for-ci.sh only applies CI_ENV_OVERRIDES
+      # to .env when a smaller runner needs them (none by default).
       - name: Size the stack for the runner
         if: steps.detect.outputs.ready == 'true'
         run: scripts/ci/size-for-ci.sh

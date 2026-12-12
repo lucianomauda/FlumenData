@@ -5,7 +5,8 @@
 #
 # Usage: scripts/ci/lint.sh [check...]
 #   checks: hadolint shellcheck yamllint ruff actionlint versions docs-versions
-#           bilingual trivyignore renovate pins relock mkdocs   (default: all of them)
+#           bilingual trivyignore renovate pins conf relock mkdocs   (default: all of them)
+#   conf     = no runtime-download settings in conf/spark and conf/hive
 #   pins     = the check-pins.sh security-guard tests; relock = uv lock reproducibility
 #   (the network checks of versions.env live in scripts/ci/check-pins-remote.sh)
 set -euo pipefail
@@ -34,17 +35,12 @@ find_files() { # find_files <find expression...>
 #   DL3008  apt resolves only from the frozen UBUNTU_SNAPSHOT archive (versions.env): the
 #           snapshot date is the pin; only libc6, libc-bin and locales are upgraded.
 #   DL3066  the runtime user is created in the image (name, fixed uid in compose).
-#   DL4006 / SC2010 / SC2035  REAL RISK, tracked for the image owners: pipelines inside the
-#           `set -eux` RUN scripts have no `pipefail`, so a failing left side is masked by
-#           the right side (hive Dockerfile lines 51-52 `ls ... | head`, `printf | sort | tail`
-#           in the avro-version check, and line 67 `ls "$f" | grep -q`; spark Dockerfile
-#           line 51 `cp -p $(ls *.jar | grep -v ...)`). A failing `ls` can turn the avro
-#           ordering check or the jar pruning into a silent no-op. Not fixed here: the
-#           Dockerfiles are owned by the image engineers.
+# DL4006 (pipes without pipefail), SC2010 and SC2035 are NOT ignored: the RUN scripts use
+# globs and `case` instead of `ls | grep`, so a failing step cannot be masked by a pipe.
 hadolint_ignores() {
   case "$1" in
-    images/hive/Dockerfile) echo "DL3002 DL3003 DL3008 DL3020 DL3066 DL4006 SC2010" ;;
-    images/spark/Dockerfile) echo "DL3002 DL3003 DL3008 DL3020 DL4006 SC2035" ;;
+    images/hive/Dockerfile) echo "DL3002 DL3003 DL3008 DL3020 DL3066" ;;
+    images/spark/Dockerfile) echo "DL3002 DL3003 DL3008 DL3020" ;;
     *) echo "" ;;
   esac
 }
@@ -108,6 +104,23 @@ check_renovate() {
 
 check_pins() { "$REPO_ROOT/scripts/ci/test-check-pins.sh"; }
 
+# CLAUDE.md rule 2: no download at runtime. The Spark and Hive configuration must not ask
+# Spark to resolve jars from Maven or Ivy (spark.jars.packages, spark.jars.repositories,
+# spark.jars.ivy*) or the metastore client from Maven (spark.sql.hive.metastore.jars=maven;
+# `path` is the allowed mode). Comment lines are ignored.
+check_conf() {
+  local hits
+  hits="$(grep -rEn \
+    'spark\.jars\.(packages|repositories|ivy[A-Za-z.]*)|spark\.sql\.hive\.metastore\.jars[[:space:]=:>"]+maven' \
+    conf/spark conf/hive | grep -vE '^[^:]+:[0-9]+:[[:space:]]*(#|!|<!--)' || true)"
+  if [ -n "$hits" ]; then
+    echo "$hits" >&2
+    echo "conf: forbidden runtime-download setting (CLAUDE.md rule 2)" >&2
+    return 1
+  fi
+  echo "conf: ok (no spark.jars.packages/repositories/ivy*, no metastore.jars=maven in conf/spark, conf/hive)"
+}
+
 # Re-lock every uv project with the pinned uv in the pinned Python and fail on any
 # difference with the committed lock. Renovate's lock maintenance runs its own uv, which
 # this catches; the existing lock is an input, so only a stale or foreign lock differs.
@@ -129,7 +142,7 @@ check_relock() {
   echo "relock: ok (tools/ci and every images/*/uv.lock reproduce with the pinned uv)"
 }
 
-all=(hadolint shellcheck yamllint ruff actionlint versions docs-versions bilingual trivyignore renovate pins relock mkdocs)
+all=(hadolint shellcheck yamllint ruff actionlint versions docs-versions bilingual trivyignore renovate pins conf relock mkdocs)
 checks=("$@")
 [ "${#checks[@]}" -gt 0 ] || checks=("${all[@]}")
 

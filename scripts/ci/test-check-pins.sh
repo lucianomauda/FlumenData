@@ -5,7 +5,13 @@
 # bypass: an appended second definition (Compose uses the LAST one), "export KEY=",
 # leading whitespace and "KEY: value".
 #
+# The resolved-config cases use the real `docker compose config` and are skipped, with a
+# notice, where Docker Compose is not available.
+#
 # Usage: scripts/ci/test-check-pins.sh   (exit 1 on any failed case)
+#
+# The cases write literal ${...} text (compose and .env syntax) in single quotes on purpose.
+# shellcheck disable=SC2016
 set -uo pipefail
 # shellcheck source=scripts/ci/lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
@@ -19,8 +25,43 @@ mkdir -p "$work/scripts" "$work/compose" "$work/bin"
 cp "${CHECK_PINS_SCRIPT:-$REPO_ROOT/scripts/check-pins.sh}" "$work/scripts/check-pins.sh"
 cp "$REPO_ROOT/versions.env" "$REPO_ROOT/compose.yaml" "$work/"
 cp "$REPO_ROOT"/compose/*.yaml "$work/compose/"
-# Stub: `docker compose config --images` prints no image, so the image check passes.
-printf '#!/bin/sh\nexit 0\n' >"$work/bin/docker"
+# Stub for the text-layer cases: `config --images` prints no image, and `config --format yaml`
+# prints a fixed, safe resolved configuration (so the resolved-config layer has input).
+cat >"$work/fixture.yaml" <<'EOF'
+services:
+  postgres:
+    image: x
+  rustfs:
+    environment:
+      RUSTFS_CONSOLE_CORS_ALLOWED_ORIGINS: http://localhost:9001
+      RUSTFS_CORS_ALLOWED_ORIGINS: http://localhost:9001
+    ports:
+      - mode: ingress
+        host_ip: 127.0.0.1
+        target: 9000
+        published: "9000"
+        protocol: tcp
+  spark-connect:
+    ports:
+      - mode: ingress
+        host_ip: 127.0.0.1
+        target: 15002
+        published: "15002"
+        protocol: tcp
+  spark-worker-1:
+    image: x
+networks:
+  default:
+    name: x
+EOF
+cat >"$work/bin/docker" <<EOF
+#!/bin/sh
+case "\$*" in
+  *--images*) exit 0 ;;
+  *"--format yaml"*) cat "$work/fixture.yaml" ;;
+esac
+exit 0
+EOF
 chmod +x "$work/bin/docker" "$work/scripts/check-pins.sh"
 
 failures=0
@@ -82,6 +123,99 @@ if [ -n "$used_key" ]; then
   case_ "process environment overrides $used_key" fail 'LOCAL_BIND_ADDRESS=127.0.0.1\n' "$used_key=x"
 else
   echo "  note  no compose file interpolates a versions.env key yet; the process-environment case is skipped"
+fi
+
+echo "== residual bypass forms (text layer)"
+case_ "UTF-8 BOM before LOCAL_BIND_ADDRESS=0.0.0.0 on line 1" fail '\xEF\xBB\xBFLOCAL_BIND_ADDRESS=0.0.0.0\n'
+case_ "non-breaking space before the key" fail '\xC2\xA0LOCAL_BIND_ADDRESS=0.0.0.0\n'
+case_ "PUBLIC_HOST=* with CORS unset" fail 'PUBLIC_HOST=*\n'
+case_ "PUBLIC_HOST defined twice" fail 'PUBLIC_HOST=localhost\nPUBLIC_HOST=example.lan\n'
+cp "$work/versions.env" "$work/versions.env.orig"
+printf 'LOCAL_BIND_ADDRESS=0.0.0.0\n' >>"$work/versions.env"
+case_ "a guarded key written into versions.env" fail 'LOCAL_BIND_ADDRESS=127.0.0.1\n'
+cp "$work/versions.env.orig" "$work/versions.env"
+
+# ---- resolved-config layer, with the REAL `docker compose config` ----------------------------
+echo "== resolved configuration (real docker compose config)"
+if ! docker compose version >/dev/null 2>&1; then
+  echo "  note  docker compose is not available here: the resolved-config cases are SKIPPED"
+else
+  real="$(mktemp -d)"
+  trap 'rm -rf "$work" "$real"' EXIT
+  dockerdir="$(dirname "$(command -v docker)")"
+  mkdir -p "$real/scripts"
+  cp "${CHECK_PINS_SCRIPT:-$REPO_ROOT/scripts/check-pins.sh}" "$real/scripts/check-pins.sh"
+  cp "$REPO_ROOT/versions.env" "$REPO_ROOT/compose.yaml" "$REPO_ROOT/.env.example" "$real/"
+
+  reset_real() { # fresh compose files and a .env made of .env.example with empty secrets filled
+    rm -rf "$real/compose" "$real/conf"
+    cp -R "$REPO_ROOT/compose" "$REPO_ROOT/conf" "$real/"
+    cp "$REPO_ROOT/versions.env" "$real/versions.env"
+    sed 's/^\([A-Z0-9_]*\)=$/\1=x/' "$real/.env.example" >"$real/.env"
+  }
+  set_env() { # set_env KEY=VALUE...: replace or append, in the .env of the temp copy
+    local kv k
+    for kv in "$@"; do
+      k="${kv%%=*}"
+      grep -v "^${k}=" "$real/.env" >"$real/.env.tmp"; mv "$real/.env.tmp" "$real/.env"
+      printf '%s\n' "$kv" >>"$real/.env"
+    done
+  }
+  real_case() { # real_case <name> <pass|fail> [VAR=value for the process]
+    local name="$1" want="$2" out rc; shift 2
+    out="$(cd "$real" && env -i PATH="$dockerdir:/usr/bin:/bin" HOME="$HOME" "$@" bash scripts/check-pins.sh 2>&1)"; rc=$?
+    if { [ "$want" = pass ] && [ "$rc" -eq 0 ]; } || { [ "$want" = fail ] && [ "$rc" -ne 0 ]; }; then
+      printf '  ok    %s\n' "$name"
+    else
+      printf '  FAIL  %s (expected %s, exit %s)\n' "$name" "$want" "$rc"
+      printf '%s\n' "$out" | sed 's/^/        /'
+      failures=$((failures + 1))
+    fi
+  }
+  # mutate_compose <file> <sed expression> <fixed text that must be present>: skip (return 1)
+  # when the compose file no longer contains the line the case rewrites.
+  mutate_compose() {
+    if ! grep -qF -- "$3" "$real/compose/$1"; then
+      echo "  note  compose/$1 no longer contains '$3': case skipped"; return 1
+    fi
+    sed -i "$2" "$real/compose/$1"
+  }
+
+  reset_real;                                          real_case "current compose files and .env.example" pass
+  reset_real; set_env BIND_ADDRESS=192.168.1.10;       real_case "LAN BIND_ADDRESS for the authenticated RustFS only" pass
+  reset_real; set_env STAR='*' RUSTFS_CORS_ORIGINS='${STAR}'
+  real_case "CORS origin built from STAR=* in .env (indirection)" fail
+  reset_real; set_env RUSTFS_CORS_ORIGINS='${STAR}'
+  real_case "CORS origin built from STAR=* in the process environment" fail STAR='*'
+  reset_real; set_env PUBLIC_HOST='*'
+  real_case "PUBLIC_HOST=* with CORS unset (resolved origin http://*:9001)" fail
+  reset_real; set_env LOCAL_BIND_ADDRESS=0.0.0.0
+  real_case "LOCAL_BIND_ADDRESS=0.0.0.0 resolved on the Spark endpoints" fail
+  reset_real; printf '\xEF\xBB\xBF%s\n' "LOCAL_BIND_ADDRESS=0.0.0.0" | cat - "$real/.env" >"$real/.env.new"; mv "$real/.env.new" "$real/.env"
+  real_case "BOM before LOCAL_BIND_ADDRESS=0.0.0.0 on line 1" fail
+  reset_real; printf 'LOCAL_BIND_ADDRESS=0.0.0.0\n' >>"$real/versions.env"
+  real_case "a guarded key written into versions.env" fail
+
+  connect_line='\${LOCAL_BIND_ADDRESS:-127.0.0.1}:\${SPARK_CONNECT_PORT:-15002}:15002'
+  # shellcheck disable=SC2016  # literal ${...} text of the compose file
+  connect_text='${LOCAL_BIND_ADDRESS:-127.0.0.1}:${SPARK_CONNECT_PORT:-15002}:15002'
+  reset_real; mutate_compose spark.yaml "s|$connect_line|127.0.0.1:15003:15002|" "$connect_text" \
+    && real_case "Spark Connect on another loopback port (sanity)" pass
+  reset_real; set_env BIND_ADDRESS=192.168.1.10
+  mutate_compose spark.yaml "s|$connect_line|\${BIND_ADDRESS}:15002:15002|" "$connect_text" \
+    && real_case "no-auth Spark Connect published on BIND_ADDRESS (LAN)" fail
+  reset_real; mutate_compose spark.yaml "s|$connect_line|15002:15002|" "$connect_text" \
+    && real_case "port published without host_ip (all interfaces)" fail
+  reset_real; mutate_compose spark.yaml "s|$connect_line|0.0.0.0:15002:15002|" "$connect_text" \
+    && real_case "port published on 0.0.0.0" fail
+  reset_real; mutate_compose spark.yaml "s|$connect_line|127.0.0.1:4040:15002|" "$connect_text" \
+    && real_case "never-publish port 4040 (application UI)" fail
+  reset_real; mutate_compose spark.yaml "s|$connect_line|127.0.0.1:5432:15002|" "$connect_text" \
+    && real_case "never-publish port 5432 (PostgreSQL)" fail
+  # network_mode host: every listener is exposed with no ports entry (the networks key is
+  # renamed away, because Compose refuses the two together).
+  reset_real; mutate_compose catalog.yaml 's|^    networks:$|    network_mode: host\n    x-was-networks:|' '    networks:' \
+    && real_case "network_mode host on a service" fail
 fi
 
 if [ "$failures" -gt 0 ]; then echo "test-check-pins: $failures case(s) FAILED" >&2; exit 1; fi
