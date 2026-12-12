@@ -19,7 +19,7 @@ The script measures the memory available to Linux and prints its class. On WSL2 
 | Memory class | What to run |
 |---|---|
 | Below 16 GB | Not recommended: the core alone needs about 11 GB |
-| 16 GB | The core plus `orchestration`, or the core plus `sql`; keep `bi` and `scale` off (`sql` and `bi` together add up to about 15.1 GiB of limits, too little headroom) |
+| 16 GB | The core plus `orchestration`, or the core plus `sql`; keep `bi` and `scale` off (`sql` and `bi` together add up to about 15.4 GiB of limits, too little headroom) |
 | 24 GB or more | Everything, including `bi` and `scale` (Spark worker 2) |
 
 The kernel keeps part of the RAM for itself, so a 16 GB host reports about 15.5 GiB; the script allows for that when it picks the class. These figures come from the memory limits in the plan; task 1.1 measures the real usage and updates this table.
