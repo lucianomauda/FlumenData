@@ -37,6 +37,10 @@ services:
     tmpfs:
       - /var/run/postgresql
       - /tmp
+    # Client network (service logins) and cluster network (the Hive Metastore).
+    networks:
+      - default
+      - cluster
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run "just init" to generate secrets in .env}

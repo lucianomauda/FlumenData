@@ -20,6 +20,21 @@ marker := ".flumendata-data"
 default:
     @just --list
 
+# Private guard: the containers read conf/ (mounted read-only) as uid 10001/10002, so
+# every file there must be world-readable and every directory searchable (a umask 027
+# or 077 checkout would make the services fail at start with a permission error).
+[private]
+_conf_perms:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    bad="$(find conf \( -type f ! -perm -o=r \) -o \( -type d ! -perm -o=rx \))"
+    if [ -n "$bad" ]; then
+      echo "These files are not world-readable, so the containers cannot read them:" >&2
+      echo "$bad" >&2
+      echo "Fix with: chmod -R a+rX conf" >&2
+      exit 1
+    fi
+
 # Private guard: recipes that need Compose variables require .env.
 [private]
 _env:
@@ -29,6 +44,7 @@ _env:
 init:
     #!/usr/bin/env bash
     set -euo pipefail
+    just _conf_perms
     scripts/gen-secrets.sh
     d="$(sed -n 's/^DATA_DIR=//p' .env | head -n 1)"; d="${d:-./data}"
     for sub in {{ owned_dirs }}; do mkdir -p "$d/$sub"; done
@@ -58,7 +74,7 @@ build *targets:
       if c="$(git log -1 --format='%ct %H' -- {{ image_inputs }} 2>/dev/null)" && [ -n "$c" ]; then
         epoch="${c%% *}"; rev="${c#* }"
       fi
-      if [ -n "$(git status --porcelain -- {{ image_inputs }})" ]; then rev="$rev-dirty"; fi
+      if [ -n "$(git status --porcelain --ignored -- {{ image_inputs }})" ]; then rev="$rev-dirty"; fi
     fi
     env "${pins[@]}" SOURCE_DATE_EPOCH="$epoch" GIT_REVISION="$rev" \
       docker buildx bake -f docker-bake.hcl "$@"
@@ -84,12 +100,12 @@ lock image *args:
 up *profiles: _env
     #!/usr/bin/env bash
     set -euo pipefail
+    just _conf_perms
     scripts/check-pins.sh
     # Cached when nothing changed; never run a stale local image after a pull.
     just build
     flags=(); for p in "$@"; do flags+=(--profile "$p"); done
-    docker compose ${flags[@]+"${flags[@]}"} up -d
-    scripts/wait-stack.sh ${flags[@]+"${flags[@]}"}
+    docker compose ${flags[@]+"${flags[@]}"} up -d --wait --wait-timeout "${WAIT_TIMEOUT:-300}"
 
 # Stop and remove containers and networks (volumes and data are kept).
 down: _env
@@ -133,7 +149,7 @@ psql *args: _env
 # Start Spark worker 2 (profile "scale"); needs about 4.5 GB more memory.
 scale-on: _env
     scripts/check-pins.sh
-    docker compose --profile scale up -d --wait spark-worker-2
+    docker compose --profile scale up -d --wait --wait-timeout "${WAIT_TIMEOUT:-300}" spark-worker-2
 
 # Stop and remove Spark worker 2.
 scale-off: _env
@@ -190,3 +206,27 @@ clean *flags: _env
     else
       docker compose --profile '*' down --remove-orphans
     fi
+
+# Every CI lint and consistency check with the pinned tools: just lint | just lint hadolint renovate relock
+lint *checks:
+    scripts/ci/lint.sh "$@"
+
+# Checks that need the internet: artifact checksums (both architectures) and image digests/platforms.
+pins-remote *targets:
+    scripts/ci/check-pins-remote.sh "$@"
+
+# Regenerate .trivyignore.yaml from the accepted-risk table (after reviewing the table).
+trivyignore:
+    scripts/ci/gen-trivyignore.sh
+
+# Regenerate tools/ci/uv.lock (the CI Python tools).
+lock-ci:
+    scripts/ci/lock-tools.sh
+
+# Scan the built images with the pinned Trivy (needs `just build`); default: the bake default group.
+scan *images:
+    scripts/ci/scan.sh "$@"
+
+# bootstrap-host.sh function tests in clean distro containers.
+test-bootstrap *images:
+    scripts/ci/test-bootstrap-host.sh "$@"

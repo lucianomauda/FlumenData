@@ -51,6 +51,7 @@ secrets=(
   "AIRFLOW_FERNET_KEY:fernet"
   "AIRFLOW_API_SECRET_KEY:b64"
   "AIRFLOW_JWT_SECRET:b64"
+  "SPARK_AUTH_SECRET:hex"
 )
 
 # Prints a new value on stdout. Fails (non-zero) if openssl fails or the value
@@ -120,6 +121,7 @@ Credentials are stored in:  $env_file   (never committed, mode 600)
   RustFS console / admin:   RUSTFS_ROOT_USER / RUSTFS_ROOT_PASSWORD  (admin only)
   Workload S3 key:          S3_ACCESS_KEY / S3_SECRET_KEY  (limited to S3_BUCKETS)
   PostgreSQL superuser:     POSTGRES_USER / POSTGRES_PASSWORD  (shell: just psql)
+  Spark RPC shared secret:  SPARK_AUTH_SECRET  (spark.authenticate; never on a command line)
   JupyterLab token:         JUPYTER_TOKEN
   Superset / Airflow admin: SUPERSET_ADMIN_PASSWORD / AIRFLOW_ADMIN_PASSWORD
 Service database passwords are applied to PostgreSQL by the postgres-init

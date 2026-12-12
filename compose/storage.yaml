@@ -28,6 +28,11 @@ services:
     read_only: true
     tmpfs:
       - /tmp
+    # Client network (clients with the workload key) and cluster network (Hive
+    # Metastore, Spark).
+    networks:
+      - default
+      - cluster
     ulimits:
       nofile:
         soft: 65536
