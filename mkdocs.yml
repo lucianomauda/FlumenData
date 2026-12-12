@@ -26,7 +26,6 @@ theme:
         icon: material/brightness-4
         name: Switch to light mode
   features:
-    - navigation.instant
     - navigation.tracking
     - navigation.tabs
     - navigation.sections
@@ -40,7 +39,7 @@ theme:
 plugins:
   - search
   - i18n:
-      default_language: en
+      docs_structure: suffix
       languages:
         - locale: en
           name: English
@@ -48,35 +47,34 @@ plugins:
         - locale: pt
           name: Português
           build: true
-      nav_translations:
-        pt:
-          Home: Início
-          Services: Serviços
-          Tier 0 - Foundation: Tier 0 - Fundação
-          Tier 1 - Data Platform: Tier 1 - Plataforma de Dados
-          Tier 2 - Analytics & Development: Tier 2 - Analytics & Desenvolvimento
-          Tier 3 - SQL & BI: Tier 3 - SQL & BI
-          PostgreSQL: PostgreSQL
-          MinIO: MinIO
-          Hive Metastore: Hive Metastore
-          Apache Spark: Apache Spark
-          JupyterLab: JupyterLab
-          Superset: Superset
-          Trino: Trino
-          Getting Started: Começando
-          Host Setup: Preparação do host
-          Installation: Instalação
-          Quick Start: Início Rápido
-          Architecture: Arquitetura
-          Configuration: Configuração
-          Environment Variables: Variáveis de Ambiente
-          CLI Reference: Referência CLI
-          Development: Desenvolvimento
-          Testing: Testes
-          Roadmap: Roteiro
-          FlumenData 2.0 plan: Plano FlumenData 2.0
-          Reference: Referência
-          Compatibility: Compatibilidade
+          nav_translations:
+            Home: Início
+            Services: Serviços
+            Tier 0 - Foundation: Tier 0 - Fundação
+            Tier 1 - Data Platform: Tier 1 - Plataforma de Dados
+            Tier 2 - Analytics & Development: Tier 2 - Analytics & Desenvolvimento
+            Tier 3 - SQL & BI: Tier 3 - SQL & BI
+            PostgreSQL: PostgreSQL
+            MinIO: MinIO
+            Hive Metastore: Hive Metastore
+            Apache Spark: Apache Spark
+            JupyterLab: JupyterLab
+            Superset: Superset
+            Trino: Trino
+            Getting Started: Começando
+            Host Setup: Preparação do host
+            Installation: Instalação
+            Quick Start: Início Rápido
+            Architecture: Arquitetura
+            Configuration: Configuração
+            Environment Variables: Variáveis de Ambiente
+            CLI Reference: Referência CLI
+            Development: Desenvolvimento
+            Testing: Testes
+            Roadmap: Roteiro
+            FlumenData 2.0 plan: Plano FlumenData 2.0
+            Reference: Referência
+            Compatibility: Compatibilidade
 
 markdown_extensions:
   - admonition

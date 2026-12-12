@@ -1,0 +1,281 @@
+#!/usr/bin/env python3
+"""Lint versions.env (plan task 1.8, "versions.env lint").
+
+Checks, with no dependency beyond the standard library:
+
+* format: plain KEY=VALUE lines, no export, no quotes, no spaces around "=",
+  comments only on their own lines, LF line endings, no duplicate keys;
+* every ``*_IMAGE`` is ``<registry>/<repo>:<tag>@sha256:<64 hex>``;
+* every ``*_SHA256*`` is 64 lowercase hex characters;
+* every ``*_SNAPSHOT`` is ``YYYYMMDDTHHMMSSZ``;
+* values written twice agree: ``<NAME>_VERSION`` against the tag of
+  ``<NAME>_IMAGE``, Hadoop against hadoop-aws, the Scala/Spark suffix of the
+  Maven artifacts, the Python minor of the CI tools and the Spark image locks,
+  and ``pyspark-client`` against ``SPARK_VERSION``;
+* renovate.json stays in step with versions.env (fail closed): every ``*_IMAGE`` is extracted
+  by a manager, and every rule scoped to a package (versioning regex, ``allowedVersions``,
+  ``matchCurrentValue``) accepts that package's current value.
+
+Usage: lint-versions.py [path/to/versions.env]   (exit 1 on any finding)
+"""
+
+from __future__ import annotations
+
+import re
+import sys
+import tomllib
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+LINE_RE = re.compile(r"^([A-Z][A-Z0-9_]*)=(\S*)$")
+IMAGE_RE = re.compile(
+    r"^(?P<repo>[a-z0-9][a-z0-9.\-]*(?::[0-9]+)?(?:/[a-z0-9][a-z0-9._\-]*)+)"
+    r":(?P<tag>[A-Za-z0-9][A-Za-z0-9._\-]*)@sha256:(?P<digest>[0-9a-f]{64})$"
+)
+SHA_RE = re.compile(r"^[0-9a-f]{64}$")
+SNAPSHOT_RE = re.compile(r"^[0-9]{8}T[0-9]{6}Z$")
+
+
+def parse(path: Path, errors: list[str]) -> dict[str, str]:
+    values: dict[str, str] = {}
+    first_seen: dict[str, int] = {}
+    raw = path.read_bytes()
+    if b"\r" in raw:
+        errors.append(f"{path.name}: CRLF line endings; use LF")
+    for n, line in enumerate(raw.decode("utf-8").split("\n"), start=1):
+        line = line.rstrip("\r")
+        if not line.strip() or line.startswith("#"):
+            continue
+        m = LINE_RE.match(line)
+        if not m:
+            errors.append(
+                f"{path.name}:{n}: not a plain KEY=VALUE line (no export, quotes, "
+                f"spaces around '=' or trailing comments): {line!r}"
+            )
+            continue
+        key, value = m.groups()
+        if key in first_seen:
+            errors.append(f"{path.name}:{n}: {key} is already defined on line {first_seen[key]}")
+            continue
+        if not value:
+            errors.append(f"{path.name}:{n}: {key} is empty")
+        if re.search(r"""["'#$`\\]""", value):
+            errors.append(f"{path.name}:{n}: {key} contains a quote, '#', '$', backtick or backslash")
+        first_seen[key] = n
+        values[key] = value
+    return values
+
+
+def image_tag(values: dict[str, str], key: str) -> str | None:
+    m = IMAGE_RE.match(values.get(key, ""))
+    return m.group("tag") if m else None
+
+
+def check_formats(values: dict[str, str], errors: list[str]) -> None:
+    for key, value in values.items():
+        if key.endswith("_IMAGE") and not IMAGE_RE.match(value):
+            errors.append(f"{key}: expected <registry>/<repo>:<tag>@sha256:<64 hex>, got {value!r}")
+        if "_SHA256" in key and not SHA_RE.match(value):
+            errors.append(f"{key}: not 64 lowercase hex characters")
+        if key.endswith("_SNAPSHOT") and not SNAPSHOT_RE.match(value):
+            errors.append(f"{key}: expected YYYYMMDDTHHMMSSZ, got {value!r}")
+        if "sha256:" in value and not key.endswith("_IMAGE"):
+            errors.append(f"{key}: a digest belongs only in a *_IMAGE entry")
+
+
+def expect(errors: list[str], ok: bool, message: str) -> None:
+    if not ok:
+        errors.append(message)
+
+
+def first_number(tag: str) -> str | None:
+    m = re.search(r"[0-9]+(?:\.[0-9]+)*", tag)
+    return m.group(0) if m else None
+
+
+def check_pairs(values: dict[str, str], errors: list[str]) -> None:
+    get = values.get
+    # <NAME>_VERSION against the tag of <NAME>_IMAGE (the tag contains the version).
+    for name in ("UV", "SPARK", "HIVE", "AIRFLOW", "UNITYCATALOG", "PYTHON"):
+        image = "PYTHON_SLIM_IMAGE" if name == "PYTHON" else f"{name}_IMAGE"
+        version, tag = get(f"{name}_VERSION"), image_tag(values, image)
+        if version is None or tag is None:
+            errors.append(f"{name}_VERSION or {image} is missing")
+            continue
+        expect(
+            errors,
+            version in tag,
+            f"{name}_VERSION={version} does not appear in the tag of {image} ({tag})",
+        )
+
+    expect(
+        errors,
+        get("HADOOP_VERSION") == get("HADOOP_AWS_VERSION"),
+        "HADOOP_AWS_VERSION must equal HADOOP_VERSION (S3A is built against Hadoop internals)",
+    )
+    expect(
+        errors,
+        get("HIVE_HADOOP_VERSION") == get("HIVE_HADOOP_AWS_VERSION"),
+        "HIVE_HADOOP_AWS_VERSION must equal HIVE_HADOOP_VERSION",
+    )
+
+    # Scala binary version and Spark minor in the Spark image tag and in the Maven artifacts.
+    spark, scala = get("SPARK_VERSION", ""), get("SCALA_BINARY_VERSION", "")
+    spark_minor = ".".join(spark.split(".")[:2])
+    spark_tag = image_tag(values, "SPARK_IMAGE") or ""
+    expect(errors, f"scala{scala}" in spark_tag, f"SPARK_IMAGE tag {spark_tag!r} lacks scala{scala}")
+    for key, prefix in (
+        ("DELTA_SPARK_ARTIFACT", "delta-spark"),
+        ("UNITYCATALOG_SPARK_ARTIFACT", "unitycatalog-spark"),
+    ):
+        expect(
+            errors,
+            get(key) == f"{prefix}_{spark_minor}_{scala}",
+            f"{key}={get(key)!r}, expected {prefix}_{spark_minor}_{scala} (SPARK_VERSION and SCALA_BINARY_VERSION)",
+        )
+
+    # Python minor: tag of the Airflow image and the standalone CPython are the same minor.
+    py_minor = ".".join(get("PYTHON_VERSION", "").split(".")[:2])
+    airflow_tag = image_tag(values, "AIRFLOW_IMAGE") or ""
+    expect(
+        errors,
+        airflow_tag.endswith(f"python{py_minor}"),
+        f"AIRFLOW_IMAGE tag {airflow_tag!r} does not end with python{py_minor} (PYTHON_VERSION)",
+    )
+    # The Python of the base image is exactly PYTHON_VERSION (checked by its tag above);
+    # the Superset image is outside the rule (it never runs PySpark).
+
+
+def check_locks(values: dict[str, str], errors: list[str]) -> None:
+    py_minor = ".".join(values.get("PYTHON_VERSION", "").split(".")[:2])
+    for pyproject in sorted(ROOT.glob("images/*/pyproject.toml")) + [ROOT / "tools/ci/pyproject.toml"]:
+        if not pyproject.is_file():
+            continue
+        data = tomllib.loads(pyproject.read_text(encoding="utf-8"))
+        rel = pyproject.relative_to(ROOT)
+        requires = data.get("project", {}).get("requires-python", "")
+        expect(
+            errors,
+            requires == f"=={py_minor}.*",
+            f"{rel}: requires-python={requires!r}, expected '=={py_minor}.*' (PYTHON_VERSION)",
+        )
+        for dep in data.get("project", {}).get("dependencies", []):
+            if dep.startswith("pyspark-client"):
+                expect(
+                    errors,
+                    dep.replace(" ", "") == f"pyspark-client=={values.get('SPARK_VERSION')}",
+                    f"{rel}: {dep!r} must be pyspark-client=={values.get('SPARK_VERSION')} (SPARK_VERSION)",
+                )
+        lock = pyproject.with_name("uv.lock")
+        if lock.is_file():
+            text = lock.read_text(encoding="utf-8")
+            m = re.search(r'^requires-python = "([^"]+)"', text, re.M)
+            expect(errors, bool(m) and m.group(1) == requires, f"{lock.relative_to(ROOT)}: stale, run the lock script")
+            m = re.search(r'name = "pyspark-client"\nversion = "([^"]+)"', text)
+            if m:
+                expect(
+                    errors,
+                    m.group(1) == values.get("SPARK_VERSION"),
+                    f"{lock.relative_to(ROOT)}: pyspark-client {m.group(1)} != SPARK_VERSION",
+                )
+
+
+def re2(pattern: str) -> re.Pattern[str]:
+    """Compile a Renovate (RE2, JavaScript-style) regex; named groups become Python's."""
+    if pattern.startswith("/") and pattern.endswith("/") and len(pattern) > 2:
+        pattern = pattern[1:-1]
+    return re.compile(re.sub(r"\(\?<([A-Za-z_]\w*)>", r"(?P<\1>", pattern))
+
+
+def renovate_deps(config: dict, env_text: str) -> list[tuple[str, str, str]]:
+    """(depName, currentValue, key) of every dependency the regex managers extract from versions.env."""
+    deps = []
+    for manager in config.get("customManagers", []):
+        for pattern in manager.get("matchStrings", []):
+            for m in re2(pattern).finditer(env_text):
+                groups = m.groupdict()
+                name = groups.get("depName") or manager.get("depNameTemplate", "")
+                key = env_text[m.start() : m.end()].split("=", 1)[0]
+                deps.append((name, groups.get("currentValue", ""), key))
+    return deps
+
+
+def package_matches(names: list[str], dep: str) -> bool:
+    from fnmatch import fnmatchcase
+
+    return any(fnmatchcase(dep, n.replace("**", "*")) for n in names)
+
+
+def check_renovate(env_text: str, errors: list[str]) -> None:
+    """Fail closed: a Renovate rule scoped to a package must accept the value versions.env has now.
+
+    renovate.json repeats a few format facts of versions.env (tag suffixes such as
+    -jre-noble). When versions.env moves to a form a rule no longer matches, Renovate
+    would silently stop proposing updates for that package; this check makes it loud.
+    """
+    import json
+
+    path = ROOT / "renovate.json"
+    if not path.is_file():
+        errors.append("renovate.json is missing")
+        return
+    config = json.loads(path.read_text(encoding="utf-8"))
+    deps = renovate_deps(config, env_text)
+    keys = {key for _, _, key in deps}
+    # Every *_IMAGE entry must be extracted (the generic image manager), or it never gets updates.
+    for line in env_text.splitlines():
+        m = re.match(r"^([A-Z][A-Z0-9_]*_IMAGE)=", line)
+        if m and m.group(1) not in keys:
+            errors.append(f"renovate.json: no manager extracts {m.group(1)} from versions.env")
+    checked = 0
+    for n, rule in enumerate(config.get("packageRules", [])):
+        label = f"renovate.json packageRules[{n}]"
+        for field in ("versioning", "allowedVersions", "matchCurrentValue", "matchPackageNames"):
+            value = rule.get(field)
+            for item in value if isinstance(value, list) else [value]:
+                if isinstance(item, str) and re.search(r"\(\?[=!]|\(\?<[=!]", item):
+                    errors.append(f"{label}: {field} uses a lookaround, which RE2 (Renovate) rejects")
+        names = [*rule.get("matchPackageNames", []), *rule.get("matchDepNames", [])]
+        scoped = (
+            rule.get("versioning", "").startswith("regex:") or "allowedVersions" in rule or "matchCurrentValue" in rule
+        )
+        if not scoped or not names or "*" in names:
+            continue
+        current = re2(rule["matchCurrentValue"]) if "matchCurrentValue" in rule else None
+        matching = [
+            (d, v, k) for d, v, k in deps if package_matches(names, d) and (current is None or current.search(v))
+        ]
+        if not matching:
+            errors.append(f"{label}: scoped to {names} but matches no dependency of versions.env (stale rule?)")
+            continue
+        for dep, value, key in matching:
+            checked += 1
+            if rule.get("versioning", "").startswith("regex:") and not re2(rule["versioning"][6:]).match(value):
+                errors.append(f"{label}: versioning regex does not accept {key}={value} ({dep})")
+            allowed = rule.get("allowedVersions")
+            if isinstance(allowed, str) and allowed.startswith("/") and not re2(allowed).search(value):
+                errors.append(f"{label}: allowedVersions {allowed} does not accept {key}={value} ({dep})")
+    print(f"lint-versions: renovate.json: {checked} scoped rule/dependency pairs accept the current values")
+
+
+def main(argv: list[str]) -> int:
+    path = Path(argv[1]) if len(argv) > 1 else ROOT / "versions.env"
+    errors: list[str] = []
+    values = parse(path, errors)
+    check_formats(values, errors)
+    check_pairs(values, errors)
+    if path.resolve() == (ROOT / "versions.env").resolve():
+        check_locks(values, errors)
+        check_renovate(path.read_text(encoding="utf-8"), errors)
+    for e in errors:
+        print(f"lint-versions: {e}", file=sys.stderr)
+    if errors:
+        print(f"lint-versions: {len(errors)} problem(s)", file=sys.stderr)
+        return 1
+    images = sum(1 for k in values if k.endswith("_IMAGE"))
+    print(f"lint-versions: ok ({len(values)} keys, {images} images)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

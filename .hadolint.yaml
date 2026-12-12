@@ -1,0 +1,8 @@
+# hadolint configuration (plan task 1.8). No rule is ignored here: the exceptions are
+# scoped per Dockerfile, each with its reason, in scripts/ci/lint.sh (hadolint_ignores),
+# so a new Dockerfile is checked against the full rule set.
+failure-threshold: warning
+
+trustedRegistries:
+  - docker.io
+  - ghcr.io

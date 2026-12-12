@@ -1,0 +1,8 @@
+# ruff configuration (plan task 1.8); the pinned ruff runs from tools/ci/uv.lock.
+target-version = "py313"
+line-length = 120
+# Legacy 1.x code, deleted in phase 1.10.
+extend-exclude = ["docker", "templates", "flumen", "scripts/flumendata"]
+
+[lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM"]
