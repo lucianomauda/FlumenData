@@ -2,7 +2,7 @@
 # Placeholder created by task 1.1; task 1.6 (spark-engineer) adds `hive-metastore`
 # here. Conventions to follow:
 #   extends: {file: compose/_common.yaml, service: hardened}
-#   image built by docker buildx bake (images/hive) and run with
+#   image: flumendata.local/hive:${HIVE_VERSION}, built by `just build` (images/hive), run with
 #   `pull_policy: never`; mem_limit: 1g;
 #   depends_on: postgres-init and storage-init, both with
 #   `condition: service_completed_successfully`;

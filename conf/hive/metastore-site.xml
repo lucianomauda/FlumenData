@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  FlumenData - Hive Metastore configuration (baked into the image at
+  /opt/hive/conf). Static: ${env.NAME} and ${env.NAME:-default} are expanded by
+  Hadoop's Configuration from the container environment, so the database
+  password never appears in a file. See images/hive/entrypoint.sh for the
+  variables.
+-->
+<configuration>
+  <!-- Backing database: dedicated "metastore" database and user in PostgreSQL. -->
+  <property>
+    <name>javax.jdo.option.ConnectionDriverName</name>
+    <value>org.postgresql.Driver</value>
+  </property>
+  <property>
+    <name>javax.jdo.option.ConnectionURL</name>
+    <value>jdbc:postgresql://${env.METASTORE_DB_HOST:-postgres}:${env.METASTORE_DB_PORT:-5432}/${env.METASTORE_DB_NAME:-metastore}</value>
+  </property>
+  <property>
+    <name>javax.jdo.option.ConnectionUserName</name>
+    <value>${env.METASTORE_DB_USER:-metastore}</value>
+  </property>
+  <property>
+    <name>javax.jdo.option.ConnectionPassword</name>
+    <value>${env.METASTORE_DB_PASSWORD}</value>
+  </property>
+
+  <!-- The schema is created and upgraded only by schematool (entrypoint);
+       the metastore refuses to start if the schema is missing or a different
+       version, and DataNucleus never creates tables. -->
+  <property>
+    <name>metastore.schema.verification</name>
+    <value>true</value>
+  </property>
+  <property>
+    <name>datanucleus.schema.autoCreateAll</name>
+    <value>false</value>
+  </property>
+
+  <property>
+    <name>metastore.warehouse.dir</name>
+    <value>s3a://lakehouse/warehouse</value>
+  </property>
+  <property>
+    <name>metastore.thrift.port</name>
+    <value>9083</value>
+  </property>
+
+  <!-- Iceberg is not used and its jars are removed from the image. The metastore
+       still tries to load the class named by the catalog servlet factory at start,
+       whatever the port says, and logs the missing class; the default factory is an
+       Iceberg class. It is pointed at the property servlet's factory instead, which
+       exists and returns no servlet while the property servlet's own port stays
+       negative (its default). The negative catalog port is a second guard.
+       The jar removal is what actually prevents a catalog servlet from existing. -->
+  <property>
+    <name>metastore.catalog.servlet.factory</name>
+    <value>org.apache.hadoop.hive.metastore.PropertyServlet</value>
+  </property>
+  <property>
+    <name>metastore.catalog.servlet.port</name>
+    <value>-1</value>
+  </property>
+  <!-- The property servlet is off. The catalog factory above is that servlet's own
+       factory, which returns nothing only while this port is negative; the value is
+       pinned here so the guard never depends on a default. -->
+  <property>
+    <name>hive.metastore.properties.servlet.port</name>
+    <value>-1</value>
+  </property>
+  <!-- Background tasks: the defaults minus the Iceberg ones, whose classes are not in
+       the image. The ACID, compaction and partition housekeeping stay. The compaction
+       initiator reads its optimizer list under the name without the metastore prefix. -->
+  <property>
+    <name>metastore.task.threads.remote</name>
+    <value>org.apache.hadoop.hive.metastore.txn.service.AcidHouseKeeperService,org.apache.hadoop.hive.metastore.txn.service.CompactionHouseKeeperService,org.apache.hadoop.hive.metastore.txn.service.AcidTxnCleanerService,org.apache.hadoop.hive.metastore.txn.service.AcidOpenTxnsCounterService,org.apache.hadoop.hive.metastore.MaterializationsRebuildLockCleanerTask,org.apache.hadoop.hive.metastore.PartitionManagementTask</value>
+  </property>
+  <property>
+    <name>compactor.table.optimizers</name>
+    <value>org.apache.hadoop.hive.ql.txn.compactor.AcidTableOptimizer</value>
+  </property>
+
+  <!-- Defaults of the official standalone image. -->
+  <property>
+    <name>metastore.event.db.notification.api.auth</name>
+    <value>false</value>
+  </property>
+  <property>
+    <name>metastore.task.threads.always</name>
+    <value>org.apache.hadoop.hive.metastore.events.EventCleanerTask</value>
+  </property>
+  <property>
+    <name>metastore.expression.proxy</name>
+    <value>org.apache.hadoop.hive.metastore.DefaultPartitionExpressionProxy</value>
+  </property>
+</configuration>

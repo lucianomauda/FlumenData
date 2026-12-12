@@ -1,0 +1,5 @@
+# The build context is the repository root; send only the project files of the
+# images that have a uv.lock.
+*
+!images/*/pyproject.toml
+!images/*/uv.lock

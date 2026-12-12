@@ -37,13 +37,47 @@ init:
     echo "Data directory: $(cd "$d" && pwd -P)"
     scripts/check-pins.sh
 
+# Everything the built images consume. SOURCE_DATE_EPOCH and the revision label
+# derive from the last commit touching these paths, so a docs-only commit leaves
+# every image and its build cache untouched. Add the directory of a new image here.
+image_inputs := "images/hive images/spark conf/hive conf/spark versions.env docker-bake.hcl"
+
+# SOURCE_DATE_EPOCH when there is no git history to read (a tarball without .git, or
+# image files not committed yet): 2026-01-01T00:00:00Z. Fixed, so builds from a
+# tarball are still reproducible; the revision label is then "unknown".
+fallback_epoch := "1767225600"
+
 # Build the project images (docker-bake.hcl); versions.env is passed as bake
-# variables (the file is parsed, never sourced). Works without .env.
+# variables (the file is parsed, never sourced). Works without .env and without git.
 build *targets:
     #!/usr/bin/env bash
     set -euo pipefail
     mapfile -t pins < <(grep -E '^[A-Z][A-Z0-9_]*=' versions.env)
-    env "${pins[@]}" docker buildx bake -f docker-bake.hcl "$@"
+    epoch="{{ fallback_epoch }}"; rev="unknown"
+    if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+      if c="$(git log -1 --format='%ct %H' -- {{ image_inputs }} 2>/dev/null)" && [ -n "$c" ]; then
+        epoch="${c%% *}"; rev="${c#* }"
+      fi
+      if [ -n "$(git status --porcelain -- {{ image_inputs }})" ]; then rev="$rev-dirty"; fi
+    fi
+    env "${pins[@]}" SOURCE_DATE_EPOCH="$epoch" GIT_REVISION="$rev" \
+      docker buildx bake -f docker-bake.hcl "$@"
+
+# Regenerate images/<image>/uv.lock from its pyproject.toml, with the pinned uv in
+# the pinned Python container; the file is written as the current user. Extra
+# arguments go to `uv lock`: just lock spark --upgrade-package pyarrow
+lock image *args:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    # Positional arguments ($1 = image, the rest go to uv lock); each one is shell-quoted
+    # so the container shell gets them back exactly as typed.
+    image="$1"; shift
+    [ -f "images/$image/pyproject.toml" ] || { echo "images/$image/pyproject.toml not found" >&2; exit 1; }
+    uv_args=""; if [ "$#" -gt 0 ]; then uv_args="$(printf '%q ' "$@")"; fi
+    mapfile -t pins < <(grep -E '^[A-Z][A-Z0-9_]*=' versions.env)
+    env "${pins[@]}" SOURCE_DATE_EPOCH="{{ fallback_epoch }}" GIT_REVISION="lock" \
+      IMAGE_DIR="$image" UV_LOCK_ARGS="$uv_args" \
+      docker buildx bake -f docker-bake.hcl lock
 
 # Start the core plus the given profiles: just up | just up sql bi | just up scale.
 # Waits until services are healthy and one-shots exited 0.
@@ -51,6 +85,8 @@ up *profiles: _env
     #!/usr/bin/env bash
     set -euo pipefail
     scripts/check-pins.sh
+    # Cached when nothing changed; never run a stale local image after a pull.
+    just build
     flags=(); for p in "$@"; do flags+=(--profile "$p"); done
     docker compose ${flags[@]+"${flags[@]}"} up -d
     scripts/wait-stack.sh ${flags[@]+"${flags[@]}"}

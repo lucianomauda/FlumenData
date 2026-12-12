@@ -1,0 +1,160 @@
+# check=skip=InvalidDefaultArgInFrom
+# FlumenData Hive Metastore image (plan task 1.4).
+#
+# The official apache/hive standalone-metastore image is used only as a build
+# stage: its Hive and Hadoop trees (HIVE_IMAGE) are copied onto a patched
+# Temurin JRE (HIVE_RUNTIME_BASE_IMAGE) because the official runtime is stale
+# (see docs/reference/compatibility.md, "Security notes and accepted risks").
+# Build with `just build hive` (docker-bake.hcl turns versions.env into the build
+# args below). Build context: the repository root.
+#
+# The metastore needs neither envsubst (the configuration expands ${env.VAR}
+# itself) nor procps (own healthcheck script); the only apt use is a pinned
+# security upgrade of the C library packages (see the runtime stage).
+
+ARG HIVE_IMAGE
+ARG HIVE_RUNTIME_BASE_IMAGE
+
+# ---------------------------------------------------------------------------
+# Build stage: consistency checks and trimming of the official trees. Doing the
+# removals here (not after the COPY) keeps the deleted jars out of the final
+# image's layers. What goes, and why:
+#   - Hadoop's avro, Jackson and Jetty copies: /opt/hive/lib carries newer ones
+#     and comes first on the classpath (the Hadoop avro has a critical advisory)
+#   - netty (only HDFS daemons use it), bcprov, zookeeper and curator (Kerberos
+#     and ZooKeeper features the metastore does not use here)
+#   - everything under share/hadoop/tools, including its bundled hadoop-aws,
+#     which is replaced in the runtime stage by the checksum-verified jar
+#   - the HDFS libraries that duplicate share/hadoop/common/lib, the HDFS server
+#     extras, most of mapreduce, YARN-only binaries and scripts
+#   - heavy jars the metastore never loads: GraalVM, icu4j, the Iceberg handler
+#     and REST catalog (the servlet is disabled in metastore-site.xml), shaded
+#     grpc-netty, Derby (the backing database is PostgreSQL), pac4j,
+#     spring-ldap
+# Kept on purpose: sqlline and jline (schematool runs the schema scripts through
+# them), hadoop-mapreduce-client-core/common/app (JobConf for the compaction and
+# housekeeping tasks), and the empty yarn/ directory (bin/hadoop refuses to run
+# without it, "Invalid HADOOP_YARN_HOME").
+# ---------------------------------------------------------------------------
+FROM ${HIVE_IMAGE} AS hive-dist
+ARG HIVE_VERSION
+ARG HIVE_HADOOP_VERSION
+ARG HIVE_HADOOP_AWS_VERSION
+USER root
+RUN set -eux; \
+    export LC_ALL=C; \
+    test -f "/opt/hadoop/share/hadoop/common/hadoop-common-${HIVE_HADOOP_VERSION}.jar"; \
+    test "${HIVE_HADOOP_VERSION}" = "${HIVE_HADOOP_AWS_VERSION}"; \
+    test -f "/opt/hive/lib/hive-standalone-metastore-server-${HIVE_VERSION}.jar"; \
+    # Hive's avro must be newer than the one removed from Hadoop.
+    hadoop_avro="$(basename "$(ls /opt/hadoop/share/hadoop/common/lib/avro-[0-9]*.jar)" .jar)"; \
+    hive_avro="$(basename "$(ls /opt/hive/lib/avro-[0-9]*.jar | head -n 1)" .jar)"; \
+    test "$(printf '%s\n%s\n' "$hadoop_avro" "$hive_avro" | sort -V | tail -n 1)" = "$hive_avro"; \
+    test "$hadoop_avro" != "$hive_avro"; \
+    cd /opt/hadoop/share/hadoop; \
+    rm -rf tools; \
+    find yarn -mindepth 1 -delete; \
+    rm -f mapreduce/hadoop-mapreduce-examples-*.jar mapreduce/hadoop-mapreduce-client-nativetask-*.jar \
+          mapreduce/hadoop-mapreduce-client-hs-*.jar mapreduce/hadoop-mapreduce-client-hs-plugins-*.jar \
+          mapreduce/hadoop-mapreduce-client-uploader-*.jar mapreduce/hadoop-mapreduce-client-shuffle-*.jar \
+          mapreduce/hadoop-mapreduce-client-jobclient-*.jar; \
+    rm -f common/lib/avro-*.jar common/lib/jackson-*.jar common/lib/bcprov-*.jar \
+          common/lib/zookeeper-*.jar common/lib/curator-*.jar \
+          common/hadoop-kms-*.jar common/hadoop-nfs-*.jar \
+          hdfs/hadoop-hdfs-httpfs-*.jar hdfs/hadoop-hdfs-native-client-*.jar \
+          hdfs/hadoop-hdfs-nfs-*.jar hdfs/hadoop-hdfs-rbf-*.jar; \
+    for f in hdfs/lib/*.jar; do \
+      if [ -e "common/lib/$(basename "$f")" ] || ls "$f" | grep -q -E '/(avro|jackson|netty|jetty|leveldbjni|zookeeper|curator)-'; then rm -f "$f"; fi; \
+    done; \
+    cd /opt/hadoop; \
+    rm -rf share/doc sbin; \
+    rm -f bin/container-executor bin/test-container-executor bin/oom-listener \
+          bin/yarn bin/mapred bin/*.cmd libexec/yarn-config.sh libexec/mapred-config.sh libexec/*.cmd; \
+    cd /opt/hive/lib; \
+    rm -f derby*.jar graal-sdk-*.jar js-[0-9]*.jar js-scriptengine-*.jar truffle-api-*.jar regex-[0-9]*.jar \
+          icu4j-*.jar hive-iceberg-handler-*.jar hive-standalone-metastore-rest-catalog-*.jar \
+          grpc-netty-shaded-*.jar native-osx-*.jar \
+          pac4j-*.jar spring-ldap-*.jar zookeeper-*.jar curator-*.jar; \
+    rm -f /opt/hive/conf/*.template /opt/hive/conf/metastore-site.xml; \
+    rm -rf /opt/hive/data
+
+# The class lists in metastore-site.xml (catalog servlet factory, background tasks,
+# compaction optimizers) must all exist after the pruning above; the names are read
+# from the file itself.
+RUN --mount=type=bind,source=conf/hive/metastore-site.xml,target=/tmp/metastore-site.xml \
+    --mount=type=bind,source=images/hive/verify-classes.sh,target=/tmp/verify-classes.sh \
+    sh /tmp/verify-classes.sh /tmp/metastore-site.xml /opt/hive/lib
+
+# ---------------------------------------------------------------------------
+# Runtime stage.
+# ---------------------------------------------------------------------------
+FROM ${HIVE_RUNTIME_BASE_IMAGE}
+
+ARG SOURCE_DATE_EPOCH
+ARG UBUNTU_SNAPSHOT
+ARG HIVE_HADOOP_AWS_VERSION
+ARG HIVE_HADOOP_AWS_SHA256
+ARG HIVE_AWS_SDK_BUNDLE_VERSION
+ARG HIVE_AWS_SDK_BUNDLE_SHA256
+ARG POSTGRES_JDBC_VERSION
+ARG POSTGRES_JDBC_SHA256
+ARG MAVEN_REPO=https://repo1.maven.org/maven2
+
+USER root
+
+# Security upgrade of the C library packages only, from the pinned Ubuntu
+# snapshot (docs/reference/compatibility.md, "Reproducible apt"): the base image's
+# glibc predates a published fix. The sources are replaced by the snapshot, so
+# nothing resolves from the live archive. Apt logs and caches are removed.
+RUN set -eux; \
+    printf '%s\n' \
+      'Types: deb' \
+      "URIs: https://snapshot.ubuntu.com/ubuntu/${UBUNTU_SNAPSHOT}/" \
+      'Suites: noble noble-updates noble-security' \
+      'Components: main universe' \
+      'Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg' \
+      > /etc/apt/sources.list.d/ubuntu.sources; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends --only-upgrade libc6 libc-bin locales; \
+    rm -rf /var/lib/apt/lists/* /var/cache/apt /var/log/apt /var/log/dpkg.log /var/log/alternatives.log \
+           /var/cache/ldconfig/aux-cache /var/cache/debconf/*-old
+
+COPY --from=hive-dist --chown=0:0 /opt/hive /opt/hive
+COPY --from=hive-dist --chown=0:0 /opt/hadoop /opt/hadoop
+
+# S3A (hadoop-aws follows the Hadoop copied above, not Spark's), the AWS SDK v2
+# bundle it needs, and the PostgreSQL JDBC driver, all checksum-verified.
+ADD --chmod=0644 --checksum=sha256:${HIVE_HADOOP_AWS_SHA256} \
+    ${MAVEN_REPO}/org/apache/hadoop/hadoop-aws/${HIVE_HADOOP_AWS_VERSION}/hadoop-aws-${HIVE_HADOOP_AWS_VERSION}.jar /opt/hive/lib/
+ADD --chmod=0644 --checksum=sha256:${HIVE_AWS_SDK_BUNDLE_SHA256} \
+    ${MAVEN_REPO}/software/amazon/awssdk/bundle/${HIVE_AWS_SDK_BUNDLE_VERSION}/bundle-${HIVE_AWS_SDK_BUNDLE_VERSION}.jar /opt/hive/lib/
+ADD --chmod=0644 --checksum=sha256:${POSTGRES_JDBC_SHA256} \
+    ${MAVEN_REPO}/org/postgresql/postgresql/${POSTGRES_JDBC_VERSION}/postgresql-${POSTGRES_JDBC_VERSION}.jar /opt/hive/lib/
+
+# Static configuration and scripts (replace the official templates).
+COPY --chown=0:0 conf/hive/core-site.xml conf/hive/metastore-site.xml /opt/hive/conf/
+COPY --chmod=0755 images/hive/entrypoint.sh /usr/local/bin/hive-entrypoint
+COPY --chmod=0755 images/hive/healthcheck.sh /usr/local/bin/hive-healthcheck
+
+# Non-root user (the base image runs as root and has an "ubuntu" user at uid 1000),
+# with the password-change day fixed to the commit date so the image is
+# reproducible; then no setuid/setgid binaries are left (the service never needs
+# privileges).
+RUN set -eux; \
+    groupadd --gid 10001 hive; \
+    useradd --uid 10001 --gid hive --home-dir /home/hive --create-home --shell /usr/sbin/nologin hive; \
+    chage -d "$((SOURCE_DATE_EPOCH / 86400))" hive; \
+    rm -f /etc/passwd- /etc/group- /etc/shadow- /etc/gshadow-; \
+    find / -xdev -perm /6000 -type f -exec chmod a-s {} +
+
+ENV HIVE_HOME=/opt/hive \
+    HADOOP_HOME=/opt/hadoop \
+    PATH=/opt/hive/bin:/opt/hadoop/bin:${PATH}
+
+USER hive
+WORKDIR /opt/hive
+
+# Metastore Thrift port; it is never published on the host.
+EXPOSE 9083
+HEALTHCHECK --interval=10s --timeout=5s --start-period=60s --retries=10 CMD ["hive-healthcheck"]
+ENTRYPOINT ["hive-entrypoint"]
