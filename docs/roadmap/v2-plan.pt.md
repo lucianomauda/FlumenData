@@ -290,7 +290,7 @@ Agentes **nunca** fazem commit, push ou alteram versões fora do `versions.env`.
 - [ ] 1.2 RustFS + storage-init
 - [x] 1.3 PostgreSQL 18.7
 - [ ] 1.4 Hive Metastore 4.2.1
-- [ ] 1.5 Imagem Spark 4.2.1
+- [x] 1.5 Imagem Spark 4.2.1
 - [ ] 1.6 Cluster Spark (Connect, History, scale)
 - [ ] 1.7 Smoke tests
 - [ ] 1.8 CI + Renovate
