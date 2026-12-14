@@ -54,25 +54,29 @@ include:
   - path: compose/spark.yaml
     project_directory: .
     env_file: *env-files
+  # Trino (profile sql): upstream image, configuration in conf/trino.
+  - path: compose/sql.yaml
+    project_directory: .
+    env_file: *env-files
   # Smoke tests (images/tests, tests/): one-shot behind the "test" profile, run by `just test`.
   - path: compose/tests.yaml
     project_directory: .
     env_file: *env-files
-  # Later phases add: notebooks, sql, bi, orchestration, bench, gateway, uc.
+  # Later phases add: notebooks, bi, orchestration, bench, gateway, uc.
 
 # Networks (segmentation, plan condition H1)
 #
 #   default   "flumendata_net": the CLIENT side. Everything a user-facing client
 #             (JupyterLab, Airflow task containers, the benchmark runner, Superset)
 #             may talk to: Spark Connect (15002), RustFS (S3, authenticated),
-#             PostgreSQL (one scram-authenticated role per service) and later Trino.
+#             PostgreSQL (one scram-authenticated role per service) and Trino (profile sql).
 #             The one-shots postgres-init and storage-init live only here.
 #   cluster   "flumendata_cluster": the ENGINE side. Hive Metastore (9083), Spark
 #             RPC (master 7077, workers, executors, the Connect driver and its
 #             block manager) and the Spark UIs. Joined ONLY by the services that
 #             need it: hive-metastore, the Spark roles, and the two backends they
 #             read and write (rustfs, postgres), which sit on both networks.
-#             Trino joins it later (it needs the metastore). A client container
+#             Trino (profile sql) joins it too (it needs the metastore). A client container
 #             on `default` has no route to this network, so HMS and Spark RPC are
 #             unreachable from it by construction, not by firewall rule.
 #

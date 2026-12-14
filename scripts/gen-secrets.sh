@@ -52,6 +52,7 @@ secrets=(
   "AIRFLOW_API_SECRET_KEY:b64"
   "AIRFLOW_JWT_SECRET:b64"
   "SPARK_AUTH_SECRET:hex"
+  "TRINO_SHARED_SECRET:b64"
 )
 
 # Prints a new value on stdout. Fails (non-zero) if openssl fails or the value

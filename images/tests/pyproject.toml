@@ -21,6 +21,9 @@ dependencies = [
     "pyarrow",
     "numpy",
     "boto3",
+    # Trino client (task 2.3): the SQL smoke tests (tests/test_09_trino.py) talk to the
+    # coordinator over HTTP with the DBAPI.
+    "trino",
     "pytest",
     "pytest-timeout",
 ]
