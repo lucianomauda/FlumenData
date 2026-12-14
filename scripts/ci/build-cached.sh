@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+# `just build` with a local BuildKit cache (CI, plan task 1.8): one cache directory per bake
+# target, and the exact filesystem grants bake needs.
+#
+# One directory per target: a type=local cache holds a single index, so targets sharing one
+# directory overwrite each other's export and only the last one to finish stays usable.
+# Grants: the pinned buildx enforces bake filesystem entitlements, and without a TTY a missing
+# grant fails the build. A path that does not exist yet makes bake ask for its parent (all of
+# RUNNER_TEMP in CI), so every directory is created first and each grant names exactly one.
+# The --metadata-file is written by the client and needs no grant.
+# Safety: `write` deletes the old cache, so the script only uses a directory that it made
+# (it carries the marker file below) or an empty or missing one; any other CACHE_DIR is refused.
+#
+# Usage:
+#   build-cached.sh read  CACHE_DIR [just build args...]   import CACHE_DIR/<target>
+#   build-cached.sh write CACHE_DIR [just build args...]   import CACHE_DIR/<target>, export a new
+#                                                          cache (mode=max) that replaces CACHE_DIR
+#                                                          (the old one would grow without bound)
+set -euo pipefail
+# shellcheck source=scripts/ci/lib.sh
+. "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+require_cmd just
+
+[ "$#" -ge 2 ] || { echo "usage: $0 read|write CACHE_DIR [just build args...]" >&2; exit 2; }
+mode="$1" dir="$2"; shift 2
+case "$mode" in read | write) ;; *) echo "build-cached: unknown mode: $mode" >&2; exit 2 ;; esac
+case "$dir" in /*) ;; *) echo "build-cached: CACHE_DIR must be an absolute path" >&2; exit 2 ;; esac
+# Without a trailing slash, the new cache is a sibling (CACHE_DIR.new), never inside CACHE_DIR.
+while [ "${dir%/}" != "$dir" ]; do dir="${dir%/}"; done
+[ -n "$dir" ] || { echo "build-cached: CACHE_DIR must not be /" >&2; exit 2; }
+new="$dir.new"
+marker=.flumendata-buildx-cache
+
+# Captured first: a failure of build-plan.sh must stop the run, not leave a partial list.
+targets_out="$("$REPO_ROOT/scripts/ci/build-plan.sh" targets)" \
+  || { echo "build-cached: 'build-plan.sh targets' failed" >&2; exit 1; }
+[ -n "$targets_out" ] || { echo "build-cached: no target in the default group" >&2; exit 1; }
+mapfile -t targets <<<"$targets_out"
+
+# owned DIR: DIR does not exist, is an empty directory, or carries the marker.
+owned() {
+  [ -e "$1" ] || return 0
+  [ -d "$1" ] || return 1
+  [ -f "$1/$marker" ] || [ -z "$(ls -A "$1")" ]
+}
+# make_cache DIR: create DIR with one directory per target, marked as made by this script.
+make_cache() {
+  local t
+  for t in "${targets[@]}"; do mkdir -p "$1/$t"; done
+  touch "$1/$marker"
+}
+
+# Both modes: `read` must not mark a directory that a later `write` would then delete.
+check=("$dir")
+if [ "$mode" = write ]; then check+=("$new"); fi
+for d in "${check[@]}"; do
+  owned "$d" || {
+    echo "build-cached: $d exists and is not a cache made by this script (no $marker): refusing to use it" >&2
+    exit 1
+  }
+done
+
+make_cache "$dir"
+args=(--allow "fs.read=$dir")
+for t in "${targets[@]}"; do args+=(--set "$t.cache-from=type=local,src=$dir/$t"); done
+if [ "$mode" = write ]; then
+  rm -rf "$new"
+  make_cache "$new"
+  args+=(--allow "fs.write=$new")
+  for t in "${targets[@]}"; do args+=(--set "$t.cache-to=type=local,dest=$new/$t,mode=max"); done
+fi
+
+cd "$REPO_ROOT"
+just build "${args[@]}" "$@"
+
+if [ "$mode" = write ]; then
+  rm -rf "$dir"
+  mv "$new" "$dir"
+fi

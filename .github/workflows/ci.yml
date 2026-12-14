@@ -146,15 +146,12 @@ jobs:
           path: ${{ runner.temp }}/buildx-cache
           key: buildx-r2-${{ steps.key.outputs.inputs }}
           restore-keys: buildx-r2-
+      # One local cache directory per image, read and replaced by this build, with the exact
+      # buildx filesystem grants (see scripts/ci/build-cached.sh).
       - name: just build
         run: |
-          just build \
-            --metadata-file "${RUNNER_TEMP}/bake-metadata.json" \
-            --set "*.cache-from=type=local,src=${RUNNER_TEMP}/buildx-cache" \
-            --set "*.cache-to=type=local,dest=${RUNNER_TEMP}/buildx-cache-new,mode=max"
-          # Keep only the cache of this build (the old one would grow without bound).
-          rm -rf "${RUNNER_TEMP}/buildx-cache"
-          mv "${RUNNER_TEMP}/buildx-cache-new" "${RUNNER_TEMP}/buildx-cache"
+          scripts/ci/build-cached.sh write "${RUNNER_TEMP}/buildx-cache" \
+            --metadata-file "${RUNNER_TEMP}/bake-metadata.json"
       # BuildKit digests (store independent) + engine, store, buildx and compose versions.
       - name: Record the image digests of this commit
         id: record
@@ -236,8 +233,8 @@ jobs:
           restore-keys: buildx-r2-
       - name: just build (from the cache of the bake job)
         run: |
-          just build --metadata-file "${RUNNER_TEMP}/bake-metadata.json" \
-            --set "*.cache-from=type=local,src=${RUNNER_TEMP}/buildx-cache"
+          scripts/ci/build-cached.sh read "${RUNNER_TEMP}/buildx-cache" \
+            --metadata-file "${RUNNER_TEMP}/bake-metadata.json"
       # The images scanned are the images the bake job recorded.
       - name: Image digests equal the bake job's record
         run: scripts/ci/record-images.sh compare "${RUNNER_TEMP}/bake-metadata.json" "${DIGESTS}"
@@ -318,8 +315,8 @@ jobs:
       # of its inputs; the images built here are, so they skip the build.
       - name: just build (from the cache of the bake job)
         run: |
-          just build --metadata-file "${RUNNER_TEMP}/bake-metadata.json" \
-            --set "*.cache-from=type=local,src=${RUNNER_TEMP}/buildx-cache"
+          scripts/ci/build-cached.sh read "${RUNNER_TEMP}/buildx-cache" \
+            --metadata-file "${RUNNER_TEMP}/bake-metadata.json"
       - name: Image digests equal the bake job's record
         run: scripts/ci/record-images.sh compare "${RUNNER_TEMP}/bake-metadata.json" "${DIGESTS}"
         env:
