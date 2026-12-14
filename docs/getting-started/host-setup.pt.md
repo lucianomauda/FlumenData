@@ -19,7 +19,7 @@ O script mede a memória disponível para o Linux e mostra a classe dela. No WSL
 | Classe de memória | O que rodar |
 |---|---|
 | Abaixo de 16 GB | Não recomendado: só o core já tem limites de cerca de 10,5 GiB e a máquina usou cerca de 8,9 GiB durante os smoke tests (cerca de 10,5 GiB com `scale`) |
-| 16 GB | O core mais `orchestration`, ou o core mais `sql`; mantenha `bi` e `scale` desligados (o core mais `sql` e `bi` deixa folga pequena demais; veja a nota abaixo da tabela). Em 16 GB, pare o `sql` antes do `just test` |
+| 16 GB | O core mais `orchestration`, ou o core mais `sql`; mantenha `bi` e `scale` desligados (o core mais `sql` e `bi` deixa folga pequena demais; veja a nota abaixo da tabela). Em 16 GB, `just test -m "not large"` cabe com o `sql` ligado (medido com a suíte completa, que é mais pesada); por margem de segurança, rode o módulo `large` com o `sql` parado |
 | 24 GB ou mais | Tudo, incluindo `bi` e `scale` (worker 2 do Spark) |
 
 O core mais `sql` e `bi` soma cerca de 15,5 GiB de limites (11776 + 3072 + 1024 MiB), ou cerca de 15,6 GiB com o `caddy`. Essa soma usa o core em 11,5 GiB, que inclui o JupyterLab, adicionado na 2.1; hoje o core tem 10,5 GiB. O `just test` soma 2 GiB do container de testes, então core + `sql` + testes dá 16,5 GiB de limites (contando o JupyterLab a partir da 2.1).

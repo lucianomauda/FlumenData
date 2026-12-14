@@ -19,7 +19,7 @@ The script measures the memory available to Linux and prints its class. On WSL2 
 | Memory class | What to run |
 |---|---|
 | Below 16 GB | Not recommended: the core alone has limits of about 10.5 GiB and the machine used about 8.9 GiB while the smoke tests ran (about 10.5 GiB with `scale`) |
-| 16 GB | The core plus `orchestration`, or the core plus `sql`; keep `bi` and `scale` off (the core plus `sql` and `bi` leaves too little headroom; see the note below the table). On 16 GB, stop `sql` before `just test` |
+| 16 GB | The core plus `orchestration`, or the core plus `sql`; keep `bi` and `scale` off (the core plus `sql` and `bi` leaves too little headroom; see the note below the table). On 16 GB, `just test -m "not large"` fits with `sql` up (measured with the full suite, which is heavier); as a safety margin, run the `large` module with `sql` stopped |
 | 24 GB or more | Everything, including `bi` and `scale` (Spark worker 2) |
 
 The core plus `sql` and `bi` adds up to about 15.5 GiB of limits (11776 + 3072 + 1024 MiB), or about 15.6 GiB with `caddy`. That sum takes the core at 11.5 GiB, which includes JupyterLab, added in 2.1; today the core is 10.5 GiB. `just test` adds 2 GiB for the tests container, so core + `sql` + tests is 16.5 GiB of limits (counting JupyterLab from 2.1).

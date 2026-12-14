@@ -4,7 +4,7 @@ Dois tipos de verificação protegem o repositório: os **smoke tests**, que exe
 
 ## Smoke tests
 
-A suíte fica em `tests/` e roda com pytest dentro de um container, contra a stack que está no ar. Ela verifica aquilo de que o usuário depende, pelas mesmas portas de entrada que o usuário tem: o Spark Connect e a API S3.
+A suíte fica em `tests/` e roda com pytest dentro de um container, contra a stack que está no ar. Ela verifica aquilo de que o usuário depende, pelas mesmas portas de entrada que o usuário tem: o Spark Connect, a API S3 e, com o profile `sql`, a API HTTP do Trino (`http://trino:8080`).
 
 | Módulo | O que cobre |
 |---|---|
@@ -14,6 +14,7 @@ A suíte fica em `tests/` e roda com pytest dentro de um container, contra a sta
 | `test_04_catalog.py` | O Hive Metastore pelo shim do cliente Hive: bancos, partições, views, estatísticas, rename, truncate, drop e recriação, com o transformador de metadados desligado; mais três testes `xfail` estritos que registram a [limitação do `LOCATION` explícito](../reference/known-limitations.md#explicit-location) |
 | `test_05_cluster.py` | Executores e onde rodam: tarefas em todos os workers ativos, um shuffle entre executores, leituras S3 a partir dos executores, um overwrite de Parquet |
 | `test_06_isolation.py` | Isolamento de rede visto de um cliente: o Spark Connect e o RustFS são alcançáveis e nada da rede do motor é |
+| `test_09_trino.py` | Trino (profile `sql`), pulado por inteiro quando o `trino` não está entre os serviços em execução (e falhando, não pulando, quando está na lista mas inacessível): exatamente os catálogos `delta`, `hive`, `system` e `tpch` (e nenhum `CREATE CATALOG` em tempo de execução), o Trino lendo o que o Spark escreveu (uma tabela particionada, após update, delete e merge, com deletion vectors, time travel), os catálogos `hive` e `delta` redirecionando um para o outro (uma tabela Delta pelo `hive`, uma tabela Parquet pelo `delta`), e o Trino escrevendo (insert, create table, CTAS) com o Spark lendo o resultado de volta |
 | `test_90_large_data.py` | Cargas grandes pelo driver compartilhado do Connect: um envio de 56 MB funciona, um envio acima do limite é rejeitado de forma limpa, um `toPandas()` de 256 MB e um `collect()` de um milhão de linhas |
 
 Os arquivos rodam em ordem de nome, as verificações baratas primeiro e o módulo grande por último, para que uma falha nele não esconda os outros resultados. Dois markers estão definidos em `tests/pytest.ini`:
@@ -21,7 +22,7 @@ Os arquivos rodam em ordem de nome, as verificações baratas primeiro e o módu
 - `large` marca o módulo que carrega o driver compartilhado; `-m "not large"` o pula.
 - `scale` marca o teste que precisa do segundo worker; ele é pulado a menos que o `spark-worker-2` esteja rodando.
 
-Uma execução saudável na stack core termina com tudo aprovado, exceto um teste pulado (`scale`) e três testes `xfailed`. Os marcadores `xfail` são **estritos**: se a stack um dia corrigir a limitação, o teste passa a passar e a execução falha até que o marcador (e o item das [limitações conhecidas](../reference/known-limitations.md#explicit-location)) seja removido. Um único teste pode levar até 10 minutos antes de o pytest desistir, porque o Spark espera os executores subirem.
+Uma execução saudável na stack core termina com tudo aprovado, exceto os testes pulados (`scale`, e o módulo inteiro do Trino quando o `sql` não está no ar; com o `sql` no ar, só o teste `scale` é pulado) e três testes `xfailed`. Os marcadores `xfail` são **estritos**: se a stack um dia corrigir a limitação, o teste passa a passar e a execução falha até que o marcador (e o item das [limitações conhecidas](../reference/known-limitations.md#explicit-location)) seja removido. Um único teste pode levar até 10 minutos antes de o pytest desistir, porque o Spark espera os executores subirem.
 
 ### Segurança numa stack com os seus dados
 
@@ -34,7 +35,7 @@ O `just test` constrói a imagem `flumendata.local/tests:<SPARK_VERSION>` quando
 - profile `test` (nunca iniciado pelo `just up`, que o recusa), só rede de clientes, nenhuma porta publicada, então a rede do motor é inalcançável a partir dele por construção;
 - usuário não-root (uid 10003), sistema de arquivos raiz somente leitura, `/tmp` de 256 MB, `cap_drop: ALL`, `no-new-privileges`, limite de 2 GiB;
 - `tests/` montado somente leitura, então editar um teste não exige rebuild;
-- a chave S3 de workload, nunca a conta root; o servidor é `sc://spark-connect:15002`.
+- a chave S3 de workload, nunca a conta root; o servidor é `sc://spark-connect:15002` (e `http://trino:8080` quando o `sql` está no ar).
 
 Rode o container só pelo serviço Compose `tests`, de uma de três formas: `just test`; seu equivalente em Compose ([instalação](../getting-started/installation.md), opção offline 2); ou o cliente do quickstart exatamente como escrito. Nunca acrescente `-p`/`--service-ports`, `-v`/`--mount`, `--user`, `--cap-add`, `--privileged` ou `--network` ao `run`. Uma sessão interativa executa só o seu próprio código, que não pode passar entrada não confiável ao `sqlite3`, ao `infocmp` ou ao Perl.
 
@@ -50,7 +51,7 @@ just test -k delta
 just test test_03_delta.py
 ```
 
-Os argumentos vão para o pytest. O `just test` descobre quais workers do Spark estão rodando e avisa a suíte para esperar tarefas em cada um; com `just up scale` ela espera dois. Depois do pytest ele roda o `scripts/ci/check-hms-log.sh`, mesmo que um teste tenha falhado, porque o log muitas vezes explica a falha.
+Os argumentos vão para o pytest. O `just test` descobre quais workers do Spark estão rodando e avisa a suíte para esperar tarefas em cada um; com `just up scale` ela espera dois. Ele também passa os nomes de todos os serviços em execução como `TEST_RUNNING_SERVICES` (ao lado de `TEST_EXPECTED_WORKERS`, em `compose/tests.yaml`): `just up sql` faz rodar o módulo do Trino, e um Trino que está na lista mas inacessível faz a execução falhar em vez de ser pulado. Uma execução simples do `pytest`, sem a variável, não espera nada opcional. Depois do pytest ele roda o `scripts/ci/check-hms-log.sh`, mesmo que um teste tenha falhado, porque o log muitas vezes explica a falha.
 
 ### A verificação do log do metastore
 
@@ -125,7 +126,7 @@ O workflow é o `.github/workflows/ci.yml`. Ele roda num push para `main` ou `v2
 | `bake` | Instala o Docker travado, constrói todas as imagens com `just build` e registra os digests; nas execuções semanal e manual, também uma reconstrução com `--no-cache` que precisa dar os mesmos digests |
 | `stale-cache` | Só nas execuções semanal e manual, em paralelo com o `bake`: o `stale-cache-check.sh`, a verificação de cache obsoleto (stale-cache check); um build em cache em um epoch novo precisa ser igual a um build limpo nesse epoch |
 | `scan` | Scan com o Trivy das imagens que o job `bake` construiu |
-| `stack` | `just init`, `just up` e `just test` num runner, com a memória medida, e `just down`. Matriz: `core` em toda execução; `core + scale` (dois workers, executores reduzidos para caber num runner hospedado) só nas execuções semanal e manual |
+| `stack` | `just init`, `just up` e `just test` num runner, com a memória medida, e `just down`. Matriz: `core` e `core + sql` (Trino, para que os testes dele rodem em vez de serem pulados; essa entrada roda o `just test` sem o módulo `large`) em toda execução, cada um em seu próprio runner, em paralelo; `core + scale` (dois workers, executores reduzidos para caber num runner hospedado) só nas execuções semanal e manual |
 
 Os jobs `scan` e `stack` reconstroem as imagens a partir do cache do job `bake` e conferem que os digests são iguais aos registrados, então as imagens escaneadas e a stack testada são as que foram construídas. Quando um job de stack falha, ele envia os logs de cada serviço como artefato.
 
@@ -148,7 +149,9 @@ Ela usa o cache do próprio builder (não aponte para um cache externo) e não p
 | `signatures` | `scripts/ci/verify-signatures.sh` |
 | `bake` | `just build` (acrescente `--metadata-file /tmp/bake-metadata.json` para registrar os digests) |
 | `scan` | `just scan` |
-| `stack` | `just init`, `just up`, `just test`, `just down` |
+| `stack` | `just init`, `just up`, `just test`, `just down`; para a entrada `sql`, `just up sql` e `just test -m "not large"` |
+
+Para rodar a entrada `sql` como o CI faz, não é preciso reduzir nada: `just up sql`, depois `just test -m "not large"` (o módulo `large` roda na entrada `core`, com o `sql` parado).
 
 Para rodar a entrada `scale` como o CI faz, reduza antes os executores. O script edita o `.env` no próprio arquivo, então use um checkout descartável ou desfaça as duas linhas depois:
 
