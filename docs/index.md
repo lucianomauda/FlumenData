@@ -1,7 +1,7 @@
 # FlumenData
 
 <div class="fd-hero">
-  <img src="/assets/images/flumendata-logowithname.png" alt="FlumenData logo">
+  <img src="assets/images/flumendata-logowithname.png" alt="FlumenData logo">
   <p>A Databricks-like lakehouse for your own machine: Spark, Delta Lake, a Hive Metastore catalog and S3-compatible storage, on Docker Compose.</p>
   <div class="fd-tags">
     <span class="fd-tag trino">Spark Connect</span>
