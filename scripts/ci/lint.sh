@@ -86,7 +86,19 @@ check_bilingual() { "$REPO_ROOT/scripts/ci/py.sh" python scripts/check-bilingual
 check_mkdocs() {
   # NO_MKDOCS_2_WARNING only silences Material's end-of-life banner (a notice, not a
   # build warning); every real warning still fails --strict.
-  "$REPO_ROOT/scripts/ci/py.sh" env NO_MKDOCS_2_WARNING=1 mkdocs build --strict --quiet -d /tmp/site
+  # NOT --quiet: it raises the log level to ERROR, so WARNING records (broken nav, links,
+  # anchors) are never emitted and --strict never counts them. The INFO noise is kept out
+  # of the log unless the build fails; mkdocs' own exit status decides.
+  local log rc=0
+  log="$(mktemp)"
+  "$REPO_ROOT/scripts/ci/py.sh" env NO_MKDOCS_2_WARNING=1 mkdocs build --strict -d /tmp/site >"$log" 2>&1 || rc=$?
+  if [ "$rc" -ne 0 ]; then
+    grep -v '^INFO' "$log" >&2 || true
+    rm -f "$log"
+    echo "mkdocs: build --strict failed (exit $rc)" >&2
+    return 1
+  fi
+  rm -f "$log"
   echo "mkdocs: ok (build --strict)"
 }
 

@@ -1,0 +1,90 @@
+# Limitações conhecidas
+
+Comportamentos da stack da fase 1 que podem surpreender, com o motivo e o que fazer em cada caso. Nada aqui perde dados em silêncio; as duas primeiras podem interromper o trabalho ou deixar arquivos para trás.
+
+| Limitação | Afeta | Resposta curta |
+|---|---|---|
+| [Dados locais pelo Spark Connect](#local-data) | `createDataFrame` e `VALUES` acima de 64 MiB; muitíssimas linhas estreitas | Carregue dados maiores por S3 e Parquet |
+| [Bancos com `LOCATION` explícito](#explicit-location) | Drop, rename e recriação de tabelas gerenciadas | Crie bancos sem `LOCATION`, ou use tabelas externas |
+| [Tabelas criadas antes da tarefa 1.7](#pre-1-7-tables) | Rename e `TRUNCATE` | Copie a tabela, ou aceite que ela não pode ser renomeada nem truncada |
+| [`just test` numa stack ocupada](#busy-stack-tests) | Sessões Spark de outras pessoas | Rode numa stack ociosa, ou com `-m "not large"` |
+| [Achados na imagem de testes](#tests-image-findings) | Scan de vulnerabilidades | Aceitos, com condições |
+
+## Dados locais pelo Spark Connect {#local-data}
+
+Os dados que você monta no cliente (`spark.createDataFrame(frame_pandas)`, uma lista Python, ou SQL com uma lista longa de `VALUES`) viajam até o driver do Spark Connect e ficam no heap de 1280 MB dele, que todas as sessões compartilham. Um envio custa cerca de **8 vezes o seu tamanho** em heap enquanto é carregado.
+
+O que a stack faz:
+
+- O `spark.sql.session.localRelationSizeLimit` é de 64 MiB. Uma relação local maior é rejeitada antes de qualquer carga, com o erro `LOCAL_RELATION_SIZE_LIMIT_EXCEEDED`, e o driver continua no ar.
+- O limite conta bytes, mas o custo em heap cresce também com as linhas (cerca de 100 bytes por linha). Milhões de linhas estreitas podem esgotar o heap mesmo abaixo de 64 MiB: uma única coluna `int64` com cerca de quatro milhões de linhas, apenas 32 MB, já basta.
+- Quando o heap acaba, o driver sai (`ExitOnOutOfMemoryError`) e o Docker reinicia o `spark-connect`. **Todas as sessões passam a falhar com `SESSION_NOT_FOUND`** e os clientes precisam reconectar.
+- Um cliente pode aumentar o limite na própria sessão (`spark.conf.set("spark.sql.session.localRelationSizeLimit", ...)`). É uma proteção contra acidentes, não uma fronteira de segurança, e aumentá-lo traz de volta o risco de reinício acima.
+
+O que fazer: coloque os dados maiores no RustFS e leia de lá. Grave arquivos Parquet ou Delta com qualquer ferramenta que fale S3 (um job, o `rclone`, o upload do console) e leia com `spark.read.parquet("s3a://lakehouse/...")`. O caminho de volta tem outro limite: os resultados passam pelo mesmo driver compartilhado, e o `spark.driver.maxResultSize` é de 512 MiB de resultados serializados por ação, então um `collect()`, `toPandas()` ou `show()` maior é abortado. Agregue no cluster e traga de volta só o resumo, ou grave os resultados grandes no S3 e leia de lá.
+
+## Bancos com LOCATION explícito {#explicit-location}
+
+Um banco criado com `CREATE DATABASE name LOCATION 's3a://...'` não ganha tabelas gerenciadas que funcionem. O Spark registra o caminho da tabela como `<location do banco>/<tabela>`, enquanto o Hive Metastore escolhe `<warehouse>/<banco>.db/<tabela>` para o diretório da tabela, e o Spark não tem como dar ao banco uma location gerenciada separada. Num banco **sem** `LOCATION` explícito os dois coincidem e tudo funciona. O transformador de metadados foi desligado para corrigir o caso geral ([ADR-002](../adr/0002-hive-metastore-catalog.md)); este caso é uma limitação da versão do Hive, e três testes `xfail` estritos em `tests/test_04_catalog.py` a registram.
+
+Num banco assim:
+
+| Operação numa tabela gerenciada | O que acontece |
+|---|---|
+| `DROP TABLE` | A tabela some do catálogo, mas os arquivos continuam no bucket |
+| `ALTER TABLE ... RENAME TO` | A tabela renomeada aparece vazia; os arquivos de dados não são apagados e ficam no caminho antigo |
+| `CREATE TABLE` de novo com um nome descartado | Bloqueado pelos arquivos que sobraram: o Delta falha com `DELTA_CREATE_TABLE_WITH_NON_EMPTY_LOCATION`, o Parquet com `LOCATION_ALREADY_EXISTS` |
+
+Criar, ler, inserir, atualizar, apagar linhas, `OPTIMIZE` e `VACUUM` funcionam normalmente.
+
+### Alternativas
+
+- **Crie bancos sem `LOCATION`.** O `CREATE DATABASE sales` coloca as tabelas em `s3a://lakehouse/warehouse/sales.db/`, e drop, rename e recriação funcionam.
+- **Ou use tabelas externas** com location explícita na tabela: `CREATE TABLE sales.orders USING delta LOCATION 's3a://lakehouse/sales/orders'`. Uma tabela externa nunca é movida nem apagada pelo catálogo. O `DROP TABLE` remove só o registro, então, para recomeçar, você apaga os arquivos por conta própria, como abaixo.
+
+### Recuperando um CREATE bloqueado
+
+Os arquivos que sobraram estão em `<location do banco>/<tabela>/`. Descubra a location do banco numa sessão Spark (`DESCRIBE DATABASE sales`) e apague tudo sob esse caminho com uma ferramenta S3 e a chave de workload. Os comandos abaixo rodam a `S3_CLI_IMAGE` travada (rclone) na rede de clientes, leem as credenciais de workload do `.env` para variáveis de ambiente (sem arquivo de configuração) e exigem a stack no ar. Troque `lakehouse/sales/orders/` pelo seu bucket e caminho.
+
+```bash
+export RCLONE_CONFIG_FD_ACCESS_KEY_ID="$(sed -n 's/^S3_ACCESS_KEY=//p' .env)"
+export RCLONE_CONFIG_FD_SECRET_ACCESS_KEY="$(sed -n 's/^S3_SECRET_KEY=//p' .env)"
+fd_rclone() {
+  docker run --rm --user 65534:65534 --network flumendata_net \
+    -e RCLONE_CONFIG_FD_TYPE=s3 -e RCLONE_CONFIG_FD_PROVIDER=Other \
+    -e RCLONE_CONFIG_FD_ENDPOINT=http://rustfs:9000 -e RCLONE_CONFIG_FD_NO_CHECK_BUCKET=true \
+    -e RCLONE_CONFIG_FD_ACCESS_KEY_ID -e RCLONE_CONFIG_FD_SECRET_ACCESS_KEY \
+    "$(sed -n 's/^S3_CLI_IMAGE=//p' versions.env)" "$@"
+}
+fd_rclone lsf -R fd:lakehouse/sales/orders/
+fd_rclone delete --dry-run fd:lakehouse/sales/orders/
+```
+
+Liste primeiro (`lsf`), depois rode `delete --dry-run` e confira que cada arquivo citado é mesmo um que você quer remover: o `delete` não tem desfazer, e a chave de workload pode apagar objetos em qualquer bucket de `S3_BUCKETS`. Rode o próximo bloco no mesmo shell, só depois de conferir a saída acima:
+
+```bash
+fd_rclone delete fd:lakehouse/sales/orders/
+unset RCLONE_CONFIG_FD_ACCESS_KEY_ID RCLONE_CONFIG_FD_SECRET_ACCESS_KEY; unset -f fd_rclone
+```
+
+A última linha tira as credenciais do seu shell. Depois disso, o `CREATE TABLE` com o mesmo nome volta a funcionar. O console do RustFS, autenticado como root, apaga os mesmos objetos à mão.
+
+## Tabelas criadas antes da tarefa 1.7 {#pre-1-7-tables}
+
+Antes de o transformador de metadados ser desligado (tarefa 1.7), o metastore guardava as tabelas gerenciadas do Spark como externas. Uma tabela assim recusa o `ALTER TABLE ... RENAME TO` com o erro "New location ... already exists" e, quando recusa, mantém todos os dados. Ela também recusa o `TRUNCATE TABLE` (`CANNOT_TRUNCATE_EXTERNAL_TABLE`). Uma stack criada a partir desta versão não tem tabelas assim; você só as encontra num metastore restaurado de uma instalação mais antiga, por exemplo a de uma instalação 1.x ([Atualizando da 1.x](../getting-started/upgrade-from-1x.md)). Para renomear uma, crie a nova tabela com `CREATE TABLE ... AS SELECT` e descarte a antiga.
+
+## Rodando os testes numa stack ocupada {#busy-stack-tests}
+
+O `just test` roda contra a stack que está no ar. O módulo `large` dele (`tests/test_90_large_data.py`) move dezenas a centenas de MB pelo driver compartilhado do Spark Connect, envia uma carga perto do limite e deixa o driver chegar perto do máximo do heap. Numa stack que outras pessoas estão usando, isso pode atrasar as consultas delas ou, no pior caso, reiniciar o driver e encerrar as sessões.
+
+Rode o `just test` numa stack ociosa. Se a stack estiver em uso, pule o módulo:
+
+```bash
+just test -m "not large"
+```
+
+A suíte cria objetos só sob o prefixo `fdsmoke/` e em bancos chamados `fdsmoke_*`, e os remove, então não mexe nos seus dados. Veja [Testes e CI](../development/testing.md).
+
+## Achados aceitos na imagem de testes {#tests-image-findings}
+
+O scan de vulnerabilidades da imagem `tests` aponta pacotes do Debian que ainda não têm correção (`mount` e `nsenter` do util-linux, `infocmp` do ncurses, SQLite, bibliotecas do systemd, Perl e outros). Eles são aceitos sob a condição rígida **H7**: a imagem roda só sob demanda e só pelo serviço Compose `tests` (`just test`, seu equivalente documentado em Compose, ou o cliente do quickstart exatamente como escrito, nunca com flags extras no `run`, como `-p`, `-v`, `--user`, `--cap-add`, `--privileged` ou `--network`), com sessões interativas executando só o código do próprio operador, como usuário não-root, apenas na rede de clientes, sem porta publicada, com sistema de arquivos raiz somente leitura, sem capabilities e com `no-new-privileges`, e não executa nenhuma das ferramentas afetadas. As exceções valem só para essa imagem. Publicar uma porta, montar o socket do Docker, adicionar uma capability ou rodá-la como root as reabre. A tabela de riscos aceitos, com os identificadores e a data de reavaliação, está na [página de compatibilidade](compatibility.md).

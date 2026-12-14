@@ -147,7 +147,8 @@ def mdb(spark, s3, bucket) -> str:
 
     The metastore (Hive 4) puts a managed table in <warehouse>/<db>.db, while Spark writes it under the
     location of its database: the two agree only for a database without an explicit LOCATION, which is
-    this one. See test_04_catalog.py (custom-location database) and docs/reference/compatibility.md.
+    this one. See test_04_catalog.py (custom-location database) and
+    docs/reference/known-limitations.md#explicit-location.
     """
     name = f"fdsmoke_{uuid.uuid4().hex[:8]}"
     spark.sql(

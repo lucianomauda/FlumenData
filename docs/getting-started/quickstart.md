@@ -1,323 +1,109 @@
 # Quick Start
 
-This guide will walk you through creating your first Delta Lake table and running queries in FlumenData.
+This walk-through opens a Spark Connect session on the running stack, creates a Delta table, changes it, reads an old version of it and looks at the Spark UIs. Phase 1 has no notebook yet (JupyterLab arrives in phase 2), so the client is a Python shell.
 
-## Prerequisites
-
-Complete the [Installation](installation.md) guide and verify all services are running:
+Before you start, the stack must be up and healthy (see [Installation](installation.md)):
 
 ```bash
-python3 flumen health
+just health
 ```
 
-## Step 1: Create a Database
+## Open a Spark Connect session
 
-Open the Spark SQL shell:
+Spark Connect is the single entry point of the cluster: every client sends its queries to port 15002, and one shared driver runs them. Use one of the clients below; they reach the same server.
+
+### From a client container
+
+The recommended client is a throwaway container built from the same locked image that runs the smoke tests (`images/tests`): its Python and its `pyspark-client` come from a lockfile, match the server's versions and live outside the shared driver. It sits on the client network, like any other client, and `SPARK_REMOTE` already points to Spark Connect. Build the image once (this step needs the network, and `just test` builds it too), then open a Python shell in a new container that is removed when you leave it:
 
 ```bash
-python3 flumen shell-spark-sql
+just build tests
+docker compose --profile test run --rm --no-deps tests python
 ```
 
-Create your first database:
+Run it as written: extra `run` flags break the conditions under which the image's scan findings are accepted, and `check-pins.sh` cannot see them.
 
-```sql
-CREATE DATABASE quickstart
-LOCATION 's3a://lakehouse/warehouse/quickstart.db';
-
-USE quickstart;
-
-SHOW DATABASES;
-```
-
-## Step 2: Create a Delta Table
-
-Create a sample Delta table with customer data:
-
-```sql
-CREATE TABLE customers (
-  customer_id BIGINT,
-  name STRING,
-  email STRING,
-  signup_date DATE,
-  country STRING
-) USING DELTA
-LOCATION 's3a://lakehouse/warehouse/quickstart.db/customers';
-```
-
-Verify the table was created:
-
-```sql
-SHOW TABLES;
-
-DESCRIBE EXTENDED customers;
-```
-
-## Step 3: Insert Data
-
-Insert sample records:
-
-```sql
-INSERT INTO customers VALUES
-  (1, 'Alice Johnson', 'alice@example.com', '2024-01-15', 'USA'),
-  (2, 'Bob Smith', 'bob@example.com', '2024-02-20', 'Canada'),
-  (3, 'Carlos Garcia', 'carlos@example.com', '2024-03-10', 'Mexico'),
-  (4, 'Diana Lee', 'diana@example.com', '2024-04-05', 'USA'),
-  (5, 'Eva Mueller', 'eva@example.com', '2024-05-12', 'Germany');
-```
-
-Verify the data:
-
-```sql
-SELECT * FROM customers ORDER BY customer_id;
-```
-
-## Step 4: Query Data
-
-Run analytical queries:
-
-```sql
--- Count customers by country
-SELECT country, COUNT(*) as total_customers
-FROM customers
-GROUP BY country
-ORDER BY total_customers DESC;
-
--- Find customers who signed up in Q1 2024
-SELECT name, email, signup_date
-FROM customers
-WHERE signup_date BETWEEN '2024-01-01' AND '2024-03-31'
-ORDER BY signup_date;
-```
-
-## Step 5: Update Records
-
-Delta Lake supports ACID updates:
-
-```sql
--- Update a customer's email
-UPDATE customers
-SET email = 'alice.johnson@newdomain.com'
-WHERE customer_id = 1;
-
--- Verify the update
-SELECT * FROM customers WHERE customer_id = 1;
-```
-
-## Step 6: Time Travel
-
-Query previous versions of the table:
-
-```sql
--- View table history
-DESCRIBE HISTORY customers;
-
--- Query the original data (before update)
-SELECT * FROM customers VERSION AS OF 0;
-
--- Compare with current version
-SELECT * FROM customers;
-```
-
-## Step 7: Delete Records
-
-Delete specific records:
-
-```sql
-DELETE FROM customers WHERE country = 'Germany';
-
--- Verify deletion
-SELECT * FROM customers ORDER BY customer_id;
-```
-
-## Step 8: Create Partitioned Table
-
-Create a partitioned table for better performance:
-
-```sql
-CREATE TABLE orders (
-  order_id BIGINT,
-  customer_id BIGINT,
-  amount DECIMAL(10,2),
-  order_date DATE,
-  status STRING
-) USING DELTA
-PARTITIONED BY (DATE(order_date))
-LOCATION 's3a://lakehouse/warehouse/quickstart.db/orders';
-```
-
-Insert partitioned data:
-
-```sql
-INSERT INTO orders VALUES
-  (101, 1, 150.00, '2024-11-01', 'completed'),
-  (102, 2, 75.50, '2024-11-01', 'completed'),
-  (103, 3, 200.00, '2024-11-02', 'pending'),
-  (104, 1, 320.00, '2024-11-03', 'completed'),
-  (105, 4, 95.00, '2024-11-03', 'cancelled');
-```
-
-Query with partition pruning:
-
-```sql
--- This query only scans the relevant partition
-SELECT * FROM orders
-WHERE order_date = '2024-11-01';
-```
-
-## Step 9: Join Tables
-
-Perform joins across Delta tables:
-
-```sql
--- Find customer names with their order totals
-SELECT
-  c.name,
-  c.country,
-  COUNT(o.order_id) as total_orders,
-  SUM(o.amount) as total_spent
-FROM customers c
-LEFT JOIN orders o ON c.customer_id = o.customer_id
-GROUP BY c.name, c.country
-ORDER BY total_spent DESC;
-```
-
-## Step 10: Explore with PySpark
-
-Exit Spark SQL (`Ctrl+D`) and open PySpark:
-
-```bash
-python3 flumen shell-pyspark
-```
-
-Run Python code:
+The shell does not predefine a session. Create it with the address that the container already has in `SPARK_REMOTE`:
 
 ```python
-# Read Delta table
-df = spark.read.format("delta").table("quickstart.customers")
-df.show()
+import os
+from pyspark.sql import SparkSession
 
-# Filter and transform
-from pyspark.sql.functions import year, month
-
-df_with_month = df.withColumn("signup_month", month("signup_date"))
-df_with_month.show()
-
-# Write to new Delta table
-df_with_month.write.format("delta") \
-    .mode("overwrite") \
-    .saveAsTable("quickstart.customers_with_month")
-
-# Verify
-spark.sql("SELECT * FROM quickstart.customers_with_month").show()
+spark = SparkSession.builder.remote(os.environ["SPARK_REMOTE"]).getOrCreate()
 ```
 
-## Viewing Data in MinIO
+Leave the shell with `exit()`. This works the same on WSL2, on bare-metal Linux and over SSH on a server.
 
-Your Delta tables are stored as Parquet files in MinIO:
+### From the Spark container
 
-1. Open MinIO Console: http://localhost:9001
-2. Login with: `minioadmin` / `minioadmin123`
-3. Navigate to: `lakehouse` → `warehouse` → `quickstart.db`
-4. You'll see:
-   - `customers/` - Customer data and Delta logs
-   - `orders/` - Order data partitioned by date
-   - Each table has a `_delta_log/` directory with transaction logs
-
-## Monitoring with Spark UI
-
-View query execution details:
-
-1. Open Spark Master UI: http://localhost:8080
-2. Click on "Running Applications" or "Completed Applications"
-3. Click on an application to see:
-   - DAG visualization
-   - Stage details
-   - Task execution times
-   - Memory usage
-
-## Common Operations Cheat Sheet
-
-```sql
--- List all databases
-SHOW DATABASES;
-
--- Use a database
-USE quickstart;
-
--- List all tables
-SHOW TABLES;
-
--- Describe table structure
-DESCRIBE customers;
-
--- View table history
-DESCRIBE HISTORY customers;
-
--- Optimize table (compaction)
-OPTIMIZE customers;
-
--- Vacuum old files (removes files older than 7 days)
-VACUUM customers RETAIN 168 HOURS;
-
--- Analyze table for query optimization
-ANALYZE TABLE customers COMPUTE STATISTICS;
-
--- Drop table
-DROP TABLE IF EXISTS customers;
-
--- Drop database
-DROP DATABASE IF EXISTS quickstart CASCADE;
-```
-
-## Clean Up
-
-To remove the quickstart data:
+The Spark image ships PySpark with the Python that the executors use, so nothing else is needed and the versions always match:
 
 ```bash
-# In Spark SQL
-DROP DATABASE quickstart CASCADE;
+docker compose exec spark-connect /opt/spark/bin/pyspark --remote sc://localhost:15002
 ```
 
-## Next Steps
+The shell predefines a Spark Connect session named `spark`. Leave it with `exit()`.
 
-Now that you've completed the quickstart:
+!!! warning "This shell runs inside the shared driver's memory"
+    The shell starts in the `spark-connect` container, so everything it holds counts against the memory limit of the one driver that every client shares. A large `collect()` or `toPandas()` there can get the driver killed, which ends every session. Keep results small, and close the shell before `just test`.
 
-- [Architecture Overview](architecture.md) - Understand how components work together
-- [Hive Metastore](../services/hive.md) - Learn about catalog management
-- [Apache Spark](../services/spark.md) - Deep dive into Spark features
-- [Configuration](../configuration/environment.md) - Customize your environment
+### From your own computer
 
-## Troubleshooting
+A client on another computer needs a tunnel to port 15002 (see [Remote Access](remote-access.md)) and the same versions as the server: `pyspark-client` equal to `SPARK_VERSION`, the same Python minor version as `PYTHON_VERSION` if you run Python UDFs ([ADR-011](../adr/0011-python-313.md)) and `pandas<3`. The set that the project tests is locked, with hashes, in `images/tests/uv.lock`; install from that lockfile or use the client container above. There is no unlocked install command here on purpose.
 
-### Table not found error
+!!! note "The first query waits for executors"
+    Spark Connect starts executors on demand (dynamic allocation with `minExecutors=0`) and releases them after 60 seconds without work. The first query after a quiet period therefore waits a few seconds for an executor to start; the following ones do not.
 
-Ensure you're using the correct database:
+## Create a Delta table
 
-```sql
-USE quickstart;
-SHOW TABLES;
+Run these statements in the session. The database has no explicit `LOCATION` on purpose: its tables go to the default warehouse, `s3a://lakehouse/warehouse/`. Databases with an explicit `LOCATION` have a limitation that is described in [Known Limitations](../reference/known-limitations.md#explicit-location).
+
+```python
+spark.sql("CREATE DATABASE IF NOT EXISTS demo")
+spark.sql("CREATE TABLE demo.people (id INT, name STRING) USING delta")
+spark.sql("INSERT INTO demo.people VALUES (1, 'Ana'), (2, 'Bruno')")
+spark.sql("UPDATE demo.people SET name = 'Bruna' WHERE id = 2")
+spark.sql("SELECT * FROM demo.people ORDER BY id").show()
 ```
 
-### Permission denied on S3A
+Every statement is a Delta commit. Look at the history and read the table as it was after the `INSERT`, before the `UPDATE`:
 
-Verify MinIO credentials in configuration:
-
-```bash
-docker exec flumen_spark_master cat /opt/spark/conf/spark-defaults.conf | grep s3a
+```python
+spark.sql("DESCRIBE HISTORY demo.people").select("version", "operation").show()
+spark.sql("SELECT * FROM demo.people VERSION AS OF 1 ORDER BY id").show()
+spark.sql("SHOW DATABASES").show()
 ```
 
-### Slow query performance
+`SHOW DATABASES` lists `default` and `demo`. The table files are in the `lakehouse` bucket under `warehouse/demo.db/people/`; open the RustFS console at `http://localhost:9001` (user and password in `.env`: `RUSTFS_ROOT_USER` and `RUSTFS_ROOT_PASSWORD`) to see the Parquet files and the `_delta_log` directory.
 
-Optimize your tables:
+## Look at the Spark UIs
 
-```sql
--- Compact small files
-OPTIMIZE customers;
+- **Master UI**, `http://localhost:8080`: the registered workers and the running application, `FlumenData Spark Connect`. Executors show up while a query runs and are released after they have been idle for a minute.
+- **History Server**, `http://localhost:18080`: finished applications and their stages. The Spark Connect driver never ends, so its event log is published in rolled files of 10 MB: the application appears in the History Server only after its first 10 MB of events, which takes a few busy queries, not at the start of a session.
 
--- Z-order for better data skipping
-OPTIMIZE customers ZORDER BY (country);
+When the stack runs on another machine, both UIs need an SSH tunnel; see [Remote Access](remote-access.md).
+
+## Bigger data
+
+A DataFrame built on the client, such as `spark.createDataFrame(...)` from a pandas DataFrame or a long `VALUES` list, is sent to the shared Spark Connect driver and held in its memory. The server rejects such local data above 64 MiB with `LOCAL_RELATION_SIZE_LIMIT_EXCEEDED`. Anything bigger belongs in S3 as Parquet or Delta: write the files to the `lakehouse` bucket (the RustFS console accepts uploads) and read them from Spark, or generate the data on the cluster:
+
+```python
+spark.range(5_000_000).selectExpr("id", "id % 10 AS bucket").write.format("delta").saveAsTable("demo.numbers")
+spark.sql("SELECT bucket, count(*) AS n FROM demo.numbers GROUP BY bucket ORDER BY bucket").show()
 ```
 
-### Out of memory errors
+[Known Limitations](../reference/known-limitations.md#local-data) explains the limit, why it exists and what happens when a client raises it.
 
-Increase Spark worker memory in `docker-compose.tier1.yml` or reduce data size for testing.
+## Clean up
+
+```python
+spark.sql("DROP TABLE demo.numbers")
+spark.sql("DROP TABLE demo.people")
+spark.sql("DROP DATABASE demo")
+```
+
+## Next steps
+
+- [Architecture](architecture.md): what runs where and why.
+- [Apache Spark](../services/spark.md): ports, memory, dynamic allocation and configuration.
+- [Commands](../configuration/commands.md): every `just` recipe, including `just test`.

@@ -12,7 +12,7 @@ O FlumenData roda sobre o Docker Engine com o plugin Compose e usa o [`just`](ht
 | cgroups | cgroup v2 (hierarquia unificada) |
 | Tipo de host | WSL2 no Windows, Linux bare-metal, servidor Linux headless na rede local |
 
-### Memória e profiles
+### Memória e profiles {#memory-and-profiles}
 
 O script mede a memória disponível para o Linux e mostra a classe dela. No WSL2, essa é a memória da VM do WSL, não a do PC inteiro (veja [WSL2](#wsl2)). O que cabe, segundo o [orçamento de memória](../roadmap/v2-plan.md#41-servicos-profiles-e-orcamento-de-memoria) do plano 2.0:
 
@@ -215,13 +215,15 @@ sudo scripts/bootstrap-host.sh
 exit   # reconecte para que o grupo docker passe a valer
 ```
 
-Por padrão, o FlumenData publica as portas em `127.0.0.1`, então nada fica acessível pela rede. As variáveis `BIND_ADDRESS` e `PUBLIC_HOST` chegam com os arquivos Compose da fase 1. A exposição de serviços na rede local deve esperar até que todas as interfaces web exijam autenticação, o que está planejado junto com o gateway na fase 5. Até lá, mantenha o padrão e acesse cada serviço por um túnel SSH a partir do seu computador:
+Por padrão, o FlumenData publica as portas em `127.0.0.1`, então nada fica acessível pela rede. Vários endpoints (Spark Connect, as interfaces do Spark) não têm autenticação própria, por isso ficam na interface de loopback até a chegada do gateway autenticado, na fase 5. Até lá, mantenha o padrão e acesse cada serviço por um túnel SSH a partir do seu computador:
 
 ```bash
-ssh -N -L <porta>:127.0.0.1:<porta> <usuário>@<servidor>
+ssh -N -L 127.0.0.1:<porta>:127.0.0.1:<porta> <usuário>@<servidor>
 ```
 
-Depois abra `http://localhost:<porta>` no seu computador.
+O loopback vale por host, não por usuário: qualquer conta ou processo local do servidor alcança esses endpoints, então use este arranjo apenas em um servidor cujos usuários você conhece e em quem confia.
+
+Depois abra `http://localhost:<porta>` no seu computador. O [Acesso remoto](remote-access.md) lista as portas, o comando de túnel para a stack inteira e as três variáveis que controlam a exposição.
 
 ## Nota de segurança: o grupo `docker`
 
@@ -291,6 +293,6 @@ A simulação do apt mostra que instalar ou remover os pacotes do Docker também
 
 A sua sessão ainda não tem o grupo `docker`. Inicie uma nova sessão de login (no WSL2: feche todos os terminais e janelas do VS Code conectadas à distro, ou execute `wsl --terminate <distro>`) e confira com `id -nG`. Se você escolheu não entrar no grupo, use `sudo docker ...`.
 
-## Próximos passos
+## Próximos passos {#next-steps}
 
-Com o host pronto, o próximo passo é instalar o FlumenData em si. O guia de instalação da 2.0 chega com a tarefa 1.9 do [plano FlumenData 2.0](../roadmap/v2-plan.md); até lá, a página atual de [Instalação](installation.md) ainda descreve a versão 1.x.
+Com o host pronto, instale o FlumenData em si: siga a [Instalação](installation.md) e depois abra a sua primeira sessão no [Início Rápido](quickstart.md). Se você está migrando de uma instalação 1.x, leia antes [Atualizando da 1.x](upgrade-from-1x.md).

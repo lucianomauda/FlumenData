@@ -12,7 +12,7 @@ FlumenData runs on Docker Engine with the Compose plugin and uses [`just`](https
 | cgroups | cgroup v2 (unified hierarchy) |
 | Kind of host | WSL2 on Windows, bare-metal Linux, headless Linux server on the LAN |
 
-### Memory and profiles
+### Memory and profiles {#memory-and-profiles}
 
 The script measures the memory available to Linux and prints its class. On WSL2 this is the memory of the WSL VM, not of the whole PC (see [WSL2](#wsl2)). What fits, from the [memory budget](../roadmap/v2-plan.md#41-services-profiles-and-memory-budget) of the 2.0 plan:
 
@@ -215,13 +215,15 @@ sudo scripts/bootstrap-host.sh
 exit   # reconnect so the docker group applies
 ```
 
-FlumenData publishes its ports on `127.0.0.1` by default, so nothing is reachable from the network. The `BIND_ADDRESS` and `PUBLIC_HOST` settings arrive with the phase 1 Compose files. Exposing services on the LAN should wait until every UI requires authentication, which is planned with the gateway in phase 5. Until then, keep the default and reach each service through an SSH tunnel from your computer:
+FlumenData publishes its ports on `127.0.0.1` by default, so nothing is reachable from the network. Several endpoints (Spark Connect, the Spark UIs) have no authentication of their own, so they stay on the loopback interface until the authenticated gateway arrives in phase 5. Until then, keep the default and reach each service through an SSH tunnel from your computer:
 
 ```bash
-ssh -N -L <port>:127.0.0.1:<port> <user>@<server>
+ssh -N -L 127.0.0.1:<port>:127.0.0.1:<port> <user>@<server>
 ```
 
-Then open `http://localhost:<port>` on your computer.
+Loopback is per host, not per user: any local account or process on the server can reach those endpoints, so use this setup only on a server whose users you trust.
+
+Then open `http://localhost:<port>` on your computer. [Remote Access](remote-access.md) lists the ports, the tunnel command for the whole stack and the three variables that control exposure.
 
 ## Security note: the `docker` group
 
@@ -291,6 +293,6 @@ The apt simulation shows that installing or removing the Docker packages would a
 
 Your session does not have the `docker` group yet. Start a new login session (on WSL2: close every terminal and VS Code window connected to the distro, or run `wsl --terminate <distro>`), then check with `id -nG`. If you chose not to join the group, use `sudo docker ...`.
 
-## Next steps
+## Next steps {#next-steps}
 
-With the host ready, the next step is installing FlumenData itself. The 2.0 installation guide arrives with task 1.9 of the [FlumenData 2.0 plan](../roadmap/v2-plan.md); until then, the current [Installation](installation.md) page still describes version 1.x.
+With the host ready, install FlumenData itself: follow [Installation](installation.md), then open your first session in the [Quick Start](quickstart.md). If you are moving from a 1.x install, read [Upgrading from 1.x](upgrade-from-1x.md) first.

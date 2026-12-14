@@ -1,135 +1,145 @@
-# Guia de Testes
+# Testes e CI
 
-O FlumenData possui testes para garantir que todos os componentes funcionem em conjunto.
+Dois tipos de verificação protegem o repositório: os **smoke tests**, que exercitam a stack no ar (`just test`), e as **verificações estáticas e de reprodutibilidade** (lint, pins de versão, paridade da documentação, build das imagens, scan de vulnerabilidades), que não precisam da stack. O CI roda os dois a cada push; tudo o que ele roda pode ser rodado localmente, com as mesmas ferramentas travadas.
 
-## Arquitetura de Testes
+## Smoke tests
 
-### Níveis
+A suíte fica em `tests/` e roda com pytest dentro de um container, contra a stack que está no ar. Ela verifica aquilo de que o usuário depende, pelas mesmas portas de entrada que o usuário tem: o Spark Connect e a API S3.
 
-1. **Health Checks** – verifica se os serviços estão de pé
-2. **Smoke Tests** – validações básicas de funcionalidade
-3. **Testes de Integração** – fluxos multi-serviço
-4. **Testes de Persistência** – confirmam se dados resistem a reinícios
+| Módulo | O que cobre |
+|---|---|
+| `test_01_storage.py` | A API S3 com a chave de workload: put, get, ranges, listagem e paginação, upload multipart e abort, cópia; a chave tem privilégio mínimo; os buckets da stack existem |
+| `test_02_connect.py` | A sessão do Spark Connect: versões de cliente e servidor coincidem, o servidor roda a configuração de que o desenho depende, os workers Python combinam com o interpretador do cliente, idas e voltas de DataFrame, um erro limpo para SQL inválido |
+| `test_03_delta.py` | Delta Lake: create, insert, update, delete, merge, time travel por versão e por timestamp, restore, enforcement e evolução de schema, tabelas por caminho, `OPTIMIZE`, `VACUUM`, propriedades e CTAS |
+| `test_04_catalog.py` | O Hive Metastore pelo shim do cliente Hive: bancos, partições, views, estatísticas, rename, truncate, drop e recriação, com o transformador de metadados desligado; mais três testes `xfail` estritos que registram a [limitação do `LOCATION` explícito](../reference/known-limitations.md#explicit-location) |
+| `test_05_cluster.py` | Executores e onde rodam: tarefas em todos os workers ativos, um shuffle entre executores, leituras S3 a partir dos executores, um overwrite de Parquet |
+| `test_06_isolation.py` | Isolamento de rede visto de um cliente: o Spark Connect e o RustFS são alcançáveis e nada da rede do motor é |
+| `test_90_large_data.py` | Cargas grandes pelo driver compartilhado do Connect: um envio de 56 MB funciona, um envio acima do limite é rejeitado de forma limpa, um `toPandas()` de 256 MB e um `collect()` de um milhão de linhas |
 
-### Organização
+Os arquivos rodam em ordem de nome, as verificações baratas primeiro e o módulo grande por último, para que uma falha nele não esconda os outros resultados. Dois markers estão definidos em `tests/pytest.ini`:
 
-```
-Hierarquia de Testes:
-├── python3 flumen test
-│   ├── python3 flumen test --tier 0
-│   │   ├── python3 flumen test --service postgres
-│   │   └── python3 flumen test --service minio
-│   └── python3 flumen test --tier 1
-│       ├── python3 flumen test --service hive-metastore
-│       └── python3 flumen test --service spark-master
-│   └── python3 flumen test --tier 2
-│       └── python3 flumen test --service jupyterlab
-│   └── python3 flumen test --tier 3
-│       └── python3 flumen test --service trino
-```
+- `large` marca o módulo que carrega o driver compartilhado; `-m "not large"` o pula.
+- `scale` marca o teste que precisa do segundo worker; ele é pulado a menos que o `spark-worker-2` esteja rodando.
 
-## Executando Testes
+Uma execução saudável na stack core termina com tudo aprovado, exceto um teste pulado (`scale`) e três testes `xfailed`. Os marcadores `xfail` são **estritos**: se a stack um dia corrigir a limitação, o teste passa a passar e a execução falha até que o marcador (e o item das [limitações conhecidas](../reference/known-limitations.md#explicit-location)) seja removido. Um único teste pode levar até 10 minutos antes de o pytest desistir, porque o Spark espera os executores subirem.
 
-### Suite Completa
+### Segurança numa stack com os seus dados
 
-```bash
-python3 flumen test
-```
+Todo objeto que um teste cria fica num banco chamado `fdsmoke_<8 hex>` (em `s3a://lakehouse/fdsmoke/<run id>/` ou no warehouse) ou sob o prefixo S3 `fdsmoke/<run id>/`, e o teardown remove só esses. Restos de uma execução anterior que caiu só são removidos se casarem com o padrão estrito de nome, tiverem a propriedade de banco marcadora `flumendata.smoke` e tiverem mais de uma hora. Rode numa stack ociosa ou com `-m "not large"` ([por quê](../reference/known-limitations.md#busy-stack-tests)).
 
-**Saída esperada:**
-```
-[test] Running all tests...
-[postgres:test] ✓ Connection successful
-...
-[test] All tests passed!
-```
+### O container de testes
 
-### Tiers Específicos
+O `just test` constrói a imagem `flumendata.local/tests:<SPARK_VERSION>` (só bibliotecas cliente travadas) e roda `docker compose --profile test run --rm --no-deps tests pytest ...`. O container é um one-shot que existe só enquanto os testes rodam, e foi feito para ser um cliente comum:
+
+- profile `test` (nunca iniciado pelo `just up`, que o recusa), só rede de clientes, nenhuma porta publicada, então a rede do motor é inalcançável a partir dele por construção;
+- usuário não-root (uid 10003), sistema de arquivos raiz somente leitura, `/tmp` de 256 MB, `cap_drop: ALL`, `no-new-privileges`, limite de 2 GiB;
+- `tests/` montado somente leitura, então editar um teste não exige rebuild;
+- a chave S3 de workload, nunca a conta root; o servidor é `sc://spark-connect:15002`.
+
+Rode o container só pelo serviço Compose `tests`, de uma de três formas: `just test`; seu equivalente em Compose ([instalação](../getting-started/installation.md), opção offline 2); ou o cliente do quickstart exatamente como escrito. Nunca acrescente `-p`/`--service-ports`, `-v`/`--mount`, `--user`, `--cap-add`, `--privileged` ou `--network` ao `run`. Uma sessão interativa executa só o seu próprio código, que não pode passar entrada não confiável ao `sqlite3`, ao `infocmp` ou ao Perl.
+
+Essas condições são a condição rígida **H7** da [página de compatibilidade](../reference/compatibility.md): os achados aceitos do scanner para essa imagem só valem enquanto elas forem mantidas ([limitações conhecidas](../reference/known-limitations.md#tests-image-findings)).
+
+### Rodando os testes
 
 ```bash
-python3 flumen test --tier 0
-python3 flumen test --tier 1
+just up
+just test
+just test -m "not large"
+just test -k delta
+just test test_03_delta.py
 ```
 
-### Serviços Individuais
+Os argumentos vão para o pytest. O `just test` descobre quais workers do Spark estão rodando e avisa a suíte para esperar tarefas em cada um; com `just up scale` ela espera dois. Depois do pytest ele roda o `scripts/ci/check-hms-log.sh`, mesmo que um teste tenha falhado, porque o log muitas vezes explica a falha.
+
+### A verificação do log do metastore
+
+O `scripts/ci/check-hms-log.sh [serviço...]` (padrão: `hive-metastore`) falha quando o log do serviço desde que o container iniciou contém `ClassNotFoundException` ou `NoClassDefFoundError`. A imagem do Hive remove os jars de que o metastore não precisa, e uma classe que algo ainda pede só aparece quando aquele caminho de código executa, o que a suíte faz. Ele também falha quando o log tem menos de cinco linhas, já que um log vazio não prova nada.
+
+### Medindo memória
+
+O `scripts/ci/measure-memory.sh` informa a memória por serviço, em MiB:
 
 ```bash
-python3 flumen test --service postgres
-python3 flumen test --service minio
-python3 flumen test --service hive-metastore
-python3 flumen test --service spark-master
-python3 flumen test --service jupyterlab
-python3 flumen test --service trino
+scripts/ci/measure-memory.sh snapshot
+scripts/ci/measure-memory.sh run -- just test
 ```
 
-## Detalhes dos Testes
+O `snapshot` é uma leitura (em repouso, depois que a stack se estabilizou). O `run` amostra a cada 2 segundos enquanto o comando roda e mostra, para cada serviço: repouso, pico, a marca d'água do kernel (`cgroup`), swap, o limite, reinícios do container e mortes por OOM. Um serviço cujo pico fica em 90% do limite ou acima é marcado `NEAR LIMIT`, e reinícios e mortes por OOM são listados abaixo da tabela como `ATTENTION`. O código de saída é o do comando. Os números de memória do [plano](../roadmap/v2-plan.md) e da [Preparação do host](../getting-started/host-setup.md) vêm dele.
 
-### PostgreSQL (makefiles/postgres.mk)
+## Verificações estáticas
 
-Valida:
-1. Conexão (`psql`)
-2. Criação de tabela
-3. Inserção de dados
-4. Consulta aos dados
+- **`scripts/check-pins.sh`** protege a fonte única de versões e os padrões seguros a cada `just init`, `just up`, `just config` e `just test`. Ele falha quando o `.env` ou o shell define uma chave que o `versions.env` possui, quando uma imagem da configuração resolvida não está travada por digest, quando o `LOCAL_BIND_ADDRESS` não é loopback, quando o `PUBLIC_HOST` ou as origens CORS contêm `*`, e quando a configuração resolvida publica uma porta indevidamente (um serviço sem autenticação num endereço fora do loopback, ou qualquer porta do PostgreSQL, do metastore ou do RPC do Spark). Ele imprime chaves e veredictos, nunca valores.
+- **`scripts/check-bilingual.py [raiz]`** confere que todo `docs/**/*.md` tem o gêmeo `.pt.md` (e o `README.md` o `README_PT.md`) com a mesma estrutura: níveis de título, tamanho das tabelas, linguagem e comprimento dos blocos de código, e links. Usa só a biblioteca padrão.
+- **`scripts/ci/lint.sh [verificação...]`** roda as verificações de lint e consistência em containers de ferramentas travadas: `hadolint`, `shellcheck`, `yamllint`, `ruff`, `actionlint`, `versions` (formato e conferências cruzadas do `versions.env`), `docs-versions` (a página de compatibilidade concorda com o `versions.env`), `bilingual`, `trivyignore`, `renovate`, `pins` (testes do `check-pins.sh`), `conf` (nenhuma configuração de download em tempo de execução em `conf/`), `relock` (todo `uv.lock` se reproduz) e `mkdocs` (`mkdocs build --strict`, com validação de âncoras). Sem argumento, roda todas.
 
-```makefile
-test-postgres:
-	@docker exec flumen_postgres psql -U ${POSTGRES_USER} -d ${POSTGRES_DB} -c "SELECT 1"
-	@...
-```
+## Scripts em `scripts/ci/`
 
-### MinIO (makefiles/minio.mk)
+| Script | O que faz |
+|---|---|
+| `lint.sh` | Roda as verificações de lint e consistência listadas acima |
+| `py.sh` | Roda um comando na imagem de ferramentas do CI (mkdocs, ruff, as verificações em Python), construída a partir do `tools/ci/uv.lock` |
+| `lib.sh` | Funções auxiliares carregadas pelos outros: raiz do repositório, consultas ao `versions.env`, execução de uma imagem de ferramenta |
+| `load-versions.sh` | Exporta chaves do `versions.env` para um job do GitHub Actions, para que os workflows nunca repitam uma versão |
+| `lint-versions.py` | Faz o lint do `versions.env`: formato, digests e checksums, valores duplicados que precisam concordar |
+| `check-docs-versions.py` | Confere que as páginas de compatibilidade concordam com o `versions.env` |
+| `check-pins-remote.sh` | Verificações de rede do `versions.env` (checksums para as duas arquiteturas, digests e plataformas das imagens) |
+| `check-checksums.py` | Baixa cada artefato que tem checksum no `versions.env` e o verifica |
+| `check-image-index.py` | Valida os manifestos de cada `*_IMAGE`: digest confere, índice multi-arch, amd64 e arm64 |
+| `lock-tools.sh` | Regenera o `tools/ci/uv.lock` |
+| `gen-trivyignore.sh`, `gen-trivyignore.py` | Geram o `.trivyignore.yaml` a partir da tabela de riscos aceitos da página de compatibilidade |
+| `scan.sh` | Verifica o Trivy com o cosign e escaneia as imagens construídas |
+| `verify-signatures.sh` | Verificação com cosign das imagens de terceiros travadas que publicam assinaturas |
+| `bake-images.py`, `image-list.sh` | Listam as imagens do grupo default do bake |
+| `image-record.py`, `record-images.sh` | Registram e comparam os digests das imagens construídas a partir de um commit |
+| `repro-check.sh` | Reconstrói com `--no-cache` e exige os mesmos digests do build em cache |
+| `check-buildkit.sh` | Garante que o builder do buildx usa o BuildKit travado |
+| `check-tools.sh` | Compara Docker, Buildx e Compose com os pins (um aviso; erro com `CI_STRICT_TOOLS=1`) |
+| `install-docker.sh` | Instala o Docker Engine, o Buildx e o Compose travados num runner de CI, pelo `bootstrap-host.sh` |
+| `install-just.sh` | Instala o `just` travado, com checagem de checksum |
+| `test-bootstrap-host.sh`, `bootstrap-checks.sh` | Testes de função do `bootstrap-host.sh` em containers de distribuições limpas (o primeiro os inicia, o segundo roda dentro) |
+| `test-check-pins.sh` | Testes do `check-pins.sh`, incluindo cada forma de escrever uma configuração que poderia contorná-lo |
+| `changed.sh` | Decide se um job caro deve rodar: na execução semanal, manualmente, ou quando caminhos indicados mudaram |
+| `size-for-ci.sh` | Aplica `CI_ENV_OVERRIDES` ao `.env` (por exemplo os executores reduzidos da execução com `scale`) |
+| `mask-secrets.sh` | Mascara os segredos gerados nos logs do CI e os oculta nos artefatos enviados |
+| `measure-memory.sh` | Memória por serviço, em repouso e no pico (veja acima) |
+| `check-hms-log.sh` | A verificação do log do metastore (veja acima) |
+| `collect-logs.sh` | Coleta estados, logs e a configuração sem segredos de um job de stack que falhou |
 
-Valida:
-1. Conexão via `mc`
-2. Criação/listagem de bucket
-3. Upload/download de objeto
-4. Limpeza
+## Jobs do CI
 
-### Hive Metastore (makefiles/hive.mk)
+O workflow é o `.github/workflows/ci.yml`. Ele roda num push para `main` ou `v2`, num pull request para essas branches, manualmente e num agendamento semanal (segunda-feira, 03:17 UTC). Nenhum job usa secrets, então pull requests de forks rodam o mesmo pipeline. As versões das ferramentas nunca aparecem no workflow: as ferramentas rodam como imagens travadas por digest do `versions.env`, e as GitHub Actions são travadas por SHA de commit.
 
-Valida:
-1. Conectividade Thrift via `spark-sql`
-2. Criação de database no warehouse Delta
-3. Persistência de metadados no PostgreSQL
-4. Limpeza da estrutura criada
+| Job | O que roda |
+|---|---|
+| `lint` | `hadolint`, `shellcheck`, `yamllint`, `ruff`, `actionlint` |
+| `versions` | As verificações `versions`, `trivyignore`, `renovate`, `pins`, `conf` e `relock` |
+| `pins-remote` | `check-pins-remote.sh`, só quando o `versions.env` ou um Dockerfile mudou, e nas execuções semanal e manual (baixa centenas de MB) |
+| `docs` | `docs-versions`, `bilingual` e `mkdocs` |
+| `bootstrap` | Testes de função do `bootstrap-host.sh`, uma entrada da matriz por distribuição suportada |
+| `signatures` | Verificação com cosign das imagens de terceiros travadas |
+| `bake` | Instala o Docker travado, constrói todas as imagens com `just build` e registra os digests; nas execuções semanal e manual, também uma reconstrução com `--no-cache` que precisa dar os mesmos digests |
+| `scan` | Scan com o Trivy das imagens que o job `bake` construiu |
+| `stack` | `just init`, `just up` e `just test` num runner, com a memória medida, e `just down`. Matriz: `core` em toda execução; `core + scale` (dois workers, executores reduzidos para caber num runner hospedado) só nas execuções semanal e manual |
 
-### Spark (makefiles/spark.mk)
+O job da stack reconstrói as imagens a partir do cache do job `bake` e confere que os digests são iguais aos registrados, então a stack testada é a stack que foi construída. Quando um job de stack falha, ele envia os logs de cada serviço como artefato.
 
-Valida:
-1. Submissão do job `SparkPi`
-2. Execução via `spark-submit` no master
-3. Logs retornando sucesso
+## Rodando as mesmas verificações localmente
 
-### JupyterLab (makefiles/jupyterlab.mk)
+| Job do CI | Localmente |
+|---|---|
+| `lint`, `versions`, `docs` | `just lint` (todas), ou cite as verificações: `just lint mkdocs bilingual docs-versions` |
+| `pins-remote` | `just pins-remote` |
+| `bootstrap` | `just test-bootstrap` |
+| `signatures` | `scripts/ci/verify-signatures.sh` |
+| `bake` | `just build` (acrescente `--metadata-file /tmp/bake-metadata.json` para registrar os digests) |
+| `scan` | `just scan` |
+| `stack` | `just init`, `just up`, `just test`, `just down` |
 
-Valida:
-1. Criação de `SparkSession` via PySpark
-2. Execução de `SHOW DATABASES`
-3. Fechamento da sessão
+Para rodar a entrada `scale` como o CI faz, reduza antes os executores. O script edita o `.env` no próprio arquivo, então use um checkout descartável ou desfaça as duas linhas depois:
 
-### Trino (makefiles/trino.mk)
-
-Valida:
-1. Execução do CLI `trino`
-2. `SHOW CATALOGS`
-3. `SHOW SCHEMAS FROM hive`
-
-## Testes de Persistência
-
-Os comandos de persistência reiniciam serviços e verificam se os dados permanecem.
-
-Exemplo (PostgreSQL):
 ```bash
-python3 flumen test --service postgres --persistence
+CI_ENV_OVERRIDES="SPARK_EXECUTOR_MEMORY=2g SPARK_WORKER_MEM_LIMIT=3584m" scripts/ci/size-for-ci.sh
+just up scale
+just test
 ```
-1. Reinicia o container
-2. Executa verificação de saúde do postgres
-3. Conta linhas da tabela `selftest`
-
-## Boas Práticas
-
-- Execute `python3 flumen test` antes de abrir PR
-- Use `python3 flumen test --tier <N>` durante o desenvolvimento de cada tier
-- Adicione novos testes junto com novos serviços ou features
-- Utilize os comandos `python3 flumen logs --service <serviço>` para debugging quando um teste falhar

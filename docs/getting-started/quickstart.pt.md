@@ -1,205 +1,109 @@
 # Início Rápido
 
-Este guia mostra como criar sua primeira tabela Delta Lake e executar consultas no FlumenData.
+Este passo a passo abre uma sessão Spark Connect na stack em execução, cria uma tabela Delta, altera-a, lê uma versão antiga dela e passa pelas interfaces do Spark. A fase 1 ainda não tem notebook (o JupyterLab chega na fase 2), então o cliente é um shell Python.
 
-## Pré-requisitos
-
-Complete o guia de [Instalação](installation.md) e verifique se todos os serviços estão ativos:
+Antes de começar, a stack precisa estar no ar e saudável (veja a [Instalação](installation.md)):
 
 ```bash
-python3 flumen health
+just health
 ```
 
-## Passo 1: Criar um Banco de Dados
+## Abra uma sessão Spark Connect
 
-Abra o shell do Spark SQL:
+O Spark Connect é a porta de entrada única do cluster: todo cliente envia as consultas para a porta 15002, e um driver compartilhado as executa. Use um dos clientes abaixo; todos chegam ao mesmo servidor.
+
+### A partir de um container cliente
+
+O cliente recomendado é um container descartável, construído a partir da mesma imagem travada que roda os smoke tests (`images/tests`): o Python e o `pyspark-client` dela vêm de um lockfile, coincidem com as versões do servidor e ficam fora do driver compartilhado. Ele fica na rede de clientes, como qualquer outro cliente, e o `SPARK_REMOTE` já aponta para o Spark Connect. Construa a imagem uma vez (este passo precisa de rede, e o `just test` também a constrói) e abra um shell Python em um container novo, que é removido quando você sai:
 
 ```bash
-python3 flumen shell-spark-sql
+just build tests
+docker compose --profile test run --rm --no-deps tests python
 ```
 
-Crie o banco:
+Rode exatamente como escrito: flags extras no `run` quebram as condições sob as quais os achados do scan da imagem são aceitos, e o `check-pins.sh` não as enxerga.
 
-```sql
-CREATE DATABASE quickstart
-LOCATION 's3a://lakehouse/warehouse/quickstart.db';
-
-USE quickstart;
-
-SHOW DATABASES;
-```
-
-## Passo 2: Criar uma Tabela Delta
-
-Crie uma tabela de clientes:
-
-```sql
-CREATE TABLE customers (
-  customer_id BIGINT,
-  name STRING,
-  email STRING,
-  signup_date DATE,
-  country STRING
-) USING DELTA
-LOCATION 's3a://lakehouse/warehouse/quickstart.db/customers';
-```
-
-Confirme a criação:
-
-```sql
-SHOW TABLES;
-
-DESCRIBE EXTENDED customers;
-```
-
-## Passo 3: Inserir Dados
-
-```sql
-INSERT INTO customers VALUES
-  (1, 'Alice Johnson', 'alice@example.com', '2024-01-15', 'USA'),
-  (2, 'Bob Smith', 'bob@example.com', '2024-02-20', 'Canada'),
-  (3, 'Carlos Garcia', 'carlos@example.com', '2024-03-10', 'Mexico'),
-  (4, 'Diana Lee', 'diana@example.com', '2024-04-05', 'USA'),
-  (5, 'Eva Mueller', 'eva@example.com', '2024-05-12', 'Germany');
-```
-
-Verifique:
-
-```sql
-SELECT * FROM customers ORDER BY customer_id;
-```
-
-## Passo 4: Consultar os Dados
-
-```sql
--- Total de clientes por país
-SELECT country, COUNT(*) as total_customers
-FROM customers
-GROUP BY country
-ORDER BY total_customers DESC;
-
--- Clientes que se cadastraram no 1º trimestre de 2024
-SELECT name, email, signup_date
-FROM customers
-WHERE signup_date BETWEEN '2024-01-01' AND '2024-03-31'
-ORDER BY signup_date;
-```
-
-## Passo 5: Atualizar Registros
-
-```sql
--- Atualizar o e-mail de um cliente
-UPDATE customers
-SET email = 'alice.johnson@newdomain.com'
-WHERE customer_id = 1;
-
--- Conferir o resultado
-SELECT * FROM customers WHERE customer_id = 1;
-```
-
-## Passo 6: Time Travel
-
-```sql
--- Histórico da tabela
-DESCRIBE HISTORY customers;
-
--- Dados originais (antes do update)
-SELECT * FROM customers VERSION AS OF 0;
-
--- Comparar com a versão atual
-SELECT * FROM customers;
-```
-
-## Passo 7: Deletar Registros
-
-```sql
-DELETE FROM customers WHERE country = 'Germany';
-
--- Verificar remoção
-SELECT * FROM customers ORDER BY customer_id;
-```
-
-## Passo 8: Criar Tabela Particionada
-
-```sql
-CREATE TABLE orders (
-  order_id BIGINT,
-  customer_id BIGINT,
-  amount DECIMAL(10,2),
-  order_date DATE,
-  status STRING
-) USING DELTA
-PARTITIONED BY (DATE(order_date))
-LOCATION 's3a://lakehouse/warehouse/quickstart.db/orders';
-```
-
-Inserir dados:
-
-```sql
-INSERT INTO orders VALUES
-  (101, 1, 150.00, '2024-11-01', 'completed'),
-  (102, 2, 75.50, '2024-11-01', 'completed'),
-  (103, 3, 200.00, '2024-11-02', 'pending'),
-  (104, 1, 320.00, '2024-11-03', 'completed'),
-  (105, 4, 95.00, '2024-11-03', 'cancelled');
-```
-
-Consultar apenas a partição necessária:
-
-```sql
-SELECT * FROM orders
-WHERE order_date = '2024-11-01';
-```
-
-## Passo 9: Fazer Joins
-
-```sql
--- Totais de pedidos por cliente
-SELECT
-  c.name,
-  c.country,
-  COUNT(o.order_id) as total_orders,
-  SUM(o.amount) as total_spent
-FROM customers c
-LEFT JOIN orders o ON c.customer_id = o.customer_id
-GROUP BY c.name, c.country
-ORDER BY total_spent DESC;
-```
-
-## Passo 10: Explorar com PySpark
-
-Saia do Spark SQL (`Ctrl+D`) e abra o PySpark:
-
-```bash
-python3 flumen shell-pyspark
-```
-
-Exemplo em Python:
+O shell não define uma sessão. Crie-a com o endereço que o container já tem em `SPARK_REMOTE`:
 
 ```python
-# Ler tabela Delta
-df = spark.read.format("delta").table("quickstart.customers")
-df.show()
+import os
+from pyspark.sql import SparkSession
 
-# Filtrar e transformar
-from pyspark.sql.functions import year, month
-
-df_with_month = df.withColumn("signup_month", month("signup_date"))
-df_with_month.show()
-
-# Escrever outra tabela Delta
-df_with_month.write.format("delta") \
-    .mode("overwrite") \
-    .saveAsTable("quickstart.customers_with_month")
-
-# Conferir
-spark.sql("SELECT * FROM quickstart.customers_with_month").show()
+spark = SparkSession.builder.remote(os.environ["SPARK_REMOTE"]).getOrCreate()
 ```
 
-## Visualizando os Dados no MinIO
+Saia do shell com `exit()`. Funciona igual no WSL2, no Linux bare-metal e por SSH em um servidor.
 
-As tabelas Delta ficam em arquivos Parquet dentro do MinIO:
+### A partir do container do Spark
 
-1. Abra o console do MinIO: http://localhost:9001
-2. Faça login: `minioadmin` / `minioadmin123`
-3. Navegue até: `lakehouse` → `warehouse` → `quickstart.db`
+A imagem do Spark traz o PySpark com o Python que os executors usam, então nada mais é necessário e as versões sempre coincidem:
+
+```bash
+docker compose exec spark-connect /opt/spark/bin/pyspark --remote sc://localhost:15002
+```
+
+O shell já define uma sessão Spark Connect chamada `spark`. Saia com `exit()`.
+
+!!! warning "Este shell roda dentro da memória do driver compartilhado"
+    O shell abre no container `spark-connect`, então tudo o que ele guarda conta no limite de memória do único driver que todos os clientes compartilham. Um `collect()` ou `toPandas()` grande ali pode fazer o driver ser morto, o que encerra todas as sessões. Mantenha os resultados pequenos e feche o shell antes do `just test`.
+
+### A partir do seu computador
+
+Um cliente em outro computador precisa de um túnel para a porta 15002 (veja [Acesso remoto](remote-access.md)) e das mesmas versões do servidor: `pyspark-client` igual a `SPARK_VERSION`, a mesma versão minor do Python que `PYTHON_VERSION` se você executar UDFs Python ([ADR-011](../adr/0011-python-313.md)) e `pandas<3`. O conjunto que o projeto testa está travado, com hashes, em `images/tests/uv.lock`; instale a partir desse lockfile ou use o container cliente acima. Não há aqui um comando de instalação sem lockfile, de propósito.
+
+!!! note "A primeira consulta espera pelos executors"
+    O Spark Connect sobe executors sob demanda (alocação dinâmica com `minExecutors=0`) e os libera depois de 60 segundos sem trabalho. Por isso, a primeira consulta depois de um período parado espera alguns segundos por um executor; as seguintes não.
+
+## Crie uma tabela Delta
+
+Rode estas instruções na sessão. O banco não tem `LOCATION` explícito de propósito: as tabelas dele vão para o warehouse padrão, `s3a://lakehouse/warehouse/`. Bancos com `LOCATION` explícito têm uma limitação descrita em [Limitações conhecidas](../reference/known-limitations.md#explicit-location).
+
+```python
+spark.sql("CREATE DATABASE IF NOT EXISTS demo")
+spark.sql("CREATE TABLE demo.people (id INT, name STRING) USING delta")
+spark.sql("INSERT INTO demo.people VALUES (1, 'Ana'), (2, 'Bruno')")
+spark.sql("UPDATE demo.people SET name = 'Bruna' WHERE id = 2")
+spark.sql("SELECT * FROM demo.people ORDER BY id").show()
+```
+
+Cada instrução é um commit do Delta. Veja o histórico e leia a tabela como ela estava depois do `INSERT`, antes do `UPDATE`:
+
+```python
+spark.sql("DESCRIBE HISTORY demo.people").select("version", "operation").show()
+spark.sql("SELECT * FROM demo.people VERSION AS OF 1 ORDER BY id").show()
+spark.sql("SHOW DATABASES").show()
+```
+
+O `SHOW DATABASES` lista `default` e `demo`. Os arquivos da tabela estão no bucket `lakehouse`, em `warehouse/demo.db/people/`; abra o console do RustFS em `http://localhost:9001` (usuário e senha no `.env`: `RUSTFS_ROOT_USER` e `RUSTFS_ROOT_PASSWORD`) para ver os arquivos Parquet e o diretório `_delta_log`.
+
+## Veja as interfaces do Spark
+
+- **UI do master**, `http://localhost:8080`: os workers registrados e a aplicação em execução, `FlumenData Spark Connect`. Os executors aparecem enquanto uma consulta roda e são liberados depois de um minuto ociosos.
+- **History Server**, `http://localhost:18080`: aplicações encerradas e seus stages. O driver do Spark Connect nunca termina, então o log de eventos dele é publicado em arquivos rotacionados de 10 MB: a aplicação só aparece no History Server depois dos primeiros 10 MB de eventos, o que leva algumas consultas intensas, e não no começo da sessão.
+
+Quando a stack roda em outra máquina, as duas interfaces precisam de um túnel SSH; veja [Acesso remoto](remote-access.md).
+
+## Dados maiores
+
+Um DataFrame montado no cliente, como `spark.createDataFrame(...)` a partir de um DataFrame pandas ou uma lista longa de `VALUES`, é enviado ao driver compartilhado do Spark Connect e mantido na memória dele. O servidor rejeita esse tipo de dado local acima de 64 MiB com `LOCAL_RELATION_SIZE_LIMIT_EXCEEDED`. O que for maior deve estar no S3 como Parquet ou Delta: grave os arquivos no bucket `lakehouse` (o console do RustFS aceita upload) e leia-os pelo Spark, ou gere os dados no próprio cluster:
+
+```python
+spark.range(5_000_000).selectExpr("id", "id % 10 AS bucket").write.format("delta").saveAsTable("demo.numbers")
+spark.sql("SELECT bucket, count(*) AS n FROM demo.numbers GROUP BY bucket ORDER BY bucket").show()
+```
+
+As [Limitações conhecidas](../reference/known-limitations.md#local-data) explicam o limite, por que ele existe e o que acontece quando um cliente o aumenta.
+
+## Limpeza
+
+```python
+spark.sql("DROP TABLE demo.numbers")
+spark.sql("DROP TABLE demo.people")
+spark.sql("DROP DATABASE demo")
+```
+
+## Próximos passos
+
+- [Arquitetura](architecture.md): o que roda onde e por quê.
+- [Apache Spark](../services/spark.md): portas, memória, alocação dinâmica e configuração.
+- [Comandos](../configuration/commands.md): todas as receitas `just`, incluindo `just test`.
