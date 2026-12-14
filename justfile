@@ -53,33 +53,22 @@ init:
     echo "Data directory: $(cd "$d" && pwd -P)"
     scripts/check-pins.sh
 
-# Everything the built images consume. SOURCE_DATE_EPOCH and the revision label
-# derive from the last commit touching these paths, so a docs-only commit leaves
-# every image and its build cache untouched. Add the directory of a new image here, and its
-# target to the right bake group: "stack" if `just up` runs it, and always "default" (CI
-# scan, record and repro read the default group, so a target missing there is never scanned).
-image_inputs := "images/hive images/spark images/tests conf/hive conf/spark versions.env docker-bake.hcl"
+# versions.env is passed to bake as variables (the file is parsed, never sourced). Each image
+# gets its own SOURCE_DATE_EPOCH and revision label, derived from the last commit that
+# changed what THAT image consumes (images/<t>, conf/<t>, docker-bake.hcl and the
+# versions.env keys it uses), so a change to one image or a comment leaves the others, and
+# their cache, untouched (details: scripts/ci/build-plan.sh). Works without .env and
+# without git (fixed epoch, revision "unknown"). To add an image: its directory images/<name>/
+# with a Dockerfile and a Dockerfile.dockerignore (first pattern "*", re-including only
+# images/<name>/ and conf/<name>/), a bake target <name> with context "." and
+# dockerfile images/<name>/Dockerfile, and the target in the "default" group (CI scan, record
+# and repro read it) and in "stack" if `just up` runs it; build-plan.sh refuses anything else.
 
-# SOURCE_DATE_EPOCH when there is no git history to read (a tarball without .git, or
-# image files not committed yet): 2026-01-01T00:00:00Z. Fixed, so builds from a
-# tarball are still reproducible; the revision label is then "unknown".
-fallback_epoch := "1767225600"
-
-# Build the project images (docker-bake.hcl); versions.env is passed as bake
-# variables (the file is parsed, never sourced). Works without .env and without git.
+# Build the project images (always builds): just build | just build stack | just build hive --no-cache
 build *targets:
     #!/usr/bin/env bash
     set -euo pipefail
-    mapfile -t pins < <(grep -E '^[A-Z][A-Z0-9_]*=' versions.env)
-    epoch="{{ fallback_epoch }}"; rev="unknown"
-    if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-      if c="$(git log -1 --format='%ct %H' -- {{ image_inputs }} 2>/dev/null)" && [ -n "$c" ]; then
-        epoch="${c%% *}"; rev="${c#* }"
-      fi
-      if [ -n "$(git status --porcelain --ignored -- {{ image_inputs }})" ]; then rev="$rev-dirty"; fi
-    fi
-    env "${pins[@]}" SOURCE_DATE_EPOCH="$epoch" GIT_REVISION="$rev" \
-      docker buildx bake -f docker-bake.hcl "$@"
+    scripts/ci/build-plan.sh bake "$@"
 
 # Regenerate images/<image>/uv.lock from its pyproject.toml, with the pinned uv in
 # the pinned Python container; the file is written as the current user. Extra
@@ -93,7 +82,7 @@ lock image *args:
     [ -f "images/$image/pyproject.toml" ] || { echo "images/$image/pyproject.toml not found" >&2; exit 1; }
     uv_args=""; if [ "$#" -gt 0 ]; then uv_args="$(printf '%q ' "$@")"; fi
     mapfile -t pins < <(grep -E '^[A-Z][A-Z0-9_]*=' versions.env)
-    env "${pins[@]}" SOURCE_DATE_EPOCH="{{ fallback_epoch }}" GIT_REVISION="lock" \
+    env "${pins[@]}" SOURCE_DATE_EPOCH="$(scripts/ci/build-plan.sh fallback-epoch)" GIT_REVISION="lock" \
       IMAGE_DIR="$image" UV_LOCK_ARGS="$uv_args" \
       docker buildx bake -f docker-bake.hcl lock
 
@@ -107,9 +96,11 @@ up *profiles: _env
     done
     just _conf_perms
     scripts/check-pins.sh
-    # Only the images the stack runs; the tests image is built by `just test`. Cached when
-    # nothing changed; never run a stale local image after a pull.
-    just build stack
+    # Only the images the stack runs; the tests image is built by `just test`. An image is
+    # built only when the local one is not at the revision of its inputs (a clean commit): with
+    # the images present, this works offline and without a build cache. It never runs an image
+    # whose revision label does not match its inputs.
+    scripts/ci/build-plan.sh ensure stack
     flags=(); for p in "$@"; do flags+=(--profile "$p"); done
     docker compose ${flags[@]+"${flags[@]}"} up -d --wait --wait-timeout "${WAIT_TIMEOUT:-300}"
 
@@ -174,10 +165,13 @@ test *args: _env
     scripts/check-pins.sh
     workers="$(docker compose --profile '*' ps --status running --services | grep -E '^spark-worker-[0-9]+$' | sort | paste -sd, -)" || true
     [ -n "$workers" ] || { echo "No Spark worker is running: run 'just up' (or 'just up scale') first." >&2; exit 1; }
-    # Cached when nothing changed; the tests image is built locally (pull_policy: never).
-    just build tests
+    # Built only when the local image is not current; the tests image is built locally
+    # (pull_policy: never).
+    scripts/ci/build-plan.sh ensure tests
     echo "Running workers: $workers"
     rc=0
+    # Mirrored by hand in docs/getting-started/installation.md (offline option 2, Compose-only
+    # fallback), which hard condition H7 cites as the Compose equivalent: keep them in step.
     TEST_EXPECTED_WORKERS="$workers" docker compose --profile test run --rm --no-deps tests pytest "$@" || rc=$?
     # The metastore log is checked even when a test failed: it explains some failures.
     scripts/ci/check-hms-log.sh || rc=$?

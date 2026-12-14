@@ -70,7 +70,11 @@ ARG PYTHON_VERSION
 ARG DEBIAN_SNAPSHOT
 ARG RUNTIME_UID=10003
 
-COPY --from=venv --chown=0:0 /opt/venv /opt/venv
+# Cache rule (scripts/ci/check-dockerfile-epoch.sh enforces it): in every stage, no
+# `COPY --from` of a stage that has a RUN before the first RUN of this stage that is keyed on
+# SOURCE_DATE_EPOCH (a RUN below the ARG above). A COPY is cached by the content of its
+# source, so a layer before that RUN is reused whatever the epoch, and what it copies would
+# keep the file times of the older build: a cached image would differ from a clean one.
 
 # Security upgrade of the packages that have a published fix, from the pinned Debian
 # snapshot (docs/reference/compatibility.md, "Reproducible apt"): the base image predates
@@ -98,6 +102,10 @@ RUN set -eux; \
         libc6 libc-bin libssl3t64 openssl openssl-provider-legacy libzstd1; \
     rm -rf /var/lib/apt/lists/* /var/cache/apt /var/log/apt /var/log/dpkg.log /var/log/alternatives.log \
            /var/cache/ldconfig/aux-cache /var/cache/debconf/*-old
+
+# The locked libraries (after the first epoch-keyed RUN above, see the rule at the top of
+# this stage).
+COPY --from=venv --chown=0:0 /opt/venv /opt/venv
 
 # Runtime user: dedicated uid, no login shell, owns nothing. No setuid/setgid binaries.
 # pip is not needed to run the tests and is removed (nothing is installed at run time; apt-get

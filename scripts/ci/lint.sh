@@ -4,8 +4,15 @@
 # Docker; the repository is mounted read-only.
 #
 # Usage: scripts/ci/lint.sh [check...]
-#   checks: hadolint shellcheck yamllint ruff actionlint versions docs-versions
-#           bilingual trivyignore renovate pins conf relock mkdocs   (default: all of them)
+#   checks: hadolint shellcheck yamllint ruff actionlint dockerfile-epoch versions
+#           docs-versions bilingual trivyignore renovate pins conf relock mkdocs   (default: all of them)
+#   dockerfile-epoch = the Dockerfile cache rules (reproducible cached builds): every RUN stage
+#                      declares SOURCE_DATE_EPOCH; in EVERY stage no COPY --from of a stage that
+#                      has a RUN before the stage's first epoch-keyed RUN (a $ reference fails
+#                      closed); no COPY --link --from, no RUN --mount=type=cache, no # syntax=
+#                      directive, no unterminated heredoc
+#   versions = versions.env format, pairs, Renovate; its deny-list of environment-changing
+#              keys has a built-in self-test
 #   conf     = no runtime-download settings in conf/spark and conf/hive
 #   pins     = the check-pins.sh security-guard tests; relock = uv lock reproducibility
 #   (the network checks of versions.env live in scripts/ci/check-pins-remote.sh)
@@ -117,6 +124,8 @@ check_renovate() {
 
 check_pins() { "$REPO_ROOT/scripts/ci/test-check-pins.sh"; }
 
+check_dockerfile_epoch() { "$REPO_ROOT/scripts/ci/check-dockerfile-epoch.sh"; }
+
 # CLAUDE.md rule 2: no download at runtime. The Spark and Hive configuration must not ask
 # Spark to resolve jars from Maven or Ivy (spark.jars.packages, spark.jars.repositories,
 # spark.jars.ivy*) or the metastore client from Maven (spark.sql.hive.metastore.jars=maven;
@@ -155,7 +164,7 @@ check_relock() {
   echo "relock: ok (tools/ci and every images/*/uv.lock reproduce with the pinned uv)"
 }
 
-all=(hadolint shellcheck yamllint ruff actionlint versions docs-versions bilingual trivyignore renovate pins conf relock mkdocs)
+all=(hadolint shellcheck yamllint ruff actionlint dockerfile-epoch versions docs-versions bilingual trivyignore renovate pins conf relock mkdocs)
 checks=("$@")
 [ "${#checks[@]}" -gt 0 ] || checks=("${all[@]}")
 
