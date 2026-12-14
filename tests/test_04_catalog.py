@@ -320,12 +320,13 @@ def test_drop_external_table_keeps_the_data(spark, s3, bucket, base_path, tbl):
 # unless the database has a managed location, which Spark cannot set. They agree only for a database
 # without an explicit LOCATION. In the `db` database of this suite (explicit LOCATION) they do not:
 # DROP does not remove the data and RENAME makes the table read as empty. Workaround, documented in
-# docs/reference/compatibility.md: give the tables an explicit LOCATION (then they are EXTERNAL) or do
-# not create databases with a LOCATION. strict=True: when this stops failing, remove the markers.
+# docs/reference/known-limitations.md#explicit-location: give the tables an explicit LOCATION (then
+# they are EXTERNAL) or do not create databases with a LOCATION. strict=True: when this stops
+# failing, remove the markers.
 
 _LIMITATION = (
     "KNOWN LIMITATION (Hive 4 managed-table location vs Spark's `path` in a database with an explicit "
-    "LOCATION; see docs/reference/compatibility.md). Remove this marker when the stack fixes it."
+    "LOCATION; see docs/reference/known-limitations.md#explicit-location). Remove this marker when the stack fixes it."
 )
 
 
