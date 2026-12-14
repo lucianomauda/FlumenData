@@ -1,427 +1,122 @@
-# Environment Variables
-
-FlumenData uses environment variables to configure all services. Variables are defined in the `.env` file and used by Docker Compose and Makefile templates.
-
-## Configuration Management
-
-### Template System
-
-Configuration files are generated from templates:
-
-```
-templates/               # Source templates
-├── hive/
-│   └── hive-site.xml.tpl
-├── spark/
-│   ├── spark-defaults.conf.tpl
-│   └── spark-env.sh.tpl
-├── jupyterlab/
-│   └── spark-defaults.conf.tpl
-├── minio/
-│   └── policy-readonly.json.tpl
-├── superset/
-│   ├── superset.env.tpl
-│   └── superset_config.py.tpl
-└── trino/
-    └── catalog/
-
-config/                  # Generated files (DO NOT EDIT)
-├── hive/
-│   └── hive-site.xml
-├── spark/
-│   ├── spark-defaults.conf
-│   ├── spark-env.sh
-│   └── hive-site.xml (copied from hive/)
-├── jupyterlab/
-│   └── spark-defaults.conf
-├── minio/
-│   └── policy-readonly.json
-├── superset/
-│   ├── superset.env
-│   └── superset_config.py
-└── trino/
-    └── catalog/
-```
-
-### Regenerating Configuration
-
-After modifying `.env`, regenerate configuration:
-
-```bash
-# Regenerate all configuration files
-make config
-
-# Regenerate specific service
-make config-hive
-make config-spark
-make config-minio
-make config-jupyterlab
-make config-trino
-make config-superset
-
-# Restart services to apply changes
-make restart
-```
-
-!!! warning "Never Edit Generated Files"
-    Files in the `config/` directory are auto-generated. Always edit templates in `templates/` and run `make config`.
-
-## Core Variables
-
-### PostgreSQL
-
-```bash
-# PostgreSQL configuration
-POSTGRES_USER=flumen           # Database user
-POSTGRES_PASSWORD=flumen123    # User password
-POSTGRES_DB=flumendata         # Database name
-POSTGRES_PORT=5432             # External port
-```
-
-**Used by:**
-- PostgreSQL container
-- Hive Metastore (JDBC connection)
-- All targets that access PostgreSQL
-
-**Examples:**
-```bash
-# Connect to PostgreSQL
-docker exec -it flumen_postgres psql -U ${POSTGRES_USER} -d ${POSTGRES_DB}
-
-# Change password (requires restart)
-POSTGRES_PASSWORD=newsecurepass123
-make config
-make restart
-```
-
-### MinIO
-
-```bash
-# MinIO S3-compatible object storage
-MINIO_ROOT_USER=minioadmin           # Admin username
-MINIO_ROOT_PASSWORD=minioadmin123    # Admin password (min 8 chars)
-MINIO_SERVER_URL=http://minio:9000   # Internal S3 endpoint
-MINIO_CONSOLE_PORT=9001              # Console UI port
-MINIO_BUCKET=lakehouse               # Delta Lake warehouse bucket
-MINIO_STORAGE_BUCKET=storage         # Staging bucket for raw files
-```
-
-**Used by:**
-- MinIO container
-- Spark (S3A configuration)
-- Hive Metastore (warehouse location)
-
-**Security Notes:**
-- Use strong passwords in production
-- Default credentials are for development only
-- Console accessible at: http://localhost:9001
-
-**Examples:**
-```bash
-# Change credentials (requires restart)
-MINIO_ROOT_USER=admin
-MINIO_ROOT_PASSWORD=SuperSecure123
-make config
-make restart
-
-# Create additional buckets
-docker exec flumen_minio mc mb /data/bronze
-docker exec flumen_minio mc mb /data/silver
-docker exec flumen_minio mc mb /data/gold
-```
-
-### Hive Metastore
-
-```bash
-# Hive Metastore configuration
-HIVE_METASTORE_URI=thrift://hive-metastore:9083   # Thrift endpoint
-```
-
-**Used by:**
-- Spark (catalog connection)
-- Any external tool connecting to Hive Metastore
-
-**Examples:**
-```bash
-# Verify connectivity
-docker exec flumen_spark_master nc -zv hive-metastore 9083
-
-# Check metastore logs
-make logs-hive
-```
-
-### Spark
-
-```bash
-# Spark cluster configuration
-SPARK_MASTER_HOST=spark-master    # Master hostname
-SPARK_MASTER_PORT=7077             # Spark protocol port
-SPARK_MASTER_WEBUI_PORT=8080      # Web UI port
-SPARK_WORKER_CORES=2               # Cores per worker
-SPARK_WORKER_MEMORY=2g             # Memory per worker
-```
-
-**Used by:**
-- Spark Master container
-- Spark Worker containers
-- spark-env.sh template
-
-**Examples:**
-```bash
-# Increase worker resources
-SPARK_WORKER_CORES=4
-SPARK_WORKER_MEMORY=4g
-make config-spark
-make restart
-
-# Access Spark UI
-open http://localhost:8080
-```
-
-### Delta Lake
-
-```bash
-# Delta Lake and dependency versions
-DELTA_VERSION=4.0.0                   # Delta Lake version
-SCALA_BINARY_VERSION=2.13             # Scala version
-POSTGRESQL_JDBC_VERSION=42.7.1        # PostgreSQL JDBC driver
-HADOOP_AWS_VERSION=3.3.6              # Hadoop AWS (S3A) version
-AWS_SDK_BUNDLE_VERSION=1.12.367       # AWS SDK version
-```
-
-**Used by:**
-- spark-defaults.conf template (JAR dependencies)
-- Spark Ivy cache
-
-**Changing Versions:**
-```bash
-# Upgrade Delta Lake
-DELTA_VERSION=4.1.0
-make config-spark
-# Clear Ivy cache to download new JARs
-docker volume rm flumen_spark_ivy
-make restart
-```
-
-!!! warning "Version Compatibility"
-    Ensure Delta Lake, Spark, and Scala versions are compatible. Check [Delta Lake releases](https://docs.delta.io/latest/releases.html).
-
-### Trino
-
-```bash
-# Trino coordinator
-TRINO_PORT=8082             # Host/UI port mapped to internal 8080
-TRINO_VERSION=450           # Trino image tag
-TRINO_ENVIRONMENT=lakehouse # Value stored in node.properties
-```
-
-**Used by:**
-- `docker-compose.tier3.yml` (ports, image tag)
-- `makefiles/trino.mk` targets
-- `templates/trino/node.properties.tpl`
-
-**Examples:**
-```bash
-# Avoid port conflicts
-TRINO_PORT=9090
-make up-tier3
-
-# Pin a specific Trino release
-TRINO_VERSION=448
-make up-tier3
-```
-
-### Superset
-
-```bash
-# Superset BI UI
-SUPERSET_VERSION=5.0.0            # Apache Superset image tag
-SUPERSET_PORT=8088                # Host/UI port
-SUPERSET_DB_NAME=superset         # Metadata database inside PostgreSQL
-SUPERSET_SECRET_KEY=flumen_superset_secret
-SUPERSET_ADMIN_USERNAME=admin
-SUPERSET_ADMIN_PASSWORD=admin123
-SUPERSET_ADMIN_EMAIL=admin@flumen.local
-SUPERSET_ADMIN_FIRST_NAME=Superset
-SUPERSET_ADMIN_LAST_NAME=Admin
-```
-
-**Used by:**
-- `templates/superset/superset.env.tpl` and `superset_config.py.tpl`
-- `makefiles/superset.mk` (config + database bootstrap)
-- `docker-compose.tier3.yml` (service definition, ports, command)
-- `docker/superset.Dockerfile` build args
-
-**Examples:**
-```bash
-# Serve Superset on a different port
-SUPERSET_PORT=8090
-make up-tier3
-
-# Rotate admin credentials
-SUPERSET_ADMIN_USERNAME=bi_admin
-SUPERSET_ADMIN_PASSWORD="$(openssl rand -hex 12)"
-make config-superset
-
-# Upgrade Superset version (remember to rebuild the image)
-SUPERSET_VERSION=5.1.0
-make build-superset
-make up-tier3
-```
-```
-
-## Advanced Configuration
-
-### S3A Performance Tuning
-
-Add to `.env` (requires template modifications):
-
-```bash
-# S3A connection pool
-S3A_CONNECTION_MAXIMUM=100
-S3A_CONNECTION_TIMEOUT=60000
-S3A_ESTABLISH_TIMEOUT=30000
-
-# S3A upload settings
-S3A_BLOCK_SIZE=134217728                # 128 MB
-S3A_MULTIPART_SIZE=134217728            # 128 MB
-S3A_MULTIPART_THRESHOLD=268435456       # 256 MB
-```
-
-### Spark Performance
-
-```bash
-# Spark SQL optimization
-SPARK_SQL_ADAPTIVE_ENABLED=true
-SPARK_SQL_SHUFFLE_PARTITIONS=200
-SPARK_SQL_FILES_MAX_PARTITION_BYTES=134217728
-
-# Spark memory
-SPARK_DRIVER_MEMORY=2g
-SPARK_EXECUTOR_MEMORY=2g
-```
-
-### Logging Levels
-
-Control verbosity:
-
-```bash
-# Log levels: ALL, DEBUG, INFO, WARN, ERROR, FATAL, OFF
-SPARK_LOG_LEVEL=INFO
-HIVE_LOG_LEVEL=INFO
-```
-
-## Environment-Specific Configurations
-
-### Development
-
-```bash
-# .env.dev
-POSTGRES_PASSWORD=dev123
-MINIO_ROOT_PASSWORD=dev123
-SPARK_WORKER_CORES=2
-SPARK_WORKER_MEMORY=2g
-```
-
-### Staging
-
-```bash
-# .env.staging
-POSTGRES_PASSWORD=staging_secure_pass
-MINIO_ROOT_PASSWORD=staging_secure_pass
-SPARK_WORKER_CORES=4
-SPARK_WORKER_MEMORY=4g
-```
-
-### Production
-
-```bash
-# .env.prod
-POSTGRES_PASSWORD=$(generate_secure_password)
-MINIO_ROOT_PASSWORD=$(generate_secure_password)
-SPARK_WORKER_CORES=8
-SPARK_WORKER_MEMORY=16g
-
-# Enable TLS
-MINIO_SERVER_URL=https://minio:9000
-```
-
-## Validation
-
-### Check Current Values
-
-```bash
-# View all environment variables
-cat .env
-
-# Check a specific variable
-grep POSTGRES_PASSWORD .env
-```
-
-### Verify Configuration Applied
-
-```bash
-# Check Spark configuration
-docker exec flumen_spark_master cat /opt/spark/conf/spark-defaults.conf
-
-# Check Hive configuration
-docker exec flumen_hive_metastore cat /opt/hive/conf/hive-site.xml
-```
-
-### Test Changes
-
-```bash
-# After changing .env
-make config          # Regenerate configs
-make health          # Verify services still healthy
-make test           # Run integration tests
-```
-
-## Troubleshooting
-
-### Changes not taking effect
-
-```bash
-# Full reset with new configuration
-make config
-make restart
-make health
-```
-
-### Services fail after config change
-
-```bash
-# View logs for errors
-make logs
-
-# Revert to previous .env
-git checkout .env
-
-# Regenerate and restart
-make config
-make restart
-```
-
-### Template rendering errors
-
-```bash
-# Check Makefile render function
-make config 2>&1 | grep ERROR
-
-# Verify all required variables are set
-env | grep -E "POSTGRES|MINIO|SPARK|HIVE|DELTA"
-```
-
-## Best Practices
-
-1. **Version Control**: Commit `.env.example`, never commit `.env`
-2. **Secrets**: Use secrets management in production (Vault, AWS Secrets Manager)
-3. **Documentation**: Comment your `.env` file with explanations
-4. **Testing**: Test configuration changes in development first
-5. **Backups**: Backup `.env` before making changes
-6. **Validation**: Run `make health` after any configuration change
-
-## Next Steps
-
-- [Make Commands Reference](commands.md) - All available commands
-- [Architecture](../getting-started/architecture.md) - Understand component relationships
+# Environment variables
+
+FlumenData reads its settings from two files in the repository root. They have different owners and never overlap.
+
+| File | Holds | Changed by | In git |
+|---|---|---|---|
+| `versions.env` | Pins only: image tags and digests, JAR and binary versions and checksums, host tool versions | The `version-researcher` agent and Renovate, with evidence | Yes |
+| `.env` | Host settings (addresses, ports, paths, sizing) and the generated secrets | You, after `just init` creates it | No (git-ignored, mode 600) |
+| `.env.example` | The template `just init` copies to `.env` | Developers | Yes |
+
+Compose loads both files for every `include` in `compose.yaml`, so `just` recipes and a plain `docker compose` command see the same values, with no `--env-file` flag. `scripts/check-pins.sh` fails if `.env` or your shell defines a key that `versions.env` owns, because a value there would silently override a pin. Do not export those keys, and do not copy versions into `.env`. The versions themselves are listed on the [compatibility page](../reference/compatibility.md).
+
+`.env` is plain `KEY=VALUE` lines: no quotes, no spaces around `=`, comments on their own lines.
+
+## Network and exposure
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `BIND_ADDRESS` | `127.0.0.1` | Address that services with native authentication publish on: RustFS (API and console) now, JupyterLab, Superset, Airflow and the gateway later. Set a LAN address only on a trusted network: the traffic is plain HTTP, so the RustFS root password crosses the LAN in clear at every console sign-in and all S3 data is unencrypted. An SSH tunnel avoids that ([Remote access](../getting-started/remote-access.md)) |
+| `LOCAL_BIND_ADDRESS` | `127.0.0.1` | Address of the endpoints without authentication: Spark master UI, History Server and Spark Connect (Trino later). It must stay on loopback: `scripts/check-pins.sh` refuses anything else, because whoever reaches Spark Connect can run code. From another machine, use an SSH tunnel |
+| `PUBLIC_HOST` | `localhost` | Host name people type in the browser. It builds the default CORS origin of the RustFS console. Use the server's DNS name or LAN IP when the stack runs on another machine. It must not contain `*` |
+
+The reasoning and the access recipes are in [Remote access](../getting-started/remote-access.md).
+
+## Data on the host
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `DATA_DIR` | `./data` | Where RustFS keeps its objects (`$DATA_DIR/rustfs`). Relative paths resolve against the repository root. Keep it on the Linux filesystem (ext4 or xfs), not under `/mnt/c` on WSL2. PostgreSQL does not live here: it uses the named volume `postgres-data`, and each Spark service has its own work-dir volume |
+| `HOST_UID`, `HOST_GID` | your `id -u` and `id -g` | Owner of the RustFS files under `DATA_DIR`. `just init` fills them; `scripts/gen-secrets.sh` refuses to run as root unless `FLUMEN_ALLOW_ROOT=1` is set |
+| `COMPOSE_PROFILES` | empty | Comma-separated profiles that a plain `just up` or `docker compose up` also starts: `scale`, `sql`, `bi`, `orchestration`, `bench`, `gateway`, `uc`. Empty means the core only. Only `scale` exists in phase 1; the others arrive with their phases ([plan](../roadmap/v2-plan.md)). Do not put `test` here |
+
+`just init` creates `$DATA_DIR/rustfs` (mode 700) and a marker file, `$DATA_DIR/.flumendata-data`. `just clean --data` refuses to delete anything in a directory without that marker.
+
+## Spark sizing
+
+These three settings apply to each Spark worker. The default design is two workers, each in a 4.5 GiB container that runs one 3 GiB executor. Worker 2 only runs with the `scale` profile (`just scale-on`).
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `SPARK_WORKER_CORES` | `2` | Cores each worker offers, and cores of each executor. Use 2 to 4 |
+| `SPARK_EXECUTOR_MEMORY` | `3g` | Heap of the one executor each worker runs. It is also exactly the memory the worker offers, so a worker can always place its executor. (`SPARK_WORKER_MEMORY` no longer exists: delete it from an old `.env`, where it is now ignored) |
+| `SPARK_WORKER_MEM_LIMIT` | `4608m` | Container memory limit of a worker |
+
+**The rule: change the two memory variables together.** The limit has to hold the executor heap plus about 1.5 GiB for the worker daemon (256 MiB heap), the executor's capped off-heap parts (direct memory, metaspace, code cache, threads), the Python workers (one per core, each spilling above 256 MiB) and `/tmp`. So `SPARK_WORKER_MEM_LIMIT` is about `SPARK_EXECUTOR_MEMORY` + 1.5g.
+
+| `SPARK_EXECUTOR_MEMORY` | `SPARK_WORKER_MEM_LIMIT` | Use |
+|---|---|---|
+| `2g` | `3584m` | Small hosts and CI: `scripts/ci/size-for-ci.sh` applies this pair so two workers fit a hosted runner |
+| `3g` | `4608m` | The default; what the memory budget and the measurements describe |
+| `6g` | `7680m` | Larger hosts, for heavier queries |
+
+A limit lower than the rule makes the kernel kill the worker (see `restarts` and `oom` in `scripts/ci/measure-memory.sh`, in [Testing and CI](../development/testing.md)). Spark Connect reads the same two values as its `spark.executor.memory` and `spark.executor.cores`, so the executors it asks for always fit the workers. `just up` applies a change by recreating the affected services. Sizing of the whole host is in the [memory budget](../roadmap/v2-plan.md).
+
+## Ports
+
+| Variable | Default | Service | Published on |
+|---|---|---|---|
+| `RUSTFS_API_PORT` | `9000` | RustFS S3 API | `BIND_ADDRESS` |
+| `RUSTFS_CONSOLE_PORT` | `9001` | RustFS console | `BIND_ADDRESS` |
+| `JUPYTER_PORT` | `8888` | JupyterLab (phase 2, not running yet) | `BIND_ADDRESS` |
+| `SPARK_MASTER_UI_PORT` | `8080` | Spark master UI | `LOCAL_BIND_ADDRESS` |
+| `SPARK_CONNECT_PORT` | `15002` | Spark Connect | `LOCAL_BIND_ADDRESS` |
+| `SPARK_HISTORY_PORT` | `18080` | Spark History Server | `LOCAL_BIND_ADDRESS` |
+
+PostgreSQL (5432) and the Hive Metastore (9083) are never published, and neither are the Spark RPC ports. `scripts/check-pins.sh` checks the resolved configuration for this on every `just up`.
+
+## Object storage
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `S3_BUCKETS` | `lakehouse storage spark-events bench` | Buckets that `storage-init` creates, space-separated, and the only ones the workload key can touch. Keep `lakehouse` (the warehouse) and `spark-events` (event logs): Spark's configuration points at them |
+| `RUSTFS_ROOT_USER` | `flumen-admin` | RustFS root account name: console login and administration. Not secret |
+| `RUSTFS_CORS_ORIGINS` | commented out | Origins allowed by the RustFS console and API, comma-separated, no `*`. Without it the origin is `http://<PUBLIC_HOST>:<RUSTFS_CONSOLE_PORT>` |
+
+## Secrets
+
+Leave these empty in `.env.example`: `just init` fills every empty one with a random value and never changes one that is already set. The names below are the keys, not the values.
+
+| Variable | Used by | Notes |
+|---|---|---|
+| `POSTGRES_USER` | PostgreSQL | Superuser name, default `postgres`. Not secret |
+| `POSTGRES_PASSWORD` | PostgreSQL, `postgres-init` | Superuser password, used by `just psql` |
+| `METASTORE_DB_PASSWORD` | `postgres-init`, Hive Metastore | Password of the `metastore` role |
+| `SUPERSET_DB_PASSWORD`, `AIRFLOW_DB_PASSWORD` | `postgres-init` | Roles and databases for services of later phases; created now |
+| `RUSTFS_ROOT_PASSWORD` | RustFS, `storage-init` | Root password. Admin only: no workload receives it |
+| `S3_ACCESS_KEY`, `S3_SECRET_KEY` | Spark, Hive Metastore, tests, later services | Least-privilege workload key, limited to `S3_BUCKETS` by `storage-init`. The access key is 20 characters |
+| `SPARK_AUTH_SECRET` | Spark master, workers, Spark Connect | Shared secret of Spark's own RPC (`spark.authenticate`) |
+| `JUPYTER_TOKEN` | JupyterLab (phase 2) | Login token |
+| `SUPERSET_SECRET_KEY`, `SUPERSET_ADMIN_PASSWORD` | Superset (phase 2) | Flask key and initial admin password |
+| `AIRFLOW_ADMIN_PASSWORD`, `AIRFLOW_FERNET_KEY`, `AIRFLOW_API_SECRET_KEY`, `AIRFLOW_JWT_SECRET` | Airflow (phase 3) | Initial admin password, Fernet key and signing secrets |
+
+`just init` on an existing `.env` adds any secret key that is missing, without touching the rest. It does not add non-secret settings that a newer `.env.example` introduced: Compose defaults cover them, and you can copy the lines you want by hand.
+
+## Timeouts
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `WAIT_TIMEOUT` | `300` | Seconds `just up` and `just scale-on` wait for every service to become healthy and every one-shot to exit 0 |
+
+`just` does not read `.env`, so set this one in the command line: `WAIT_TIMEOUT=900 just up`.
+
+## Changing a setting
+
+After you edit `.env`, run `just up`: Compose recreates only the services whose configuration changed. Files under `conf/` are mounted read-only, and edits apply when the service restarts (`docker compose restart <service>`). Restart Spark Connect after restarting the master (see [Apache Spark](../services/spark.md)).
+
+## Rotating secrets
+
+Empty the value in `.env` (`KEY=`), run `just init` and then `just up`, unless the table says more is needed. `just init` regenerates only the empty keys, each in its own format (for example the 20-character `S3_ACCESS_KEY`), leaves every other value alone and prints key names, never values. It generates passwords, keys and tokens only: user names (`RUSTFS_ROOT_USER`, `POSTGRES_USER`) are not generated by `scripts/gen-secrets.sh`, so edit them in `.env` and do not empty them (an empty `RUSTFS_ROOT_USER` makes `just up` stop with an error).
+
+| Secret | What happens | Extra step |
+|---|---|---|
+| `SPARK_AUTH_SECRET` | Compose recreates the master, the workers and Spark Connect together; running queries and Connect sessions end. The History Server does no Spark RPC and keeps running | If worker 2 runs, use `just up scale`: a plain `just up` does not recreate it, so it would keep the old secret and could not register with the master. All the others must hold the same value, which `just up` guarantees |
+| `METASTORE_DB_PASSWORD`, `SUPERSET_DB_PASSWORD`, `AIRFLOW_DB_PASSWORD` | `postgres-init` runs on every `just up` and sets each role's password to the value in `.env`; the service that uses it is recreated with it | None |
+| `POSTGRES_PASSWORD` | PostgreSQL applies this variable only when it creates a new data volume, so the running server keeps the old password until you change it in the database, and `postgres-init` logs in with the value in `.env` | In this order: (1) empty the value and run `just init`; the server still has the old password, and `just psql` needs none; (2) print the new value with `sed -n 's/^POSTGRES_PASSWORD=//p' .env`, run `just psql`, then `\password postgres` (use your `POSTGRES_USER`) and enter it twice; (3) run `just up`. Do not run `just up` between (1) and (2): `postgres-init` could not log in |
+| `RUSTFS_ROOT_USER`, `RUSTFS_ROOT_PASSWORD` | RustFS and `storage-init` are recreated with the new root account | Empty `RUSTFS_ROOT_PASSWORD` only; to change the user name, edit `RUSTFS_ROOT_USER` by hand. Sign in to the console with the new values |
+| `S3_SECRET_KEY` | `storage-init` sets the new secret on the workload user, and every workload is recreated with it | None |
+| `S3_ACCESS_KEY` | `storage-init` creates a new user with the policy and the workloads switch to it; the old user stays in RustFS and keeps working with the workload policy | Delete the old user in the RustFS console. After a leak, rotate `S3_SECRET_KEY` first (the old secret stops working) or delete the old user before you change the key |
+| `JUPYTER_TOKEN`, Superset and Airflow secrets | Not in use yet | Each service's page explains its rotation when the service arrives |
+
+!!! warning "Secrets are visible to `docker inspect`"
+    Compose passes secrets to containers as environment variables, so anyone who can run `docker` on the host (a member of the `docker` group) can read them. The Spark image keeps `SPARK_AUTH_SECRET` out of command lines and out of the daemon JVMs' environment, but `docker inspect` still shows it. `just config` hides the values; `just config --full` prints them.

@@ -1,487 +1,145 @@
-# Testing Guide
+# Testing and CI
 
-FlumenData includes comprehensive testing to ensure all components work correctly together.
+Two kinds of checks protect the repository: **smoke tests** that exercise the running stack (`just test`), and **static and reproducibility checks** (lint, version pins, documentation parity, image builds, vulnerability scan) that need no stack. CI runs both on every push; everything it runs can be run locally with the same pinned tools.
 
-## Test Architecture
+## Smoke tests
 
-### Test Levels
+The suite lives in `tests/` and runs with pytest inside a container, against the stack that is up. It checks what a user depends on, through the same entry points a user has: Spark Connect and the S3 API.
 
-1. **Health Checks**: Verify services are running
-2. **Smoke Tests**: Basic functionality verification
-3. **Integration Tests**: Multi-service workflows
-4. **Persistence Tests**: Data survives restarts
+| Module | What it covers |
+|---|---|
+| `test_01_storage.py` | The S3 API with the workload key: put, get, ranges, listing and pagination, multipart upload and abort, copy; the key is least-privilege; the stack's buckets exist |
+| `test_02_connect.py` | The Spark Connect session: client and server versions agree, the server runs the configuration the design depends on, Python workers match the client interpreter, DataFrame round trips, a clean error for invalid SQL |
+| `test_03_delta.py` | Delta Lake: create, insert, update, delete, merge, time travel by version and timestamp, restore, schema enforcement and evolution, path-based tables, `OPTIMIZE`, `VACUUM`, properties and CTAS |
+| `test_04_catalog.py` | The Hive Metastore through the Hive client shim: databases, partitions, views, statistics, rename, truncate, drop and re-create, with the metadata transformer off; plus three strict `xfail` tests that pin the [explicit-`LOCATION` limitation](../reference/known-limitations.md#explicit-location) |
+| `test_05_cluster.py` | Executors and where they run: tasks run on every active worker, a shuffle across executors, S3 reads from executors, a Parquet overwrite |
+| `test_06_isolation.py` | Network isolation seen from a client: Spark Connect and RustFS are reachable and nothing of the engine network is |
+| `test_90_large_data.py` | Large payloads through the shared Connect driver: a 56 MB upload works, an upload above the limit is rejected cleanly, a 256 MB `toPandas()` and a million-row `collect()` |
 
-### Test Organization
+Files run in name order, cheap checks first and the large module last, so a failure there cannot hide the other results. Two markers are defined in `tests/pytest.ini`:
 
-```
-Testing Hierarchy:
-├── make test                  # All tests
-│   ├── make test-tier0       # Foundation tests
-│   │   ├── make test-postgres
-│   │   └── make test-minio
-│   └── make test-tier1       # Data platform tests
-│       ├── make test-hive
-│       └── make test-spark
-│   └── make test-tier2       # Analytics & development tests
-│       └── make test-jupyterlab
-│   └── make test-tier3       # SQL & BI tests
-│       └── make test-trino
-```
+- `large` marks the module that loads the shared driver; `-m "not large"` skips it.
+- `scale` marks the test that needs the second worker; it is skipped unless `spark-worker-2` is running.
 
-## Running Tests
+A healthy run on the core stack ends with everything passed except one skipped test (`scale`) and three `xfailed` tests. The `xfail` markers are **strict**: if the stack ever fixes the limitation, the test starts passing and the run fails until the marker (and the [known-limitations](../reference/known-limitations.md#explicit-location) entry) is removed. A single test may take up to 10 minutes before pytest gives up, because Spark waits for executors to start.
 
-### Complete Test Suite
+### Safety on a stack with your data
 
-```bash
-# Run all tests
-make test
-```
+Every object a test creates lives in a database named `fdsmoke_<8 hex>` (at `s3a://lakehouse/fdsmoke/<run id>/` or in the warehouse) or under the S3 prefix `fdsmoke/<run id>/`, and teardown removes only those. Leftovers of a crashed earlier run are removed only when they match the strict name pattern, carry the marker database property `flumendata.smoke` and are over an hour old. Run it on an idle stack or with `-m "not large"` ([why](../reference/known-limitations.md#busy-stack-tests)).
 
-**Output:**
-```
-[test] Running all tests...
-[postgres:test] ✓ Connection successful
-[postgres:test] ✓ Table creation successful
-[postgres:test] ✓ Data insertion successful
-[minio:test] ✓ Bucket creation successful
-[minio:test] ✓ Object upload successful
-[hive:test] ✓ Metastore connection successful
-[hive:test] ✓ Database creation successful
-[spark:test] ✓ SparkPi job completed successfully
-[trino:test] ✓ CLI query succeeded
-[test] All tests passed!
-```
+### The tests container
 
-### Tier-Specific Tests
+`just test` builds the image `flumendata.local/tests:<SPARK_VERSION>` (locked client libraries only) and runs `docker compose --profile test run --rm --no-deps tests pytest ...`. The container is a one-shot that exists only while the tests run, and it is built to be a plain client:
+
+- profile `test` (never started by `just up`, which refuses it), client network only, no published port, so the engine network is unreachable from it by construction;
+- a non-root user (uid 10003), read-only root filesystem, a 256 MB `/tmp`, `cap_drop: ALL`, `no-new-privileges`, a 2 GiB limit;
+- `tests/` mounted read-only, so editing a test needs no rebuild;
+- the workload S3 key, never the root account; the server is `sc://spark-connect:15002`.
+
+Run the container only through its Compose service `tests`, in one of three ways: `just test`; its Compose equivalent ([installation](../getting-started/installation.md), offline option 2); or the quickstart client exactly as written. Never add `-p`/`--service-ports`, `-v`/`--mount`, `--user`, `--cap-add`, `--privileged` or `--network` to `run`. An interactive session runs only your own code, which must not feed untrusted input to `sqlite3`, `infocmp` or Perl.
+
+These conditions are hard condition **H7** of the [compatibility page](../reference/compatibility.md): the scanner's accepted findings for this image hold only while they are kept ([known limitations](../reference/known-limitations.md#tests-image-findings)).
+
+### Running the tests
 
 ```bash
-# Test foundation services
-make test-tier0
-
-# Test data platform services
-make test-tier1
+just up
+just test
+just test -m "not large"
+just test -k delta
+just test test_03_delta.py
 ```
 
-### Individual Service Tests
+Arguments go to pytest. `just test` reads which Spark workers are running and tells the suite to expect tasks on each; with `just up scale` it expects two. After pytest it runs `scripts/ci/check-hms-log.sh`, even when a test failed, because the log often explains the failure.
+
+### The metastore log check
+
+`scripts/ci/check-hms-log.sh [service...]` (default: `hive-metastore`) fails when the service's log since its container started contains `ClassNotFoundException` or `NoClassDefFoundError`. The Hive image removes the jars the metastore does not need, and a class that something still asks for shows up only when that code path runs, which the suite does. It also fails when the log has fewer than five lines, since an empty log proves nothing.
+
+### Measuring memory
+
+`scripts/ci/measure-memory.sh` reports per-service memory in MiB:
 
 ```bash
-make test-postgres
-make test-minio
-make test-hive
-make test-spark
-make test-jupyterlab
-make test-trino
+scripts/ci/measure-memory.sh snapshot
+scripts/ci/measure-memory.sh run -- just test
 ```
 
-## Test Details
+`snapshot` is one reading (idle, once the stack settled). `run` samples every 2 seconds while the command runs and prints, for each service: idle, peak, the kernel's high-water mark (`cgroup`), swap, the limit, container restarts and OOM kills. A service whose peak is at or above 90% of its limit is flagged `NEAR LIMIT`, and restarts and OOM kills are listed under the table as `ATTENTION`. The exit status is the command's. The memory figures in the [plan](../roadmap/v2-plan.md) and in [Host setup](../getting-started/host-setup.md) come from it.
 
-### PostgreSQL Tests
+## Static checks
 
-**Location:** `makefiles/postgres.mk`
+- **`scripts/check-pins.sh`** guards the single source of versions and secure defaults on every `just init`, `just up`, `just config` and `just test`. It fails when `.env` or the shell defines a key that `versions.env` owns, when an image of the resolved configuration is not pinned by digest, when `LOCAL_BIND_ADDRESS` is not loopback, when `PUBLIC_HOST` or the CORS origins contain `*`, and when the resolved configuration publishes a port wrongly (an unauthenticated service on a non-loopback address, or any of PostgreSQL, the metastore or the Spark RPC ports at all). It prints keys and verdicts, never values.
+- **`scripts/check-bilingual.py [root]`** checks that every `docs/**/*.md` has its `.pt.md` twin (and `README.md` its `README_PT.md`) with the same structure: heading levels, table sizes, code block languages and lengths, and links. It uses only the standard library.
+- **`scripts/ci/lint.sh [check...]`** runs the lint and consistency checks in pinned tool containers: `hadolint`, `shellcheck`, `yamllint`, `ruff`, `actionlint`, `versions` (format and cross-checks of `versions.env`), `docs-versions` (the compatibility page agrees with `versions.env`), `bilingual`, `trivyignore`, `renovate`, `pins` (tests of `check-pins.sh`), `conf` (no runtime-download settings in `conf/`), `relock` (every `uv.lock` reproduces) and `mkdocs` (`mkdocs build --strict`, with anchor validation). No argument runs them all.
 
-**What it tests:**
-```bash
-make test-postgres
-```
+## Scripts in `scripts/ci/`
 
-1. **Connection test**: Verify PostgreSQL accepts connections
-2. **Table creation**: Create test table
-3. **Data insertion**: Insert sample data
-4. **Data retrieval**: Query inserted data
+| Script | What it does |
+|---|---|
+| `lint.sh` | Runs the lint and consistency checks listed above |
+| `py.sh` | Runs a command in the CI tools image (mkdocs, ruff, the Python checks), built from `tools/ci/uv.lock` |
+| `lib.sh` | Helpers sourced by the others: repository root, `versions.env` lookups, running a tool image |
+| `load-versions.sh` | Exports named `versions.env` keys to a GitHub Actions job, so workflows never repeat a version |
+| `lint-versions.py` | Lints `versions.env`: format, digests and checksums, duplicated values that must agree |
+| `check-docs-versions.py` | Checks that the compatibility pages agree with `versions.env` |
+| `check-pins-remote.sh` | Network checks of `versions.env` (checksums for both architectures, image digests and platforms) |
+| `check-checksums.py` | Downloads every artifact `versions.env` has a checksum for and verifies it |
+| `check-image-index.py` | Validates the manifests of every `*_IMAGE`: digest matches, multi-arch index, amd64 and arm64 |
+| `lock-tools.sh` | Regenerates `tools/ci/uv.lock` |
+| `gen-trivyignore.sh`, `gen-trivyignore.py` | Generate `.trivyignore.yaml` from the accepted-risk table of the compatibility page |
+| `scan.sh` | Verifies Trivy with cosign and scans the built images |
+| `verify-signatures.sh` | cosign verification of the pinned third-party images that publish signatures |
+| `bake-images.py`, `image-list.sh` | List the images of the default bake group |
+| `image-record.py`, `record-images.sh` | Record and compare the digests of the images built from a commit |
+| `repro-check.sh` | Rebuilds with `--no-cache` and requires the same digests as the cached build |
+| `check-buildkit.sh` | Asserts that the buildx builder uses the pinned BuildKit |
+| `check-tools.sh` | Compares Docker, Buildx and Compose with the pins (a warning; an error with `CI_STRICT_TOOLS=1`) |
+| `install-docker.sh` | Installs the pinned Docker Engine, Buildx and Compose on a CI runner, through `bootstrap-host.sh` |
+| `install-just.sh` | Installs the pinned `just` with a checksum check |
+| `test-bootstrap-host.sh`, `bootstrap-checks.sh` | Function tests of `bootstrap-host.sh` in clean distribution containers (the first starts them, the second runs inside) |
+| `test-check-pins.sh` | Tests of `check-pins.sh`, including every way of writing a setting that could bypass it |
+| `changed.sh` | Decides whether an expensive job must run: on the weekly run, manually, or when given paths changed |
+| `size-for-ci.sh` | Applies `CI_ENV_OVERRIDES` to `.env` (for example the shrunk executors of the `scale` run) |
+| `mask-secrets.sh` | Masks the generated secrets in CI logs and redacts them in uploaded artifacts |
+| `measure-memory.sh` | Memory per service, idle and peak (see above) |
+| `check-hms-log.sh` | The metastore log check (see above) |
+| `collect-logs.sh` | Collects states, logs and the secret-free configuration of a failed stack job |
 
-**Implementation:**
-```makefile
-test-postgres:
-	@echo "[postgres:test] Testing connection..."
-	@docker exec flumen_postgres psql -U ${POSTGRES_USER} -d ${POSTGRES_DB} -c "SELECT 1" > /dev/null
-	@echo "[postgres:test] ✓ Connection successful"
+## CI jobs
 
-	@echo "[postgres:test] Creating test table..."
-	@docker exec flumen_postgres psql -U ${POSTGRES_USER} -d ${POSTGRES_DB} -c \
-	  "CREATE TABLE IF NOT EXISTS test_table (id SERIAL, data TEXT)"
-	@echo "[postgres:test] ✓ Table created"
+The workflow is `.github/workflows/ci.yml`. It runs on a push to `main` or `v2`, on a pull request to those branches, manually, and on a weekly schedule (Monday 03:17 UTC). No job uses secrets, so pull requests from forks run the same pipeline. Tool versions are never written in the workflow: tools run as digest-pinned images from `versions.env`, and the GitHub Actions are pinned by commit SHA.
 
-	@echo "[postgres:test] Inserting data..."
-	@docker exec flumen_postgres psql -U ${POSTGRES_USER} -d ${POSTGRES_DB} -c \
-	  "INSERT INTO test_table (data) VALUES ('test')"
-	@echo "[postgres:test] ✓ Data inserted"
+| Job | What it runs |
+|---|---|
+| `lint` | `hadolint`, `shellcheck`, `yamllint`, `ruff`, `actionlint` |
+| `versions` | `versions`, `trivyignore`, `renovate`, `pins`, `conf` and `relock` checks |
+| `pins-remote` | `check-pins-remote.sh`, only when `versions.env` or a Dockerfile changed, and on the weekly and manual runs (it downloads hundreds of MB) |
+| `docs` | `docs-versions`, `bilingual` and `mkdocs` |
+| `bootstrap` | `bootstrap-host.sh` function tests, one matrix entry per supported distribution |
+| `signatures` | cosign verification of the pinned third-party images |
+| `bake` | Installs the pinned Docker, builds all images with `just build`, records their digests; on the weekly and manual runs, also a `--no-cache` rebuild that must give the same digests |
+| `scan` | Trivy scan of the images the `bake` job built |
+| `stack` | `just init`, `just up` and `just test` on a runner, with memory measured, and `just down`. Matrix: `core` on every run; `core + scale` (two workers, executors shrunk to fit a hosted runner) on the weekly and manual runs only |
 
-	@echo "[postgres:test] Querying data..."
-	@docker exec flumen_postgres psql -U ${POSTGRES_USER} -d ${POSTGRES_DB} -c \
-	  "SELECT * FROM test_table"
-	@echo "[postgres:test] ✓ All tests passed"
-```
+The stack job rebuilds the images from the bake job's cache and checks that their digests equal the recorded ones, so the stack under test is the stack that was built. When a stack job fails, it uploads the logs of every service as an artifact.
 
+## Running the same checks locally
 
-### MinIO Tests
+| CI job | Locally |
+|---|---|
+| `lint`, `versions`, `docs` | `just lint` (all), or name the checks: `just lint mkdocs bilingual docs-versions` |
+| `pins-remote` | `just pins-remote` |
+| `bootstrap` | `just test-bootstrap` |
+| `signatures` | `scripts/ci/verify-signatures.sh` |
+| `bake` | `just build` (add `--metadata-file /tmp/bake-metadata.json` to record digests) |
+| `scan` | `just scan` |
+| `stack` | `just init`, `just up`, `just test`, `just down` |
 
-**Location:** `makefiles/minio.mk`
-
-**What it tests:**
-```bash
-make test-minio
-```
-
-1. **Connection test**: Verify MinIO API is accessible
-2. **Bucket operations**: Create and list buckets
-3. **Object operations**: Upload and download objects
-4. **Cleanup**: Remove test data
-
-**Implementation:**
-```makefile
-test-minio:
-	@echo "[minio:test] Testing connection..."
-	@docker exec flumen_minio mc alias set local http://localhost:9000 ${MINIO_ROOT_USER} ${MINIO_ROOT_PASSWORD}
-	@echo "[minio:test] ✓ Connection successful"
-
-	@echo "[minio:test] Creating test bucket..."
-	@docker exec flumen_minio mc mb local/test-bucket --ignore-existing
-	@echo "[minio:test] ✓ Bucket created"
-
-	@echo "[minio:test] Uploading test object..."
-	@docker exec flumen_minio sh -c "echo 'test data' | mc pipe local/test-bucket/test-object"
-	@echo "[minio:test] ✓ Upload successful"
-
-	@echo "[minio:test] Downloading test object..."
-	@docker exec flumen_minio mc cat local/test-bucket/test-object | grep "test data"
-	@echo "[minio:test] ✓ Download successful"
-
-	@echo "[minio:test] Cleaning up..."
-	@docker exec flumen_minio mc rb local/test-bucket --force
-	@echo "[minio:test] ✓ All tests passed"
-```
-
-### Hive Metastore Tests
-
-**Location:** `makefiles/hive.mk`
-
-**What it tests:**
-```bash
-make test-hive
-```
-
-1. **Connection test**: Verify Thrift API is accessible
-2. **Database creation**: Create test database
-3. **Metadata storage**: Verify metadata in PostgreSQL
-4. **Cleanup**: Drop test database
-
-**Implementation:**
-```makefile
-test-hive:
-	@echo "[hive:test] Testing connection..."
-	@docker exec flumen_spark_master nc -zv hive-metastore 9083
-	@echo "[hive:test] ✓ Connection successful"
-
-	@echo "[hive:test] Creating test database..."
-	@docker exec flumen_spark_master /opt/spark/bin/spark-sql \
-	  -e "CREATE DATABASE IF NOT EXISTS test_db LOCATION 's3a://lakehouse/warehouse/test_db.db'"
-	@echo "[hive:test] ✓ Database created"
-
-	@echo "[hive:test] Verifying in PostgreSQL..."
-	@docker exec flumen_postgres psql -U ${POSTGRES_USER} -d ${POSTGRES_DB} \
-	  -c "SELECT * FROM \"DBS\" WHERE \"NAME\" = 'test_db'"
-	@echo "[hive:test] ✓ Metadata stored"
-
-	@echo "[hive:test] Cleaning up..."
-	@docker exec flumen_spark_master /opt/spark/bin/spark-sql \
-	  -e "DROP DATABASE IF EXISTS test_db CASCADE"
-	@echo "[hive:test] ✓ All tests passed"
-```
-
-### Spark Tests
-
-**Location:** `makefiles/spark.mk`
-
-**What it tests:**
-```bash
-make test-spark
-```
-
-1. **Job submission**: Submit SparkPi example job
-2. **Execution**: Verify job completes successfully
-3. **Result verification**: Check Pi calculation output
-
-**Implementation:**
-```makefile
-test-spark:
-	@echo "[spark:test] Running SparkPi job..."
-	@docker exec flumen_spark_master /opt/spark/bin/spark-submit \
-	  --master spark://spark-master:7077 \
-	  --class org.apache.spark.examples.SparkPi \
-	  /opt/spark/examples/jars/spark-examples_2.13-*.jar \
-	  10
-	@echo "[spark:test] ✓ Job completed successfully"
-```
-
-## Integration Tests
-
-### Delta Lake Integration Test
-
-Create a Python test file:
-
-```python
-# test_delta_integration.py
-from pyspark.sql import SparkSession
-
-spark = SparkSession.builder \
-    .appName("Delta Integration Test") \
-    .master("spark://spark-master:7077") \
-    .getOrCreate()
-
-# Create test database
-spark.sql("CREATE DATABASE IF NOT EXISTS test_integration")
-spark.sql("USE test_integration")
-
-# Create Delta table
-spark.sql("""
-    CREATE TABLE test_delta (
-        id BIGINT,
-        value STRING
-    ) USING DELTA
-    LOCATION 's3a://lakehouse/warehouse/test_integration.db/test_delta'
-""")
-
-# Insert data
-spark.sql("INSERT INTO test_delta VALUES (1, 'test')")
-
-# Query data
-result = spark.sql("SELECT * FROM test_delta").collect()
-assert len(result) == 1
-assert result[0]['id'] == 1
-assert result[0]['value'] == 'test'
-
-# Time travel
-spark.sql("INSERT INTO test_delta VALUES (2, 'test2')")
-history = spark.sql("DESCRIBE HISTORY test_delta").collect()
-assert len(history) >= 2
-
-# Cleanup
-spark.sql("DROP DATABASE test_integration CASCADE")
-
-print("✓ All integration tests passed!")
-```
-
-**Run the test:**
-```bash
-docker cp test_delta_integration.py flumen_spark_master:/tmp/
-docker exec flumen_spark_master /opt/spark/bin/spark-submit /tmp/test_delta_integration.py
-```
-
-### Hive + Spark Integration Test
-
-```python
-# test_hive_spark_integration.py
-from pyspark.sql import SparkSession
-
-spark = SparkSession.builder \
-    .appName("Hive Spark Integration") \
-    .enableHiveSupport() \
-    .getOrCreate()
-
-# Verify Hive catalog
-catalog = spark.catalog.currentCatalog()
-assert catalog == "spark_catalog"
-
-# Create database in Hive
-spark.sql("CREATE DATABASE IF NOT EXISTS hive_test")
-databases = [db.name for db in spark.catalog.listDatabases()]
-assert "hive_test" in databases
-
-# Create table
-spark.sql("""
-    CREATE TABLE hive_test.test_table (
-        id INT,
-        name STRING
-    ) USING PARQUET
-""")
-
-# Verify table exists
-tables = [t.name for t in spark.catalog.listTables("hive_test")]
-assert "test_table" in tables
-
-# Insert and query
-spark.sql("INSERT INTO hive_test.test_table VALUES (1, 'test')")
-result = spark.sql("SELECT * FROM hive_test.test_table").collect()
-assert len(result) == 1
-
-# Cleanup
-spark.sql("DROP DATABASE hive_test CASCADE")
-
-print("✓ Hive + Spark integration tests passed!")
-```
-
-## Persistence Tests
-
-Verify data survives container restarts:
-
-### PostgreSQL Persistence
+To run the `scale` entry as CI does, shrink the executors first. The script edits `.env` in place, so use a throw-away checkout or revert the two lines afterwards:
 
 ```bash
-make persist-postgres
+CI_ENV_OVERRIDES="SPARK_EXECUTOR_MEMORY=2g SPARK_WORKER_MEM_LIMIT=3584m" scripts/ci/size-for-ci.sh
+just up scale
+just test
 ```
-
-**What it does:**
-1. Insert test data
-2. Restart PostgreSQL container
-3. Verify data still exists
-
-### MinIO Persistence
-
-```bash
-make persist-minio
-```
-
-**What it does:**
-1. Upload test object
-2. Restart MinIO container
-3. Verify object still exists
-
-### Spark Persistence
-
-```bash
-make persist-spark
-```
-
-**What it does:**
-1. Restart Spark cluster
-2. Verify workers reconnect to master
-3. Submit test job
-
-## Writing New Tests
-
-### Test Template
-
-```makefile
-# makefiles/myservice.mk
-
-test-myservice:
-	@echo "[myservice:test] Starting tests..."
-
-	# Test 1: Connection
-	@echo "[myservice:test] Testing connection..."
-	@docker exec flumen_myservice command-to-test-connection
-	@echo "[myservice:test] ✓ Connection successful"
-
-	# Test 2: Basic operation
-	@echo "[myservice:test] Testing basic operation..."
-	@docker exec flumen_myservice command-to-test-operation
-	@echo "[myservice:test] ✓ Operation successful"
-
-	# Test 3: Data verification
-	@echo "[myservice:test] Verifying data..."
-	@docker exec flumen_myservice command-to-verify | grep "expected"
-	@echo "[myservice:test] ✓ Data verified"
-
-	# Cleanup
-	@echo "[myservice:test] Cleaning up..."
-	@docker exec flumen_myservice command-to-cleanup
-	@echo "[myservice:test] ✓ All tests passed"
-
-.PHONY: test-myservice
-```
-
-### Best Practices
-
-1. **Always cleanup**: Remove test data after tests
-2. **Check exit codes**: Use `set -e` in shell commands
-3. **Descriptive output**: Use emoji and colors
-4. **Independent tests**: Don't depend on test execution order
-5. **Idempotent**: Tests should be runnable multiple times
-
-### Example: Comprehensive Test
-
-```makefile
-test-comprehensive:
-	@set -e; \
-	echo "$(BLUE)[test] Starting comprehensive test suite$(NC)"; \
-	\
-	echo "$(YELLOW)[test] Phase 1: Health checks$(NC)"; \
-	$(MAKE) health; \
-	\
-	echo "$(YELLOW)[test] Phase 2: Service tests$(NC)"; \
-	$(MAKE) test-tier0; \
-	$(MAKE) test-tier1; \
-	\
-	echo "$(YELLOW)[test] Phase 3: Integration tests$(NC)"; \
-	docker cp test_integration.py flumen_spark_master:/tmp/; \
-	docker exec flumen_spark_master /opt/spark/bin/spark-submit /tmp/test_integration.py; \
-	\
-	echo "$(YELLOW)[test] Phase 4: Persistence tests$(NC)"; \
-	$(MAKE) persist-postgres; \
-	$(MAKE) persist-minio; \
-	\
-	echo "$(GREEN)[test] ✓ All comprehensive tests passed!$(NC)"
-
-.PHONY: test-comprehensive
-```
-
-## Continuous Integration
-
-### GitHub Actions Example
-
-```yaml
-# .github/workflows/test.yml
-name: Integration Tests
-
-on: [push, pull_request]
-
-jobs:
-  test:
-    runs-on: ubuntu-latest
-
-    steps:
-      - uses: actions/checkout@v3
-
-      - name: Install dependencies
-        run: |
-          docker --version
-          docker compose version
-
-      - name: Initialize environment
-        run: make init
-
-      - name: Run health checks
-        run: make health
-
-      - name: Run tests
-        run: make test
-
-      - name: Show logs on failure
-        if: failure()
-        run: make logs
-```
-
-## Troubleshooting Tests
-
-### Test Failures
-
-**View detailed logs:**
-```bash
-make logs | grep ERROR
-```
-
-**Run individual test with verbose output:**
-```bash
-docker exec -it flumen_spark_master /opt/spark/bin/spark-submit \
-  --verbose \
-  /tmp/test_integration.py
-```
-
-### Common Issues
-
-**Issue:** Tests pass locally but fail in CI
-- **Cause:** Timing issues, resource constraints
-- **Solution:** Increase health check timeouts, add delays
-
-**Issue:** Intermittent test failures
-- **Cause:** Race conditions, async operations
-- **Solution:** Add explicit waits, check dependencies
-
-**Issue:** Cleanup doesn't run
-- **Cause:** Test fails before cleanup
-- **Solution:** Use trap in bash or try/finally in Python
-
-## Next Steps
-
-- [Architecture](../getting-started/architecture.md) - Understand system design
-- [Commands Reference](../configuration/commands.md) - Available commands

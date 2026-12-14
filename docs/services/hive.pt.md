@@ -1,173 +1,48 @@
 # Hive Metastore
 
-O Apache Hive Metastore serve como a camada de catálogo para o FlumenData, fornecendo gerenciamento de metadados para o lakehouse.
+O Hive Metastore (HMS) é o catálogo de tabelas do lakehouse: guarda os bancos, tabelas, colunas, partições e locations que o Spark SQL mostra em `SHOW DATABASES` e `SHOW TABLES`. Os dados em si ficam no RustFS. A escolha do HMS está explicada no [ADR-002](../adr/0002-hive-metastore-catalog.md); as versões estão na [página de compatibilidade](../reference/compatibility.md).
 
-## Visão Geral
+## Como ele roda
 
-**Imagem**: `flumendata/hive:standalone-metastore-4.1.0` (construída customizada)
-**Base**: `apache/hive:standalone-metastore-4.1.0`
-**Porta**: 9083 (Thrift)
-**Saúde**: Verificação de processo (`pgrep -f HiveMetaStore`)
+| Aspecto | Valor |
+|---|---|
+| Imagem | `flumendata.local/hive:<HIVE_VERSION>`, construída pelo `just build` a partir de `images/hive` (`pull_policy: never`); roda como o usuário não-root `hive` |
+| Porta | 9083 (Thrift), **nunca publicada** no host |
+| Rede | Só `cluster`: um container cliente não tem rota até ele, e o nome nem resolve a partir da rede de clientes |
+| Banco | O banco e o role `metastore` no PostgreSQL, criados pelo `postgres-init` |
+| Acesso ao storage | A chave S3 de workload (`S3_ACCESS_KEY`, `S3_SECRET_KEY`), nunca as chaves root |
+| Healthcheck | Conexão TCP na 9083, que só abre depois que a etapa do schema terminou e o servidor subiu |
+| Memória | Limite de 1 GiB, heap de 512 MB (`HADOOP_HEAPSIZE`) |
 
-## Arquitetura
+Só o Spark fala com ele (o Trino falará, na fase 2). Para ver o que ele guarda, consulte o banco dele: `just psql -d metastore -c 'SELECT "NAME", "DB_LOCATION_URI" FROM "DBS"'`.
 
-O Hive Metastore fornece:
-- **Namespace de 2 níveis**: `database.table`
-- **Backend PostgreSQL**: Metadados armazenados no PostgreSQL para durabilidade
-- **API Thrift**: Interface padrão na porta 9083
-- **Integração S3A**: Acesso direto ao armazenamento de objetos MinIO
+## Como o Spark se conecta
 
-## Dockerfile Customizado
+O cliente Hive embutido no Spark é antigo demais para este metastore (falha com `Invalid method name: 'get_table'`). Por isso a imagem do Spark leva os jars do Hive da imagem Hive travada em `/opt/hive-metastore-client` e os aciona pelo shim de cliente Hive mais novo que o Spark suporta (`SPARK_HIVE_METASTORE_SHIM` no `versions.env`). A configuração é `spark.sql.hive.metastore.jars=path`; os jars nunca são baixados em tempo de execução. O driver é o único processo do Spark que chama o metastore.
 
-Nossa imagem customizada adiciona os drivers JDBC necessários:
+## Schema e inicialização
 
-```dockerfile
-FROM apache/hive:standalone-metastore-4.1.0
-USER root
+A cada start, o entrypoint da imagem roda `schematool -initOrUpgradeSchema` antes de subir o servidor. Num banco `metastore` vazio ele cria o schema; num schema mais antigo, faz o upgrade; na versão atual não faz nada, então reiniciar nunca recria o schema nem mexe nas suas tabelas. Mais nada cria tabelas: a criação automática do DataNucleus está desligada e a verificação de schema está ligada, então o metastore se recusa a iniciar com schema ausente ou de outra versão. É esse mesmo entrypoint que faz um dump restaurado da 1.x ser atualizado em vez de reinicializado (veja [Atualizando da 1.x](../getting-started/upgrade-from-1x.md)).
 
-# Download dos drivers JDBC do PostgreSQL e bibliotecas AWS S3A
-RUN curl -fsSL https://jdbc.postgresql.org/download/postgresql-42.7.1.jar \
-    -o /opt/hive/lib/postgresql-jdbc.jar && \
-    curl -fsSL https://repo1.maven.org/maven2/org/apache/hadoop/hadoop-aws/3.3.6/hadoop-aws-3.3.6.jar \
-    -o /opt/hive/lib/hadoop-aws.jar && \
-    curl -fsSL https://repo1.maven.org/maven2/com/amazonaws/aws-java-sdk-bundle/1.12.367/aws-java-sdk-bundle-1.12.367.jar \
-    -o /opt/hive/lib/aws-java-sdk-bundle.jar
+Bancos novos e tabelas gerenciadas ficam sob o warehouse, `s3a://lakehouse/warehouse` (um banco `sales` ganha `warehouse/sales.db`).
 
-USER hive
-```
+## O transformador de metadados está desligado
 
-## Configuração
+O Hive 4 traz um transformador de metadados que, por padrão, reescreve toda tabela gerenciada criada por um cliente sem as capacidades ACID do Hive, que é o caso do Spark, como tabela `EXTERNAL` com `external.table.purge=TRUE`. O Spark então mantém o caminho antigo depois de um `ALTER TABLE ... RENAME` e a tabela aparece vazia (ou, no Delta, dá erro), e o `TRUNCATE` é recusado. O FlumenData desliga o transformador em `conf/hive/metastore-site.xml`, de modo que uma tabela gerenciada do Spark continua gerenciada, como nas versões anteriores do Hive, e rename, drop e truncate funcionam. A justificativa e as alternativas estão no [ADR-002](../adr/0002-hive-metastore-catalog.md).
 
-A configuração é gerada de `templates/hive/hive-site.xml.tpl`:
+!!! warning "O valor é um único espaço, de propósito"
+    `metastore.metadata.transformer.class` está definido como um caractere de espaço. O metastore o reduz à string vazia e não cria transformador. Não o "limpe" para um `<value></value>` vazio: um valor vazio cai no transformador padrão, e os problemas acima voltam.
 
-```xml
-<configuration>
-  <!-- Backend PostgreSQL -->
-  <property>
-    <name>javax.jdo.option.ConnectionURL</name>
-    <value>jdbc:postgresql://postgres:5432/flumendata</value>
-  </property>
+Uma limitação continua: bancos criados com `LOCATION` explícito ainda não conseguem renomear nem descartar direito as suas tabelas gerenciadas. Ela vem da forma como o Hive 4 escolhe o diretório de uma tabela gerenciada, e tem alternativas e um procedimento de recuperação em [Limitações conhecidas](../reference/known-limitations.md#explicit-location). Tabelas criadas antes de o transformador ser desligado também se recusam a ser renomeadas ([detalhes](../reference/known-limitations.md#pre-1-7-tables)).
 
-  <!-- Integração MinIO S3A -->
-  <property>
-    <name>fs.s3a.endpoint</name>
-    <value>http://minio:9000</value>
-  </property>
+## Configuração e reinício
 
-  <!-- Localização do Warehouse -->
-  <property>
-    <name>hive.metastore.warehouse.dir</name>
-    <value>s3a://lakehouse/warehouse</value>
-  </property>
-</configuration>
-```
-
-## Comandos Python CLI
+O `conf/hive/` (`metastore-site.xml`, `core-site.xml`) é montado somente leitura sobre a cópia embutida na imagem, então uma edição vale no reinício:
 
 ```bash
-# Configuração
-python3 flumen config --service hive           # Gerar hive-site.xml
-
-# Gerenciamento de serviço
-python3 flumen up --tier 1              # Iniciar Hive Metastore
-python3 flumen logs --service hive-metastore             # Ver logs do Hive
-
-# Saúde e verificação
-python3 flumen health --service hive-metastore           # Verificar se o Hive está saudável
-python3 flumen verify-hive           # Verificar configuração do Hive e mostrar databases
-python3 flumen test --service hive-metastore             # Testar conectividade do metastore
+docker compose restart hive-metastore
 ```
 
-## Schema do Banco de Dados
+As senhas nunca aparecem em arquivo: o XML lê `${env.NOME}` do ambiente do container, e o serviço recebe só o `METASTORE_DB_PASSWORD` e a chave S3 de workload. O entrypoint lê ainda `METASTORE_DB_HOST`, `METASTORE_DB_PORT`, `METASTORE_DB_NAME` e `METASTORE_DB_USER` (padrões `postgres`, `5432`, `metastore`, `metastore`). O `MALLOC_ARENA_MAX=2` está definido em toda função JVM: o padrão do glibc, de oito arenas de malloc por core, deixava a memória nativa dessas JVMs crescer a cada execução em hosts com muitas CPUs, e duas arenas a mantêm estável.
 
-O schema do metastore é automaticamente inicializado no PostgreSQL na primeira inicialização:
-
-```bash
-# Ver tabelas do Hive Metastore no PostgreSQL
-docker exec flumen_postgres psql -U flumen -d flumendata -c "\dt"
-
-# Verificar versão do Hive
-docker exec flumen_postgres psql -U flumen -d flumendata -c 'SELECT * FROM "VERSION"'
-```
-
-Saída esperada:
-```
-VER_ID | SCHEMA_VERSION | VERSION_COMMENT
--------+----------------+----------------------------
-     1 | 4.1.0          | Hive release version 4.1.0
-```
-
-## Criando Databases
-
-Crie databases usando Spark SQL:
-
-```bash
-# Shell interativo Spark SQL
-python3 flumen shell-spark-sql
-
-# Criar database
-spark-sql> CREATE DATABASE my_database
-           LOCATION 's3a://lakehouse/warehouse/my_database.db';
-
-# Listar databases
-spark-sql> SHOW DATABASES;
-```
-
-## Verificação
-
-Execute o comando de verificação para ver todos os databases:
-
-```bash
-python3 flumen verify-hive
-```
-
-Isso exibe:
-- Lista de todos os databases no metastore
-- Backend do banco de metadados (PostgreSQL)
-- Backend de armazenamento (URI S3A)
-- URI Thrift do Metastore
-
-## Solução de Problemas
-
-### Metastore não inicia
-
-Verificar logs para driver JDBC ausente:
-```bash
-python3 flumen logs --service hive-metastore --no-follow | grep -i "jdbc\|driver\|postgres"
-```
-
-### Não pode conectar ao PostgreSQL
-
-Verificar que o PostgreSQL está saudável e a conectividade de rede:
-```bash
-python3 flumen health --service postgres
-docker exec flumen_hive_metastore nc -zv postgres 5432
-```
-
-### Tabelas não visíveis no Spark
-
-Garantir que a configuração do Spark inclui hive-site.xml:
-```bash
-docker exec flumen_spark_master ls -l /opt/spark/conf/hive-site.xml
-```
-
-## Localização de Armazenamento
-
-Todos os dados de tabelas são armazenados no MinIO sob:
-```
-s3a://lakehouse/warehouse/
-├── database1.db/
-│   ├── table1/
-│   └── table2/
-└── database2.db/
-    └── table3/
-```
-
-## Compatibilidade
-
-O Hive Metastore é compatível com:
-- Apache Spark 2.x, 3.x, 4.x
-- Presto / Trino
-- Apache Impala
-- AWS Athena (com sincronização do Glue Data Catalog)
-- Qualquer ferramenta que suporte protocolo Thrift do Hive Metastore
+A imagem remove os jars do Hadoop e do Iceberg de que o metastore não precisa, e os servlets de catálogo e de propriedades do Iceberg estão desligados. O serviço roda com `cap_drop: ALL`, `no-new-privileges` e sistema de arquivos raiz somente leitura.

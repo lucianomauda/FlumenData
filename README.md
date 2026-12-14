@@ -4,217 +4,53 @@
   <img src="docs/assets/images/flumendata-logowithname.png" alt="FlumenData" width="360">
 </p>
 
-<p align="center"><strong>Production-ready Lakehouse Platform • Spark 4 + Delta Lake 4 • Docker Compose • Ready in 5 minutes</strong></p>
+<p align="center"><strong>A Databricks-like lakehouse homelab: Spark, Delta Lake, a Hive Metastore catalog and S3-compatible storage on Docker Compose</strong></p>
 
 <p align="center">
-  <a href="#-quick-start">Quick Start</a> ·
+  <a href="docs/index.md">Documentation</a> ·
+  <a href="docs/getting-started/host-setup.md">Host setup</a> ·
   <a href="docs/getting-started/installation.md">Installation</a> ·
-  <a href="docs/">Documentation</a> ·
   <a href="./README_PT.md">Português</a>
 </p>
 
-<p align="center">
-  <img src="https://img.shields.io/badge/Docker-20.10+-2496ED?logo=docker" alt="Docker">
-  <img src="https://img.shields.io/badge/Spark-4.0.1-E25A1C?logo=apache-spark" alt="Spark">
-  <img src="https://img.shields.io/badge/Delta%20Lake-4.0.0-00ADD8" alt="Delta Lake">
-  <img src="https://img.shields.io/badge/License-MIT-green.svg" alt="License">
-  <img src="https://img.shields.io/badge/Maintained-Yes-green.svg" alt="Maintenance">
-</p>
+## What is FlumenData?
 
----
+FlumenData runs the building blocks of a managed data platform on one machine you control: Spark with Delta Lake, a catalog, S3-compatible object storage, and later notebooks, SQL, BI, orchestration and an engine benchmark lab. Everything is pinned (images by digest, JARs by checksum, Python by lockfile) and runs unchanged on WSL2, on bare-metal Linux and on a headless Linux server on your LAN.
 
-## 🎯 What is FlumenData?
+## Status
 
-**FlumenData** is an open-source lakehouse platform that combines the best of data lakes and data warehouses. Built with Docker Compose, it provides a complete, production-ready environment for modern data engineering and analytics.
+**FlumenData 2.0 is in progress** on the `v2` branch. Phase 1, the reproducible core, delivers RustFS, PostgreSQL, the Hive Metastore, Spark (master, workers, Spark Connect, History Server), smoke tests and CI. JupyterLab, Trino, Superset, Airflow, the benchmark lab and the authenticated gateway arrive in later phases; see the [plan](docs/roadmap/v2-plan.md). Coming from 1.x? Read [Upgrading from 1.x](docs/getting-started/upgrade-from-1x.md).
 
-**Perfect for:**
-- Learning Delta Lake and Apache Spark 4
-- Building data pipelines with ACID guarantees
-- Portfolio projects and data science demos
-- Local development before cloud deployment
+## Requirements
 
-**Production Status:**
-- ✅ **Foundation** (PostgreSQL, MinIO) - Stable
-- ✅ **Data Platform** (Spark 4, Hive, Delta Lake 4) - Production-ready
-- ✅ **Analytics** (JupyterLab) - Daily use ready
-- ✅ **SQL & BI** (Trino, Superset) - Demo-ready
+- A Linux host: WSL2, bare-metal Linux or a headless server (Ubuntu 24.04 or 26.04, Debian 12 or 13).
+- 16 GB of RAM for the default profile set, and 30 GB of free disk.
+- Docker Engine, Compose, Buildx and `just`: [`scripts/bootstrap-host.sh`](docs/getting-started/host-setup.md) installs them at the pinned versions.
 
----
-
-## ✨ Key Features
-
-- **🔒 ACID Transactions** - Delta Lake guarantees on object storage
-- **⏰ Time Travel** - Query historical versions and rollback changes
-- **🔄 Schema Evolution** - Adapt schemas without breaking pipelines
-- **📦 S3-Compatible** - MinIO for scalable object storage
-- **📚 Hive Metastore** - Industry-standard catalog (database.table)
-- **⚡ Distributed Compute** - Spark cluster (1 Master + 2 Workers)
-- **🖥️ Cross-Platform** - Works on Windows, Linux, and macOS
-- **🚀 One-Command Setup** - `make init` and you're running
-
----
-
-## 🏗️ Architecture
-
-```mermaid
-graph TB
-    subgraph "Tier 3 - SQL & BI"
-        TRINO[Trino<br/>Distributed SQL Engine]
-        SUPERSET[Superset<br/>BI Dashboards]
-    end
-
-    subgraph "Tier 2 - Analytics"
-        JUPYTER[JupyterLab<br/>PySpark Notebooks]
-    end
-
-    subgraph "Tier 1 - Data Platform"
-        SPARK[Apache Spark 4.0.1<br/>1 Master + 2 Workers]
-        HIVE[Hive Metastore 4.1.0<br/>Catalog Service]
-        DELTA[Delta Lake 4.0<br/>ACID Tables]
-    end
-
-    subgraph "Tier 0 - Foundation"
-        POSTGRES[PostgreSQL 17.6<br/>Metadata DB]
-        MINIO[MinIO<br/>S3 Object Storage]
-    end
-
-    SUPERSET --> TRINO
-    TRINO --> HIVE
-    TRINO --> MINIO
-    JUPYTER --> SPARK
-    SPARK --> HIVE
-    SPARK --> DELTA
-    DELTA --> MINIO
-    HIVE --> POSTGRES
-    HIVE --> MINIO
-```
-
-### Technology Stack
-
-| Component | Technology | Version | Purpose |
-|-----------|-----------|---------|---------|
-| **Compute** | Apache Spark | 4.0.1 | Distributed processing engine |
-| **Format** | Delta Lake | 4.0.0 | ACID tables with time travel |
-| **Catalog** | Hive Metastore | 4.1.0 | Centralized metadata catalog |
-| **Storage** | MinIO | 2025.09 | S3-compatible object storage |
-| **Metadata** | PostgreSQL | 17.6 | Relational metadata backend |
-| **Analytics** | JupyterLab | Latest | PySpark workspace |
-| **SQL** | Trino | 450 | Distributed SQL queries |
-| **BI** | Superset | 5.0.0 | Visual analytics & dashboards |
-
----
-
-## 🚀 Quick Start
-
-### Prerequisites
-
-- **Docker** 20.10+ & **Docker Compose** 2.0+
-- **Python** 3.6+
-- **8GB RAM** minimum (16GB recommended)
-- **20GB disk** space
-
-> **📖 Detailed installation guide:** [docs/getting-started/installation.md](docs/getting-started/installation.md)
-
-### Install & Run
+## Quick start
 
 ```bash
-# 1. Clone the repository
-git clone https://github.com/lucianomauda/FlumenData.git
+git clone --branch v2 https://github.com/lucianomauda/FlumenData.git
 cd FlumenData
-
-# 2. Initialize everything (builds images, starts services, runs health checks)
-make init
-
-# 3. Open JupyterLab and run the quickstart notebook
-open http://localhost:8888
+just init   # .env with random secrets and the data directory
+just up     # builds the images, starts the stack and waits until it is healthy
+just test   # smoke tests against the running stack
 ```
 
-**That's it!** ✨ The entire lakehouse is now running.
+Then follow the [Quick Start](docs/getting-started/quickstart.md) to create your first Delta table.
 
----
+## Documentation
 
-## 📚 Access Your Services
+The pages below are the 2.0 documentation; the website still documents 1.x until 2.0 is released.
 
-| Service | URL | Credentials |
-|---------|-----|-------------|
-| **JupyterLab** | http://localhost:8888 | No password |
-| **Spark Master UI** | http://localhost:8080 | - |
-| **MinIO Console** | http://localhost:9001 | admin / admin123 |
-| **Trino** | http://localhost:8082 | - |
-| **Superset** | http://localhost:8088 | admin / admin123 |
+- [Host setup](docs/getting-started/host-setup.md)
+- [Installation](docs/getting-started/installation.md)
+- [Quick Start](docs/getting-started/quickstart.md)
+- [Architecture](docs/getting-started/architecture.md)
+- [Remote access](docs/getting-started/remote-access.md)
+- [Commands](docs/configuration/commands.md)
+- [Known limitations](docs/reference/known-limitations.md)
 
----
+## License
 
-## 📖 Documentation
-
-- **[Installation Guide](docs/getting-started/installation.md)** - Detailed setup for Windows/Linux/macOS
-- **[Quick Start](docs/getting-started/quickstart.md)** - Your first Delta Lake table in 5 minutes
-- **[Architecture](docs/getting-started/architecture.md)** - How all components work together
-- **[CLI Reference](docs/configuration/commands.md)** - Complete command documentation
-- **[Service Guides](docs/services/)** - Deep dives into each component
-
----
-
-## 🛠️ Common Commands
-
-```bash
-# Service Management
-make up              # Start all services
-make down            # Stop all services
-make restart         # Restart all services
-make ps              # Show service status
-
-# Health & Monitoring
-make health          # Check all services health
-make logs            # View all logs
-make logs-spark      # View specific service logs
-
-# Interactive Shells
-make shell-pyspark   # Open PySpark shell
-make shell-postgres  # Open PostgreSQL shell
-make shell-mc        # Open MinIO client shell
-
-# Maintenance
-make clean           # Stop services & remove volumes (⚠️ deletes data)
-make rebuild         # Rebuild all custom images
-```
-
-> **📖 Full command reference:** [docs/configuration/commands.md](docs/configuration/commands.md)
-
----
-
-## 🤝 Contributing
-
-Contributions are welcome! Please feel free to submit a Pull Request.
-
-**Project Focus:**
-- Keep it simple and reproducible
-- Maintain cross-platform compatibility
-- Prioritize developer experience
-- Use standard, production-ready tools
-
----
-
-## 📄 License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
----
-
-## 🙏 Acknowledgments
-
-Built with amazing open-source technologies:
-- [Apache Spark](https://spark.apache.org/)
-- [Delta Lake](https://delta.io/)
-- [Apache Hive](https://hive.apache.org/)
-- [MinIO](https://min.io/)
-- [Trino](https://trino.io/)
-- [Apache Superset](https://superset.apache.org/)
-
----
-
-## 💬 Community & Support
-
-- **Issues:** [Report bugs or request features](https://github.com/lucianomauda/FlumenData/issues)
-- **Discussions:** [Ask questions and share ideas](https://github.com/lucianomauda/FlumenData/discussions)
-- **Author:** [Luciano Mauda Junior](https://github.com/lucianomauda) | [LinkedIn](https://www.linkedin.com/in/lucianomaudajunior)
+This project is licensed under the MIT License; see the [LICENSE](LICENSE) file.

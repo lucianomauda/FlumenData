@@ -1,478 +1,215 @@
-# Referência CLI
+# Comandos
 
-O FlumenData fornece uma CLI completa baseada em Python para gerenciar o ambiente do lakehouse.
+O `justfile` na raiz do repositório é a interface de linha de comando do FlumenData. Cada receita é um invólucro fino sobre o `docker compose` ou sobre um script em `scripts/`, e todas rodam a partir da raiz do repositório, em bash, tanto no WSL2 quanto em Linux bare-metal ou num servidor da LAN. O `just` sem argumentos lista as receitas. Duas receitas privadas (`_env`, `_conf_perms`) protegem as outras: a primeira para com uma mensagem clara quando falta o `.env`, a segunda quando algum arquivo em `conf/` ou `tests/` não é legível por todos (veja `init`).
 
-## Referência Rápida
+| Receita | O que faz |
+|---|---|
+| `just init` | Cria o `.env` com segredos aleatórios e os diretórios de dados |
+| `just build [alvo...]` | Constrói as imagens do projeto com `docker buildx bake` |
+| `just lock <imagem> [args...]` | Regenera o `uv.lock` de uma imagem |
+| `just up [profile...]` | Constrói o que a stack precisa, sobe tudo e espera ficar saudável |
+| `just down` | Remove containers e redes; mantém volumes e dados |
+| `just ps` | Lista os containers |
+| `just logs [serviço...]` | Acompanha os logs |
+| `just health` | Uma linha por serviço: estado e saúde |
+| `just config [--full] [profile...]` | Valida a configuração |
+| `just psql [args...]` | Abre o `psql` como superusuário do PostgreSQL |
+| `just scale-on`, `just scale-off` | Sobe ou derruba o worker 2 do Spark |
+| `just test [args do pytest...]` | Roda os smoke tests contra a stack no ar |
+| `just clean [--yes] [--data]` | Remove containers e redes e, com `--data`, também os dados |
+| `just lint [verificação...]` | Roda as verificações de lint e consistência do CI |
+| `just pins-remote [checksums] [images]` | Confere o `versions.env` com a internet |
+| `just trivyignore` | Regenera o `.trivyignore.yaml` |
+| `just lock-ci` | Regenera o lock das ferramentas do CI |
+| `just scan [imagem...]` | Escaneia as imagens construídas com o Trivy |
+| `just test-bootstrap [chave de imagem...]` | Testa o `scripts/bootstrap-host.sh` em containers de distribuições limpas |
 
-```bash
-python3 flumen init              # Inicialização completa (recomendado para primeira execução)
-python3 flumen health            # Checar saúde de todos os serviços
-python3 flumen ps                # Mostrar containers em execução
-python3 flumen summary           # Mostrar resumo do ambiente
-python3 flumen logs              # Ver logs de todos os serviços
-python3 flumen restart           # Reiniciar todos os serviços
-python3 flumen clean             # Parar e remover tudo (DESTRUTIVO)
-```
+## Uso diário
 
-## Instalação & Pré-requisitos
-
-A CLI do FlumenData requer:
-- **Python 3.6+** (pré-instalado no Linux/macOS, instalar via Microsoft Store no Windows)
-- **Docker** 20.10+
-- **Docker Compose** 2.0+
-
-## Estrutura de Comandos
-
-```bash
-python3 flumen <comando> [opções]
-
-# Ou use o wrapper Makefile opcional:
-make <comando>
-```
-
-## Comandos de Inicialização
-
-### `python3 flumen init`
-Inicialização completa do ambiente - recomendado para primeira execução.
-
-**O que faz:**
-1. Carrega variáveis de ambiente do `.env`
-2. Inicializa diretórios de dados
-3. Gera todos os arquivos de configuração
-4. Inicia serviços Tier 0 (PostgreSQL, MinIO)
-5. Verifica saúde do Tier 0 e inicializa buckets MinIO
-6. Inicia serviços Tier 1 (Hive Metastore, Spark)
-7. Verifica saúde do Tier 1 e inicializa Hive
-8. Exibe resumo do ambiente
-
-**Uso:**
-```bash
-python3 flumen init
-
-# Pular exibição do banner
-python3 flumen init --skip-banner
-```
-
-### `python3 flumen init-dirs`
-Inicializa apenas os diretórios de dados.
-
-**Uso:**
-```bash
-python3 flumen init-dirs
-```
-
-### `python3 flumen config`
-Gera todos os arquivos de configuração a partir de templates.
-
-**Uso:**
-```bash
-# Gerar todas as configurações
-python3 flumen config
-
-# Gerar configuração de serviço específico
-python3 flumen config --service minio
-python3 flumen config --service hive
-python3 flumen config --service spark
-python3 flumen config --service jupyterlab
-python3 flumen config --service trino
-python3 flumen config --service superset
-```
-
-**Quando usar:**
-- Após modificar arquivo `.env`
-- Após atualizar arquivos de template
-- Quando arquivos de configuração estiverem faltando
-
-## Gerenciamento de Serviços
-
-### Iniciando Serviços
-
-#### `python3 flumen up`
-Inicia todos os serviços (Tiers 0 a 3).
+### init
 
 ```bash
-python3 flumen up
+just init
 ```
 
-#### `python3 flumen up --tier <N>`
-Inicia serviços de tier específico.
+Preparação inicial, segura para repetir. Verifica se `conf/` e `tests/` são legíveis por todos (os containers rodam com outros uids; um checkout com umask 027 ou 077 falha aqui, com a correção `chmod -R a+rX conf tests`; pelo mesmo motivo, nunca ponha uma credencial em `conf/`, que é legível por todos por projeto: os segredos ficam no `.env`), roda o `scripts/gen-secrets.sh`, cria `$DATA_DIR/rustfs` com modo 700 e o marcador `$DATA_DIR/.flumendata-data`, mostra o diretório de dados resolvido e roda o `scripts/check-pins.sh`.
+
+O `scripts/gen-secrets.sh` cria o `.env` a partir do `.env.example` só quando o `.env` não existe, preenche cada segredo vazio com um valor aleatório, define `HOST_UID` e `HOST_GID` e nunca sobrescreve um valor já definido. Rode de novo depois de uma atualização para acrescentar as chaves de que uma versão nova precisa (um `.env` anterior à tarefa 1.6 não tem `SPARK_AUTH_SECRET`). Ele não roda como root.
+
+### up
 
 ```bash
-python3 flumen up --tier 0  # PostgreSQL, MinIO
-python3 flumen up --tier 1  # Hive Metastore, cluster Spark
-python3 flumen up --tier 2  # JupyterLab
-python3 flumen up --tier 3  # Trino, Superset
+just up
+just up scale
+WAIT_TIMEOUT=900 just up scale
 ```
 
-#### `python3 flumen up --services <serviço1> <serviço2>`
-Inicia serviços específicos.
+Sobe o core mais os profiles que você citar, nesta ordem: a verificação de permissões, o `scripts/check-pins.sh`, o `just build stack` (em cache quando nada mudou) e então `docker compose up -d --wait --wait-timeout "${WAIT_TIMEOUT:-300}"`. O `--wait` só retorna quando todo serviço de longa duração está saudável e todo one-shot (`postgres-init`, `storage-init`) terminou com código 0; portanto, quando o `just up` acaba, a stack está pronta. A primeira execução constrói as imagens e demora; as seguintes não precisam de internet enquanto as entradas das imagens não mudarem. Os profiles também podem ficar fixos com `COMPOSE_PROFILES` no `.env`; na fase 1 só existe o `scale`, os outros (`sql`, `bi`, ...) chegam com as suas fases. O `just up test` é recusado: o profile `test` pertence ao `just test`. Aumente o timeout com `WAIT_TIMEOUT=900 just up` (veja [Variáveis de ambiente](environment.md)).
+
+### down
 
 ```bash
-python3 flumen up --services spark-master spark-worker1
+just down
 ```
 
-### Parando Serviços
+Roda `docker compose --profile '*' down --remove-orphans`: para e remove todos os containers (de todos os profiles) e as duas redes. Os volumes nomeados (PostgreSQL, diretórios de trabalho do Spark) e o `DATA_DIR` ficam, então o `just up` traz os mesmos dados de volta.
 
-#### `python3 flumen down`
-Para todos os serviços (containers removidos, volumes preservados).
+### ps
 
 ```bash
-python3 flumen down
+just ps
 ```
 
-### Reiniciando Serviços
+`docker compose ps -a` para todos os profiles, inclusive os one-shots que já terminaram.
 
-#### `python3 flumen restart`
-Reinicia todos os serviços.
+### logs
 
 ```bash
-python3 flumen restart
+just logs
+just logs spark-connect hive-metastore
 ```
 
-## Verificações de Saúde
+Acompanha as últimas 100 linhas e a saída nova de todos os serviços ou só dos que você citar. Ctrl-C encerra.
 
-### `python3 flumen health`
-Verifica o status de saúde de todos os serviços.
-
-**Uso:**
-```bash
-# Verificar todos os serviços
-python3 flumen health
-
-# Verificar tier específico
-python3 flumen health --tier 0
-python3 flumen health --tier 1
-python3 flumen health --tier 2
-python3 flumen health --tier 3
-```
-
-**Saída:**
-```
-=== Tier 0 - Serviços de Fundação ===
-✓ postgres está saudável
-✓ minio está saudável
-
-=== Tier 1 - Plataforma de Dados ===
-✓ hive-metastore está saudável
-✓ spark-master está saudável
-✓ spark-worker1 está saudável
-✓ spark-worker2 está saudável
-```
-
-## Comandos de Teste
-
-### `python3 flumen test`
-Executa todos os testes de integração.
-
-**Uso:**
-```bash
-# Testar todos os serviços
-python3 flumen test
-
-# Testar tier específico
-python3 flumen test --tier 0
-python3 flumen test --tier 1
-python3 flumen test --tier 2
-python3 flumen test --tier 3
-
-# Executar teste de integração
-python3 flumen test --integration
-```
-
-**O que testa:**
-- PostgreSQL: Conexão, criação de tabelas, persistência de dados
-- MinIO: Criação de buckets, upload/download de objetos
-- Hive Metastore: Criação de databases, armazenamento de metadados
-- Spark: Submissão de jobs, operações Delta Lake
-- JupyterLab: Sonda de disponibilidade HTTP
-- Trino: Query CLI contra o coordenador
-
-## Comandos de Verificação
-
-### `python3 flumen verify-hive`
-Exibe databases e configuração do Hive Metastore.
-
-**Uso:**
-```bash
-python3 flumen verify-hive
-```
-
-### `python3 flumen summary`
-Exibe resumo completo do ambiente.
-
-**Uso:**
-```bash
-python3 flumen summary
-```
-
-## Comandos de Logs
-
-### `python3 flumen logs`
-Visualiza logs dos serviços.
-
-**Uso:**
-```bash
-# Todos os serviços (modo follow)
-python3 flumen logs
-
-# Tier específico
-python3 flumen logs --tier 0
-python3 flumen logs --tier 1
-
-# Serviço específico
-python3 flumen logs --service spark-master
-python3 flumen logs --service hive-metastore
-
-# Sem follow (mostrar logs recentes e sair)
-python3 flumen logs --no-follow
-python3 flumen logs --service postgres --no-follow
-```
-
-## Shells Interativos
-
-### Shells de Banco de Dados
-
-#### `python3 flumen shell-postgres`
-Abre shell interativo do PostgreSQL.
-
-**Uso:**
-```bash
-python3 flumen shell-postgres
-```
-
-### Shells Spark
-
-#### `python3 flumen shell-spark`
-Abre shell interativo Spark Scala.
-
-**Uso:**
-```bash
-python3 flumen shell-spark
-```
-
-#### `python3 flumen shell-pyspark`
-Abre shell interativo PySpark Python.
-
-**Uso:**
-```bash
-python3 flumen shell-pyspark
-```
-
-**Exemplo:**
-```python
-df = spark.read.format("delta").table("quickstart.customers")
-df.show()
-```
-
-#### `python3 flumen shell-spark-sql`
-Abre shell interativo Spark SQL.
-
-**Uso:**
-```bash
-python3 flumen shell-spark-sql
-```
-
-**Exemplo:**
-```sql
-SHOW DATABASES;
-USE quickstart;
-SELECT * FROM customers LIMIT 10;
-```
-
-### Cliente MinIO
-
-#### `python3 flumen shell-mc`
-Abre cliente MinIO (mc) para operações de object storage.
-
-**Uso:**
-```bash
-python3 flumen shell-mc
-
-# Listar buckets
-mc ls local
-
-# Listar objetos no bucket
-mc ls local/lakehouse/warehouse
-
-# Copiar objeto
-mc cp local/lakehouse/file.parquet /tmp/
-
-# Criar bucket
-mc mb local/bronze
-```
-
-## Comandos Específicos de Serviços
-
-### `python3 flumen token-jupyterlab`
-Obtém token de acesso do JupyterLab.
-
-**Uso:**
-```bash
-python3 flumen token-jupyterlab
-```
-
-### `python3 flumen superset-db`
-Inicializa banco de dados do Superset.
-
-**Uso:**
-```bash
-python3 flumen superset-db
-```
-
-## Comandos de Limpeza & Manutenção
-
-### `python3 flumen cleanup`
-Limpa dados de teste do armazenamento.
-
-**Uso:**
-```bash
-# Limpar todos os tiers
-python3 flumen cleanup
-
-# Limpar tier específico
-python3 flumen cleanup --tier 0
-python3 flumen cleanup --tier 1
-python3 flumen cleanup --tier 2
-```
-
-### `python3 flumen clean`
-Limpeza completa do ambiente - para serviços e remove todos os dados.
-
-**O que faz:**
-1. Solicita confirmação
-2. Para todos os serviços
-3. Remove todos os containers
-4. Remove todos os volumes (dados deletados)
-5. Remove redes
-
-**Uso:**
-```bash
-# Prompt interativo
-python3 flumen clean
-
-# Forçar sem confirmação
-python3 flumen clean --force
-```
-
-!!! danger "Perda de Dados"
-    Este comando deleta permanentemente todos os dados armazenados em volumes Docker. Exporte dados importantes antes de executar este comando.
-
-### `python3 flumen rebuild`
-Reconstrói todas as imagens Docker customizadas.
-
-**Uso:**
-```bash
-python3 flumen rebuild
-```
-
-### `python3 flumen prune`
-Remove recursos Docker não utilizados.
-
-**Uso:**
-```bash
-python3 flumen prune
-```
-
-## Status dos Containers
-
-### `python3 flumen ps`
-Mostra containers em execução com status.
-
-**Uso:**
-```bash
-python3 flumen ps
-```
-
-**Alias:**
-```bash
-python3 flumen status
-```
-
-## Tabela de Referência Rápida
-
-| Tarefa | Comando |
-|--------|---------|
-| Configuração inicial | `python3 flumen init` |
-| Verificar tudo | `python3 flumen health` |
-| Ver logs | `python3 flumen logs --service spark-master` |
-| Reiniciar após mudança de config | `python3 flumen config && python3 flumen restart` |
-| Executar testes | `python3 flumen test` |
-| Abrir Spark SQL | `python3 flumen shell-spark-sql` |
-| Abrir PySpark | `python3 flumen shell-pyspark` |
-| Ver ambiente | `python3 flumen summary` |
-| Limpeza completa | `python3 flumen clean` |
-
-## Usando o Wrapper Makefile
-
-Por conveniência, todos os comandos têm aliases no Makefile:
+### health
 
 ```bash
-# Estes são equivalentes:
-python3 flumen init
-make init
-
-python3 flumen health
-make health
-
-python3 flumen up --tier 0
-make up-tier0
+just health
 ```
 
-O Makefile simplesmente delega para a CLI Python, então você pode usar o que preferir.
+Uma tabela com serviço, estado e status. Os serviços saudáveis mostram `(healthy)`; os one-shots mostram `Exited (0)`.
 
-## Uso Avançado
-
-### Comandos Sequenciais
+### config
 
 ```bash
-# Fluxo típico após alterar .env
-python3 flumen config && python3 flumen restart && python3 flumen health
+just config
+just config scale
+just config --full
 ```
 
-### Compatibilidade Multi-Plataforma
+Roda o `scripts/check-pins.sh` e valida a configuração do Compose para todos os profiles, ou só para os que você citar, sem imprimi-la, então os segredos não aparecem. O `--full` imprime o arquivo interpolado, que **contém senhas e chaves do `.env`**: não cole essa saída numa issue.
 
-A CLI Python funciona identicamente em:
-- **Linux**: Python 3 nativo
-- **macOS**: Python 3 nativo
-- **Windows**: Python 3 da Microsoft Store ou python.org
-- **WSL2**: Python 3 nativo
-
-Sem necessidade de workarounds específicos de plataforma!
-
-## Obtendo Ajuda
-
-### `python3 flumen --help`
-Mostra ajuda geral e todos os comandos disponíveis.
+### psql
 
 ```bash
-python3 flumen --help
+just psql
+just psql -d metastore
+just psql -d metastore -c '\dt'
 ```
 
-### `python3 flumen <comando> --help`
-Mostra ajuda para comando específico.
+Abre o `psql` dentro do container do PostgreSQL como superusuário (`POSTGRES_USER`). Os argumentos vão para o `psql`. O PostgreSQL nunca é publicado no host, então este é o caminho de entrada. Mais em [PostgreSQL](../services/postgres.md).
+
+## Workers do Spark
+
+### scale-on e scale-off
 
 ```bash
-python3 flumen up --help
-python3 flumen test --help
-python3 flumen logs --help
+just scale-on
+just scale-off
 ```
 
-### `python3 flumen --version`
-Mostra versão do FlumenData.
+O `scale-on` sobe o `spark-worker-2` (profile `scale`) e espera ele ficar saudável; precisa de cerca de 4,5 GiB a mais de memória. O `scale-off` o para e o remove. O `just test` detecta os workers em execução e confere se houve tarefas em cada um. A alocação dinâmica põe executores sob demanda, então o segundo worker só trabalha quando a consulta é grande o bastante para precisar dele.
+
+Se o master do Spark reiniciar sozinho (uma falha, ou um restart fora do Compose, como `docker restart flumendata-spark-master-1`), reinicie o Spark Connect em seguida com `docker compose restart spark-connect`: o master esquece suas aplicações e o driver do Connect não se registra de novo por conta própria. Quando você reinicia o master pelo Compose, o Compose reinicia o Spark Connect por você.
+
+## Testes
+
+### test
 
 ```bash
-python3 flumen --version
+just test
+just test -m "not large"
+just test -k delta
 ```
 
-### Sem Comando (Mensagem de Boas-Vindas)
-Executar `python3 flumen` sem comando mostra uma mensagem amigável com guia de início rápido.
+Roda os smoke tests (`pytest` no container `tests`, na rede de clientes) contra a stack no ar e depois confere o log do Hive Metastore. Ele constrói a imagem `tests` quando preciso, descobre quais workers do Spark estão rodando e se recusa a começar se não houver nenhum (rode `just up` antes). Argumentos extras vão para o pytest. A suíte escreve só sob o prefixo `fdsmoke/` e em bancos chamados `fdsmoke_*`, e os remove no fim, então é segura numa stack que guarda os seus dados.
+
+Rode numa stack ociosa, ou com `-m "not large"`: o módulo `large` carrega o driver compartilhado do Spark Connect, o que atrasaria ou interromperia a sessão de outra pessoa ([detalhes](../reference/known-limitations.md#busy-stack-tests)). O código de saída é diferente de zero quando o pytest ou a verificação do log falha. O que a suíte cobre e como ela roda está em [Testes e CI](../development/testing.md).
+
+## Limpeza
+
+### clean
 
 ```bash
-python3 flumen
+just clean
+just clean --yes
+just clean --data
 ```
 
-## Próximos Passos
+Sem flags, pede que você digite `yes` e então faz o que o `just down` faz. O `--yes` pula a pergunta. O `--data` é o destrutivo: remove também **todos os volumes nomeados do projeto** (o PostgreSQL com o metastore, os diretórios de trabalho do Spark) e o `$DATA_DIR/rustfs` (todos os objetos do RustFS). Antes de apagar qualquer coisa, confere que o `DATA_DIR` não é `/`, o seu home, o repositório ou um diretório acima dele, que o diretório tem o marcador `.flumendata-data` escrito pelo `just init`, e então faz você digitar o caminho completo do `DATA_DIR`. O `--data` nunca pode ser pulado, e o `--yes` não vale para ele. As imagens são mantidas nos dois casos.
 
-- [Variáveis de Ambiente](environment.md) - Configurar serviços
-- [Arquitetura](../getting-started/architecture.md) - Entender componentes
-- [Guia de Testes](../development/testing.md) - Escrever testes de integração
+## Imagens e manutenção
+
+Estas receitas servem a quem altera o repositório; quem só roda a stack precisa de `up`, `test` e das anteriores.
+
+### build
+
+```bash
+just build
+just build stack
+just build spark
+just build --no-cache hive
+```
+
+Roda `docker buildx bake -f docker-bake.hcl` com cada pin do `versions.env` passado como variável. Alvos: `hive`, `spark`, `tests`; os grupos são `stack` (`hive` e `spark`, o que o `just up` roda) e `default` (os três, o que o CI constrói e escaneia). Argumentos extras vão para o bake. A data de build e o rótulo de revisão vêm do último commit que mexeu nas entradas das imagens (`images/`, `conf/hive`, `conf/spark`, `versions.env`, `docker-bake.hcl`), então um commit só de docs não muda nada. Uma única data de build cobre todas essas entradas, então hoje a mudança em qualquer uma delas reconstrói todas as imagens (a tarefa 1.10 torna a reconstrução por imagem). Alterações não commitadas nesses caminhos acrescentam `-dirty` à revisão. Sem histórico do git a data é fixa (2026-01-01) e a revisão é `unknown`.
+
+### lock
+
+```bash
+just lock spark
+just lock spark --upgrade-package pyarrow
+```
+
+Regenera o `images/<imagem>/uv.lock` a partir do `pyproject.toml`, com o `uv` travado dentro do container Python travado; o arquivo é escrito com o seu usuário. Argumentos extras vão para o `uv lock`.
+
+### lint
+
+```bash
+just lint
+just lint mkdocs bilingual
+```
+
+Roda o `scripts/ci/lint.sh` com as ferramentas travadas em containers. Sem argumento roda todas as verificações; com argumentos, só as citadas: `hadolint`, `shellcheck`, `yamllint`, `ruff`, `actionlint`, `versions`, `docs-versions`, `bilingual`, `trivyignore`, `renovate`, `pins`, `conf`, `relock`, `mkdocs`.
+
+### pins-remote
+
+```bash
+just pins-remote
+just pins-remote checksums
+just pins-remote images
+```
+
+Precisa de internet e baixa algumas centenas de MB: confere o checksum de cada artefato para as duas arquiteturas de CPU (`checksums`) e se cada digest de imagem é servido pelo seu registry como índice multi-arch (`images`).
+
+### trivyignore
+
+```bash
+just trivyignore
+```
+
+Regenera o `.trivyignore.yaml` a partir da tabela de riscos aceitos da [página de compatibilidade](../reference/compatibility.md). Rode depois de revisar essa tabela.
+
+### lock-ci
+
+```bash
+just lock-ci
+```
+
+Regenera o `tools/ci/uv.lock`, o lock das ferramentas Python que o CI usa (mkdocs e outras).
+
+### scan
+
+```bash
+just scan
+```
+
+Verifica o Trivy travado com o cosign e então escaneia as imagens construídas: o grupo default do bake, ou os nomes de imagem que você passar (o `scripts/ci/image-list.sh` os imprime). Achados HIGH e CRITICAL falham a execução, a menos que estejam aceitos no `.trivyignore.yaml`. Precisa do `just build` antes; a imagem do Spark demora.
+
+### test-bootstrap
+
+```bash
+just test-bootstrap
+just test-bootstrap UBUNTU_2404_IMAGE
+```
+
+Roda os testes de função do `scripts/bootstrap-host.sh` em containers de distribuições limpas (cada release de Ubuntu e Debian que o script suporta), uma vez como root e outra como usuário sem privilégios. Os argumentos são chaves do `versions.env`.

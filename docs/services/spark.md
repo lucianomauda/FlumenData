@@ -1,479 +1,63 @@
 # Apache Spark
 
-Apache Spark serves as the distributed compute engine for FlumenData, providing query processing and analytics capabilities for the lakehouse.
+Spark is the compute engine. One image, `flumendata.local/spark:<SPARK_VERSION>`, built by `just build` from `images/spark`, runs every role below. It includes Delta Lake and the S3A connector, and a Python that clients must match (see the [compatibility page](../reference/compatibility.md) for every version). The decisions behind this layout are in [ADR-003](../adr/0003-spark-delta-connect.md) and [ADR-007](../adr/0007-spark-workers.md).
 
-## Overview
+## Roles
 
-**Image**: `flumendata/spark:4.0.1-health` (custom built)
-**Base**: `apache/spark:4.0.1`
-**Cluster**: 1 Master + 2 Workers
-**Master Port**: 7077 (Spark protocol), 8080 (Web UI)
-**Worker Port**: 8081 (Web UI)
-**Health**: HTTP check on Master UI
+| Service | Role | Profile | Port | Published on |
+|---|---|---|---|---|
+| `spark-master` | Standalone master and its web UI | core | 8080 (`SPARK_MASTER_UI_PORT`) | `LOCAL_BIND_ADDRESS` |
+| `spark-worker-1` | Worker with one executor slot | core | none | not published |
+| `spark-worker-2` | Second worker | `scale` | none | not published |
+| `spark-connect` | The Spark Connect server: the session driver and the entry point for every client | core | 15002 (`SPARK_CONNECT_PORT`) | `LOCAL_BIND_ADDRESS` |
+| `spark-history` | History Server | core | 18080 (`SPARK_HISTORY_PORT`) | `LOCAL_BIND_ADDRESS` |
 
-## Architecture
+The master UI, Spark Connect and the History Server have no authentication of their own (whoever reaches Spark Connect can run code with the workload's S3 key), so they publish only on `LOCAL_BIND_ADDRESS`, loopback by default. From another machine, use an SSH tunnel ([Remote access](../getting-started/remote-access.md)); the authenticated gateway arrives in phase 5. Spark RPC (7077), the workers (8081), the driver (7078) and block managers (7079), the application UI (4040) and the master's REST submission server (6066, switched off) are never published. The master UI proxies the worker and application UIs, so they need no port of their own, and its kill buttons are disabled.
 
-The Spark cluster provides:
-- **Distributed compute**: 1 Master coordinating 2 Worker nodes
-- **Delta Lake 4.0**: ACID table format with time travel
-- **Hive Metastore catalog**: 2-level namespace (database.table)
-- **S3A integration**: Direct access to MinIO object storage
-- **Ivy cache**: Fast dependency resolution for libraries
+Clients connect to `sc://localhost:15002` from the host and to `sc://spark-connect:15002` from containers on the client network. The [quick start](../getting-started/quickstart.md) has a first session. Spark Connect is the only Spark role on both networks: the client network for clients, and the `cluster` network, under the alias `spark-driver`, for the executors, which reach its driver there. A client container has no route to the master, the workers or the driver.
 
-## Custom Dockerfile
+## Startup order
 
-Our custom image adds health check utilities and prepares the Ivy cache:
+`up --wait` brings the services up in dependency order: PostgreSQL, RustFS and their one-shots; then the Hive Metastore and the master; then worker 1; then Spark Connect, which waits for the master, worker 1, the metastore and `storage-init`. The History Server waits for `storage-init`. Healthchecks report real readiness: the master is `ALIVE`, a worker is registered and `ALIVE` at the master, Spark Connect answers a gRPC request that creates a session, and the History Server answers its REST API.
 
-```dockerfile
-FROM apache/spark:4.0.1
-USER root
+## Dynamic allocation
 
-# Install curl and procps for health checks
-RUN (apt-get update && apt-get install -y curl procps) || \
-    (microdnf -y install curl procps && microdnf clean all) || \
-    (apk add --no-cache curl procps) || true
+Spark Connect starts with no executors. Dynamic allocation with shuffle tracking (`minExecutors=0`) starts them on demand and releases them after 60 seconds idle (120 seconds when they hold cached Delta state or live shuffle data). **The first query after an idle period therefore waits a few seconds for an executor to start**; that is expected, not a fault. Each worker offers exactly one executor of `SPARK_EXECUTOR_MEMORY` and `SPARK_WORKER_CORES` cores; see [Environment variables](../configuration/environment.md) for the sizing rule and example pairs. With `just scale-on`, a second worker is available and a large enough query gets a second executor.
 
-# Prepare writable ivy cache for spark user (uid 185)
-RUN mkdir -p /opt/spark/.ivy2 && chown -R 185:0 /opt/spark/.ivy2
+## Event logs and the History Server
 
-USER 185
-```
+Spark Connect writes event logs to `s3a://spark-events/`, rolled in files of at most 10 MB. S3 publishes an object only when its stream closes, so the History Server shows the Spark Connect application only after the **first 10 MB roll** (a few busy queries), not when the application starts; finished or short-lived applications appear sooner. It keeps at most 10 applications in memory and deletes event logs older than 14 days.
 
-## Configuration
+## Authentication of Spark RPC
 
-### spark-defaults.conf
+`spark.authenticate=true` in `conf/spark/spark-defaults.conf`. The shared secret is `SPARK_AUTH_SECRET` in `.env`, generated by `just init`. The image's entrypoint writes it into a mode-0600 copy of the configuration on the container's `/tmp` tmpfs and unsets the variable, so it is never on a command line and not in the daemon JVMs' environment (a worker hands it to its executors itself). `docker inspect` still shows it, and the UIs redact it. The History Server does no RPC and runs without a secret. Rotation is described in [Environment variables](../configuration/environment.md).
 
-Configuration is generated from `templates/spark/spark-defaults.conf.tpl`:
+## Storage on disk
 
-```properties
-# JAR Dependencies
-spark.jars.packages io.delta:delta-spark_2.13:4.0.0,\
-                   org.postgresql:postgresql:42.7.1,\
-                   org.apache.hadoop:hadoop-aws:3.3.6,\
-                   com.amazonaws:aws-java-sdk-bundle:1.12.367
+The root filesystem of every Spark container is read-only. Each service has its own named volume at `/opt/spark/work-dir`, the only place it writes besides `/tmp`: logs, the worker directory, and `spark.local.dir` for shuffle and spill files, plus S3A upload buffers, always on disk and never on a tmpfs. `/tmp` is a size-capped tmpfs mounted `exec`, because the JVM extracts native libraries there. The Spark Connect driver's `java.io.tmpdir` is on its work-dir volume, so uploaded artifacts are staged on disk. Finished applications' directories on the workers are cleaned after a day. Volumes survive `just down`; `just clean --data` removes them.
 
-# Delta Lake Extensions
-spark.sql.extensions io.delta.sql.DeltaSparkSessionExtension
-spark.sql.catalog.spark_catalog org.apache.spark.sql.delta.catalog.DeltaCatalog
+## Memory settings
 
-# Hive Metastore Integration
-spark.hadoop.hive.metastore.uris thrift://hive-metastore:9083
-spark.sql.catalogImplementation hive
-spark.sql.warehouse.dir s3a://lakehouse/warehouse
+Standalone mode does not account for off-heap memory, so the configuration bounds it and the container limits (in the [plan](../roadmap/v2-plan.md)) are sized from measurements:
 
-# S3A MinIO Configuration
-spark.hadoop.fs.s3a.endpoint http://minio:9000
-spark.hadoop.fs.s3a.path.style.access true
-spark.hadoop.fs.s3a.connection.ssl.enabled false
+- **Daemon JVMs** (master, workers, History Server): `-XX:+ExitOnOutOfMemoryError`, metaspace, code cache and direct memory capped, and the master and workers see two CPUs, so thread pools do not scale with the host.
+- **Driver and executors**: the same exit-on-OOM flag and caps on direct memory, metaspace and code cache. The driver heap is 1280 MB; Python workers spill above 256 MB. `spark.driver.maxResultSize` is 512m: an action whose serialized results exceed it is aborted, and every result passes through the shared driver, so aggregate on the cluster or write big results to S3.
+- **`MALLOC_ARENA_MAX=2` on every JVM role.** glibc creates up to eight malloc arenas per core; on a many-CPU host the native memory of Spark Connect and of the workers kept growing across test runs although the JVM's own accounting stayed flat. Two arenas keep it flat.
 
-# Performance Tuning
-spark.sql.adaptive.enabled true
-spark.sql.adaptive.coalescePartitions.enabled true
-```
+When a JVM runs out of heap it exits and Docker restarts the container. That is the safe failure, and for Spark Connect it ends every session (see the first item of [Known limitations](../reference/known-limitations.md#local-data)).
 
-### spark-env.sh
+## Local data through Spark Connect
 
-Environment variables generated from `templates/spark/spark-env.sh.tpl`:
+A local relation (`spark.createDataFrame(...)` from pandas or a list, or SQL with `VALUES` built on the client) travels to the Spark Connect driver and is held in its heap. `spark.sql.session.localRelationSizeLimit` is set to 64 MiB, and a larger upload is rejected with `LOCAL_RELATION_SIZE_LIMIT_EXCEEDED`. Load bigger data through S3 and Parquet. Details, and the narrow-rows case that still exhausts the heap, are in [Known limitations](../reference/known-limitations.md#local-data).
+
+## Configuration and restarts
+
+`conf/spark/` is mounted read-only at `/opt/spark/conf` over the copy in the image, so an edit applies when the service restarts:
 
 ```bash
-SPARK_MASTER_HOST=spark-master
-SPARK_MASTER_PORT=7077
-SPARK_MASTER_WEBUI_PORT=8080
-SPARK_WORKER_CORES=2
-SPARK_WORKER_MEMORY=2g
-SPARK_WORKER_WEBUI_PORT=8081
+docker compose restart spark-connect
 ```
 
-## Make Commands
+Settings that depend on the role or on `.env` (master URL, driver host and ports, executor memory and cores) are in the service commands in `compose/spark.yaml`, which override the file. The files in `conf/` must be world-readable (the containers run as uid 10002); `just init` and `just up` check it. No setting downloads anything at runtime: `spark.jars.packages` and a Maven metastore client are forbidden, and the CI `conf` check enforces it.
 
-```bash
-# Configuration
-make config-spark          # Generate spark-defaults.conf and spark-env.sh
-
-# Service management
-make up-tier1              # Start Spark cluster (Master + Workers)
-make logs-spark            # View Spark logs
-
-# Health & verification
-make health-spark-master   # Check if Master is healthy
-make health-spark-workers  # Check if Workers are healthy
-
-# Testing
-make test-spark            # Run SparkPi example job
-make persist-spark         # Test cluster restart stability
-```
-
-## Cluster Architecture
-
-### Master Node
-
-The Master node (`flumen_spark_master`):
-- Coordinates job execution across workers
-- Provides Web UI on port 8080
-- Accepts Spark applications on port 7077
-- Depends on Hive Metastore being healthy
-
-### Worker Nodes
-
-Two worker nodes (`flumen_spark_worker1`, `flumen_spark_worker2`):
-- Execute tasks assigned by the Master
-- 2 CPU cores per worker
-- 2GB memory per worker
-- Each provides Web UI on port 8081
-- Start only after Master is healthy
-
-## Named Volumes
-
-Spark uses four named volumes for persistence:
-
-```
-flumen_spark_conf   # Spark configuration files
-flumen_spark_ivy    # Ivy cache for JAR dependencies
-flumen_spark_work   # Worker work directories
-flumen_spark_logs   # Spark logs
-```
-
-## Interactive Shells
-
-### Spark Shell (Scala)
-
-```bash
-make shell-spark
-# or directly
-docker exec -it flumen_spark_master /opt/spark/bin/spark-shell \
-  --master spark://spark-master:7077
-```
-
-Example usage:
-```scala
-// Read Delta table
-val df = spark.read.format("delta").load("s3a://lakehouse/warehouse/my_table")
-df.show()
-
-// Write Delta table
-df.write.format("delta").mode("overwrite")
-  .save("s3a://lakehouse/warehouse/output_table")
-```
-
-### PySpark (Python)
-
-```bash
-make shell-pyspark
-# or directly
-docker exec -it flumen_spark_master /opt/spark/bin/pyspark \
-  --master spark://spark-master:7077
-```
-
-Example usage:
-```python
-# Show available databases
-spark.sql("SHOW DATABASES").show()
-
-# Create a new database
-spark.sql("CREATE DATABASE IF NOT EXISTS analytics")
-
-# Use the database
-spark.sql("USE analytics")
-
-# Create a Delta table
-spark.sql("""
-    CREATE TABLE customers (
-        id INT,
-        name STRING,
-        email STRING,
-        country STRING,
-        created_at TIMESTAMP
-    ) USING DELTA
-""")
-
-# Insert data
-spark.sql("""
-    INSERT INTO customers VALUES
-    (1, 'Alice', 'alice@example.com', 'USA', current_timestamp()),
-    (2, 'Bob', 'bob@example.com', 'Canada', current_timestamp())
-""")
-
-# Query data
-spark.sql("SELECT * FROM customers").show()
-
-# View table history (Delta Lake time travel)
-spark.sql("DESCRIBE HISTORY customers").show(truncate=False)
-
-# Query previous version
-spark.sql("SELECT * FROM customers VERSION AS OF 0").show()
-```
-
-### Spark SQL
-
-```bash
-make shell-spark-sql
-# or directly
-docker exec -it flumen_spark_master /opt/spark/bin/spark-sql \
-  --master spark://spark-master:7077
-```
-
-Example usage:
-```sql
--- List databases
-SHOW DATABASES;
-
--- Create database
-CREATE DATABASE IF NOT EXISTS analytics
-LOCATION 's3a://lakehouse/warehouse/analytics.db';
-
--- Create Delta table
-CREATE TABLE analytics.sales (
-  id BIGINT,
-  amount DECIMAL(10,2),
-  date DATE
-) USING DELTA
-LOCATION 's3a://lakehouse/warehouse/analytics.db/sales';
-
--- Query data
-SELECT date, SUM(amount) as total
-FROM analytics.sales
-GROUP BY date
-ORDER BY date DESC;
-```
-
-## Delta Lake Features
-
-### ACID Transactions
-
-All table operations are ACID-compliant:
-
-```sql
--- Atomic writes
-INSERT INTO my_table VALUES (1, 'data');
-
--- Updates and deletes
-UPDATE my_table SET status = 'processed' WHERE id = 1;
-DELETE FROM my_table WHERE date < '2024-01-01';
-
--- Merge (upsert)
-MERGE INTO target_table t
-USING source_table s ON t.id = s.id
-WHEN MATCHED THEN UPDATE SET t.status = s.status
-WHEN NOT MATCHED THEN INSERT *;
-```
-
-### Time Travel
-
-Query historical versions of tables:
-
-```sql
--- Query as of timestamp
-SELECT * FROM my_table TIMESTAMP AS OF '2024-11-10 10:00:00';
-
--- Query specific version
-SELECT * FROM my_table VERSION AS OF 42;
-
--- View table history
-DESCRIBE HISTORY my_table;
-```
-
-### Schema Evolution
-
-Delta Lake handles schema changes automatically:
-
-```sql
--- Add new column
-ALTER TABLE my_table ADD COLUMN new_field STRING;
-
--- Schema is merged during writes
-INSERT INTO my_table SELECT *, 'default_value' as new_field FROM old_data;
-```
-
-## Submitting Jobs
-
-### Using spark-submit
-
-```bash
-docker exec flumen_spark_master /opt/spark/bin/spark-submit \
-  --master spark://spark-master:7077 \
-  --deploy-mode client \
-  --class com.example.MyApp \
-  /path/to/my-app.jar
-```
-
-### Python jobs
-
-```bash
-docker exec flumen_spark_master /opt/spark/bin/spark-submit \
-  --master spark://spark-master:7077 \
-  /path/to/my_script.py
-```
-
-## Ivy Cache
-
-Spark automatically downloads dependencies on first use:
-
-```bash
-# Packages are cached in named volume
-docker exec flumen_spark_master ls -la /opt/spark/.ivy2/jars/
-```
-
-Common packages:
-- `delta-spark_2.13-4.0.0.jar` - Delta Lake core
-- `delta-storage-4.0.0.jar` - Delta storage layer
-- `postgresql-42.7.1.jar` - PostgreSQL JDBC driver
-- `hadoop-aws-3.3.6.jar` - S3A filesystem
-- `aws-java-sdk-bundle-1.12.367.jar` - AWS SDK
-
-## Web Interfaces
-
-Access Spark UIs after running `make up-tier1`:
-
-- **Spark Master UI**: http://localhost:8080
-  - Cluster status and worker information
-  - Running and completed applications
-  - Resource allocation and utilization
-
-- **Spark Worker UI**: Not exposed (workers communicate internally)
-
-## Troubleshooting
-
-### Workers not connecting to Master
-
-Check network connectivity:
-```bash
-docker exec flumen_spark_worker1 nc -zv spark-master 7077
-```
-
-Verify Master is healthy:
-```bash
-make health-spark-master
-docker exec flumen_spark_master curl -sf http://localhost:8080/
-```
-
-### JAR dependency download issues
-
-Check Ivy cache permissions:
-```bash
-docker exec flumen_spark_master ls -la /opt/spark/.ivy2/
-```
-
-Clear Ivy cache and restart:
-```bash
-docker volume rm flumen_spark_ivy
-make restart
-make health-spark-master
-```
-
-### S3A connection errors
-
-Verify MinIO is accessible:
-```bash
-docker exec flumen_spark_master curl -I http://minio:9000
-```
-
-Check S3A configuration:
-```bash
-docker exec flumen_spark_master cat /opt/spark/conf/spark-defaults.conf | grep s3a
-```
-
-### Hive Metastore connection errors
-
-Verify Hive Metastore is healthy:
-```bash
-make health-hive
-docker exec flumen_spark_master nc -zv hive-metastore 9083
-```
-
-Check hive-site.xml is present:
-```bash
-docker exec flumen_spark_master ls -la /opt/spark/conf/hive-site.xml
-```
-
-### Job execution failures
-
-View application logs:
-```bash
-make logs-spark
-# or
-docker logs flumen_spark_master
-docker logs flumen_spark_worker1
-docker logs flumen_spark_worker2
-```
-
-Check worker resources in Master UI:
-- http://localhost:8080
-- Verify workers have available cores and memory
-
-## Storage Location
-
-All Spark data is written to MinIO under:
-```
-s3a://lakehouse/warehouse/
-├── database1.db/
-│   ├── table1/
-│   │   ├── _delta_log/
-│   │   └── part-00000-*.parquet
-│   └── table2/
-└── database2.db/
-    └── table3/
-```
-
-Delta Lake metadata is stored in `_delta_log/` directories:
-```
-table/_delta_log/
-├── 00000000000000000000.json  # Initial transaction
-├── 00000000000000000001.json  # Second transaction
-└── _last_checkpoint             # Checkpoint pointer
-```
-
-## Performance Tips
-
-### Partition your data
-
-```sql
-CREATE TABLE events (
-  event_id BIGINT,
-  event_time TIMESTAMP,
-  user_id STRING
-)
-USING DELTA
-PARTITIONED BY (DATE(event_time))
-LOCATION 's3a://lakehouse/warehouse/events';
-```
-
-### Use Z-ordering
-
-```sql
-OPTIMIZE my_table ZORDER BY (user_id, date);
-```
-
-### Vacuum old versions
-
-```sql
--- Remove files older than 7 days
-VACUUM my_table RETAIN 168 HOURS;
-```
-
-### Analyze tables
-
-```sql
-ANALYZE TABLE my_table COMPUTE STATISTICS;
-```
-
-## Compatibility
-
-Spark 4.0.1 with Delta Lake 4.0 is compatible with:
-- **Hive Metastore**: 2.x, 3.x, 4.x (using Thrift protocol)
-- **Parquet**: All versions
-- **Delta Lake**: 2.x, 3.x, 4.x (forward compatible)
-- **Python**: 3.8+
-- **Scala**: 2.13.x
-- **Java**: 11, 17
-
-## Upgrade Notes
-
-When upgrading Delta Lake versions:
-
-1. Check compatibility: https://docs.delta.io/latest/releases.html
-2. Update `DELTA_VERSION` in `.env`
-3. Regenerate configuration: `make config-spark`
-4. Clear Ivy cache: `docker volume rm flumen_spark_ivy`
-5. Restart cluster: `make restart`
-
-Delta Lake maintains backward compatibility for reading older table versions.
+**Restart Spark Connect after the master restarts.** A master that restarts forgets its applications, and the Connect driver does not register again by itself. Restarting the master through Compose restarts Spark Connect too; if the master restarted on its own (a crash, `docker restart`), run `docker compose restart spark-connect`. Sessions started before are lost either way.

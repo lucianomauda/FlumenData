@@ -1,174 +1,125 @@
 # Arquitetura
 
-O FlumenData implementa uma arquitetura lakehouse moderna que combina o melhor dos data lakes e data warehouses.
+O FlumenData é um único projeto Docker Compose, o `flumendata`. O `compose.yaml` inclui os fragmentos de `compose/` (banco de dados, armazenamento, catálogo, Spark e smoke tests), as configurações compartilhadas ficam em `compose/_common.yaml` e os arquivos de configuração ficam em `conf/`. Esta página descreve o que a fase 1 executa e como as partes se conectam. O plano completo, com os serviços das fases seguintes, está no [plano FlumenData 2.0](../roadmap/v2-plan.md).
 
-## Visão Geral
+## Visão geral
 
 ```mermaid
 graph TB
-    subgraph "Tier 1 - Data Platform"
-        SPARK[Apache Spark 4.0.1<br/>Master + 2 Workers]
-        HIVE[Hive Metastore 4.1.0<br/>Catalog Service]
+    U[Cliente: shell PySpark, testes, navegador]
+
+    subgraph both["Nas duas redes"]
+        SC[spark-connect :15002]
+        S3[(rustfs :9000 :9001)]
+        PG[(postgres :5432)]
     end
 
-    subgraph "Tier 0 - Foundation"
-        POSTGRES[PostgreSQL 17.6<br/>Metadata Store]
-        MINIO[MinIO<br/>Object Storage]
+    subgraph cluster["rede cluster - o motor"]
+        SM[spark-master]
+        W1[spark-worker-1]
+        W2[spark-worker-2 - profile scale]
+        HS[spark-history]
+        HMS[hive-metastore :9083]
     end
 
-    subgraph "Data Layer"
-        DELTA[Delta Lake 4.0<br/>ACID Tables]
-    end
-
-    SPARK --> HIVE
-    SPARK --> DELTA
-    DELTA --> MINIO
-    HIVE --> POSTGRES
-    HIVE --> MINIO
-    SPARK --> MINIO
+    U -->|Spark Connect| SC
+    U -->|API S3| S3
+    SC --> SM
+    SM --> W1
+    SM --> W2
+    SC --> HMS
+    HMS --> PG
+    HMS --> S3
+    W1 --> S3
+    W2 --> S3
+    SC --> S3
+    HS --> S3
+    PGI[postgres-init] -.-> PG
+    SI[storage-init] -.-> S3
 ```
 
-## Camadas da Arquitetura
+## Componentes
 
-### 1. Camada de Armazenamento (Tier 0)
+| Serviço | O que faz | Imagem |
+|---|---|---|
+| `postgres` | O armazenamento relacional; hoje guarda o banco do Hive Metastore. Um banco e uma role por serviço | baixada, travada por digest |
+| `postgres-init` | One-shot: cria as roles e os bancos que faltam e define as senhas das roles a partir do `.env`, a cada `just up` | a imagem do PostgreSQL |
+| `rustfs` | Armazenamento de objetos compatível com S3: tabelas Delta, logs de eventos do Spark e os buckets `lakehouse`, `storage`, `spark-events` e `bench` | baixada, travada por digest |
+| `storage-init` | One-shot: cria os buckets e o usuário de carga de trabalho com privilégio mínimo que todos os outros serviços usam no lugar da conta root do RustFS | a imagem do RustFS |
+| `hive-metastore` | O catálogo (bancos, tabelas, locations), guardado no PostgreSQL. O Spark fala com ele pelo shim do cliente Hive travado no `versions.env` | construída localmente |
+| `spark-master` | O master standalone do Spark e sua UI | construída localmente |
+| `spark-worker-1` | Um worker que oferece a memória de um executor; executa os executors | construída localmente |
+| `spark-worker-2` | Um segundo worker, profile `scale`; inativo por padrão | construída localmente |
+| `spark-connect` | O servidor Spark Connect: a porta de entrada única dos clientes e o único driver que escreve nas tabelas Delta compartilhadas | construída localmente |
+| `spark-history` | O History Server, lendo os logs de eventos de `s3a://spark-events/` | construída localmente |
+| `tests` | Os smoke tests, profile `test`, executados sob demanda só pelo `just test`, pelo seu equivalente em Compose ou pelo cliente do [início rápido](quickstart.md), exatamente como escritos (condição rígida H7) | construída localmente |
 
-#### MinIO - Object Storage
-- **Função:** armazenamento de objetos compatível com S3 para todas as tabelas
-- **Tecnologia:** MinIO (API S3)
-- **Portas:** 9000 (API) e 9001 (Console)
-- **Formato:** arquivos Parquet organizados pelo Delta Lake
-- **Estrutura de buckets:**
-  ```
-  lakehouse/
-  └── warehouse/
-      ├── database1.db/
-      │   ├── table1/
-      │   └── table2/
-      └── database2.db/
-  ```
+O Spark Connect é o único escritor das tabelas compartilhadas de propósito: o protocolo de commit do Delta no S3 é serializado dentro de uma única JVM, então passar todos os clientes por um driver evita commits conflitantes ([ADR-003](../adr/0003-spark-delta-connect.md)). O custo é que a memória dele é dividida entre todas as sessões; veja as [Limitações conhecidas](../reference/known-limitations.md#local-data). A versão travada de cada componente está na [matriz de compatibilidade](../reference/compatibility.md).
 
-#### PostgreSQL - Backend de Metadados
-- **Função:** armazenar o catálogo do Hive Metastore
-- **Tecnologia:** PostgreSQL 17.6
-- **Porta:** 5432
-- **Armazena:**
-  - Definições de banco e tabela
-  - Schemas e partições
-  - Estatísticas e locais (paths S3A)
+## Redes
 
-### 2. Camada de Metadados (Tier 1)
+A stack tem duas redes bridge. A divisão é uma fronteira de segmentação: um container cliente não alcança o metastore nem o RPC interno do Spark porque não tem rota até eles, e não porque uma regra de firewall o impede.
 
-#### Hive Metastore
-- **Função:** catálogo centralizado do lakehouse
-- **Tecnologia:** Apache Hive 4.1.0 (metastore standalone)
-- **Porta:** 9083 (Thrift)
-- **Arquitetura:**
-  - API Thrift para metadados
-  - Namespace em 2 níveis (`database.table`)
-  - Metadados persistidos no PostgreSQL
-  - Compatível com Spark, Trino, Presto
-- **Recursos:** transações ACID, evolução de schema, gerenciamento de partições, estatísticas
+| Rede | Nome no Compose | Quem participa | O que trafega |
+|---|---|---|---|
+| `default` | `flumendata_net` | `spark-connect`, `rustfs`, `postgres`, os one-shots e todo container cliente (como o `tests`) | Spark Connect (15002), a API S3 (9000) e logins no PostgreSQL |
+| `cluster` | `flumendata_cluster` | `hive-metastore`, todos os papéis do Spark, `rustfs` e `postgres` | Thrift do Hive Metastore (9083), RPC do Spark (master 7077, workers, executors, o driver em 7078 e o block manager dele em 7079) e as UIs do Spark |
 
-### 3. Camada de Computação (Tier 1)
+- O `spark-connect` é o único papel do Spark nas duas redes. Os clientes o alcançam na `default`; os executors alcançam o driver na `cluster` pelo alias `spark-driver`, ao qual as portas de RPC e de block manager do driver estão vinculadas, então essas portas não ficam acessíveis pelo lado dos clientes.
+- `rustfs` e `postgres` estão nas duas redes porque os dois lados os usam (os clientes leem do S3 e fazem login no PostgreSQL; o metastore e o Spark os usam como backend).
+- O `hive-metastore` está só na `cluster` e a porta 9083 nunca é publicada. A 5432 do PostgreSQL também nunca é publicada; use `just psql`.
+- Só os endpoints listados em [Acesso remoto](remote-access.md) são publicados no host.
 
-#### Cluster Apache Spark
-- **Função:** engine distribuída para consultas e processamento
-- **Tecnologia:** Apache Spark 4.0.1
-- **Portas:** 7077 (Master) e 8080 (UI)
-- **Componentes:**
-  - **Master:** coordenação e agendamento de jobs
-  - **Workers (x2):** executam tarefas com 2 vCPUs e 2 GB de RAM cada
+!!! warning "As duas redes têm acesso de saída à internet"
+    Nenhuma das redes é `internal`: o Docker não consegue publicar uma porta de um container cujas redes são todas internas, e as UIs do Spark publicam uma. Por isso todo container, inclusive os executors que rodam o seu código, pode abrir conexões de saída. Nada na stack baixa algo em tempo de execução, mas a rede não impede. Fechar esse caminho exige um filtro de saída no host, que está fora dos arquivos Compose. Hoje não há filtro de saída, e nenhum está planejado.
 
-### 4. Camada de Formato de Tabelas
+## Ordem de inicialização
 
-#### Delta Lake
-- **Função:** formato ACID com time travel
-- **Tecnologia:** Delta Lake 4.0
-- **Recursos:** ACID, evolução de schema, histórico de versões, unificação batch/streaming
-- **Estrutura:**
-  ```
-  table/
-  ├── _delta_log/
-  │   ├── 00000000000000000000.json
-  │   ├── 00000000000000000001.json
-  │   └── _last_checkpoint
-  └── part-*.parquet
-  ```
+O `just up` termina com `docker compose up -d --wait`. O Compose só consegue esperar uma stack que expresse prontidão, então todo serviço de longa duração tem um healthcheck que reporta a prontidão real, e o trabalho de inicialização é feito por serviços one-shot dos quais os outros dependem com `condition: service_completed_successfully`:
 
-## Fluxo de Dados
+1. O `postgres` fica healthy, depois o `postgres-init` executa e termina com 0.
+2. O `rustfs` fica healthy, depois o `storage-init` executa e termina com 0.
+3. O `hive-metastore` sobe depois dos dois one-shots. O entrypoint dele executa `schematool -initOrUpgradeSchema` a cada partida, o que cria o schema, o atualiza ou não faz nada, então um restart nunca o recria; depois passa a servir.
+4. O `spark-master` fica healthy, depois o `spark-worker-1`.
+5. O `spark-connect` sobe depois que o master, o worker, o metastore e o `storage-init` estão healthy ou concluídos. O `spark-history` precisa do `storage-init`.
 
-### 1. Escrita
+O `--wait` retorna quando todo serviço de longa duração está healthy e todo one-shot terminou com status 0, e falha caso contrário (veja `WAIT_TIMEOUT` na [Instalação](installation.md)). Rodar `just up` de novo em uma stack em execução executa os one-shots outra vez, e eles são idempotentes. Uma sessão do Spark Connect que existe enquanto o master reinicia perde os executors: depois que o master reiniciar, por qualquer motivo, reinicie o driver também com `docker compose restart spark-connect`.
 
-```mermaid
-sequenceDiagram
-    participant User
-    participant Spark
-    participant Hive
-    participant Postgres
-    participant Delta
-    participant MinIO
+## Onde ficam os dados
 
-    User->>Spark: CREATE TABLE / INSERT
-    Spark->>Hive: Registrar metadados
-    Hive->>Postgres: Persistir schema
-    Spark->>Delta: Escrever dados + log de transação
-    Delta->>MinIO: Guardar arquivos Parquet
-    MinIO-->>Delta: Confirmar escrita
-    Delta-->>Spark: Transação concluída
-    Spark-->>User: Sucesso
-```
+| O quê | Onde | Observações |
+|---|---|---|
+| Dados dos objetos: tabelas, logs de eventos, todos os buckets | `DATA_DIR/rustfs` no host (bind mount) | Pertence a `HOST_UID` e `HOST_GID`; modo 700; criado pelo `just init` |
+| Cluster do PostgreSQL | Volume nomeado `postgres-data` (`flumendata_postgres-data`) | Pertence ao usuário PostgreSQL da imagem, por isso é um volume e não um caminho em `DATA_DIR` |
+| Logs do Spark, diretórios dos workers, shuffle e spill (`spark.local.dir`), buffers de upload do S3A, staging de uploads do Spark Connect | Um volume nomeado por serviço Spark em `/opt/spark/work-dir`: `spark-master-work`, `spark-worker-1-work`, `spark-worker-2-work`, `spark-connect-work` e `spark-history-work` | Em disco, nunca em tmpfs; o diretório de staging do Spark Connect é limpo a cada partida |
+| Espaço temporário de cada container | Um `tmpfs` com tamanho limitado em `/tmp` | Some quando o container para |
+| Hive Metastore | Nada em disco | Sem estado; o schema dele fica no PostgreSQL |
 
-1. Usuário envia consulta para o Spark
-2. Spark consulta o Hive Metastore
-3. Hive grava/atualiza metadados no PostgreSQL
-4. Spark grava usando o formato Delta Lake
-5. Arquivos Parquet vão para o MinIO
-6. Delta registra o log (_delta_log)
-7. Resultado é retornado
+O `just down` mantém tudo isso. O `just clean --data` apaga o volume do PostgreSQL e o `DATA_DIR/rustfs`, depois que você digita o caminho. Os volumes de diretório de trabalho do Spark também são removidos pelo `just clean --data`; eles só guardam arquivos regeneráveis.
 
-### 2. Leitura
+## Profiles
 
-```mermaid
-sequenceDiagram
-    participant User
-    participant Spark
-    participant Hive
-    participant Postgres
-    participant Delta
-    participant MinIO
+Um `just up` simples sobe o núcleo. Os componentes opcionais são profiles do Compose, listados no `compose.yaml`:
 
-    User->>Spark: SELECT
-    Spark->>Hive: Buscar metadados
-    Hive->>Postgres: Ler schema
-    Postgres-->>Hive: Retornar schema
-    Hive-->>Spark: Metadados
-    Spark->>Delta: Planejar query
-    Delta->>MinIO: Ler Parquet
-    MinIO-->>Delta: Retornar dados
-    Delta-->>Spark: Dados + estatísticas
-    Spark-->>User: Resultado
-```
+| Profile | Significado |
+|---|---|
+| `scale` | `spark-worker-2`, o segundo worker (`just up scale`, ou `just scale-on` e `just scale-off` em uma stack em execução) |
+| `test` | O container de smoke tests. Nunca habilitado no `up`: o `just test`, seu equivalente em Compose ou o cliente do início rápido o executam sob demanda, exatamente como escritos, sem flags extras no `run` (condição rígida H7) |
+| `sql`, `bi`, `orchestration`, `bench`, `gateway`, `uc` | Reservados para as próximas fases; nenhum serviço os usa ainda |
 
-1. Usuário executa SELECT
-2. Spark consulta o Hive Metastore (schema no PostgreSQL)
-3. Delta Lake lê o log para planejar
-4. Apenas as partições necessárias são lidas do MinIO
-5. Resultado é retornado
+Você também pode definir `COMPOSE_PROFILES` no `.env` para subir um conjunto de profiles a cada `just up`.
 
-## Interações entre Componentes
+## Imagens
 
-### Spark ↔ Hive Metastore
-- Protocolo Thrift (9083)
-- Criação de tabelas, evolução de schema, partições, estatísticas
+A stack roda dois tipos de imagem, e o `compose.yaml` nunca usa uma tag flutuante:
 
-### Spark ↔ MinIO
-- Protocolo S3A (HTTP na porta 9000)
-- Leitura/escrita de Parquet e logs Delta
+- **Construídas localmente** pelo `docker buildx bake` através do `just build` (e pelo `just up` para as imagens da stack, e pelo `just test` para a imagem de testes): `flumendata.local/hive`, `flumendata.local/spark` e `flumendata.local/tests`. O Compose as executa com `pull_policy: never`, então nunca as procura em um registry. As imagens base são travadas por digest, todo JAR e binário tem o checksum verificado durante a build, e as dependências Python vêm de arquivos `uv.lock` com hashes.
+- **Baixadas** de um registry por tag e digest, exatamente como escrito no `versions.env`: PostgreSQL e RustFS.
 
-### Hive ↔ PostgreSQL
-- Protocolo JDBC
-- Persistência de metadados, partições e versões de schema
+Toda versão, digest e checksum vive apenas no `versions.env`; a [matriz de compatibilidade](../reference/compatibility.md) as lista. Veja o [ADR-005](../adr/0005-compose-include-profiles.md) para a organização do Compose e o [ADR-006](../adr/0006-reproducibility.md) para as regras de fixação.
 
-### Delta Lake ↔ MinIO
-- Leiaute ACID (_delta_log) + arquivos Parquet
-- Time travel e transações dependem da integridade do bucket `lakehouse`
+## Configuração e memória
+
+Os arquivos de configuração em `conf/` (`conf/hive`, `conf/spark`, `conf/postgres`) são montados somente leitura nos containers, então uma edição vale quando o serviço reinicia (`docker compose restart <serviço>`), sem rebuild. Os arquivos precisam ser legíveis por todos; o `just init` e o `just up` verificam isso. As configurações que dependem do host (portas, memória, endereços de bind) vêm do `.env`; os segredos chegam a cada serviço apenas como variáveis de ambiente desse serviço.
+
+Todo serviço tem um limite de memória, e o conjunto de profiles padrão cabe em um host de 16 GB. Os limites, o uso medido e as combinações recomendadas estão na [Preparação do host](host-setup.md#memory-and-profiles); a regra de dimensionamento dos workers do Spark está em [Variáveis de Ambiente](../configuration/environment.md) e no [ADR-007](../adr/0007-spark-workers.md).
