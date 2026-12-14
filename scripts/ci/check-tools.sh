@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
 # Print the Docker, Buildx and Compose versions of this machine and compare them with the
 # pins of versions.env (DOCKER_CE_VERSION, DOCKER_BUILDX_PLUGIN_VERSION,
-# DOCKER_COMPOSE_PLUGIN_VERSION). A hosted runner ships its own versions; a mismatch is a
-# warning annotation until CI_STRICT_TOOLS=1.
-# TODO(task 1.7): install the pinned plugins on the runner before the stack job is enabled,
-# then set CI_STRICT_TOOLS=1 in the workflow so a mismatch fails the job.
+# DOCKER_COMPOSE_PLUGIN_VERSION). A hosted runner ships its own versions, so a mismatch is a
+# warning annotation by default; with CI_STRICT_TOOLS=1 it fails. The CI jobs that build or run
+# the stack install the pinned versions first (scripts/ci/install-docker.sh) and set it.
 #
 # Usage: scripts/ci/check-tools.sh
 set -euo pipefail

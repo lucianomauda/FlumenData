@@ -212,6 +212,40 @@ else
     && real_case "never-publish port 4040 (application UI)" fail
   reset_real; mutate_compose spark.yaml "s|$connect_line|127.0.0.1:5432:15002|" "$connect_text" \
     && real_case "never-publish port 5432 (PostgreSQL)" fail
+  # The locally built smoke-test image is allowed only with the exact tag of SPARK_VERSION.
+  reset_real; mutate_compose tests.yaml 's|^    image: flumendata.local/tests:.*|    image: flumendata.local/tests:latest|' '    image: flumendata.local/tests:' \
+    && real_case "tests image with an unpinned tag" fail
+  reset_real; mutate_compose tests.yaml 's|^    image: flumendata.local/tests:.*|    image: docker.io/library/python:3.13|' '    image: flumendata.local/tests:' \
+    && real_case "tests service running a registry image without a digest" fail
+  # H7: the smoke-test container publishes no port and keeps its hardening.
+  reset_real; mutate_compose tests.yaml 's|^    restart: "no"|    restart: "no"\n    ports: ["127.0.0.1:18080:8080"]|' '    restart: "no"' \
+    && real_case "tests container publishing a port" fail
+  reset_real; mutate_compose tests.yaml 's|^    read_only: true|    read_only: false|' '    read_only: true' \
+    && real_case "tests container with a writable root filesystem" fail
+  reset_real; mutate_compose tests.yaml 's|service: hardened|service: base|' 'service: hardened' \
+    && real_case "tests container without cap_drop ALL" fail
+  reset_real; mutate_compose tests.yaml 's|^      - ./tests:/tests:ro|      - ./tests:/tests:ro\n      - /var/run/docker.sock:/var/run/docker.sock|' '      - ./tests:/tests:ro' \
+    && real_case "tests container mounting the Docker socket" fail
+  reset_real; mutate_compose tests.yaml 's|^      - ./tests:/tests:ro|      - ./tests:/tests:ro\n      - ./conf:/conf:ro|' '      - ./tests:/tests:ro' \
+    && real_case "tests container with a second bind mount" fail
+  reset_real; mutate_compose tests.yaml 's|^      - ./tests:/tests:ro|      - ./tests:/tests|' '      - ./tests:/tests:ro' \
+    && real_case "tests container with ./tests mounted writable" fail
+  reset_real; mutate_compose tests.yaml 's|^      - ./tests:/tests:ro|      - ./conf:/tests:ro|' '      - ./tests:/tests:ro' \
+    && real_case "tests container with another directory on /tests" fail
+  reset_real; mutate_compose tests.yaml 's|^      - ./tests:/tests:ro|      - ./tests:/hostrun:ro|' '      - ./tests:/tests:ro' \
+    && real_case "tests container with ./tests on another target" fail
+  reset_real; mutate_compose tests.yaml 's|^    restart: "no"|    restart: "no"\n    cap_add: [NET_RAW]|' '    restart: "no"' \
+    && real_case "tests container with cap_add" fail
+  reset_real; mutate_compose tests.yaml 's|^    restart: "no"|    restart: "no"\n    privileged: true|' '    restart: "no"' \
+    && real_case "tests container privileged" fail
+  reset_real; mutate_compose tests.yaml 's|^    restart: "no"|    restart: "no"\n    user: "0:0"|' '    restart: "no"' \
+    && real_case "tests container as user 0:0" fail
+  reset_real; mutate_compose tests.yaml 's|^    restart: "no"|    restart: "no"\n    user: root|' '    restart: "no"' \
+    && real_case "tests container as user root" fail
+  reset_real; mutate_compose tests.yaml 's|^    restart: "no"|    restart: "no"\n    user: "10003:10003"|' '    restart: "no"' \
+    && real_case "tests container as its own non-root uid (sanity)" pass
+  reset_real; mutate_compose tests.yaml 's|^      - default$|      - default\n      - cluster|' '      - default' \
+    && real_case "tests container also on the cluster network" fail
   # network_mode host: every listener is exposed with no ports entry (the networks key is
   # renamed away, because Compose refuses the two together).
   reset_real; mutate_compose catalog.yaml 's|^    networks:$|    network_mode: host\n    x-was-networks:|' '    networks:' \

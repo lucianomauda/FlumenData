@@ -33,3 +33,15 @@ services:
       service: base
     cap_drop:
       - ALL
+
+  # hardened + the settings every JVM role shares (spark-master, workers,
+  # spark-connect, spark-history, hive-metastore). MALLOC_ARENA_MAX=2: glibc's
+  # default of 8 x cores malloc arenas let native memory outside the JVM's own
+  # accounting grow run after run (measured on spark-connect and the workers, task
+  # 1.7); 2 arenas keep it flat. `extends` merges `environment` by key, so a
+  # service adds its own variables and may still override this one.
+  jvm:
+    extends:
+      service: hardened
+    environment:
+      MALLOC_ARENA_MAX: "2"

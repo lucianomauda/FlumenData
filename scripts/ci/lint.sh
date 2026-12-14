@@ -32,8 +32,8 @@ find_files() { # find_files <find expression...>
 #           (pruning, copying); the final stage sets the non-root runtime user and the
 #           build checks (verify-classes.sh, verify-build.sh) assert it.
 #   DL3003  `cd` inside a single `set -eux` RUN script of an intermediate stage.
-#   DL3008  apt resolves only from the frozen UBUNTU_SNAPSHOT archive (versions.env): the
-#           snapshot date is the pin; only libc6, libc-bin and locales are upgraded.
+#   DL3008  apt resolves only from the frozen UBUNTU_SNAPSHOT / DEBIAN_SNAPSHOT archive (versions.env): the
+#           snapshot date is the pin; only the named packages are upgraded (--only-upgrade).
 #   DL3066  the runtime user is created in the image (name, fixed uid in compose).
 # DL4006 (pipes without pipefail), SC2010 and SC2035 are NOT ignored: the RUN scripts use
 # globs and `case` instead of `ls | grep`, so a failing step cannot be masked by a pipe.
@@ -41,6 +41,7 @@ hadolint_ignores() {
   case "$1" in
     images/hive/Dockerfile) echo "DL3002 DL3003 DL3008 DL3020 DL3066" ;;
     images/spark/Dockerfile) echo "DL3002 DL3003 DL3008 DL3020" ;;
+    images/tests/Dockerfile) echo "DL3008" ;;
     *) echo "" ;;
   esac
 }

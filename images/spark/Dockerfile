@@ -91,9 +91,11 @@ COPY --from=python-dist /python.tar.gz /tmp/python.tar.gz
 COPY --from=uv /uv /usr/local/bin/uv
 COPY images/spark/pyproject.toml images/spark/uv.lock /tmp/lock/
 ENV UV_CACHE_DIR=/tmp/uv-cache UV_PYTHON_DOWNLOADS=never UV_NO_MANAGED_PYTHON=1
-# SOURCE_DATE_EPOCH makes Python write hash-based .pyc files (no build time in
-# them). pip, the IDE, Tk and the self-tests are not needed to run PySpark and
-# only add attack surface and size.
+# Bytecode is compiled once, after the install, in ONE process (`compileall -j 1`,
+# hash-based .pyc files: no build time in them, SOURCE_DATE_EPOCH set). uv's own
+# --compile-bytecode compiles in parallel workers, which made the image digest vary
+# between builds. pip, the IDE, Tk and the self-tests are not needed to run PySpark
+# and only add attack surface and size.
 RUN set -eux; \
     tar -xzf /tmp/python.tar.gz -C /opt; \
     # pyspark-client is locked for resolution and the version check only; the
@@ -101,14 +103,19 @@ RUN set -eux; \
     cd /tmp/lock; \
     uv export --python /opt/python/bin/python --locked --no-emit-project --no-emit-package pyspark-client \
         --no-header --format requirements-txt -o /tmp/requirements.txt; \
-    SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH}" uv pip install --python /opt/python/bin/python --break-system-packages \
-        --require-hashes --only-binary :all: --no-deps --compile-bytecode \
+    uv pip install --python /opt/python/bin/python --break-system-packages \
+        --require-hashes --only-binary :all: --no-deps \
         -r /tmp/requirements.txt; \
     cd /opt/python; \
     rm -rf bin/pip* lib/python3.*/site-packages/pip lib/python3.*/site-packages/pip-* \
            lib/python3.*/ensurepip lib/python3.*/idlelib lib/python3.*/tkinter lib/python3.*/turtledemo \
            lib/python3.*/turtle.py lib/python3.*/__pycache__/turtle.* lib/python3.*/lib-dynload/_tkinter* \
            bin/idle3* lib/libtcl* lib/libtk* lib/tcl* lib/tk* lib/itcl* lib/thread* ; \
+    # Interpreter runs by uv wrote stdlib .pyc files (non-reproducible); drop every
+    # __pycache__ outside site-packages, then compile site-packages only.
+    find /opt/python -type d -name __pycache__ -not -path '*/site-packages/*' -prune -exec rm -rf {} +; \
+    PYTHONHASHSEED=0 SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH}" /opt/python/bin/python -B -m compileall -q -j 1 \
+        --invalidation-mode checked-hash /opt/python/lib/python3.*/site-packages; \
     chmod -R go-w /opt/python
 
 # ---------------------------------------------------------------------------
@@ -154,6 +161,9 @@ USER root
 # glibc predates a published fix. The sources are replaced by the snapshot, so
 # nothing resolves from the live archive. Apt logs and caches are removed.
 RUN set -eux; \
+    # The suite below is hard-coded: fail if the base image moves to another one.
+    . /etc/os-release; \
+    test "${VERSION_CODENAME}" = jammy; \
     printf '%s\n' \
       "deb https://snapshot.ubuntu.com/ubuntu/${UBUNTU_SNAPSHOT}/ jammy main universe" \
       "deb https://snapshot.ubuntu.com/ubuntu/${UBUNTU_SNAPSHOT}/ jammy-updates main universe" \
@@ -263,6 +273,7 @@ RUN --mount=type=bind,source=images/spark/verify-build.sh,target=/tmp/verify-bui
     DELTA_VERSION=${DELTA_VERSION} DELTA_SPARK_ARTIFACT=${DELTA_SPARK_ARTIFACT} \
     RUNTIME_UID=${RUNTIME_UID} \
     UV_LOCK=/tmp/uv.lock \
+    PYTHONDONTWRITEBYTECODE=1 \
     sh /tmp/verify-build.sh
 
 ENV PATH=/opt/python/bin:${PATH} \

@@ -10,7 +10,9 @@ name: CI
 #
 # Weekly schedule (Monday 03:17 UTC) additionally runs, besides every push job: the
 # download checks of versions.env (checksums of both architectures, image digests and
-# platforms) and a --no-cache rebuild whose digests must equal the cached build's.
+# platforms), a --no-cache rebuild whose digests must equal the cached build's, and the
+# second entry of the `stack` job (core + the `scale` profile, see its comment). Manual runs
+# (workflow_dispatch) do the same.
 
 on:
   push:
@@ -119,15 +121,17 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - run: scripts/ci/load-versions.sh BUILDKIT_IMAGE
+      # The pinned Docker Engine, Buildx and Compose (bootstrap-host.sh's apt pinning), before
+      # the builder is created; check-tools.sh then FAILS on any difference.
+      - run: scripts/ci/install-docker.sh
       # The BuildKit of the pinned Docker Engine (the group "docker-engine").
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
         with:
           driver-opts: image=${{ env.BUILDKIT_IMAGE }}
       - run: scripts/ci/check-buildkit.sh
-      # TODO(task 1.7): install the pinned Buildx and Compose plugins (and set
-      # CI_STRICT_TOOLS=1) before the stack job is enabled; until then the runner's
-      # versions are recorded and a mismatch is only a warning annotation.
       - run: scripts/ci/check-tools.sh
+        env:
+          CI_STRICT_TOOLS: "1"
       - run: scripts/ci/install-just.sh
       - name: Build cache key
         id: key
@@ -175,9 +179,15 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - run: scripts/ci/load-versions.sh BUILDKIT_IMAGE
+      # The same pinned Docker Engine and Buildx as the bake job: the scan rebuilds the images,
+      # and a different builder would give other digests.
+      - run: scripts/ci/install-docker.sh
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
         with:
           driver-opts: image=${{ env.BUILDKIT_IMAGE }}
+      - run: scripts/ci/check-tools.sh
+        env:
+          CI_STRICT_TOOLS: "1"
       - run: scripts/ci/install-just.sh
       - name: Build cache key
         id: key
@@ -214,11 +224,33 @@ jobs:
           path: scan-reports/
           if-no-files-found: ignore
 
+  # The core stack and the smoke tests (`just init`, `just up`, `just test`).
+  #
+  # The `scale` profile (the second Spark worker) and a hosted runner:
+  #   * Hosted runners have 4 vCPU and 16 GB: this holds for PUBLIC repositories only (a private
+  #     repository gets 2 vCPU and 7 GB on the standard runner, and the stack does not fit).
+  #     Task 1.8 risks, both unproven until the first run on GitHub: that assumption, and
+  #     scripts/ci/install-docker.sh, which has never run on a hosted runner.
+  #     The core's container limits add up to 10.5 GiB
+  #     (scripts/ci/size-for-ci.sh); `scale` adds a 4.5 GiB worker, and the tests container
+  #     2 GiB while it runs: 17 GiB of limits, over the runner's RAM before the OS and the
+  #     runner agent. Measured use is lower, but a run that thrashes or is OOM-killed tells
+  #     nothing, so `scale` is NOT run on push and pull requests.
+  #   * It runs on the weekly schedule and on manual runs (workflow_dispatch), as a second
+  #     matrix entry that shrinks the executors (SPARK_EXECUTOR_MEMORY=2g with
+  #     SPARK_WORKER_MEM_LIMIT=3584m: 13 GiB of core + scale limits) so both workers fit.
+  #     The tests are the same; they only check that tasks ran on every worker that is up.
+  #   * The default entry (core, one worker, full-size limits) is what every push and pull
+  #     request runs: the sizing that ships.
   stack:
-    name: Core stack + smoke tests
+    name: Stack + smoke tests (${{ matrix.scale == 'on' && 'core + scale, shrunk executors' || 'core' }})
     needs: bake
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        scale: ${{ fromJSON(contains(fromJSON('["schedule", "workflow_dispatch"]'), github.event_name) && '["off", "on"]' || '["off"]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -229,12 +261,16 @@ jobs:
       # rejects a process environment that overrides the keys of versions.env that
       # the compose files use.
       - run: scripts/ci/load-versions.sh BUILDKIT_IMAGE
+      # The pinned Docker Engine, Buildx and Compose (bootstrap-host.sh's apt pinning): the
+      # compose behavior the tests exercise is the one hosts get. check-tools.sh FAILS on any
+      # difference (CI_STRICT_TOOLS=1).
+      - run: scripts/ci/install-docker.sh
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
         with:
           driver-opts: image=${{ env.BUILDKIT_IMAGE }}
-      # TODO(task 1.7): install the pinned Buildx and Compose plugins and set
-      # CI_STRICT_TOOLS=1 here before this job is enabled (see the bake job).
       - run: scripts/ci/check-tools.sh
+        env:
+          CI_STRICT_TOOLS: "1"
       - run: scripts/ci/install-just.sh
       - name: Build cache key
         id: key
@@ -244,7 +280,7 @@ jobs:
           path: ${{ runner.temp }}/buildx-cache
           key: buildx-${{ steps.key.outputs.inputs }}
           restore-keys: buildx-
-      # `just up` builds through the same recipe; the cache makes it a no-op.
+      # `just up` and `just test` build through the same recipe; the cache makes it a no-op.
       - name: just build (from the cache of the bake job)
         run: |
           just build --metadata-file "${RUNNER_TEMP}/bake-metadata.json" \
@@ -253,46 +289,37 @@ jobs:
         run: scripts/ci/record-images.sh compare "${RUNNER_TEMP}/bake-metadata.json" "${DIGESTS}"
         env:
           DIGESTS: ${{ needs.bake.outputs.digests }}
-      # The smoke tests (task 1.7) do not exist until `just test` and tests/ do: until
-      # then this job only checks the detection and stops, so task 1.7 only has to make
-      # the steps below pass.
-      - name: Detect the smoke tests
-        id: detect
-        run: |
-          if [ -d tests ] && just --summary | tr ' ' '\n' | grep -qx test; then
-            echo "ready=true" >>"$GITHUB_OUTPUT"
-          else
-            echo "ready=false" >>"$GITHUB_OUTPUT"
-            echo "::notice::Smoke tests not available yet (no tests/ directory or no 'just test' recipe): stack job skipped until task 1.7."
-          fi
       - name: just init
-        if: steps.detect.outputs.ready == 'true'
         run: just init
       # The generated secrets must not reach the log or the uploaded artifacts.
       - name: Mask the generated secrets
-        if: steps.detect.outputs.ready == 'true'
         run: scripts/ci/mask-secrets.sh mask
-      # A hosted runner has 16 GB (4 vCPU) for public repositories and the core fits it
-      # with its default limits; scripts/ci/size-for-ci.sh only applies CI_ENV_OVERRIDES
-      # to .env when a smaller runner needs them (none by default).
+      # The default entry runs the sizing that ships (no override). The scale entry shrinks
+      # the executors so that two workers fit a 16 GB runner (see the comment of the job).
       - name: Size the stack for the runner
-        if: steps.detect.outputs.ready == 'true'
         run: scripts/ci/size-for-ci.sh
-      - name: just up (core, waits for healthy)
-        if: steps.detect.outputs.ready == 'true'
-        run: just up
+        env:
+          CI_ENV_OVERRIDES: ${{ matrix.scale == 'on' && 'SPARK_EXECUTOR_MEMORY=2g SPARK_WORKER_MEM_LIMIT=3584m' || '' }}
+      - name: just up (waits until every service is healthy)
+        run: just up ${{ matrix.scale == 'on' && 'scale' || '' }}
+      # Idle memory of every container, then the memory during the tests, in the job summary.
+      - name: Memory at rest
+        run: scripts/ci/measure-memory.sh snapshot
+      # `just test` runs pytest in the tests container, then checks the Hive Metastore log for
+      # ClassNotFoundException / NoClassDefFoundError since the container started.
       - name: just test
-        if: steps.detect.outputs.ready == 'true'
-        run: just test
+        run: scripts/ci/measure-memory.sh run -- just test
+        env:
+          MEASURE_TITLE: just test (scale ${{ matrix.scale }})
       - name: Collect logs
-        if: failure() && steps.detect.outputs.ready == 'true'
+        if: failure()
         run: scripts/ci/collect-logs.sh ci-logs
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: failure() && steps.detect.outputs.ready == 'true'
+        if: failure()
         with:
-          name: stack-logs-${{ github.event.pull_request.head.sha || github.sha }}
+          name: stack-logs-scale-${{ matrix.scale }}-${{ github.event.pull_request.head.sha || github.sha }}
           path: ci-logs/
           if-no-files-found: ignore
       - name: just down
-        if: always() && steps.detect.outputs.ready == 'true'
+        if: always()
         run: just down

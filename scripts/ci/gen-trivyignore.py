@@ -39,7 +39,7 @@ RECHECK_RE = re.compile(r"(?:90 days from|90 dias a partir de)\s+(\d{4}-\d{2}-\d
 PATHS_HEADER_RE = re.compile(r"paths|caminhos", re.I)
 # versions.env keys the table depends on: the scanned images, their jars and their OS packages.
 INPUT_KEY_RE = re.compile(
-    r"^(SPARK_IMAGE|SPARK_VERSION|HIVE_IMAGE|HIVE_VERSION|HIVE_RUNTIME_BASE_IMAGE|UBUNTU_SNAPSHOT"
+    r"^(SPARK_IMAGE|SPARK_VERSION|HIVE_IMAGE|HIVE_VERSION|HIVE_RUNTIME_BASE_IMAGE|UBUNTU_SNAPSHOT|DEBIAN_SNAPSHOT|PYTHON_SLIM_IMAGE"
     r"|HADOOP_[A-Z_0-9]+|HIVE_HADOOP_[A-Z_0-9]+|HIVE_AWS_SDK_[A-Z_0-9]+|AWS_SDK_[A-Z_0-9]+"
     r"|ANALYTICS_ACCELERATOR_[A-Z_0-9]+|DELTA_[A-Z_0-9]+|JACKSON_[A-Z_0-9]+|POSTGRES_JDBC_[A-Z_0-9]+"
     r"|PYTHON_STANDALONE_[A-Z_0-9]+)$"
@@ -127,7 +127,8 @@ def render(table_rows: list[dict], until: dt.date, inputs: dict[str, str]) -> st
         "# table and regenerate. Every entry expires at the recheck trigger of that section",
         "# (90 days from its date), after which the findings fail the scan again.",
         "# The versions.env inputs the table was written against follow; when one changes the",
-        "# check fails: review the table (the 'next Spark or Hive bump' recheck trigger), then",
+        "# check fails: review the table (the 'next Spark or Hive bump' recheck trigger, which also",
+        "# covers a PYTHON_SLIM_IMAGE or DEBIAN_SNAPSHOT bump: the tests image), then",
         "# regenerate with scripts/ci/gen-trivyignore.sh.",
     ]
     lines += [f"# input {k}={v}" for k, v in sorted(inputs.items())]

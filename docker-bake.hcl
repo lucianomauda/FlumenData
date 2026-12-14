@@ -47,6 +47,12 @@ variable "UBUNTU_SNAPSHOT" {
     error_message = "UBUNTU_SNAPSHOT is not set: build through 'just build' (see the header)."
   }
 }
+variable "DEBIAN_SNAPSHOT" {
+  validation {
+    condition     = DEBIAN_SNAPSHOT != null && DEBIAN_SNAPSHOT != ""
+    error_message = "DEBIAN_SNAPSHOT is not set: build through 'just build' (see the header)."
+  }
+}
 variable "SCALA_BINARY_VERSION" {
   validation {
     condition     = SCALA_BINARY_VERSION != null && SCALA_BINARY_VERSION != ""
@@ -294,7 +300,13 @@ variable "UV_LOCK_ARGS" {
 }
 
 # ---- targets --------------------------------------------------------------------
+# Every image: what CI builds, scans, records and checks for reproducibility.
 group "default" {
+  targets = ["hive", "spark", "tests"]
+}
+
+# The images the stack runs (`just up`); the tests image is built by `just test`.
+group "stack" {
   targets = ["hive", "spark"]
 }
 
@@ -394,6 +406,30 @@ target "spark" {
     JACKSON_DATATYPE_JDK8_SHA256     = JACKSON_DATATYPE_JDK8_SHA256
     POSTGRES_JDBC_VERSION            = POSTGRES_JDBC_VERSION
     POSTGRES_JDBC_SHA256             = POSTGRES_JDBC_SHA256
+  }
+}
+
+# Smoke tests (task 1.7): pytest with the Spark Connect and S3 clients. The tests
+# themselves are mounted by compose (tests/), so the image only changes with its lock.
+target "tests" {
+  inherits   = ["_common"]
+  dockerfile = "images/tests/Dockerfile"
+  tags       = ["flumendata.local/tests:${SPARK_VERSION}"]
+  output     = ["type=docker,rewrite-timestamp=true"]
+  labels = {
+    "org.opencontainers.image.title"    = "FlumenData smoke tests"
+    "org.opencontainers.image.version"  = SPARK_VERSION
+    "org.opencontainers.image.revision" = GIT_REVISION
+    "io.flumendata.component.spark"     = SPARK_VERSION
+    "io.flumendata.component.python"    = PYTHON_VERSION
+  }
+  args = {
+    SOURCE_DATE_EPOCH = SOURCE_DATE_EPOCH
+    PYTHON_SLIM_IMAGE = PYTHON_SLIM_IMAGE
+    UV_IMAGE          = UV_IMAGE
+    SPARK_VERSION     = SPARK_VERSION
+    PYTHON_VERSION    = PYTHON_VERSION
+    DEBIAN_SNAPSHOT   = DEBIAN_SNAPSHOT
   }
 }
 

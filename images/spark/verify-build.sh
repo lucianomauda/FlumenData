@@ -40,7 +40,7 @@ echo "ok: Python $actual is the only interpreter"
 # 3. PySpark shipped in the image and the locked pyspark-client equal SPARK_VERSION.
 shipped=$(sed -n "s/^__version__[^=]*= *[\"']\([^\"']*\)[\"'].*/\1/p" /opt/spark/python/pyspark/version.py)
 [ "$shipped" = "$SPARK_VERSION" ] || fail "pyspark in /opt/spark/python is '$shipped' but SPARK_VERSION is $SPARK_VERSION"
-locked=$(/opt/python/bin/python -I -c '
+locked=$(/opt/python/bin/python -B -I -c '
 import sys, tomllib
 with open(sys.argv[1], "rb") as f:
     lock = tomllib.load(f)
@@ -69,7 +69,7 @@ configured=$(awk '$1 == "spark.sql.hive.metastore.version" { print $2 }' "$SPARK
 [ "$configured" = "$SPARK_HIVE_METASTORE_SHIM" ] ||
     fail "$SPARK_CONF sets spark.sql.hive.metastore.version '$configured' but SPARK_HIVE_METASTORE_SHIM is $SPARK_HIVE_METASTORE_SHIM"
 shim_class="org/apache/spark/sql/hive/client/Shim_v$(echo "$SPARK_HIVE_METASTORE_SHIM" | tr . _).class"
-/opt/python/bin/python -I -c '
+/opt/python/bin/python -B -I -c '
 import sys, zipfile
 jar, cls = sys.argv[1], sys.argv[2]
 sys.exit(0 if cls in zipfile.ZipFile(jar).namelist() else 1)
@@ -78,7 +78,13 @@ sys.exit(0 if cls in zipfile.ZipFile(jar).namelist() else 1)
 echo "ok: Hive client jars $HIVE_VERSION through shim $SPARK_HIVE_METASTORE_SHIM"
 
 # 6. The locked executor libraries import with the interpreter.
-/opt/python/bin/python -I -c 'import numpy, pandas, pyarrow, grpc, google.protobuf; print("ok: numpy", numpy.__version__, "pandas", pandas.__version__, "pyarrow", pyarrow.__version__)'
+/opt/python/bin/python -B -I -c 'import numpy, pandas, pyarrow, grpc, google.protobuf; print("ok: numpy", numpy.__version__, "pandas", pandas.__version__, "pyarrow", pyarrow.__version__)'
+
+# 6b. Interpreter runs during the build must leave no bytecode behind: the only .pyc
+#     files are the ones compiled deliberately into site-packages (reproducibility).
+stray=$(find /opt/python -name '*.pyc' -not -path '*/site-packages/*' | head -n 3)
+[ -z "$stray" ] || fail "stray .pyc outside site-packages: $stray"
+echo "ok: no stray .pyc outside site-packages"
 
 # 7. Runtime user and writability. The user that runs Spark must not be able to
 #    change Spark, Python, the metastore client jars or the entrypoint scripts,

@@ -1,0 +1,38 @@
+# Python dependencies of the FlumenData smoke-test image (plan task 1.7): the
+# client side only. The tests reach the cluster through Spark Connect (pyspark-client
+# and its gRPC/Arrow stack) and the object store through the S3 API (boto3).
+# Locked with hashes in uv.lock; the image installs from the lock only.
+#
+# pyspark-client must equal SPARK_VERSION (versions.env), and the interpreter's minor
+# must equal PYTHON_VERSION's: images/tests/verify-build.sh fails the build otherwise.
+# A new Spark version means changing the pyspark-client pin below to the same value.
+#
+# Regenerate with `just lock tests` (bake target lock; uv runs from the pinned
+# UV_IMAGE inside the pinned PYTHON_SLIM_IMAGE). Never edit uv.lock by hand.
+[project]
+name = "flumendata-tests-python"
+version = "0.0.0"
+description = "Python dependencies of the FlumenData smoke-test image"
+requires-python = "==3.13.*"
+dependencies = [
+    "pyspark-client==4.2.1",
+    # PySpark does not yet fully support the next major version of pandas.
+    "pandas<3",
+    "pyarrow",
+    "numpy",
+    "boto3",
+    "pytest",
+    "pytest-timeout",
+]
+
+# pyspark-client is published as a source distribution only (no wheel). The image
+# builds it with the locked setuptools below, from the hash-pinned sdist, with build
+# isolation off, so no unlocked build dependency is fetched. Never installed itself.
+[dependency-groups]
+build = ["setuptools"]
+
+[tool.uv]
+package = false
+# Reproducible resolution: nothing published after the date versions.env was
+# resolved can enter the lock.
+exclude-newer = "2026-12-11T00:00:00Z"

@@ -3,12 +3,14 @@
 # table and regenerate. Every entry expires at the recheck trigger of that section
 # (90 days from its date), after which the findings fail the scan again.
 # The versions.env inputs the table was written against follow; when one changes the
-# check fails: review the table (the 'next Spark or Hive bump' recheck trigger), then
+# check fails: review the table (the 'next Spark or Hive bump' recheck trigger, which also
+# covers a PYTHON_SLIM_IMAGE or DEBIAN_SNAPSHOT bump: the tests image), then
 # regenerate with scripts/ci/gen-trivyignore.sh.
 # input ANALYTICS_ACCELERATOR_S3_SHA256=4959a9747cbb479c73c3ffbcd479bee5b014f8b2880994585a8693fb9d24675e
 # input ANALYTICS_ACCELERATOR_S3_VERSION=1.3.1
 # input AWS_SDK_BUNDLE_SHA256=db4b55f24ad1b4e70f17eb1717a4de76a8dadc5a27d764be7c44ff67b2c1c677
 # input AWS_SDK_BUNDLE_VERSION=2.35.4
+# input DEBIAN_SNAPSHOT=20261211T000000Z
 # input DELTA_KERNEL_API_SHA256=19c93b5e6740bb3001d3deca0b8c3fa5470197c520ffa36ffa58df98e91ae459
 # input DELTA_KERNEL_DEFAULTS_SHA256=329995bbc9b2e5d74a9a7c9e968574c1e438bbb183aaf1b2c629a87ce8558fe2
 # input DELTA_KERNEL_UNITYCATALOG_SHA256=4d92b9248f8a5f9b3043fea2bb7666f0db26f5491e279c30868280be35450368
@@ -34,6 +36,7 @@
 # input JACKSON_DATATYPE_JDK8_VERSION=2.21.2
 # input POSTGRES_JDBC_SHA256=9776fca62dfc84f312d5c1aff9791f6f3cf56d518a8eca4a3a8dca7a95ef8881
 # input POSTGRES_JDBC_VERSION=42.7.15
+# input PYTHON_SLIM_IMAGE=docker.io/library/python:3.13.18-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
 # input PYTHON_STANDALONE_RELEASE=20261210
 # input PYTHON_STANDALONE_SHA256_AARCH64=b1bfe01ff6c4647ae064433f1c05bd25b21984d4d24e12719c8b765bbc8a1bdd
 # input PYTHON_STANDALONE_SHA256_X86_64=aa6943f5b800bd64ce831288bfed16c8b3ceed5a7496184b917f85fc89cfa7a9
@@ -80,6 +83,11 @@ vulnerabilities:
       - "opt/hive/lib/aircompressor-*.jar"
     statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 13; conditions H1): aircompressor 2.0.2"
     expired_at: 2027-03-11
+  - id: CVE-2025-69720
+    paths:
+      - "**/flumendata.local_tests_*.tar (debian 13.*)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 19; conditions H7): ncurses 6.5+20250216 (libncursesw6, libtinfo6, ncurses-base, ncurse..."
+    expired_at: 2027-03-11
   - id: CVE-2026-10050
     paths:
       - "opt/hive/lib/jetty-*.jar"
@@ -108,6 +116,26 @@ vulnerabilities:
       - "opt/hadoop/share/hadoop/common/lib/snappy-java-*.jar"
       - "opt/spark/jars/snappy-java-*.jar"
     statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 7; conditions H1): snappy-java 1.1.10.8 (Spark) and 1.1.10.4 (Hadoop libraries in Hive)"
+    expired_at: 2027-03-11
+  - id: CVE-2026-119373
+    paths:
+      - "**/flumendata.local_tests_*.tar (debian 13.*)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 20; conditions H7): SQLite 3.46.1 (libsqlite3-0) in the tests image"
+    expired_at: 2027-03-11
+  - id: CVE-2026-119374
+    paths:
+      - "**/flumendata.local_tests_*.tar (debian 13.*)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 20; conditions H7): SQLite 3.46.1 (libsqlite3-0) in the tests image"
+    expired_at: 2027-03-11
+  - id: CVE-2026-119379
+    paths:
+      - "**/flumendata.local_tests_*.tar (debian 13.*)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 20; conditions H7): SQLite 3.46.1 (libsqlite3-0) in the tests image"
+    expired_at: 2027-03-11
+  - id: CVE-2026-16742
+    paths:
+      - "**/flumendata.local_tests_*.tar (debian 13.*)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 21; conditions H7): systemd 257.13 (libsystemd0, libudev1) in the tests image"
     expired_at: 2027-03-11
   - id: CVE-2026-2332
     paths:
@@ -197,6 +225,11 @@ vulnerabilities:
       - "opt/spark/jars/bundle-*.jar"
       - "opt/spark/jars/netty-*.jar"
     statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 1, 3; conditions H1, H2, H5): netty relocated inside the AWS SDK bundles: 4.1.100 in bundle-2.24.... | Spark's own netty 4.2.13.Final (netty-handler, -codec-http, -codec-..."
+    expired_at: 2027-03-11
+  - id: CVE-2026-54369
+    paths:
+      - "**/flumendata.local_tests_*.tar (debian 13.*)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 22; conditions H7): acl 2.3.2 (libacl1) and Perl 5.40.1 (perl-base) in the tests image"
     expired_at: 2027-03-11
   - id: CVE-2026-54399
     paths:
@@ -310,6 +343,11 @@ vulnerabilities:
       - "opt/spark/jars/netty-*.jar"
     statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 1, 3; conditions H1, H2, H5): netty relocated inside the AWS SDK bundles: 4.1.100 in bundle-2.24.... | Spark's own netty 4.2.13.Final (netty-handler, -codec-http, -codec-..."
     expired_at: 2027-03-11
+  - id: CVE-2026-76642
+    paths:
+      - "**/flumendata.local_tests_*.tar (debian 13.*)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 18; conditions H7): util-linux 2.41.5 (util-linux, bsdutils, mount, login, libblkid1, l..."
+    expired_at: 2027-03-11
   - id: CVE-2026-77422
     paths:
       - "opt/hive/lib/jline-*.jar"
@@ -323,6 +361,21 @@ vulnerabilities:
       - "opt/spark/jars/hadoop-client-runtime-*.jar"
       - "opt/spark/jars/jline-*.jar"
     statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 15; conditions H1): jline 3.9.0 / 3.25.0 / 3.29.0"
+    expired_at: 2027-03-11
+  - id: CVE-2026-78408
+    paths:
+      - "**/flumendata.local_tests_*.tar (debian 13.*)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 18; conditions H7): util-linux 2.41.5 (util-linux, bsdutils, mount, login, libblkid1, l..."
+    expired_at: 2027-03-11
+  - id: CVE-2026-78409
+    paths:
+      - "**/flumendata.local_tests_*.tar (debian 13.*)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 18; conditions H7): util-linux 2.41.5 (util-linux, bsdutils, mount, login, libblkid1, l..."
+    expired_at: 2027-03-11
+  - id: CVE-2026-78410
+    paths:
+      - "**/flumendata.local_tests_*.tar (debian 13.*)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 18; conditions H7): util-linux 2.41.5 (util-linux, bsdutils, mount, login, libblkid1, l..."
     expired_at: 2027-03-11
   - id: CVE-2026-89407
     paths:
@@ -373,6 +426,11 @@ vulnerabilities:
       - "opt/hadoop/share/hadoop/common/lib/snappy-java-*.jar"
       - "opt/spark/jars/snappy-java-*.jar"
     statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 7; conditions H1): snappy-java 1.1.10.8 (Spark) and 1.1.10.4 (Hadoop libraries in Hive)"
+    expired_at: 2027-03-11
+  - id: CVE-2026-9538
+    paths:
+      - "**/flumendata.local_tests_*.tar (debian 13.*)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 22; conditions H7): acl 2.3.2 (libacl1) and Perl 5.40.1 (perl-base) in the tests image"
     expired_at: 2027-03-11
   - id: GHSA-2fvj-hgj9-j2gr
     paths:
