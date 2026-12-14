@@ -15,7 +15,8 @@
 #       digest, or is not exactly one of the *_IMAGE values in versions.env.
 #       The only exceptions are the images this repository builds, with the
 #       exact tags flumendata.local/hive:<HIVE_VERSION> and
-#       flumendata.local/spark:<SPARK_VERSION> (values from versions.env);
+#       flumendata.local/spark:<SPARK_VERSION> and flumendata.local/tests:<SPARK_VERSION>
+#       (values from versions.env);
 #   (c) LOCAL_BIND_ADDRESS is not a loopback address (it publishes endpoints
 #       that have no authentication), or RUSTFS_CORS_ORIGINS / PUBLIC_HOST
 #       contains "*"; .env has a byte-order mark or a non-breaking space (forms
@@ -143,7 +144,7 @@ esac
 # airflow, the Caddy gateway).
 AUTH_SERVICES="rustfs,jupyterlab,superset,airflow-apiserver,caddy,gateway"
 # Never published, whatever the host_ip: services (regex) and ports.
-NEVER_SERVICES='^(postgres|postgres-init|hive-metastore|storage-init|spark-worker-[0-9]+)$'
+NEVER_SERVICES='^(postgres|postgres-init|hive-metastore|storage-init|tests|spark-worker-[0-9]+)$'
 NEVER_PORTS="5432 9083 7077 6066 8081 7078 7079 4040"
 
 # Verdicts on the resolved configuration; prints "service: problem" lines, never values.
@@ -162,9 +163,47 @@ resolved_verdicts() {
       }
       inport = 0; hostip = ""; target = ""; published = ""
     }
+    # The smoke-test container (H7 of docs/reference/compatibility.md) runs untrusted-by-default
+    # test code with the workload key: read-only root, no capabilities (cap_drop ALL, no cap_add),
+    # not privileged, not root, only the default (client) network, no Docker socket and exactly
+    # one bind mount: ./tests (the tests directory of the repository) on /tests, read-only.
+    function fin_bind() {
+      if (b_open && b_type == "bind") { t_binds++; if (b_target == "/tests" && b_ro && b_src ~ /\/tests$/) t_goodbinds++ }
+      b_open = 0; b_type = ""; b_target = ""; b_src = ""; b_ro = 0
+    }
+    function check_tests() {
+      if (svc != "tests") return
+      fin_bind()
+      if (t_capadd) print svc ": cap_add is not allowed"
+      if (t_priv) print svc ": must not be privileged"
+      if (t_root) print svc ": must not run as root (user " t_user ")"
+      if (t_net != "") print svc ": joins the network(s)" t_net " (only default, the client network, is allowed)"
+      if (t_binds != 1 || t_goodbinds != 1) print svc ": must have exactly one bind mount, ./tests on /tests read-only (found " t_binds ", valid " t_goodbinds ")"
+      if (!t_ro) print svc ": the root filesystem must be read_only"
+      if (!t_capall) print svc ": cap_drop must contain ALL"
+      if (t_sock) print svc ": mounts the Docker socket"
+    }
     /^services:/ { ins = 1; next }
-    /^[A-Za-z]/ { flush(); ins = 0 }
-    ins && /^  [A-Za-z0-9_.-]+:[ ]*$/ { flush(); svc = $1; sub(/:$/, "", svc); sect = ""; n_svc++; next }
+    /^[A-Za-z]/ { flush(); check_tests(); svc = ""; ins = 0 }
+    ins && /^  [A-Za-z0-9_.-]+:[ ]*$/ { flush(); check_tests(); svc = $1; sub(/:$/, "", svc); sect = ""; n_svc++; t_ro = 0; t_capall = 0; t_sock = 0; t_binds = 0; t_goodbinds = 0; t_capadd = 0; t_priv = 0; t_root = 0; t_user = ""; t_net = ""; b_open = 0; b_type = ""; b_target = ""; b_src = ""; b_ro = 0; next }
+    ins && svc == "tests" && /^    read_only:[ ]*true/ { t_ro = 1 }
+    ins && svc == "tests" && sect == "cap_drop" && /^      - ["\047]?ALL["\047]?[ ]*$/ { t_capall = 1 }
+    ins && svc == "tests" && sect == "volumes" && /docker\.sock/ { t_sock = 1 }
+    ins && svc == "tests" && /^    privileged:[ ]*true/ { t_priv = 1 }
+    ins && svc == "tests" && /^    user:/ {
+      t_user = $2; gsub(/["\047]/, "", t_user); split(t_user, u, ":")
+      if (u[1] == "0" || u[1] == "root") t_root = 1
+    }
+    ins && svc == "tests" && sect == "cap_add" && /^      - / { t_capadd = 1 }
+    ins && svc == "tests" && sect == "networks" && /^      [A-Za-z0-9_.-]+:/ {
+      nn = $1; sub(/:$/, "", nn); if (nn != "default") t_net = t_net " " nn
+    }
+    ins && svc == "tests" && sect == "volumes" && /^      - / { fin_bind(); b_open = 1 }
+    ins && svc == "tests" && sect == "volumes" && /^      - type:/ { b_type = $3 }
+    ins && svc == "tests" && sect == "volumes" && /^        type:/ { b_type = $2 }
+    ins && svc == "tests" && sect == "volumes" && /^        target:/ { b_target = $2 }
+    ins && svc == "tests" && sect == "volumes" && /^        source:/ { b_src = $2 }
+    ins && svc == "tests" && sect == "volumes" && /^        read_only:[ ]*true/ { b_ro = 1 }
     ins && /^    network_mode:/ {
       mode = $2; gsub(/["\047]/, "", mode)
       if (mode == "host") print svc ": network_mode host exposes every listener on all interfaces (no ports entry needed)"
@@ -185,7 +224,7 @@ resolved_verdicts() {
       next
     }
     END {
-      flush()
+      flush(); check_tests()
       if (n_svc == 0) print "the resolved configuration has no services"
     }' <<<"$1"
 }
@@ -197,7 +236,8 @@ if [ -f .env ]; then
     || { echo "check-pins: docker compose config failed" >&2; exit 1; }
   while IFS= read -r img; do
     [ -n "$img" ] || continue
-    if [ "$img" = "flumendata.local/hive:$hive_v" ] || [ "$img" = "flumendata.local/spark:$spark_v" ]; then
+    if [ "$img" = "flumendata.local/hive:$hive_v" ] || [ "$img" = "flumendata.local/spark:$spark_v" ] \
+      || [ "$img" = "flumendata.local/tests:$spark_v" ]; then
       continue
     fi
     case "$img" in

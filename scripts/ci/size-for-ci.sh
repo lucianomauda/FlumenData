@@ -2,17 +2,26 @@
 # Optional CI overrides of .env settings (never versions.env, never the compose files).
 #
 # By default NOTHING is overridden: the core profile fits a 16 GB hosted runner (4 vCPU)
-# with its normal limits. Core container limits (compose, task 1.6): postgres 512m +
+# with its normal limits. That runner size is the one of PUBLIC repositories; a private
+# repository gets 2 vCPU and 7 GB on the standard runner and needs a larger runner or
+# CI_ENV_OVERRIDES (a task 1.8 risk, like scripts/ci/install-docker.sh, which has not
+# run on a hosted runner yet). Core container limits (compose, task 1.6): postgres 512m +
 # rustfs 512m + hive-metastore 1g + spark-master 512m + spark-worker-1 4.5g
-# (SPARK_WORKER_MEM_LIMIT, about SPARK_EXECUTOR_MEMORY + 1.5g) + spark-connect 2.5g +
-# spark-history 768m = 10496 MiB (10.25 GiB), which leaves room for the runner OS and Docker.
-# SPARK_EXECUTOR_MEMORY drives both the memory the worker offers and the executor heap;
-# SPARK_WORKER_MEMORY no longer exists.
+# (SPARK_WORKER_MEM_LIMIT, about SPARK_EXECUTOR_MEMORY + 1.5g) + spark-connect 2.75g +
+# spark-history 768m = 10752 MiB (10.5 GiB), which leaves room for the runner OS and Docker.
+# The smoke-test container adds 2 GiB while `just test` runs. SPARK_EXECUTOR_MEMORY drives
+# both the memory the worker offers and the executor heap; SPARK_WORKER_MEMORY no longer exists.
 #
-# To size a smaller runner, set CI_ENV_OVERRIDES to space-separated KEY=VALUE pairs, for
-# example CI_ENV_OVERRIDES="SPARK_EXECUTOR_MEMORY=2g SPARK_WORKER_MEM_LIMIT=3584m". Only keys
-# already present in .env are changed, so a typo or a retired setting fails instead of being
-# ignored.
+# The `scale` profile (a second 4.5 GiB worker) does not fit a hosted runner at full size
+# (10.5 + 4.5 + 2 = 17 GiB of limits on a 16 GB machine), so the CI runs it only on the
+# weekly schedule and on manual runs, with the executors shrunk:
+#   CI_ENV_OVERRIDES="SPARK_EXECUTOR_MEMORY=2g SPARK_WORKER_MEM_LIMIT=3584m"
+# (core + scale = 13 GiB of limits, 15 GiB with the tests container). See the `stack`
+# job of .github/workflows/ci.yml.
+#
+# To size a smaller runner, set CI_ENV_OVERRIDES to space-separated KEY=VALUE pairs as above.
+# Only keys already present in .env are changed, so a typo or a retired setting fails instead
+# of being ignored.
 #
 # Usage: scripts/ci/size-for-ci.sh
 set -euo pipefail
