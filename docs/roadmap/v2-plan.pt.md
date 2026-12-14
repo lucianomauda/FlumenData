@@ -116,6 +116,7 @@ graph TB
 | jupyterlab | núcleo | 1 GB | — | — | sem Java/Spark local |
 | **Subtotal núcleo** | | **≈ 11,5 GiB** (10,5 GiB sem o jupyterlab) | ≈ 2,2–2,5 GiB (sem o jupyterlab) | ≈ 7,1 GiB (soma dos máximos por serviço, 7276 MiB, sem os testes) | os limites são tetos; o uso medido cabe num host de 16 GB |
 | tests (*one-shot*) | `test` | 2 GB | — | 1138 | pytest do `just test` (o `memory.peak` do kernel, 1134–1138 MiB, 55% do limite; a amostragem vê 692–1134); só na rede dos clientes; existe apenas enquanto os testes rodam |
+| pipeline (*one-shot*) | `pipeline` | 512 MB | — | — | `just pipeline-run`: um cliente do Spark Connect (o Python da imagem Spark, sem JVM); não faz parte do `just test`; existe só enquanto um pipeline roda, pico ≈ 88 MiB (amostrado com `docker stats` durante o `just pipeline-run`); o trabalho em si roda no spark-connect e nos workers (medido na tarefa 2.2: spark-connect ≈ 1,0 GiB durante a primeira execução e 1,25 GiB retidos depois da segunda, worker 1 ≈ 1,7 GiB) |
 | spark-worker-2 | `scale` | 4 GB + 512 MB | ≈ 323 | 2679 | igual ao worker 1; ativar com mais memória |
 | trino | `sql` | 3 GB | — | — | |
 | superset (+ init) | `bi` | 1 GB | — | — | requer `sql` |
@@ -145,7 +146,7 @@ No WSL, a memória disponível é definida em `%UserProfile%\.wslconfig` (`memor
 ```
 compose.yaml                # ponto de entrada: include + profiles
 compose/                    # fragmentos por domínio
-  storage.yaml  catalog.yaml  spark.yaml  notebooks.yaml  tests.yaml
+  storage.yaml  catalog.yaml  spark.yaml  notebooks.yaml  pipelines.yaml  tests.yaml
   sql.yaml  bi.yaml  orchestration.yaml  bench.yaml  gateway.yaml  uc.yaml
 versions.env                # ÚNICA fonte de versões, digests e checksums
 .env.example                # configuração do host: caminhos, portas, BIND_ADDRESS, PUBLIC_HOST, memória
