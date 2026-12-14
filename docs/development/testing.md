@@ -29,7 +29,7 @@ Every object a test creates lives in a database named `fdsmoke_<8 hex>` (at `s3a
 
 ### The tests container
 
-`just test` builds the image `flumendata.local/tests:<SPARK_VERSION>` (locked client libraries only) and runs `docker compose --profile test run --rm --no-deps tests pytest ...`. The container is a one-shot that exists only while the tests run, and it is built to be a plain client:
+`just test` builds the image `flumendata.local/tests:<SPARK_VERSION>` when the local one is not current (locked client libraries only) and runs `docker compose --profile test run --rm --no-deps tests pytest ...`. The container is a one-shot that exists only while the tests run, and it is built to be a plain client:
 
 - profile `test` (never started by `just up`, which refuses it), client network only, no published port, so the engine network is unreachable from it by construction;
 - a non-root user (uid 10003), read-only root filesystem, a 256 MB `/tmp`, `cap_drop: ALL`, `no-new-privileges`, a 2 GiB limit;
@@ -71,7 +71,7 @@ scripts/ci/measure-memory.sh run -- just test
 
 - **`scripts/check-pins.sh`** guards the single source of versions and secure defaults on every `just init`, `just up`, `just config` and `just test`. It fails when `.env` or the shell defines a key that `versions.env` owns, when an image of the resolved configuration is not pinned by digest, when `LOCAL_BIND_ADDRESS` is not loopback, when `PUBLIC_HOST` or the CORS origins contain `*`, and when the resolved configuration publishes a port wrongly (an unauthenticated service on a non-loopback address, or any of PostgreSQL, the metastore or the Spark RPC ports at all). It prints keys and verdicts, never values.
 - **`scripts/check-bilingual.py [root]`** checks that every `docs/**/*.md` has its `.pt.md` twin (and `README.md` its `README_PT.md`) with the same structure: heading levels, table sizes, code block languages and lengths, and links. It uses only the standard library.
-- **`scripts/ci/lint.sh [check...]`** runs the lint and consistency checks in pinned tool containers: `hadolint`, `shellcheck`, `yamllint`, `ruff`, `actionlint`, `versions` (format and cross-checks of `versions.env`), `docs-versions` (the compatibility page agrees with `versions.env`), `bilingual`, `trivyignore`, `renovate`, `pins` (tests of `check-pins.sh`), `conf` (no runtime-download settings in `conf/`), `relock` (every `uv.lock` reproduces) and `mkdocs` (`mkdocs build --strict`, with anchor validation). No argument runs them all.
+- **`scripts/ci/lint.sh [check...]`** runs the lint and consistency checks in pinned tool containers: `hadolint`, `shellcheck`, `yamllint`, `ruff`, `actionlint`, `dockerfile-epoch` (every stage of an image Dockerfile that has a `RUN` declares `ARG SOURCE_DATE_EPOCH` before it, and in every stage no `COPY --from` of a stage that has a `RUN` (directly or through the stages it is built from or copies from) comes before the stage's own first `RUN`; `COPY --link --from` is rejected, as are `RUN --mount=type=cache`, a `# syntax=` directive and a heredoc that is never terminated (a heredoc starts only at a word beginning with `<<`); a `$` reference in `FROM` or `COPY --from` is checked against every local stage it could match, so it fails closed; and the Dockerfiles checked are those of the bake targets. A cached build then cannot keep the file times of an older build. `scripts/ci/check-dockerfile-epoch.sh` points at the line; it is a cheap guard that cannot see everything, and the weekly stale-cache test is the final authority), `versions` (format and cross-checks of `versions.env`), `docs-versions` (the compatibility page agrees with `versions.env`), `bilingual`, `trivyignore`, `renovate`, `pins` (tests of `check-pins.sh`), `conf` (no runtime-download settings in `conf/`), `relock` (every `uv.lock` reproduces) and `mkdocs` (`mkdocs build --strict`, with anchor validation). No argument runs them all.
 
 ## Scripts in `scripts/ci/`
 
@@ -92,12 +92,15 @@ scripts/ci/measure-memory.sh run -- just test
 | `verify-signatures.sh` | cosign verification of the pinned third-party images that publish signatures |
 | `bake-images.py`, `image-list.sh` | List the images of the default bake group |
 | `image-record.py`, `record-images.sh` | Record and compare the digests of the images built from a commit |
+| `build-plan.sh` | The build itself: the epoch and revision of each image from the commits that changed its inputs, the `versions.env` keys it uses (`plan`, `keys`), the bake run (`bake`) and the skip-if-current logic of `just up` and `just test` (`ensure`) |
+| `check-dockerfile-epoch.sh` | The static check behind `just lint dockerfile-epoch` |
 | `repro-check.sh` | Rebuilds with `--no-cache` and requires the same digests as the cached build |
+| `stale-cache-check.sh` | Builds each image with the cache at a new epoch and without cache at the same epoch, proves with a cache-only probe that the cache is present, requires the same digests and writes tars instead of loading images |
 | `check-buildkit.sh` | Asserts that the buildx builder uses the pinned BuildKit |
 | `check-tools.sh` | Compares Docker, Buildx and Compose with the pins (a warning; an error with `CI_STRICT_TOOLS=1`) |
 | `install-docker.sh` | Installs the pinned Docker Engine, Buildx and Compose on a CI runner, through `bootstrap-host.sh` |
 | `install-just.sh` | Installs the pinned `just` with a checksum check |
-| `test-bootstrap-host.sh`, `bootstrap-checks.sh` | Function tests of `bootstrap-host.sh` in clean distribution containers (the first starts them, the second runs inside) |
+| `test-bootstrap-host.sh`, `bootstrap-checks.sh` | Function tests of `bootstrap-host.sh` in clean distribution containers (the first starts them, the second runs inside), each as uid 0, uid 65534 (`nobody`) and uid 4242, which has no `passwd` entry |
 | `test-check-pins.sh` | Tests of `check-pins.sh`, including every way of writing a setting that could bypass it |
 | `changed.sh` | Decides whether an expensive job must run: on the weekly run, manually, or when given paths changed |
 | `size-for-ci.sh` | Applies `CI_ENV_OVERRIDES` to `.env` (for example the shrunk executors of the `scale` run) |
@@ -112,17 +115,27 @@ The workflow is `.github/workflows/ci.yml`. It runs on a push to `main` or `v2`,
 
 | Job | What it runs |
 |---|---|
-| `lint` | `hadolint`, `shellcheck`, `yamllint`, `ruff`, `actionlint` |
+| `lint` | `hadolint`, `shellcheck`, `yamllint`, `ruff`, `actionlint`, `dockerfile-epoch` |
 | `versions` | `versions`, `trivyignore`, `renovate`, `pins`, `conf` and `relock` checks |
 | `pins-remote` | `check-pins-remote.sh`, only when `versions.env` or a Dockerfile changed, and on the weekly and manual runs (it downloads hundreds of MB) |
 | `docs` | `docs-versions`, `bilingual` and `mkdocs` |
 | `bootstrap` | `bootstrap-host.sh` function tests, one matrix entry per supported distribution |
 | `signatures` | cosign verification of the pinned third-party images |
 | `bake` | Installs the pinned Docker, builds all images with `just build`, records their digests; on the weekly and manual runs, also a `--no-cache` rebuild that must give the same digests |
+| `stale-cache` | Weekly and manual runs only, in parallel with `bake`: `stale-cache-check.sh`, a cached build at a new epoch must equal a clean build at that epoch |
 | `scan` | Trivy scan of the images the `bake` job built |
 | `stack` | `just init`, `just up` and `just test` on a runner, with memory measured, and `just down`. Matrix: `core` on every run; `core + scale` (two workers, executors shrunk to fit a hosted runner) on the weekly and manual runs only |
 
 The stack job rebuilds the images from the bake job's cache and checks that their digests equal the recorded ones, so the stack under test is the stack that was built. When a stack job fails, it uploads the logs of every service as an artifact.
+
+On the weekly and manual runs two checks make sure the build cache hides nothing. At the end of the `bake` job, `repro-check.sh` rebuilds with `--no-cache` and compares the digests with the cached build of the same commit. The `stale-cache` job, a separate job with no `needs:` that runs in parallel with `bake` and allows 120 minutes, runs `stale-cache-check.sh`, which covers what that cannot see, because the cache is only dangerous across commits: for each image it builds without cache at an old epoch, then builds again with the cache at a new epoch, then without cache at the same new epoch, and requires the last two digests to be equal. That is what a commit that changes one input of an image does to a cache made by an older commit. Right after the first build, a probe re-runs it at the same epoch and revision with `output=type=cacheonly` (nothing is exported) and requires every `RUN` and `COPY` step to come from the cache; otherwise the test fails with "cache not exercised (build 1's cache is not present)", because a comparison that never used the cache proves nothing. It takes three builds and a cache-only probe per image (about 11 minutes on a developer machine with the downloads cached), and it writes the images to temporary tar files instead of loading them, so the images you built stay untouched. The `bake` job allows 120 minutes. The build cache of the CI jobs is saved under the key prefix `buildx-r2-`, hashed over `images/**`, `conf/**`, `versions.env` and `docker-bake.hcl`; the prefix is raised whenever the caches saved so far must never be restored again (`r2` dropped the ones made before the Dockerfile cache rule was fixed). To run the check by hand, on a machine with Docker and `just`, one image or all of them:
+
+```bash
+scripts/ci/stale-cache-check.sh hive
+scripts/ci/stale-cache-check.sh
+```
+
+It uses the builder's own cache (do not point it at an external one) and needs no git history, because it forces its own epoch and revision.
 
 ## Running the same checks locally
 

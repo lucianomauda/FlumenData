@@ -29,7 +29,7 @@ Todo objeto que um teste cria fica num banco chamado `fdsmoke_<8 hex>` (em `s3a:
 
 ### O container de testes
 
-O `just test` constrói a imagem `flumendata.local/tests:<SPARK_VERSION>` (só bibliotecas cliente travadas) e roda `docker compose --profile test run --rm --no-deps tests pytest ...`. O container é um one-shot que existe só enquanto os testes rodam, e foi feito para ser um cliente comum:
+O `just test` constrói a imagem `flumendata.local/tests:<SPARK_VERSION>` quando a local não está atual (só bibliotecas cliente travadas) e roda `docker compose --profile test run --rm --no-deps tests pytest ...`. O container é um one-shot que existe só enquanto os testes rodam, e foi feito para ser um cliente comum:
 
 - profile `test` (nunca iniciado pelo `just up`, que o recusa), só rede de clientes, nenhuma porta publicada, então a rede do motor é inalcançável a partir dele por construção;
 - usuário não-root (uid 10003), sistema de arquivos raiz somente leitura, `/tmp` de 256 MB, `cap_drop: ALL`, `no-new-privileges`, limite de 2 GiB;
@@ -71,7 +71,7 @@ O `snapshot` é uma leitura (em repouso, depois que a stack se estabilizou). O `
 
 - **`scripts/check-pins.sh`** protege a fonte única de versões e os padrões seguros a cada `just init`, `just up`, `just config` e `just test`. Ele falha quando o `.env` ou o shell define uma chave que o `versions.env` possui, quando uma imagem da configuração resolvida não está travada por digest, quando o `LOCAL_BIND_ADDRESS` não é loopback, quando o `PUBLIC_HOST` ou as origens CORS contêm `*`, e quando a configuração resolvida publica uma porta indevidamente (um serviço sem autenticação num endereço fora do loopback, ou qualquer porta do PostgreSQL, do metastore ou do RPC do Spark). Ele imprime chaves e veredictos, nunca valores.
 - **`scripts/check-bilingual.py [raiz]`** confere que todo `docs/**/*.md` tem o gêmeo `.pt.md` (e o `README.md` o `README_PT.md`) com a mesma estrutura: níveis de título, tamanho das tabelas, linguagem e comprimento dos blocos de código, e links. Usa só a biblioteca padrão.
-- **`scripts/ci/lint.sh [verificação...]`** roda as verificações de lint e consistência em containers de ferramentas travadas: `hadolint`, `shellcheck`, `yamllint`, `ruff`, `actionlint`, `versions` (formato e conferências cruzadas do `versions.env`), `docs-versions` (a página de compatibilidade concorda com o `versions.env`), `bilingual`, `trivyignore`, `renovate`, `pins` (testes do `check-pins.sh`), `conf` (nenhuma configuração de download em tempo de execução em `conf/`), `relock` (todo `uv.lock` se reproduz) e `mkdocs` (`mkdocs build --strict`, com validação de âncoras). Sem argumento, roda todas.
+- **`scripts/ci/lint.sh [verificação...]`** roda as verificações de lint e consistência em containers de ferramentas travadas: `hadolint`, `shellcheck`, `yamllint`, `ruff`, `actionlint`, `dockerfile-epoch` (todo estágio do Dockerfile de uma imagem que tem um `RUN` declara `ARG SOURCE_DATE_EPOCH` antes dele, e em todo estágio nenhum `COPY --from` de um estágio que tem um `RUN` (direto ou pelos estágios dos quais ele parte ou copia) vem antes do primeiro `RUN` do próprio estágio; o `COPY --link --from` é rejeitado, assim como `RUN --mount=type=cache`, uma diretiva `# syntax=` e um heredoc que nunca termina (um heredoc só começa em uma palavra que começa com `<<`); uma referência `$` em `FROM` ou `COPY --from` é conferida contra todo estágio local que poderia casar, então falha fechada; e os Dockerfiles verificados são os dos alvos do bake. Assim, um build em cache não guarda as datas de arquivo de um build mais antigo. O `scripts/ci/check-dockerfile-epoch.sh` aponta a linha; é uma proteção barata que não enxerga tudo, e a verificação semanal de cache obsoleto (stale-cache check) é a autoridade final), `versions` (formato e conferências cruzadas do `versions.env`), `docs-versions` (a página de compatibilidade concorda com o `versions.env`), `bilingual`, `trivyignore`, `renovate`, `pins` (testes do `check-pins.sh`), `conf` (nenhuma configuração de download em tempo de execução em `conf/`), `relock` (todo `uv.lock` se reproduz) e `mkdocs` (`mkdocs build --strict`, com validação de âncoras). Sem argumento, roda todas.
 
 ## Scripts em `scripts/ci/`
 
@@ -92,12 +92,15 @@ O `snapshot` é uma leitura (em repouso, depois que a stack se estabilizou). O `
 | `verify-signatures.sh` | Verificação com cosign das imagens de terceiros travadas que publicam assinaturas |
 | `bake-images.py`, `image-list.sh` | Listam as imagens do grupo default do bake |
 | `image-record.py`, `record-images.sh` | Registram e comparam os digests das imagens construídas a partir de um commit |
+| `build-plan.sh` | O próprio build: o epoch e a revisão de cada imagem a partir dos commits que mudaram as entradas dela, as chaves do `versions.env` que ela usa (`plan`, `keys`), a execução do bake (`bake`) e a lógica de pular a imagem atual do `just up` e do `just test` (`ensure`) |
+| `check-dockerfile-epoch.sh` | A verificação estática por trás do `just lint dockerfile-epoch` |
 | `repro-check.sh` | Reconstrói com `--no-cache` e exige os mesmos digests do build em cache |
+| `stale-cache-check.sh` | Constrói cada imagem com cache em um epoch novo e sem cache no mesmo epoch, prova com uma sonda só de cache que o cache está presente, exige os mesmos digests e grava tars em vez de carregar imagens |
 | `check-buildkit.sh` | Garante que o builder do buildx usa o BuildKit travado |
 | `check-tools.sh` | Compara Docker, Buildx e Compose com os pins (um aviso; erro com `CI_STRICT_TOOLS=1`) |
 | `install-docker.sh` | Instala o Docker Engine, o Buildx e o Compose travados num runner de CI, pelo `bootstrap-host.sh` |
 | `install-just.sh` | Instala o `just` travado, com checagem de checksum |
-| `test-bootstrap-host.sh`, `bootstrap-checks.sh` | Testes de função do `bootstrap-host.sh` em containers de distribuições limpas (o primeiro os inicia, o segundo roda dentro) |
+| `test-bootstrap-host.sh`, `bootstrap-checks.sh` | Testes de função do `bootstrap-host.sh` em containers de distribuições limpas (o primeiro os inicia, o segundo roda dentro), cada um como uid 0, uid 65534 (`nobody`) e uid 4242, que não tem entrada no `passwd` |
 | `test-check-pins.sh` | Testes do `check-pins.sh`, incluindo cada forma de escrever uma configuração que poderia contorná-lo |
 | `changed.sh` | Decide se um job caro deve rodar: na execução semanal, manualmente, ou quando caminhos indicados mudaram |
 | `size-for-ci.sh` | Aplica `CI_ENV_OVERRIDES` ao `.env` (por exemplo os executores reduzidos da execução com `scale`) |
@@ -112,17 +115,27 @@ O workflow é o `.github/workflows/ci.yml`. Ele roda num push para `main` ou `v2
 
 | Job | O que roda |
 |---|---|
-| `lint` | `hadolint`, `shellcheck`, `yamllint`, `ruff`, `actionlint` |
+| `lint` | `hadolint`, `shellcheck`, `yamllint`, `ruff`, `actionlint`, `dockerfile-epoch` |
 | `versions` | As verificações `versions`, `trivyignore`, `renovate`, `pins`, `conf` e `relock` |
 | `pins-remote` | `check-pins-remote.sh`, só quando o `versions.env` ou um Dockerfile mudou, e nas execuções semanal e manual (baixa centenas de MB) |
 | `docs` | `docs-versions`, `bilingual` e `mkdocs` |
 | `bootstrap` | Testes de função do `bootstrap-host.sh`, uma entrada da matriz por distribuição suportada |
 | `signatures` | Verificação com cosign das imagens de terceiros travadas |
 | `bake` | Instala o Docker travado, constrói todas as imagens com `just build` e registra os digests; nas execuções semanal e manual, também uma reconstrução com `--no-cache` que precisa dar os mesmos digests |
+| `stale-cache` | Só nas execuções semanal e manual, em paralelo com o `bake`: o `stale-cache-check.sh`, a verificação de cache obsoleto (stale-cache check); um build em cache em um epoch novo precisa ser igual a um build limpo nesse epoch |
 | `scan` | Scan com o Trivy das imagens que o job `bake` construiu |
 | `stack` | `just init`, `just up` e `just test` num runner, com a memória medida, e `just down`. Matriz: `core` em toda execução; `core + scale` (dois workers, executores reduzidos para caber num runner hospedado) só nas execuções semanal e manual |
 
 O job da stack reconstrói as imagens a partir do cache do job `bake` e confere que os digests são iguais aos registrados, então a stack testada é a stack que foi construída. Quando um job de stack falha, ele envia os logs de cada serviço como artefato.
+
+Nas execuções semanal e manual, duas verificações garantem que o cache de build não esconde nada. No fim do job `bake`, o `repro-check.sh` reconstrói com `--no-cache` e compara os digests com o build em cache do mesmo commit. O job `stale-cache`, um job separado, sem `needs:`, que roda em paralelo com o `bake` e tem 120 minutos de limite, roda o `stale-cache-check.sh`, que cobre o que essa verificação não enxerga, porque o cache só é perigoso entre commits: para cada imagem ele constrói sem cache em um epoch antigo, depois constrói de novo com cache em um epoch novo, depois sem cache no mesmo epoch novo, e exige que os dois últimos digests sejam iguais. É isso que um commit que muda uma entrada de uma imagem faz com um cache criado por um commit mais antigo. Logo depois do primeiro build, uma sonda o refaz no mesmo epoch e na mesma revisão com `output=type=cacheonly` (nada é exportado) e exige que todo passo `RUN` e `COPY` venha do cache; senão o teste falha com "cache not exercised (build 1's cache is not present)", porque uma comparação que nunca usou o cache não prova nada. São três builds e uma sonda só de cache por imagem (cerca de 11 minutos numa máquina de desenvolvimento com os downloads em cache), e as imagens são gravadas em arquivos tar temporários em vez de carregadas, então as imagens que você construiu ficam intactas. O job `bake` tem 120 minutos de limite. O cache de build dos jobs do CI é salvo com o prefixo de chave `buildx-r2-`, com o hash de `images/**`, `conf/**`, `versions.env` e `docker-bake.hcl`; o prefixo é incrementado sempre que os caches salvos até então nunca mais devem ser restaurados (o `r2` descartou os criados antes da regra de cache dos Dockerfiles ser corrigida). Para rodar a verificação à mão, em uma máquina com Docker e `just`, uma imagem ou todas:
+
+```bash
+scripts/ci/stale-cache-check.sh hive
+scripts/ci/stale-cache-check.sh
+```
+
+Ela usa o cache do próprio builder (não aponte para um cache externo) e não precisa de histórico git, porque força o próprio epoch e a própria revisão.
 
 ## Rodando as mesmas verificações localmente
 

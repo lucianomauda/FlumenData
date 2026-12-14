@@ -44,7 +44,7 @@ just up scale
 WAIT_TIMEOUT=900 just up scale
 ```
 
-Starts the core plus the profiles you name, in this order: the permissions check, `scripts/check-pins.sh`, `just build stack` (cached when nothing changed), then `docker compose up -d --wait --wait-timeout "${WAIT_TIMEOUT:-300}"`. `--wait` returns only when every long-running service is healthy and every one-shot (`postgres-init`, `storage-init`) has exited 0, so when `just up` finishes the stack is ready. The first run builds the images and takes a while; later runs need no internet access while the image inputs are unchanged. Profiles can also be set permanently with `COMPOSE_PROFILES` in `.env`; only `scale` exists in phase 1, the others (`sql`, `bi`, ...) arrive with their phases. `just up test` is refused: the `test` profile belongs to `just test`. Raise the timeout with `WAIT_TIMEOUT=900 just up` (see [Environment variables](environment.md)).
+Starts the core plus the profiles you name, in this order: the permissions check, `scripts/check-pins.sh`, `scripts/ci/build-plan.sh ensure stack` (builds an image only when the local one is not current), then `docker compose up -d --wait --wait-timeout "${WAIT_TIMEOUT:-300}"`. `--wait` returns only when every long-running service is healthy and every one-shot (`postgres-init`, `storage-init`) has exited 0, so when `just up` finishes the stack is ready. The first run builds the images and takes a while. Later runs skip every image whose local copy carries the revision of its inputs (a clean commit; see [build](#build)), so they need neither internet access nor the build cache, and print `build-plan: <target>: up to date (<first 12 characters of the revision>), build skipped`; an image whose inputs changed, or have uncommitted changes, is rebuilt first. Profiles can also be set permanently with `COMPOSE_PROFILES` in `.env`; only `scale` exists in phase 1, the others (`sql`, `bi`, ...) arrive with their phases. `just up test` is refused: the `test` profile belongs to `just test`. Raise the timeout with `WAIT_TIMEOUT=900 just up` (see [Environment variables](environment.md)).
 
 ### down
 
@@ -122,7 +122,7 @@ just test -m "not large"
 just test -k delta
 ```
 
-Runs the smoke tests (`pytest` in the `tests` container, on the client network) against the running stack, then checks the Hive Metastore log. It builds the `tests` image when needed, reads which Spark workers are running and refuses to start when there is none (run `just up` first). Extra arguments go to pytest. The suite writes only under the `fdsmoke/` prefix and into databases named `fdsmoke_*`, and removes them at the end, so it is safe on a stack that holds your data.
+Runs the smoke tests (`pytest` in the `tests` container, on the client network) against the running stack, then checks the Hive Metastore log. It builds the `tests` image when the local one is not current, reads which Spark workers are running and refuses to start when there is none (run `just up` first). Extra arguments go to pytest. The suite writes only under the `fdsmoke/` prefix and into databases named `fdsmoke_*`, and removes them at the end, so it is safe on a stack that holds your data.
 
 Run it on an idle stack, or with `-m "not large"`: the `large` module loads the shared Spark Connect driver, which would slow down or interrupt someone else's session ([details](../reference/known-limitations.md#busy-stack-tests)). The exit status is non-zero when pytest or the log check fails. What the suite covers and how it runs are in [Testing and CI](../development/testing.md).
 
@@ -151,7 +151,31 @@ just build spark
 just build --no-cache hive
 ```
 
-Runs `docker buildx bake -f docker-bake.hcl` with every pin of `versions.env` passed as a variable. Targets: `hive`, `spark`, `tests`; the groups are `stack` (`hive` and `spark`, what `just up` runs) and `default` (all three, what CI builds and scans). Extra arguments go to bake. The build date and revision label come from the last commit that touched the image inputs (`images/`, `conf/hive`, `conf/spark`, `versions.env`, `docker-bake.hcl`), so a docs-only commit changes nothing. One build epoch covers all of these inputs, so today a change to any of them rebuilds every image (task 1.10 makes the rebuild per image). Uncommitted changes to those paths add `-dirty` to the revision. Without git history the date is fixed (2026-01-01) and the revision is `unknown`.
+Always builds: it runs `docker buildx bake -f docker-bake.hcl` with every pin of `versions.env` passed as a variable, through `scripts/ci/build-plan.sh bake`. Targets: `hive`, `spark`, `tests`; the groups are `stack` (`hive` and `spark`, what `just up` runs) and `default` (all three, what CI builds and scans). Extra arguments go to bake. The targets still build in parallel in one bake run, but each gets its own build date (`SOURCE_DATE_EPOCH`) and `org.opencontainers.image.revision` label: the last commit that changed what that image consumes, which is `images/<image>`, `conf/<image>` (when it exists), `docker-bake.hcl` and the `versions.env` keys the image uses. The keys are read from the bake definition (a build arg has the name of its `versions.env` key), so a change under `images/hive` rebuilds Hive only, a bump of a key only Spark uses leaves Hive alone, and a docs-only commit or an edited comment in `versions.env` changes nothing; a change to `docker-bake.hcl` moves every image. History is followed along the first parent only, so the label identifies one set of inputs: a merge that brings a change to an image's inputs (a task branch, a dependency bump) is itself the commit that changed them, and after it the revision is the merge commit, not the commit on the branch; a merge that brings nothing for an image does not move that image. The label is therefore usually older than `HEAD`. It needs git 2.31 or newer (the script stops with a message on an older one) and ignores your git configuration (colours, `status.showUntrackedFiles`, signatures, external diff, `.gitattributes` and textconv filters). Uncommitted changes to those inputs (untracked and ignored files included) add `-dirty` to the revision, and so does an input marked with `git update-index --assume-unchanged` or `--skip-worktree`, because those flags hide edits from git. Without git history (a tarball) the date is fixed (2026-01-01) and the revision is `unknown`; a shallow clone gives `HEAD` for every path, so it builds images that differ from the ones of a full clone.
+
+`just up` and `just test` call `build-plan.sh ensure` instead: it skips an image whose local copy carries exactly the computed revision, provided that revision is a clean commit (a full commit hash, 40 hexadecimal characters or 64 in a SHA-256 repository: never `-dirty` or `unknown`), and builds the others. It refuses to run when `FD_SOURCE_DATE_EPOCH` or `FD_GIT_REVISION` is set (they force one value on every target and exist only for the stale-cache test).
+
+A raw `docker buildx bake` gives every target one epoch and one revision, so it is not the supported path and `just up` must never take its images for current: if you run one by hand, label it `GIT_REVISION=manual` (the header of `docker-bake.hcl` has the command). Use `just build`.
+
+To see what a build would use, without building anything:
+
+```bash
+scripts/ci/build-plan.sh plan
+scripts/ci/build-plan.sh keys hive
+```
+
+`plan [target|group...]` prints one line per image with the target, the epoch and the revision; `keys [target|group...]` prints the `versions.env` keys each image uses. `plan` reads the bake definition through `docker buildx` and also the history through `git`; `keys` reads only the bake definition; neither builds anything. To see why an image is `-dirty`, run `git status --porcelain --ignored --untracked-files=all -- images/<image> conf/<image> docker-bake.hcl`.
+
+To add an image, follow these rules. The tool that enforces each one is named at the end of the item:
+
+- The image lives in `images/<name>/`, and the bake target has the same name, with a tag (`build-plan.sh`).
+- The target builds from the context `.` (no named `contexts`) with `dockerfile = "images/<name>/Dockerfile"` (`build-plan.sh`).
+- `images/<name>/Dockerfile.dockerignore` exists, its first pattern is `*` (deny everything), and every `!` re-include starts with `images/<name>/` or `conf/<name>/` and contains no `..` (`build-plan.sh`). This whitelist is what bounds the inputs: whatever `COPY`, `ADD` or a bind mount can read from the context is inside `images/<name>/` or `conf/<name>/`, which is why the revision only has to watch those and `docker-bake.hcl`.
+- The target uses no bake attribute other than `args`, `attest`, `context`, `dockerfile`, `labels`, `output`, `tags`, `target` and `platforms`; in particular no `secret`, `ssh`, `network` or `entitlements` (`build-plan.sh`).
+- The target is in the `default` group (CI scans, records and checks it from there), and in `stack` if `just up` should run it; every `stack` target must also be in `default` (`build-plan.sh`).
+- Every build arg has exactly the name of its `versions.env` key (`build-plan.sh` stops on an arg that is not a key). Variable validations in `docker-bake.hcl` accept any non-empty string (a validation that rejects the marker makes `docker buildx bake --print`, and so `build-plan.sh`, fail without naming a target). Labels and tags use `${KEY}` directly, with no function applied to a key (nothing detects this one: it is checked in review).
+- `versions.env` must not declare a key that changes how the shell, Docker, buildx, git or the network and TLS stack behave when exported, such as `PATH`, `HOME`, `LD_*`, `DOCKER_HOST`, `DOCKER_DEFAULT_PLATFORM`, `DOCKER_CONTENT_TRUST*`, `BUILDX_*`, `GIT_*`, the proxy variables (`HTTP_PROXY`, `NO_PROXY` and the others, also in lowercase), `SSL_CERT_FILE`, `SSL_CERT_DIR`, `GODEBUG` or `TMPDIR` (`just lint versions`).
+- In its Dockerfile, every stage that has a `RUN` declares `ARG SOURCE_DATE_EPOCH` before it, and no stage uses `COPY --from` of a stage that has a `RUN` before its own first `RUN`. `COPY --link --from`, `RUN --mount=type=cache`, a `# syntax=` directive and a heredoc that is never terminated are rejected. A `$` reference in `FROM` or `COPY --from` is not resolved: it is checked against every local stage it could match (it fails closed), so it is a violation only when one of those stages has a `RUN`, directly or through its bases or copies, and the `COPY` comes before the copying stage's first `RUN` (`just lint dockerfile-epoch`; see [Testing and CI](../development/testing.md)).
 
 ### lock
 
@@ -169,7 +193,7 @@ just lint
 just lint mkdocs bilingual
 ```
 
-Runs `scripts/ci/lint.sh` with the pinned tools in containers. With no argument it runs every check; otherwise the ones you name: `hadolint`, `shellcheck`, `yamllint`, `ruff`, `actionlint`, `versions`, `docs-versions`, `bilingual`, `trivyignore`, `renovate`, `pins`, `conf`, `relock`, `mkdocs`.
+Runs `scripts/ci/lint.sh` with the pinned tools in containers. With no argument it runs every check; otherwise the ones you name: `hadolint`, `shellcheck`, `yamllint`, `ruff`, `actionlint`, `dockerfile-epoch`, `versions`, `docs-versions`, `bilingual`, `trivyignore`, `renovate`, `pins`, `conf`, `relock`, `mkdocs`.
 
 ### pins-remote
 
@@ -212,4 +236,4 @@ just test-bootstrap
 just test-bootstrap UBUNTU_2404_IMAGE
 ```
 
-Runs the function tests of `scripts/bootstrap-host.sh` in clean distribution containers (each Ubuntu and Debian release the script supports), once as root and once as an unprivileged user. The arguments are keys of `versions.env`.
+Runs the function tests of `scripts/bootstrap-host.sh` in clean distribution containers (each Ubuntu and Debian release the script supports), as root (uid 0), as the unprivileged `nobody` (uid 65534) and as uid 4242, which has no `passwd` entry. The arguments are keys of `versions.env`.
