@@ -259,7 +259,11 @@ require_root() {
     return 0
   fi
   if ((DRY_RUN)); then
-    info "Running as $(id -un) in dry-run mode: nothing will be changed."
+    # A uid with no passwd entry (an arbitrary uid in a container) has no name: `id -un` fails.
+    # GNU id still prints the number on failure, so keep its output only when it succeeds.
+    local who
+    who=$(id -un 2>/dev/null) || who="uid $(id -u)"
+    info "Running as $who in dry-run mode: nothing will be changed."
     return 0
   fi
   local args=""
@@ -931,7 +935,8 @@ configure_docker_group() {
   fi
   local user=${SUDO_USER:-} hint=""
   if [[ -z $user ]] && ((DRY_RUN && EUID != 0)); then
-    user=$(id -un)
+    # No passwd entry for this uid: no name, so no user to add (handled as "no sudo user" below).
+    user=$(id -un 2>/dev/null) || user=""
   fi
   if [[ -z $user || $user == root ]]; then
     hint=$(logname 2>/dev/null || true)
