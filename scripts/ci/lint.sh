@@ -15,12 +15,12 @@ set -euo pipefail
 require_cmd docker
 cd "$REPO_ROOT"
 
-# Legacy 1.x trees that phase 1.10 deletes; never linted.
-legacy=(./docker ./templates ./scripts/flumendata ./flumen ./.git ./data ./tools/ci/.venv)
+# Trees that are never linted: git metadata, runtime data, the CI tools' virtualenv.
+skip=(./.git ./data ./tools/ci/.venv)
 
 find_files() { # find_files <find expression...>
   local -a prune=()
-  for d in "${legacy[@]}"; do prune+=(-path "$d" -o); done
+  for d in "${skip[@]}"; do prune+=(-path "$d" -o); done
   find . \( "${prune[@]}" -false \) -prune -o \( "$@" \) -type f -print | sed 's|^\./||' | sort
 }
 

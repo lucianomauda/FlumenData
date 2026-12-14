@@ -1,12 +1,8 @@
 # yamllint configuration (plan task 1.8). Run through scripts/ci/lint.sh, which
-# lists the files; the ignore list below is only for legacy 1.x files that
-# phase 1.10 deletes.
+# lists the files.
 extends: default
 
 ignore: |
-  docker-compose.tier*.yml
-  docker/
-  templates/
   .trivyignore.yaml
   .git/
 

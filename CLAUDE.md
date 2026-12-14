@@ -2,7 +2,7 @@
 
 FlumenData is a Databricks-like lakehouse homelab on Docker Compose: Spark + Delta Lake + a metastore catalog + S3-compatible storage, with notebooks, SQL, BI, orchestration and an engine-benchmark lab.
 
-**The active work is the 2.0 modernization.** The plan, decisions (ADRs), task list, agent roles and Definition of Done live in [docs/roadmap/v2-plan.md](docs/roadmap/v2-plan.md) (EN) and [docs/roadmap/v2-plan.pt.md](docs/roadmap/v2-plan.pt.md) (PT). Read the plan before doing any task. Until phase 1.10 is done, legacy 1.x files (`flumen`, `Makefile`, `scripts/flumendata/`, `templates/`, `docker-compose.tier*.yml`, `docker/`) still exist — do not extend them; they are being replaced.
+**The active work is the 2.0 modernization.** The plan, decisions (ADRs), task list, agent roles and Definition of Done live in [docs/roadmap/v2-plan.md](docs/roadmap/v2-plan.md) (EN) and [docs/roadmap/v2-plan.pt.md](docs/roadmap/v2-plan.pt.md) (PT). Read the plan before doing any task.
 
 ## Non-negotiable rules
 
