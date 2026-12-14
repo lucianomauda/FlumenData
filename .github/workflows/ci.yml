@@ -12,7 +12,7 @@ name: CI
 # download checks of versions.env (checksums of both architectures, image digests and
 # platforms), a --no-cache rebuild whose digests must equal the cached build's, the
 # stale-cache test (a cached build at a new epoch equals a clean one), and the
-# second entry of the `stack` job (core + the `scale` profile, see its comment). Manual runs
+# third entry of the `stack` job (core + the `scale` profile, see its comment). Manual runs
 # (workflow_dispatch) do the same.
 
 on:
@@ -271,17 +271,32 @@ jobs:
   #     matrix entry that shrinks the executors (SPARK_EXECUTOR_MEMORY=2g with
   #     SPARK_WORKER_MEM_LIMIT=3584m: 13 GiB of core + scale limits) so both workers fit.
   #     The tests are the same; they only check that tasks ran on every worker that is up.
-  #   * The default entry (core, one worker, full-size limits) is what every push and pull
-  #     request runs: the sizing that ships.
+  #   * The `core` entry (core, one worker, full-size limits) is the sizing that ships, and every
+  #     push and pull request runs it. It also proves that the suite stays green, with the
+  #     Trino module skipped, when no optional profile is up.
+  #
+  # The `sql` profile (Trino, task 2.3) is a second entry on every push and pull request, on its
+  # own runner and in parallel with `core`, so it adds no wall-clock time and the memory of one
+  # entry cannot upset the other. Limits: core 10.5 GiB + trino 3 GiB + the tests container 2 GiB
+  # = 15.5 GiB (16.5 GiB once JupyterLab, 1 GiB, joins the core in task 2.1), against 16 GB of
+  # RAM. Limits are caps: measured use of core + sql under the full `just test` (QA, task 2.3,
+  # `large` included, without JupyterLab) is about 8.8 GiB (the sum of the per-service peaks,
+  # 9006 MiB; the whole VM used at most about 9.9 GiB; see plan 4.1), so it fits at full size,
+  # with the sizing that ships; this entry's job summary records its own figure. The sql entry
+  # skips the `large` module, which the core entry runs: that is the safety margin plan 4.1
+  # gives 16 GB hosts (run `large` with sql stopped). If the measurement of this entry ever
+  # shows memory pressure, shrink its executors with CI_ENV_OVERRIDES as the `scale` entry
+  # does before touching Trino: its JVM options are a file, not a setting of .env.
   stack:
-    name: Stack + smoke tests (${{ matrix.scale == 'on' && 'core + scale, shrunk executors' || 'core' }})
+    name: Stack + smoke tests (${{ matrix.stack == 'scale' && 'core + scale, shrunk executors' || matrix.stack == 'sql' && 'core + sql' || 'core' }})
     needs: bake
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
-        scale: ${{ fromJSON(contains(fromJSON('["schedule", "workflow_dispatch"]'), github.event_name) && '["off", "on"]' || '["off"]') }}
+        # The entry is also the Compose profile it adds to the core (none for `core`).
+        stack: ${{ fromJSON(contains(fromJSON('["schedule", "workflow_dispatch"]'), github.event_name) && '["core", "sql", "scale"]' || '["core", "sql"]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -326,30 +341,30 @@ jobs:
       # The generated secrets must not reach the log or the uploaded artifacts.
       - name: Mask the generated secrets
         run: scripts/ci/mask-secrets.sh mask
-      # The default entry runs the sizing that ships (no override). The scale entry shrinks
+      # The core and sql entries run the sizing that ships (no override). The scale entry shrinks
       # the executors so that two workers fit a 16 GB runner (see the comment of the job).
       - name: Size the stack for the runner
         run: scripts/ci/size-for-ci.sh
         env:
-          CI_ENV_OVERRIDES: ${{ matrix.scale == 'on' && 'SPARK_EXECUTOR_MEMORY=2g SPARK_WORKER_MEM_LIMIT=3584m' || '' }}
+          CI_ENV_OVERRIDES: ${{ matrix.stack == 'scale' && 'SPARK_EXECUTOR_MEMORY=2g SPARK_WORKER_MEM_LIMIT=3584m' || '' }}
       - name: just up (waits until every service is healthy)
-        run: just up ${{ matrix.scale == 'on' && 'scale' || '' }}
+        run: just up ${{ matrix.stack != 'core' && matrix.stack || '' }}
       # Idle memory of every container, then the memory during the tests, in the job summary.
       - name: Memory at rest
         run: scripts/ci/measure-memory.sh snapshot
       # `just test` runs pytest in the tests container, then checks the Hive Metastore log for
       # ClassNotFoundException / NoClassDefFoundError since the container started.
       - name: just test
-        run: scripts/ci/measure-memory.sh run -- just test
+        run: scripts/ci/measure-memory.sh run -- just test ${{ matrix.stack == 'sql' && '-m "not large"' || '' }}
         env:
-          MEASURE_TITLE: just test (scale ${{ matrix.scale }})
+          MEASURE_TITLE: just test (${{ matrix.stack }})
       - name: Collect logs
         if: failure()
         run: scripts/ci/collect-logs.sh ci-logs
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
-          name: stack-logs-scale-${{ matrix.scale }}-${{ github.event.pull_request.head.sha || github.sha }}
+          name: stack-logs-${{ matrix.stack }}-${{ github.event.pull_request.head.sha || github.sha }}
           path: ci-logs/
           if-no-files-found: ignore
       - name: just down

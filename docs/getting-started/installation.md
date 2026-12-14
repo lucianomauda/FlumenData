@@ -203,9 +203,11 @@ scripts/check-pins.sh && docker compose up -d --wait --wait-timeout 300 --pull n
 In the same fallback, the smoke tests run through their Compose service. This mirrors the `just test` recipe (the same environment, the same steps, the Hive Metastore log check at the end); use `-m "not large"` on a stack that is in use, and drop it on an idle one:
 
 ```bash
-workers="$(docker compose --profile '*' ps --status running --services | grep -E '^spark-worker-[0-9]+$' | sort | paste -sd, -)"
+running="$(docker compose --profile '*' ps --status running --services)"
+workers="$(printf '%s\n' "$running" | grep -E '^spark-worker-[0-9]+$' | sort | paste -sd, -)"
+services="$(printf '%s\n' "$running" | sort | paste -sd, -)"
 echo "Running workers: $workers"
-scripts/check-pins.sh && TEST_EXPECTED_WORKERS="$workers" docker compose --profile test run --rm --no-deps tests pytest -m "not large"
+scripts/check-pins.sh && TEST_EXPECTED_WORKERS="$workers" TEST_RUNNING_SERVICES="$services" docker compose --profile test run --rm --no-deps tests pytest -m "not large"
 scripts/ci/check-hms-log.sh
 ```
 

@@ -20,8 +20,8 @@ marker := ".flumendata-data"
 default:
     @just --list
 
-# Private guard: the containers read conf/ (mounted read-only) as uid 10001/10002 and tests/
-# as uid 10003, so every file there must be world-readable and every directory searchable (a
+# Private guard: the containers read conf/ (mounted read-only) as uid 10001/10002 (and 1000, the
+# trino user of the upstream Trino image) and tests/ as uid 10003, so every file there must be world-readable and every directory searchable (a
 # umask 027 or 077 checkout would make the services fail at start with a permission error).
 [private]
 _conf_perms:
@@ -143,6 +143,11 @@ config *args: _env
 psql *args: _env
     docker compose exec postgres sh -c 'exec psql -U "$POSTGRES_USER" "$@"' psql "$@"
 
+# Trino CLI inside the container (profile sql; run `just up sql` first). Without arguments it
+# opens a SQL shell; arguments go to the CLI: just trino --catalog delta --execute "SHOW SCHEMAS"
+trino *args: _env
+    docker compose --profile sql exec trino trino "$@"
+
 # Start Spark worker 2 (profile "scale"); needs about 4.5 GB more memory.
 scale-on: _env
     scripts/check-pins.sh
@@ -163,7 +168,11 @@ test *args: _env
     set -euo pipefail
     just _conf_perms
     scripts/check-pins.sh
-    workers="$(docker compose --profile '*' ps --status running --services | grep -E '^spark-worker-[0-9]+$' | sort | paste -sd, -)" || true
+    running="$(docker compose --profile '*' ps --status running --services)" || true
+    workers="$(printf '%s\n' "$running" | grep -E '^spark-worker-[0-9]+$' | sort | paste -sd, -)" || true
+    # Every running service, so a module of an optional profile (test_09 for trino) knows
+    # it is expected to be up and fails, instead of skipping, when it is not reachable.
+    services="$(printf '%s\n' "$running" | sort | paste -sd, -)" || true
     [ -n "$workers" ] || { echo "No Spark worker is running: run 'just up' (or 'just up scale') first." >&2; exit 1; }
     # Built only when the local image is not current; the tests image is built locally
     # (pull_policy: never).
@@ -172,7 +181,7 @@ test *args: _env
     rc=0
     # Mirrored by hand in docs/getting-started/installation.md (offline option 2, Compose-only
     # fallback), which hard condition H7 cites as the Compose equivalent: keep them in step.
-    TEST_EXPECTED_WORKERS="$workers" docker compose --profile test run --rm --no-deps tests pytest "$@" || rc=$?
+    TEST_EXPECTED_WORKERS="$workers" TEST_RUNNING_SERVICES="$services" docker compose --profile test run --rm --no-deps tests pytest "$@" || rc=$?
     # The metastore log is checked even when a test failed: it explains some failures.
     scripts/ci/check-hms-log.sh || rc=$?
     exit "$rc"

@@ -4,7 +4,7 @@ Two kinds of checks protect the repository: **smoke tests** that exercise the ru
 
 ## Smoke tests
 
-The suite lives in `tests/` and runs with pytest inside a container, against the stack that is up. It checks what a user depends on, through the same entry points a user has: Spark Connect and the S3 API.
+The suite lives in `tests/` and runs with pytest inside a container, against the stack that is up. It checks what a user depends on, through the same entry points a user has: Spark Connect, the S3 API and, with the `sql` profile, Trino's HTTP API (`http://trino:8080`).
 
 | Module | What it covers |
 |---|---|
@@ -14,6 +14,7 @@ The suite lives in `tests/` and runs with pytest inside a container, against the
 | `test_04_catalog.py` | The Hive Metastore through the Hive client shim: databases, partitions, views, statistics, rename, truncate, drop and re-create, with the metadata transformer off; plus three strict `xfail` tests that pin the [explicit-`LOCATION` limitation](../reference/known-limitations.md#explicit-location) |
 | `test_05_cluster.py` | Executors and where they run: tasks run on every active worker, a shuffle across executors, S3 reads from executors, a Parquet overwrite |
 | `test_06_isolation.py` | Network isolation seen from a client: Spark Connect and RustFS are reachable and nothing of the engine network is |
+| `test_09_trino.py` | Trino (profile `sql`), skipped as a whole when `trino` is not among the running services (and failing, not skipping, when it is listed but unreachable): exactly the catalogs `delta`, `hive`, `system` and `tpch` (and no runtime `CREATE CATALOG`), Trino reading what Spark wrote (a partitioned table, after update, delete and merge, with deletion vectors, time travel), the `hive` and `delta` catalogs redirecting to each other (a Delta table through `hive`, a Parquet table through `delta`), and Trino writing (insert, create table, CTAS) with Spark reading the result back |
 | `test_90_large_data.py` | Large payloads through the shared Connect driver: a 56 MB upload works, an upload above the limit is rejected cleanly, a 256 MB `toPandas()` and a million-row `collect()` |
 
 Files run in name order, cheap checks first and the large module last, so a failure there cannot hide the other results. Two markers are defined in `tests/pytest.ini`:
@@ -21,7 +22,7 @@ Files run in name order, cheap checks first and the large module last, so a fail
 - `large` marks the module that loads the shared driver; `-m "not large"` skips it.
 - `scale` marks the test that needs the second worker; it is skipped unless `spark-worker-2` is running.
 
-A healthy run on the core stack ends with everything passed except one skipped test (`scale`) and three `xfailed` tests. The `xfail` markers are **strict**: if the stack ever fixes the limitation, the test starts passing and the run fails until the marker (and the [known-limitations](../reference/known-limitations.md#explicit-location) entry) is removed. A single test may take up to 10 minutes before pytest gives up, because Spark waits for executors to start.
+A healthy run on the core stack ends with everything passed except the skipped tests (`scale`, and the whole Trino module when `sql` is not up; with `sql` up, only the `scale` test skips) and three `xfailed` tests. The `xfail` markers are **strict**: if the stack ever fixes the limitation, the test starts passing and the run fails until the marker (and the [known-limitations](../reference/known-limitations.md#explicit-location) entry) is removed. A single test may take up to 10 minutes before pytest gives up, because Spark waits for executors to start.
 
 ### Safety on a stack with your data
 
@@ -34,7 +35,7 @@ Every object a test creates lives in a database named `fdsmoke_<8 hex>` (at `s3a
 - profile `test` (never started by `just up`, which refuses it), client network only, no published port, so the engine network is unreachable from it by construction;
 - a non-root user (uid 10003), read-only root filesystem, a 256 MB `/tmp`, `cap_drop: ALL`, `no-new-privileges`, a 2 GiB limit;
 - `tests/` mounted read-only, so editing a test needs no rebuild;
-- the workload S3 key, never the root account; the server is `sc://spark-connect:15002`.
+- the workload S3 key, never the root account; the server is `sc://spark-connect:15002` (and `http://trino:8080` when `sql` is up).
 
 Run the container only through its Compose service `tests`, in one of three ways: `just test`; its Compose equivalent ([installation](../getting-started/installation.md), offline option 2); or the quickstart client exactly as written. Never add `-p`/`--service-ports`, `-v`/`--mount`, `--user`, `--cap-add`, `--privileged` or `--network` to `run`. An interactive session runs only your own code, which must not feed untrusted input to `sqlite3`, `infocmp` or Perl.
 
@@ -50,7 +51,7 @@ just test -k delta
 just test test_03_delta.py
 ```
 
-Arguments go to pytest. `just test` reads which Spark workers are running and tells the suite to expect tasks on each; with `just up scale` it expects two. After pytest it runs `scripts/ci/check-hms-log.sh`, even when a test failed, because the log often explains the failure.
+Arguments go to pytest. `just test` reads which Spark workers are running and tells the suite to expect tasks on each; with `just up scale` it expects two. It also passes the names of every running service as `TEST_RUNNING_SERVICES` (next to `TEST_EXPECTED_WORKERS`, in `compose/tests.yaml`): `just up sql` makes it run the Trino module, and a Trino that is listed but unreachable fails the run instead of skipping. A plain `pytest` run, without the variable, expects nothing optional. After pytest it runs `scripts/ci/check-hms-log.sh`, even when a test failed, because the log often explains the failure.
 
 ### The metastore log check
 
@@ -125,7 +126,7 @@ The workflow is `.github/workflows/ci.yml`. It runs on a push to `main` or `v2`,
 | `bake` | Installs the pinned Docker, builds all images with `just build`, records their digests; on the weekly and manual runs, also a `--no-cache` rebuild that must give the same digests |
 | `stale-cache` | Weekly and manual runs only, in parallel with `bake`: `stale-cache-check.sh`, a cached build at a new epoch must equal a clean build at that epoch |
 | `scan` | Trivy scan of the images the `bake` job built |
-| `stack` | `just init`, `just up` and `just test` on a runner, with memory measured, and `just down`. Matrix: `core` on every run; `core + scale` (two workers, executors shrunk to fit a hosted runner) on the weekly and manual runs only |
+| `stack` | `just init`, `just up` and `just test` on a runner, with memory measured, and `just down`. Matrix: `core` and `core + sql` (Trino, so that its tests run instead of being skipped; this entry runs `just test` without the `large` module) on every run, each on its own runner in parallel; `core + scale` (two workers, executors shrunk to fit a hosted runner) on the weekly and manual runs only |
 
 The `scan` and `stack` jobs rebuild the images from the bake job's cache and check that their digests equal the recorded ones, so the images scanned and the stack under test are the ones that were built. When a stack job fails, it uploads the logs of every service as an artifact.
 
@@ -148,7 +149,9 @@ It uses the builder's own cache (do not point it at an external one) and needs n
 | `signatures` | `scripts/ci/verify-signatures.sh` |
 | `bake` | `just build` (add `--metadata-file /tmp/bake-metadata.json` to record digests) |
 | `scan` | `just scan` |
-| `stack` | `just init`, `just up`, `just test`, `just down` |
+| `stack` | `just init`, `just up`, `just test`, `just down`; for the `sql` entry, `just up sql` and `just test -m "not large"` |
+
+To run the `sql` entry as CI does, no shrinking is needed: `just up sql`, then `just test -m "not large"` (the `large` module runs in the `core` entry, with `sql` stopped).
 
 To run the `scale` entry as CI does, shrink the executors first. The script edits `.env` in place, so use a throw-away checkout or revert the two lines afterwards:
 

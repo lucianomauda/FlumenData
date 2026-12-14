@@ -11,7 +11,7 @@
 #   and the key are environment variables of this one service, never in a file.
 # - Thrift 9083 is NEVER published, and the service is on the `cluster` network
 #   only (see compose.yaml): a client container on the default network cannot
-#   resolve or reach it. Only Spark (and Trino later) talk to it.
+#   resolve or reach it. Only Spark and Trino (profile sql) talk to it.
 # - The configuration is mounted read-only from conf/hive/ over the copy baked into
 #   the image, so an edit applies on the next restart (`docker compose restart
 #   hive-metastore`).

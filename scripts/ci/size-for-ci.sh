@@ -9,8 +9,11 @@
 # rustfs 512m + hive-metastore 1g + spark-master 512m + spark-worker-1 4.5g
 # (SPARK_WORKER_MEM_LIMIT, about SPARK_EXECUTOR_MEMORY + 1.5g) + spark-connect 2.75g +
 # spark-history 768m = 10752 MiB (10.5 GiB), which leaves room for the runner OS and Docker.
-# The smoke-test container adds 2 GiB while `just test` runs. SPARK_EXECUTOR_MEMORY drives
-# both the memory the worker offers and the executor heap; SPARK_WORKER_MEMORY no longer exists.
+# The smoke-test container adds 2 GiB while `just test` runs; the `sql` profile (Trino, 3 GiB)
+# is the second entry of the CI `stack` job: 15.5 GiB of limits, about 8.8 GiB of measured use
+# under the full `just test` (sum of the per-service peaks, 9006 MiB; the whole VM used at
+# most about 9.9 GiB), and no override. SPARK_EXECUTOR_MEMORY drives both the memory the
+# worker offers and the executor heap; SPARK_WORKER_MEMORY no longer exists.
 #
 # The `scale` profile (a second 4.5 GiB worker) does not fit a hosted runner at full size
 # (10.5 + 4.5 + 2 = 17 GiB of limits on a 16 GB machine), so the CI runs it only on the

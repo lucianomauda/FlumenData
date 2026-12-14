@@ -54,6 +54,11 @@ services:
       # Comma-separated Spark worker hostnames that are running: set by `just test` from
       # `docker compose ps` (one without the "scale" profile, two with it).
       EXPECTED_WORKERS: ${TEST_EXPECTED_WORKERS:-spark-worker-1}
+      # Comma-separated names of every service that is running, set by `just test` from the
+      # same call. A test module of an optional profile (test_09 for `trino`) runs when its
+      # service is listed here and fails if it is then unreachable; unset (a plain pytest
+      # run) means "nothing optional is expected" and those modules skip.
+      RUNNING_SERVICES: ${TEST_RUNNING_SERVICES:-}
     volumes:
       - ./tests:/tests:ro
     command: ["pytest"]
