@@ -14,6 +14,7 @@ A suíte fica em `tests/` e roda com pytest dentro de um container, contra a sta
 | `test_04_catalog.py` | O Hive Metastore pelo shim do cliente Hive: bancos, partições, views, estatísticas, rename, truncate, drop e recriação, com o transformador de metadados desligado; mais três testes `xfail` estritos que registram a [limitação do `LOCATION` explícito](../reference/known-limitations.md#explicit-location) |
 | `test_05_cluster.py` | Executores e onde rodam: tarefas em todos os workers ativos, um shuffle entre executores, leituras S3 a partir dos executores, um overwrite de Parquet |
 | `test_06_isolation.py` | Isolamento de rede visto de um cliente: o Spark Connect e o RustFS são alcançáveis e nada da rede do motor é |
+| `test_08_pipelines.py` | Spark Declarative Pipelines: as tabelas medallion escritas pelo `just pipeline-run` (as três camadas, contagens de linhas, limpeza da camada silver, números da camada gold, formato Delta, localização padrão dos bancos), puladas até essa receita rodar; e um pipeline pequeno escrito pelo teste e executado duas vezes a partir do container de testes num banco de smoke: um dry run não escreve nada, a segunda execução dá as mesmas linhas, as tabelas são Delta |
 | `test_09_trino.py` | Trino (profile `sql`), pulado por inteiro quando o `trino` não está entre os serviços em execução (e falhando, não pulando, quando está na lista mas inacessível): exatamente os catálogos `delta`, `hive`, `system` e `tpch` (e nenhum `CREATE CATALOG` em tempo de execução), o Trino lendo o que o Spark escreveu (uma tabela particionada, após update, delete e merge, com deletion vectors, time travel), os catálogos `hive` e `delta` redirecionando um para o outro (uma tabela Delta pelo `hive`, uma tabela Parquet pelo `delta`), e o Trino escrevendo (insert, create table, CTAS) com o Spark lendo o resultado de volta |
 | `test_90_large_data.py` | Cargas grandes pelo driver compartilhado do Connect: um envio de 56 MB funciona, um envio acima do limite é rejeitado de forma limpa, um `toPandas()` de 256 MB e um `collect()` de um milhão de linhas |
 
@@ -22,11 +23,11 @@ Os arquivos rodam em ordem de nome, as verificações baratas primeiro e o módu
 - `large` marca o módulo que carrega o driver compartilhado; `-m "not large"` o pula.
 - `scale` marca o teste que precisa do segundo worker; ele é pulado a menos que o `spark-worker-2` esteja rodando.
 
-Uma execução saudável na stack core termina com tudo aprovado, exceto os testes pulados (`scale`, e o módulo inteiro do Trino quando o `sql` não está no ar; com o `sql` no ar, só o teste `scale` é pulado) e três testes `xfailed`. Os marcadores `xfail` são **estritos**: se a stack um dia corrigir a limitação, o teste passa a passar e a execução falha até que o marcador (e o item das [limitações conhecidas](../reference/known-limitations.md#explicit-location)) seja removido. Um único teste pode levar até 10 minutos antes de o pytest desistir, porque o Spark espera os executores subirem.
+Uma execução saudável na stack core, depois de o `just pipeline-run` ter rodado uma vez, termina com tudo aprovado, exceto os testes pulados (`scale`, e o módulo inteiro do Trino quando o `sql` não está no ar; com o `sql` no ar, só o teste `scale` é pulado) e três testes `xfailed`. Sem o `just pipeline-run`, os cinco testes medallion do `test_08` também são pulados. Os marcadores `xfail` são **estritos**: se a stack um dia corrigir a limitação, o teste passa a passar e a execução falha até que o marcador (e o item das [limitações conhecidas](../reference/known-limitations.md#explicit-location)) seja removido. Um único teste pode levar até 10 minutos antes de o pytest desistir, porque o Spark espera os executores subirem.
 
 ### Segurança numa stack com os seus dados
 
-Todo objeto que um teste cria fica num banco chamado `fdsmoke_<8 hex>` (em `s3a://lakehouse/fdsmoke/<run id>/` ou no warehouse) ou sob o prefixo S3 `fdsmoke/<run id>/`, e o teardown remove só esses. Restos de uma execução anterior que caiu só são removidos se casarem com o padrão estrito de nome, tiverem a propriedade de banco marcadora `flumendata.smoke` e tiverem mais de uma hora. Rode numa stack ociosa ou com `-m "not large"` ([por quê](../reference/known-limitations.md#busy-stack-tests)).
+Todo objeto que um teste cria fica num banco chamado `fdsmoke_<8 hex>` (em `s3a://lakehouse/fdsmoke/<run id>/` ou no warehouse) ou sob o prefixo S3 `fdsmoke/<run id>/`, e o teardown remove só esses. Restos de uma execução anterior que caiu só são removidos se casarem com o padrão estrito de nome, tiverem a propriedade de banco marcadora `flumendata.smoke` e tiverem mais de uma hora. Rode numa stack ociosa ou com `-m "not large"` ([por quê](../reference/known-limitations.md#busy-stack-tests)). O `just pipeline-run`, que o CI roda antes dos testes, não é um teste: ele escreve os três bancos `medallion_*` do exemplo e os mantém, fora de `fdsmoke_*`.
 
 ### O container de testes
 
@@ -45,6 +46,7 @@ Essas condições são a condição rígida **H7** da [página de compatibilidad
 
 ```bash
 just up
+just pipeline-run
 just test
 just test -m "not large"
 just test -k delta
@@ -70,7 +72,7 @@ O `snapshot` é uma leitura (em repouso, depois que a stack se estabilizou). O `
 
 ## Verificações estáticas
 
-- **`scripts/check-pins.sh`** protege a fonte única de versões e os padrões seguros a cada `just init`, `just up`, `just config` e `just test`. Ele falha quando o `.env` ou o shell define uma chave que o `versions.env` possui, quando uma imagem da configuração resolvida não está travada por digest, quando o `LOCAL_BIND_ADDRESS` não é loopback, quando o `PUBLIC_HOST` ou as origens CORS contêm `*`, e quando a configuração resolvida publica uma porta indevidamente (um serviço sem autenticação num endereço fora do loopback, ou qualquer porta do PostgreSQL, do metastore ou do RPC do Spark). Ele imprime chaves e veredictos, nunca valores.
+- **`scripts/check-pins.sh`** protege a fonte única de versões e os padrões seguros a cada `just init`, `just up`, `just config`, `just scale-on`, `just pipeline-run`, `just pipeline-dry-run` e `just test`. Ele falha quando o `.env` ou o shell define uma chave que o `versions.env` possui, quando uma imagem da configuração resolvida não está travada por digest, quando o `LOCAL_BIND_ADDRESS` não é loopback, quando o `PUBLIC_HOST` ou as origens CORS contêm `*`, e quando a configuração resolvida publica uma porta indevidamente (um serviço sem autenticação num endereço fora do loopback, ou qualquer porta do PostgreSQL, do metastore ou do RPC do Spark). Ele imprime chaves e veredictos, nunca valores.
 - **`scripts/check-bilingual.py [raiz]`** confere que todo `docs/**/*.md` tem o gêmeo `.pt.md` (e o `README.md` o `README_PT.md`) com a mesma estrutura: níveis de título, tamanho das tabelas, linguagem e comprimento dos blocos de código, e links. Usa só a biblioteca padrão.
 - **`scripts/ci/lint.sh [verificação...]`** roda as verificações de lint e consistência em containers de ferramentas travadas: `hadolint`, `shellcheck`, `yamllint`, `ruff`, `actionlint`, `dockerfile-epoch` (todo estágio do Dockerfile de uma imagem que tem um `RUN` declara `ARG SOURCE_DATE_EPOCH` antes dele, e em todo estágio nenhum `COPY --from` de um estágio que tem um `RUN` (direto ou pelos estágios dos quais ele parte ou copia) vem antes do primeiro `RUN` do próprio estágio; o `COPY --link --from` é rejeitado, assim como `RUN --mount=type=cache`, uma diretiva `# syntax=` e um heredoc que nunca termina (um heredoc só começa em uma palavra que começa com `<<`); uma referência `$` em `FROM` ou `COPY --from` é conferida contra todo estágio local que poderia casar, então falha fechada; e os Dockerfiles verificados são os dos alvos do bake. Assim, um build em cache não guarda as datas de arquivo de um build mais antigo. O `scripts/ci/check-dockerfile-epoch.sh` aponta a linha; é uma proteção barata que não enxerga tudo, e a verificação semanal de cache obsoleto (stale-cache check) é a autoridade final), `versions` (formato e conferências cruzadas do `versions.env`), `docs-versions` (a página de compatibilidade concorda com o `versions.env`), `bilingual`, `trivyignore`, `renovate`, `pins` (testes do `check-pins.sh`), `conf` (nenhuma configuração de download em tempo de execução em `conf/`), `relock` (todo `uv.lock` se reproduz) e `mkdocs` (`mkdocs build --strict`, com validação de âncoras). Sem argumento, roda todas.
 
@@ -126,7 +128,7 @@ O workflow é o `.github/workflows/ci.yml`. Ele roda num push para `main` ou `v2
 | `bake` | Instala o Docker travado, constrói todas as imagens com `just build` e registra os digests; nas execuções semanal e manual, também uma reconstrução com `--no-cache` que precisa dar os mesmos digests |
 | `stale-cache` | Só nas execuções semanal e manual, em paralelo com o `bake`: o `stale-cache-check.sh`, a verificação de cache obsoleto (stale-cache check); um build em cache em um epoch novo precisa ser igual a um build limpo nesse epoch |
 | `scan` | Scan com o Trivy das imagens que o job `bake` construiu |
-| `stack` | `just init`, `just up` e `just test` num runner, com a memória medida, e `just down`. Matriz: `core` e `core + sql` (Trino, para que os testes dele rodem em vez de serem pulados; essa entrada roda o `just test` sem o módulo `large`) em toda execução, cada um em seu próprio runner, em paralelo; `core + scale` (dois workers, executores reduzidos para caber num runner hospedado) só nas execuções semanal e manual |
+| `stack` | `just init`, `just up`, `just pipeline-run` duas vezes (o exemplo medallion: a segunda execução verifica a idempotência, e os testes dele então rodam em vez de serem pulados) e `just test` num runner, com a memória medida, e `just down`. Matriz: `core` e `core + sql` (Trino, para que os testes dele rodem em vez de serem pulados; essa entrada roda o `just test` sem o módulo `large`) em toda execução, cada um em seu próprio runner, em paralelo; `core + scale` (dois workers, executores reduzidos para caber num runner hospedado) só nas execuções semanal e manual |
 
 Os jobs `scan` e `stack` reconstroem as imagens a partir do cache do job `bake` e conferem que os digests são iguais aos registrados, então as imagens escaneadas e a stack testada são as que foram construídas. Quando um job de stack falha, ele envia os logs de cada serviço como artefato.
 
@@ -149,7 +151,7 @@ Ela usa o cache do próprio builder (não aponte para um cache externo) e não p
 | `signatures` | `scripts/ci/verify-signatures.sh` |
 | `bake` | `just build` (acrescente `--metadata-file /tmp/bake-metadata.json` para registrar os digests) |
 | `scan` | `just scan` |
-| `stack` | `just init`, `just up`, `just test`, `just down`; para a entrada `sql`, `just up sql` e `just test -m "not large"` |
+| `stack` | `just init`, `just up`, `just pipeline-run` (duas vezes), `just test`, `just down`; para a entrada `sql`, `just up sql` e `just test -m "not large"` |
 
 Para rodar a entrada `sql` como o CI faz, não é preciso reduzir nada: `just up sql`, depois `just test -m "not large"` (o módulo `large` roda na entrada `core`, com o `sql` parado).
 

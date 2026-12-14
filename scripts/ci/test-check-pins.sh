@@ -246,6 +246,25 @@ else
     && real_case "tests container as its own non-root uid (sanity)" pass
   reset_real; mutate_compose tests.yaml 's|^      - default$|      - default\n      - cluster|' '      - default' \
     && real_case "tests container also on the cluster network" fail
+  # The Declarative Pipelines client (`pipeline`) gets the same guard, with ./pipelines on /pipelines.
+  reset_real; mutate_compose pipelines.yaml 's|^    restart: "no"|    restart: "no"\n    ports: ["127.0.0.1:18080:8080"]|' '    restart: "no"' \
+    && real_case "pipeline container publishing a port" fail
+  reset_real; mutate_compose pipelines.yaml 's|^    read_only: true|    read_only: false|' '    read_only: true' \
+    && real_case "pipeline container with a writable root filesystem" fail
+  reset_real; mutate_compose pipelines.yaml 's|service: hardened|service: base|' 'service: hardened' \
+    && real_case "pipeline container without cap_drop ALL" fail
+  reset_real; mutate_compose pipelines.yaml 's|^      - ./pipelines:/pipelines:ro|      - ./pipelines:/pipelines:ro\n      - /var/run/docker.sock:/var/run/docker.sock|' '      - ./pipelines:/pipelines:ro' \
+    && real_case "pipeline container mounting the Docker socket" fail
+  reset_real; mutate_compose pipelines.yaml 's|^      - ./pipelines:/pipelines:ro|      - ./pipelines:/pipelines:ro\n      - ./conf:/conf:ro|' '      - ./pipelines:/pipelines:ro' \
+    && real_case "pipeline container with a second bind mount" fail
+  reset_real; mutate_compose pipelines.yaml 's|^      - ./pipelines:/pipelines:ro|      - ./pipelines:/pipelines|' '      - ./pipelines:/pipelines:ro' \
+    && real_case "pipeline container with ./pipelines mounted writable" fail
+  reset_real; mutate_compose pipelines.yaml 's|^      - ./pipelines:/pipelines:ro|      - ./conf:/pipelines:ro|' '      - ./pipelines:/pipelines:ro' \
+    && real_case "pipeline container with another directory on /pipelines" fail
+  reset_real; mutate_compose pipelines.yaml 's|^    restart: "no"|    restart: "no"\n    user: root|' '    restart: "no"' \
+    && real_case "pipeline container as user root" fail
+  reset_real; mutate_compose pipelines.yaml 's|^      - default$|      - default\n      - cluster|' '      - default' \
+    && real_case "pipeline container also on the cluster network" fail
   # network_mode host: every listener is exposed with no ports entry (the networks key is
   # renamed away, because Compose refuses the two together).
   reset_real; mutate_compose catalog.yaml 's|^    networks:$|    network_mode: host\n    x-was-networks:|' '    networks:' \

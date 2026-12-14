@@ -27,8 +27,9 @@
 #   defines templates, not services.
 #
 # Profiles (optional components; no profile = core, always on)
-#   scale, sql, bi, orchestration, bench, gateway, uc, test
-#   (test = the smoke-test container: never enable it for `up`; `just test` runs it)
+#   scale, sql, bi, orchestration, bench, gateway, uc, test, pipeline
+#   (test = the smoke-test container, pipeline = the Declarative Pipelines client: never
+#   enable either for `up`; `just test` and `just pipeline-run` run them)
 #   Enable with `just up <profile>...`, COMPOSE_PROFILES in .env, or
 #   `docker compose --profile <name> up -d`.
 # =============================================================================
@@ -52,6 +53,10 @@ include:
     env_file: *env-files
   # Spark master, workers, Spark Connect, History Server (images/spark).
   - path: compose/spark.yaml
+    project_directory: .
+    env_file: *env-files
+  # Spark Declarative Pipelines client: one-shot behind the "pipeline" profile, run by `just pipeline-run`.
+  - path: compose/pipelines.yaml
     project_directory: .
     env_file: *env-files
   # Trino (profile sql): upstream image, configuration in conf/trino.

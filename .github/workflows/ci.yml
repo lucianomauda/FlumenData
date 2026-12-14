@@ -255,7 +255,7 @@ jobs:
           path: scan-reports/
           if-no-files-found: ignore
 
-  # The core stack and the smoke tests (`just init`, `just up`, `just test`).
+  # The core stack and the smoke tests (`just init`, `just up`, `just pipeline-run`, `just test`).
   #
   # The `scale` profile (the second Spark worker) and a hosted runner:
   #   * Hosted runners have 4 vCPU and 16 GB: this holds for PUBLIC repositories only (a private
@@ -352,6 +352,13 @@ jobs:
       # Idle memory of every container, then the memory during the tests, in the job summary.
       - name: Memory at rest
         run: scripts/ci/measure-memory.sh snapshot
+      # The medallion example (Spark Declarative Pipelines, task 2.2), twice: the second run must
+      # also succeed (idempotency), and the part of tests/test_08_pipelines.py that checks its
+      # tables then runs instead of skipping.
+      - name: just pipeline-run (medallion example)
+        run: just pipeline-run
+      - name: just pipeline-run again (idempotent)
+        run: just pipeline-run
       # `just test` runs pytest in the tests container, then checks the Hive Metastore log for
       # ClassNotFoundException / NoClassDefFoundError since the container started.
       - name: just test

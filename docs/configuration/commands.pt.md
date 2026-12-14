@@ -1,6 +1,6 @@
 # Comandos
 
-O `justfile` na raiz do repositório é a interface de linha de comando do FlumenData. Cada receita é um invólucro fino sobre o `docker compose` ou sobre um script em `scripts/`, e todas rodam a partir da raiz do repositório, em bash, tanto no WSL2 quanto em Linux bare-metal ou num servidor da LAN. O `just` sem argumentos lista as receitas. Duas receitas privadas (`_env`, `_conf_perms`) protegem as outras: a primeira para com uma mensagem clara quando falta o `.env`, a segunda quando algum arquivo em `conf/` ou `tests/` não é legível por todos (veja `init`).
+O `justfile` na raiz do repositório é a interface de linha de comando do FlumenData. Cada receita é um invólucro fino sobre o `docker compose` ou sobre um script em `scripts/`, e todas rodam a partir da raiz do repositório, em bash, tanto no WSL2 quanto em Linux bare-metal ou num servidor da LAN. O `just` sem argumentos lista as receitas. Duas receitas privadas (`_env`, `_conf_perms`) protegem as outras: a primeira para com uma mensagem clara quando falta o `.env`, a segunda quando algum arquivo em `conf/`, `tests/` ou `pipelines/` não é legível por todos (veja `init`).
 
 | Receita | O que faz |
 |---|---|
@@ -32,7 +32,7 @@ O `justfile` na raiz do repositório é a interface de linha de comando do Flume
 just init
 ```
 
-Preparação inicial, segura para repetir. Verifica se `conf/` e `tests/` são legíveis por todos (os containers rodam com outros uids; um checkout com umask 027 ou 077 falha aqui, com a correção `chmod -R a+rX conf tests`; pelo mesmo motivo, nunca ponha uma credencial em `conf/`, que é legível por todos por projeto: os segredos ficam no `.env`), roda o `scripts/gen-secrets.sh`, cria `$DATA_DIR/rustfs` com modo 700 e o marcador `$DATA_DIR/.flumendata-data`, mostra o diretório de dados resolvido e roda o `scripts/check-pins.sh`.
+Preparação inicial, segura para repetir. Verifica se `conf/`, `tests/` e `pipelines/` são legíveis por todos (os containers rodam com outros uids; um checkout com umask 027 ou 077 falha aqui, com a correção `chmod -R a+rX conf tests pipelines`; pelo mesmo motivo, nunca ponha uma credencial em `conf/`, que é legível por todos por projeto: os segredos ficam no `.env`), roda o `scripts/gen-secrets.sh`, cria `$DATA_DIR/rustfs` com modo 700 e o marcador `$DATA_DIR/.flumendata-data`, mostra o diretório de dados resolvido e roda o `scripts/check-pins.sh`.
 
 O `scripts/gen-secrets.sh` cria o `.env` a partir do `.env.example` só quando o `.env` não existe, preenche cada segredo vazio com um valor aleatório, define `HOST_UID` e `HOST_GID` e nunca sobrescreve um valor já definido. Rode de novo depois de uma atualização para acrescentar as chaves de que uma versão nova precisa (um `.env` anterior à tarefa 1.6 não tem `SPARK_AUTH_SECRET`). Ele não roda como root.
 

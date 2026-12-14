@@ -1,0 +1,52 @@
+# Spark Declarative Pipelines client (plan task 2.2, ADR-003): a one-shot behind the
+# "pipeline" profile, run by `just pipeline-run` / `just pipeline-dry-run`.
+#
+# `spark-pipelines run` is a Spark Connect CLIENT. It loads the pipeline definitions
+# (pipelines/<name>/: a spec, Python and SQL files), sends the dataflow graph to the
+# Spark Connect server and streams back the run events. The server (the single driver
+# of ADR-003) plans the graph and writes the tables; this container never starts a
+# JVM, a driver or an executor and never touches S3. Hence:
+#   - the FlumenData Spark image is reused only for its locked Python (pyspark + the
+#     Connect client libraries, same version as the server); its Java is not used;
+#     the bin/spark-pipelines launcher is bypassed on purpose: it starts a JVM
+#     (spark-submit) that Spark Connect does not need. pipelines/run.py creates the
+#     pipeline's databases (setup.sql; SDP does not) and then calls the same
+#     `pyspark.pipelines.cli` module that launcher runs;
+#   - the container sits on the CLIENT network (default) only, like the test container
+#     and notebooks: it reaches 15002 and nothing else of the engine;
+#   - it has no credentials: the `storage` URI of a spec is read by the server.
+#
+# The pipelines directory is mounted read-only; editing a definition needs no rebuild.
+# Never use `up` with this profile: the service exits when the run ends.
+services:
+  pipeline:
+    extends:
+      file: compose/_common.yaml
+      service: hardened
+    profiles: [pipeline]
+    image: flumendata.local/spark:${SPARK_VERSION:?SPARK_VERSION is defined in versions.env}
+    pull_policy: never
+    restart: "no"
+    # A Python client with a gRPC channel; the local data of the example is a few KiB.
+    mem_limit: 512m
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    networks:
+      - default
+    # Only matters for a plain `docker compose run` (without --no-deps), which then starts
+    # the core services it names; `just pipeline-run` needs a stack that is already up and
+    # runs with --no-deps.
+    depends_on:
+      spark-connect:
+        condition: service_healthy
+    environment:
+      SPARK_REMOTE: sc://spark-connect:15002
+      # pyspark of the image: pipelines/run.py puts /opt/spark/python and the py4j zip on
+      # sys.path itself (the interpreter is the image's only one), so no version is written here.
+      PYTHONDONTWRITEBYTECODE: "1"
+    volumes:
+      - ./pipelines:/pipelines:ro
+    working_dir: /pipelines
+    entrypoint: ["/opt/python/bin/python", "/pipelines/run.py"]
+    command: ["run", "--spec", "/pipelines/medallion/spark-pipeline.yml"]

@@ -1,6 +1,6 @@
 # Commands
 
-The `justfile` in the repository root is the command-line interface of FlumenData. Every recipe is a thin wrapper over `docker compose` or over a script in `scripts/`, and every one runs from the repository root in bash, on WSL2, bare-metal Linux or a LAN server alike. `just` (no arguments) lists the recipes. Two private recipes (`_env`, `_conf_perms`) guard the others: the first stops with a clear message when `.env` is missing, the second when a file under `conf/` or `tests/` is not world-readable (see `init`).
+The `justfile` in the repository root is the command-line interface of FlumenData. Every recipe is a thin wrapper over `docker compose` or over a script in `scripts/`, and every one runs from the repository root in bash, on WSL2, bare-metal Linux or a LAN server alike. `just` (no arguments) lists the recipes. Two private recipes (`_env`, `_conf_perms`) guard the others: the first stops with a clear message when `.env` is missing, the second when a file under `conf/`, `tests/` or `pipelines/` is not world-readable (see `init`).
 
 | Recipe | What it does |
 |---|---|
@@ -32,7 +32,7 @@ The `justfile` in the repository root is the command-line interface of FlumenDat
 just init
 ```
 
-First-time setup, safe to repeat. It checks that `conf/` and `tests/` are world-readable (the containers run as other uids; a umask 027 or 077 checkout fails here with the fix `chmod -R a+rX conf tests`; for the same reason never put a credential in `conf/`, which is world-readable by design: secrets live in `.env`), runs `scripts/gen-secrets.sh`, creates `$DATA_DIR/rustfs` with mode 700 and the marker `$DATA_DIR/.flumendata-data`, prints the resolved data directory and runs `scripts/check-pins.sh`.
+First-time setup, safe to repeat. It checks that `conf/`, `tests/` and `pipelines/` are world-readable (the containers run as other uids; a umask 027 or 077 checkout fails here with the fix `chmod -R a+rX conf tests pipelines`; for the same reason never put a credential in `conf/`, which is world-readable by design: secrets live in `.env`), runs `scripts/gen-secrets.sh`, creates `$DATA_DIR/rustfs` with mode 700 and the marker `$DATA_DIR/.flumendata-data`, prints the resolved data directory and runs `scripts/check-pins.sh`.
 
 `scripts/gen-secrets.sh` creates `.env` from `.env.example` only when `.env` does not exist, fills every empty secret with a random value, sets `HOST_UID` and `HOST_GID`, and never overwrites a value that is already set. Run it again after an upgrade to add keys a newer version needs (a `.env` from before task 1.6 lacks `SPARK_AUTH_SECRET`). It does not run as root.
 

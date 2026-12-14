@@ -14,6 +14,7 @@ The suite lives in `tests/` and runs with pytest inside a container, against the
 | `test_04_catalog.py` | The Hive Metastore through the Hive client shim: databases, partitions, views, statistics, rename, truncate, drop and re-create, with the metadata transformer off; plus three strict `xfail` tests that pin the [explicit-`LOCATION` limitation](../reference/known-limitations.md#explicit-location) |
 | `test_05_cluster.py` | Executors and where they run: tasks run on every active worker, a shuffle across executors, S3 reads from executors, a Parquet overwrite |
 | `test_06_isolation.py` | Network isolation seen from a client: Spark Connect and RustFS are reachable and nothing of the engine network is |
+| `test_08_pipelines.py` | Spark Declarative Pipelines: the medallion tables written by `just pipeline-run` (the three layers, row counts, silver cleaning, gold figures, Delta format, default database location), skipped until that recipe has run; and a small pipeline written by the test and run twice from the tests container into a smoke database: a dry run writes nothing, the second run gives the same rows, the tables are Delta |
 | `test_09_trino.py` | Trino (profile `sql`), skipped as a whole when `trino` is not among the running services (and failing, not skipping, when it is listed but unreachable): exactly the catalogs `delta`, `hive`, `system` and `tpch` (and no runtime `CREATE CATALOG`), Trino reading what Spark wrote (a partitioned table, after update, delete and merge, with deletion vectors, time travel), the `hive` and `delta` catalogs redirecting to each other (a Delta table through `hive`, a Parquet table through `delta`), and Trino writing (insert, create table, CTAS) with Spark reading the result back |
 | `test_90_large_data.py` | Large payloads through the shared Connect driver: a 56 MB upload works, an upload above the limit is rejected cleanly, a 256 MB `toPandas()` and a million-row `collect()` |
 
@@ -22,11 +23,11 @@ Files run in name order, cheap checks first and the large module last, so a fail
 - `large` marks the module that loads the shared driver; `-m "not large"` skips it.
 - `scale` marks the test that needs the second worker; it is skipped unless `spark-worker-2` is running.
 
-A healthy run on the core stack ends with everything passed except the skipped tests (`scale`, and the whole Trino module when `sql` is not up; with `sql` up, only the `scale` test skips) and three `xfailed` tests. The `xfail` markers are **strict**: if the stack ever fixes the limitation, the test starts passing and the run fails until the marker (and the [known-limitations](../reference/known-limitations.md#explicit-location) entry) is removed. A single test may take up to 10 minutes before pytest gives up, because Spark waits for executors to start.
+A healthy run on the core stack, after `just pipeline-run` has run once, ends with everything passed except the skipped tests (`scale`, and the whole Trino module when `sql` is not up; with `sql` up, only the `scale` test skips) and three `xfailed` tests. Without `just pipeline-run`, the five medallion tests of `test_08` are skipped too. The `xfail` markers are **strict**: if the stack ever fixes the limitation, the test starts passing and the run fails until the marker (and the [known-limitations](../reference/known-limitations.md#explicit-location) entry) is removed. A single test may take up to 10 minutes before pytest gives up, because Spark waits for executors to start.
 
 ### Safety on a stack with your data
 
-Every object a test creates lives in a database named `fdsmoke_<8 hex>` (at `s3a://lakehouse/fdsmoke/<run id>/` or in the warehouse) or under the S3 prefix `fdsmoke/<run id>/`, and teardown removes only those. Leftovers of a crashed earlier run are removed only when they match the strict name pattern, carry the marker database property `flumendata.smoke` and are over an hour old. Run it on an idle stack or with `-m "not large"` ([why](../reference/known-limitations.md#busy-stack-tests)).
+Every object a test creates lives in a database named `fdsmoke_<8 hex>` (at `s3a://lakehouse/fdsmoke/<run id>/` or in the warehouse) or under the S3 prefix `fdsmoke/<run id>/`, and teardown removes only those. Leftovers of a crashed earlier run are removed only when they match the strict name pattern, carry the marker database property `flumendata.smoke` and are over an hour old. Run it on an idle stack or with `-m "not large"` ([why](../reference/known-limitations.md#busy-stack-tests)). `just pipeline-run`, which CI runs before the tests, is not a test: it writes the example's three `medallion_*` databases and keeps them, outside `fdsmoke_*`.
 
 ### The tests container
 
@@ -45,6 +46,7 @@ These conditions are hard condition **H7** of the [compatibility page](../refere
 
 ```bash
 just up
+just pipeline-run
 just test
 just test -m "not large"
 just test -k delta
@@ -70,7 +72,7 @@ scripts/ci/measure-memory.sh run -- just test
 
 ## Static checks
 
-- **`scripts/check-pins.sh`** guards the single source of versions and secure defaults on every `just init`, `just up`, `just config` and `just test`. It fails when `.env` or the shell defines a key that `versions.env` owns, when an image of the resolved configuration is not pinned by digest, when `LOCAL_BIND_ADDRESS` is not loopback, when `PUBLIC_HOST` or the CORS origins contain `*`, and when the resolved configuration publishes a port wrongly (an unauthenticated service on a non-loopback address, or any of PostgreSQL, the metastore or the Spark RPC ports at all). It prints keys and verdicts, never values.
+- **`scripts/check-pins.sh`** guards the single source of versions and secure defaults on every `just init`, `just up`, `just config`, `just scale-on`, `just pipeline-run`, `just pipeline-dry-run` and `just test`. It fails when `.env` or the shell defines a key that `versions.env` owns, when an image of the resolved configuration is not pinned by digest, when `LOCAL_BIND_ADDRESS` is not loopback, when `PUBLIC_HOST` or the CORS origins contain `*`, and when the resolved configuration publishes a port wrongly (an unauthenticated service on a non-loopback address, or any of PostgreSQL, the metastore or the Spark RPC ports at all). It prints keys and verdicts, never values.
 - **`scripts/check-bilingual.py [root]`** checks that every `docs/**/*.md` has its `.pt.md` twin (and `README.md` its `README_PT.md`) with the same structure: heading levels, table sizes, code block languages and lengths, and links. It uses only the standard library.
 - **`scripts/ci/lint.sh [check...]`** runs the lint and consistency checks in pinned tool containers: `hadolint`, `shellcheck`, `yamllint`, `ruff`, `actionlint`, `dockerfile-epoch` (every stage of an image Dockerfile that has a `RUN` declares `ARG SOURCE_DATE_EPOCH` before it, and in every stage no `COPY --from` of a stage that has a `RUN` (directly or through the stages it is built from or copies from) comes before the stage's own first `RUN`; `COPY --link --from` is rejected, as are `RUN --mount=type=cache`, a `# syntax=` directive and a heredoc that is never terminated (a heredoc starts only at a word beginning with `<<`); a `$` reference in `FROM` or `COPY --from` is checked against every local stage it could match, so it fails closed; and the Dockerfiles checked are those of the bake targets. A cached build then cannot keep the file times of an older build. `scripts/ci/check-dockerfile-epoch.sh` points at the line; it is a cheap guard that cannot see everything, and the weekly stale-cache test is the final authority), `versions` (format and cross-checks of `versions.env`), `docs-versions` (the compatibility page agrees with `versions.env`), `bilingual`, `trivyignore`, `renovate`, `pins` (tests of `check-pins.sh`), `conf` (no runtime-download settings in `conf/`), `relock` (every `uv.lock` reproduces) and `mkdocs` (`mkdocs build --strict`, with anchor validation). No argument runs them all.
 
@@ -126,7 +128,7 @@ The workflow is `.github/workflows/ci.yml`. It runs on a push to `main` or `v2`,
 | `bake` | Installs the pinned Docker, builds all images with `just build`, records their digests; on the weekly and manual runs, also a `--no-cache` rebuild that must give the same digests |
 | `stale-cache` | Weekly and manual runs only, in parallel with `bake`: `stale-cache-check.sh`, a cached build at a new epoch must equal a clean build at that epoch |
 | `scan` | Trivy scan of the images the `bake` job built |
-| `stack` | `just init`, `just up` and `just test` on a runner, with memory measured, and `just down`. Matrix: `core` and `core + sql` (Trino, so that its tests run instead of being skipped; this entry runs `just test` without the `large` module) on every run, each on its own runner in parallel; `core + scale` (two workers, executors shrunk to fit a hosted runner) on the weekly and manual runs only |
+| `stack` | `just init`, `just up`, `just pipeline-run` twice (the medallion example: the second run checks idempotency, and its tests then run instead of skipping) and `just test` on a runner, with memory measured, and `just down`. Matrix: `core` and `core + sql` (Trino, so that its tests run instead of being skipped; this entry runs `just test` without the `large` module) on every run, each on its own runner in parallel; `core + scale` (two workers, executors shrunk to fit a hosted runner) on the weekly and manual runs only |
 
 The `scan` and `stack` jobs rebuild the images from the bake job's cache and check that their digests equal the recorded ones, so the images scanned and the stack under test are the ones that were built. When a stack job fails, it uploads the logs of every service as an artifact.
 
@@ -149,7 +151,7 @@ It uses the builder's own cache (do not point it at an external one) and needs n
 | `signatures` | `scripts/ci/verify-signatures.sh` |
 | `bake` | `just build` (add `--metadata-file /tmp/bake-metadata.json` to record digests) |
 | `scan` | `just scan` |
-| `stack` | `just init`, `just up`, `just test`, `just down`; for the `sql` entry, `just up sql` and `just test -m "not large"` |
+| `stack` | `just init`, `just up`, `just pipeline-run` (twice), `just test`, `just down`; for the `sql` entry, `just up sql` and `just test -m "not large"` |
 
 To run the `sql` entry as CI does, no shrinking is needed: `just up sql`, then `just test -m "not large"` (the `large` module runs in the `core` entry, with `sql` stopped).
 
