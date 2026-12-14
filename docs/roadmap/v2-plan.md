@@ -312,7 +312,7 @@ Agents **never** commit, push or change versions outside `versions.env`.
 - [x] 1.10 Legacy removal
 - [ ] 2.1 Lean Jupyter + notebooks
 - [ ] 2.2 Declarative Pipelines
-- [ ] 2.3 Trino 484
+- [x] 2.3 Trino 484
 - [ ] 2.4 Superset 6.1
 - [ ] 2.5 Phase 2 docs
 - [ ] 3.1 Airflow 3.4 image
