@@ -20,18 +20,19 @@ marker := ".flumendata-data"
 default:
     @just --list
 
-# Private guard: the containers read conf/ (mounted read-only) as uid 10001/10002 and tests/
-# as uid 10003, so every file there must be world-readable and every directory searchable (a
-# umask 027 or 077 checkout would make the services fail at start with a permission error).
+# Private guard: the containers read conf/ (mounted read-only) as uid 10001/10002, tests/
+# as uid 10003 and pipelines/ as uid 10002 (the pipeline container), so every file there must
+# be world-readable and every directory searchable (a umask 027 or 077 checkout would make
+# the services fail at start with a permission error).
 [private]
 _conf_perms:
     #!/usr/bin/env bash
     set -euo pipefail
-    bad="$(find conf tests \( -type f ! -perm -o=r \) -o \( -type d ! -perm -o=rx \))"
+    bad="$(find conf tests pipelines \( -type f ! -perm -o=r \) -o \( -type d ! -perm -o=rx \))"
     if [ -n "$bad" ]; then
       echo "These files are not world-readable, so the containers cannot read them:" >&2
       echo "$bad" >&2
-      echo "Fix with: chmod -R a+rX conf tests" >&2
+      echo "Fix with: chmod -R a+rX conf tests pipelines" >&2
       exit 1
     fi
 
@@ -93,6 +94,7 @@ up *profiles: _env
     set -euo pipefail
     for p in "$@"; do
       [ "$p" != test ] || { echo "the test profile is run by 'just test'" >&2; exit 1; }
+      [ "$p" != pipeline ] || { echo "the pipeline profile is run by 'just pipeline-run'" >&2; exit 1; }
     done
     just _conf_perms
     scripts/check-pins.sh
@@ -151,6 +153,33 @@ scale-on: _env
 # Stop and remove Spark worker 2.
 scale-off: _env
     docker compose --profile scale rm -sf spark-worker-2
+
+# Private helper of the two pipeline recipes: $1 = run | dry-run, $2 = pipeline name, the rest
+# goes to the CLI. Like `just test`, it needs a stack that is already up (Spark Connect healthy)
+# and runs the one-shot with --no-deps, so it never starts the core by itself.
+[private]
+_pipeline *args: _env
+    #!/usr/bin/env bash
+    set -euo pipefail
+    mode="$1"; name="$2"; shift 2
+    [[ "$name" =~ ^[A-Za-z0-9_-]+$ ]] || { echo "invalid pipeline name: $name" >&2; exit 1; }
+    just _conf_perms
+    scripts/check-pins.sh
+    [ -f "pipelines/$name/spark-pipeline.yml" ] || { echo "pipelines/$name/spark-pipeline.yml not found" >&2; exit 1; }
+    [ "$(docker compose --profile '*' ps --status running --format '{{ "{{.Health}}" }}' spark-connect)" = healthy ] \
+      || { echo "Spark Connect is not running and healthy: run 'just up' first." >&2; exit 1; }
+    docker compose --profile pipeline run --rm --no-deps pipeline "$mode" --spec "/pipelines/$name/spark-pipeline.yml" "$@"
+
+# Run a Spark Declarative Pipeline (pipelines/<name>/, default medallion) through Spark
+# Connect; needs `just up`. Running it again gives the same tables. Extra arguments go to
+# `spark-pipelines run`: just pipeline-run medallion --full-refresh-all
+pipeline-run name="medallion" *args:
+    just _pipeline run "$@"
+
+# Validate a pipeline without writing any table (graph analysis on the server only). It still
+# runs the pipeline's setup.sql, so it creates the (empty) databases.
+pipeline-dry-run name="medallion":
+    just _pipeline dry-run "$@"
 
 # Smoke tests: pytest (tests/) in the `tests` container, on the client network, against the
 # running stack (needs `just up`, or `just up scale`, first); the expected executor placement

@@ -144,7 +144,7 @@ esac
 # airflow, the Caddy gateway).
 AUTH_SERVICES="rustfs,jupyterlab,superset,airflow-apiserver,caddy,gateway"
 # Never published, whatever the host_ip: services (regex) and ports.
-NEVER_SERVICES='^(postgres|postgres-init|hive-metastore|storage-init|tests|spark-worker-[0-9]+)$'
+NEVER_SERVICES='^(postgres|postgres-init|hive-metastore|storage-init|tests|pipeline|spark-worker-[0-9]+)$'
 NEVER_PORTS="5432 9083 7077 6066 8081 7078 7079 4040"
 
 # Verdicts on the resolved configuration; prints "service: problem" lines, never values.
@@ -167,18 +167,23 @@ resolved_verdicts() {
     # test code with the workload key: read-only root, no capabilities (cap_drop ALL, no cap_add),
     # not privileged, not root, only the default (client) network, no Docker socket and exactly
     # one bind mount: ./tests (the tests directory of the repository) on /tests, read-only.
-    function fin_bind() {
-      if (b_open && b_type == "bind") { t_binds++; if (b_target == "/tests" && b_ro && b_src ~ /\/tests$/) t_goodbinds++ }
+    # The Declarative Pipelines client (`pipeline`, a Spark Connect client run by
+    # `just pipeline-run`) gets the same guard, with ./pipelines on /pipelines as its one mount.
+    function guarded(s) { return s == "tests" || s == "pipeline" }
+    function want_dir() { return svc == "tests" ? "tests" : "pipelines" }
+    function fin_bind(   d) {
+      d = want_dir()
+      if (b_open && b_type == "bind") { t_binds++; if (b_target == "/" d && b_ro && b_src ~ ("/" d "$")) t_goodbinds++ }
       b_open = 0; b_type = ""; b_target = ""; b_src = ""; b_ro = 0
     }
     function check_tests() {
-      if (svc != "tests") return
+      if (!guarded(svc)) return
       fin_bind()
       if (t_capadd) print svc ": cap_add is not allowed"
       if (t_priv) print svc ": must not be privileged"
       if (t_root) print svc ": must not run as root (user " t_user ")"
       if (t_net != "") print svc ": joins the network(s)" t_net " (only default, the client network, is allowed)"
-      if (t_binds != 1 || t_goodbinds != 1) print svc ": must have exactly one bind mount, ./tests on /tests read-only (found " t_binds ", valid " t_goodbinds ")"
+      if (t_binds != 1 || t_goodbinds != 1) print svc ": must have exactly one bind mount, ./" want_dir() " on /" want_dir() " read-only (found " t_binds ", valid " t_goodbinds ")"
       if (!t_ro) print svc ": the root filesystem must be read_only"
       if (!t_capall) print svc ": cap_drop must contain ALL"
       if (t_sock) print svc ": mounts the Docker socket"
@@ -186,24 +191,24 @@ resolved_verdicts() {
     /^services:/ { ins = 1; next }
     /^[A-Za-z]/ { flush(); check_tests(); svc = ""; ins = 0 }
     ins && /^  [A-Za-z0-9_.-]+:[ ]*$/ { flush(); check_tests(); svc = $1; sub(/:$/, "", svc); sect = ""; n_svc++; t_ro = 0; t_capall = 0; t_sock = 0; t_binds = 0; t_goodbinds = 0; t_capadd = 0; t_priv = 0; t_root = 0; t_user = ""; t_net = ""; b_open = 0; b_type = ""; b_target = ""; b_src = ""; b_ro = 0; next }
-    ins && svc == "tests" && /^    read_only:[ ]*true/ { t_ro = 1 }
-    ins && svc == "tests" && sect == "cap_drop" && /^      - ["\047]?ALL["\047]?[ ]*$/ { t_capall = 1 }
-    ins && svc == "tests" && sect == "volumes" && /docker\.sock/ { t_sock = 1 }
-    ins && svc == "tests" && /^    privileged:[ ]*true/ { t_priv = 1 }
-    ins && svc == "tests" && /^    user:/ {
+    ins && guarded(svc) &&/^    read_only:[ ]*true/ { t_ro = 1 }
+    ins && guarded(svc) &&sect == "cap_drop" && /^      - ["\047]?ALL["\047]?[ ]*$/ { t_capall = 1 }
+    ins && guarded(svc) &&sect == "volumes" && /docker\.sock/ { t_sock = 1 }
+    ins && guarded(svc) &&/^    privileged:[ ]*true/ { t_priv = 1 }
+    ins && guarded(svc) &&/^    user:/ {
       t_user = $2; gsub(/["\047]/, "", t_user); split(t_user, u, ":")
       if (u[1] == "0" || u[1] == "root") t_root = 1
     }
-    ins && svc == "tests" && sect == "cap_add" && /^      - / { t_capadd = 1 }
-    ins && svc == "tests" && sect == "networks" && /^      [A-Za-z0-9_.-]+:/ {
+    ins && guarded(svc) &&sect == "cap_add" && /^      - / { t_capadd = 1 }
+    ins && guarded(svc) &&sect == "networks" && /^      [A-Za-z0-9_.-]+:/ {
       nn = $1; sub(/:$/, "", nn); if (nn != "default") t_net = t_net " " nn
     }
-    ins && svc == "tests" && sect == "volumes" && /^      - / { fin_bind(); b_open = 1 }
-    ins && svc == "tests" && sect == "volumes" && /^      - type:/ { b_type = $3 }
-    ins && svc == "tests" && sect == "volumes" && /^        type:/ { b_type = $2 }
-    ins && svc == "tests" && sect == "volumes" && /^        target:/ { b_target = $2 }
-    ins && svc == "tests" && sect == "volumes" && /^        source:/ { b_src = $2 }
-    ins && svc == "tests" && sect == "volumes" && /^        read_only:[ ]*true/ { b_ro = 1 }
+    ins && guarded(svc) &&sect == "volumes" && /^      - / { fin_bind(); b_open = 1 }
+    ins && guarded(svc) &&sect == "volumes" && /^      - type:/ { b_type = $3 }
+    ins && guarded(svc) &&sect == "volumes" && /^        type:/ { b_type = $2 }
+    ins && guarded(svc) &&sect == "volumes" && /^        target:/ { b_target = $2 }
+    ins && guarded(svc) &&sect == "volumes" && /^        source:/ { b_src = $2 }
+    ins && guarded(svc) &&sect == "volumes" && /^        read_only:[ ]*true/ { b_ro = 1 }
     ins && /^    network_mode:/ {
       mode = $2; gsub(/["\047]/, "", mode)
       if (mode == "host") print svc ": network_mode host exposes every listener on all interfaces (no ports entry needed)"

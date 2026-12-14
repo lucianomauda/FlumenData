@@ -18,6 +18,7 @@
 *.toml text eol=lf
 *.lock text eol=lf
 *.json text eol=lf
+*.csv text eol=lf
 justfile text eol=lf
 Dockerfile text eol=lf
 *.Dockerfile text eol=lf

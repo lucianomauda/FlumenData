@@ -1,0 +1,35 @@
+# Medallion example for Spark Declarative Pipelines (plan task 2.2).
+#
+# Run it with `just pipeline-run` (validate only: `just pipeline-dry-run`). The
+# spark-pipelines client runs in a one-shot container and talks to the Spark Connect
+# server (sc://spark-connect:15002), which is the only driver that writes the tables
+# (ADR-003). The pipeline definitions are Python and SQL files, loaded by the client;
+# the data is read and written by the server and the cluster.
+#
+# Layers (databases without a LOCATION, so managed tables live under the warehouse,
+# s3a://lakehouse/warehouse/<database>.db/):
+#   medallion_bronze.orders_raw    raw rows exactly as delivered (all STRING)
+#   medallion_silver.orders        typed, conformed, de-duplicated, quality-checked
+#   medallion_gold.daily_sales     revenue per day
+#   medallion_gold.sales_by_country_product
+#
+# Do not create a database with an explicit LOCATION here (known limitation:
+# docs/reference/known-limitations.md#explicit-location).
+name: medallion
+
+# Root for the pipeline's own state (checkpoints of streaming tables). It is a path the
+# SERVER reads and writes, hence an s3a:// URI, not a file in this repository. It is not
+# a database location and not where the tables are stored.
+storage: s3a://lakehouse/pipelines/medallion
+
+# Datasets without a database prefix would land here; every dataset of this example is
+# qualified with its layer's database.
+database: medallion_bronze
+
+# Without this the datasets are Parquet: that is the default format of the server.
+configuration:
+  spark.sql.sources.default: delta
+
+libraries:
+  - glob:
+      include: transformations/**
