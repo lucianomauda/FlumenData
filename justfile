@@ -20,18 +20,18 @@ marker := ".flumendata-data"
 default:
     @just --list
 
-# Private guard: the containers read conf/ (mounted read-only) as uid 10001/10002, so
-# every file there must be world-readable and every directory searchable (a umask 027
-# or 077 checkout would make the services fail at start with a permission error).
+# Private guard: the containers read conf/ (mounted read-only) as uid 10001/10002 and tests/
+# as uid 10003, so every file there must be world-readable and every directory searchable (a
+# umask 027 or 077 checkout would make the services fail at start with a permission error).
 [private]
 _conf_perms:
     #!/usr/bin/env bash
     set -euo pipefail
-    bad="$(find conf \( -type f ! -perm -o=r \) -o \( -type d ! -perm -o=rx \))"
+    bad="$(find conf tests \( -type f ! -perm -o=r \) -o \( -type d ! -perm -o=rx \))"
     if [ -n "$bad" ]; then
       echo "These files are not world-readable, so the containers cannot read them:" >&2
       echo "$bad" >&2
-      echo "Fix with: chmod -R a+rX conf" >&2
+      echo "Fix with: chmod -R a+rX conf tests" >&2
       exit 1
     fi
 
@@ -55,8 +55,10 @@ init:
 
 # Everything the built images consume. SOURCE_DATE_EPOCH and the revision label
 # derive from the last commit touching these paths, so a docs-only commit leaves
-# every image and its build cache untouched. Add the directory of a new image here.
-image_inputs := "images/hive images/spark conf/hive conf/spark versions.env docker-bake.hcl"
+# every image and its build cache untouched. Add the directory of a new image here, and its
+# target to the right bake group: "stack" if `just up` runs it, and always "default" (CI
+# scan, record and repro read the default group, so a target missing there is never scanned).
+image_inputs := "images/hive images/spark images/tests conf/hive conf/spark versions.env docker-bake.hcl"
 
 # SOURCE_DATE_EPOCH when there is no git history to read (a tarball without .git, or
 # image files not committed yet): 2026-01-01T00:00:00Z. Fixed, so builds from a
@@ -100,10 +102,14 @@ lock image *args:
 up *profiles: _env
     #!/usr/bin/env bash
     set -euo pipefail
+    for p in "$@"; do
+      [ "$p" != test ] || { echo "the test profile is run by 'just test'" >&2; exit 1; }
+    done
     just _conf_perms
     scripts/check-pins.sh
-    # Cached when nothing changed; never run a stale local image after a pull.
-    just build
+    # Only the images the stack runs; the tests image is built by `just test`. Cached when
+    # nothing changed; never run a stale local image after a pull.
+    just build stack
     flags=(); for p in "$@"; do flags+=(--profile "$p"); done
     docker compose ${flags[@]+"${flags[@]}"} up -d --wait --wait-timeout "${WAIT_TIMEOUT:-300}"
 
@@ -155,9 +161,27 @@ scale-on: _env
 scale-off: _env
     docker compose --profile scale rm -sf spark-worker-2
 
-# Smoke tests arrive with task 1.7 (tests/).
-test:
-    @echo "No smoke tests yet: task 1.7 adds tests/ and this recipe." >&2; exit 1
+# Smoke tests: pytest (tests/) in the `tests` container, on the client network, against the
+# running stack (needs `just up`, or `just up scale`, first); the expected executor placement
+# follows the Spark workers that are running. Then the Hive Metastore log is checked. The suite
+# writes only under `fdsmoke/` and the databases `fdsmoke_*`. Because the large module (test_90)
+# loads the shared Spark Connect driver, run `just test -m "not large"` on a stack that is in
+# use. Extra arguments go to pytest: just test -k delta
+test *args: _env
+    #!/usr/bin/env bash
+    set -euo pipefail
+    just _conf_perms
+    scripts/check-pins.sh
+    workers="$(docker compose --profile '*' ps --status running --services | grep -E '^spark-worker-[0-9]+$' | sort | paste -sd, -)" || true
+    [ -n "$workers" ] || { echo "No Spark worker is running: run 'just up' (or 'just up scale') first." >&2; exit 1; }
+    # Cached when nothing changed; the tests image is built locally (pull_policy: never).
+    just build tests
+    echo "Running workers: $workers"
+    rc=0
+    TEST_EXPECTED_WORKERS="$workers" docker compose --profile test run --rm --no-deps tests pytest "$@" || rc=$?
+    # The metastore log is checked even when a test failed: it explains some failures.
+    scripts/ci/check-hms-log.sh || rc=$?
+    exit "$rc"
 
 # Remove containers and networks; data is kept. Asks first (skip with --yes).
 #   just clean --data   ALSO deletes the PostgreSQL volume and the FlumenData

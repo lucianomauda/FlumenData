@@ -1,0 +1,59 @@
+# Smoke tests (plan task 1.7): a one-shot pytest container behind the "test" profile.
+#
+# `just test` runs `docker compose run --rm --no-deps tests` against a stack that is already
+# up (`just up`; the recipe refuses to run without a Spark worker) and prints the pytest
+# report. The depends_on below only matters for a plain `docker compose run` (without
+# --no-deps), which then starts the core services it names. Never use `up` with this profile:
+# the service exits when the tests end.
+#
+# It sits on the CLIENT network (default) only, like any other client (JupyterLab,
+# Airflow tasks, the benchmark runner): Spark Connect (15002) and the S3 API. The engine
+# network (Hive Metastore, Spark RPC and UIs) is unreachable from it by construction, and
+# the isolation tests assert that. It publishes no port.
+#
+# The tests (tests/) are mounted read-only: editing a test needs no image rebuild. The
+# image (images/tests) holds only the locked client libraries.
+#
+# Credentials: the workload identity S3_ACCESS_KEY / S3_SECRET_KEY, never the root
+# account (the same least-privilege key every workload gets, see compose/storage.yaml).
+services:
+  tests:
+    extends:
+      file: compose/_common.yaml
+      service: hardened
+    profiles: [test]
+    image: flumendata.local/tests:${SPARK_VERSION:?SPARK_VERSION is defined in versions.env}
+    pull_policy: never
+    restart: "no"
+    # The largest cases hold a ~256 MB toPandas() result (Arrow + pandas copies), a 1M-row
+    # collect() and a 56 MB upload. The whole suite peaks at about 1.1 GiB (cgroup memory.peak,
+    # 55% of the limit). The 1.5 GiB once seen for the large-data module alone was an earlier,
+    # separate run of that module, before the collect() was cut from 2 million to 1 million
+    # rows, so it is not comparable with the whole-suite figure; 2g keeps about 45% headroom
+    # for other hosts.
+    mem_limit: 2048m
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+    networks:
+      - default
+    depends_on:
+      spark-connect:
+        condition: service_healthy
+      rustfs:
+        condition: service_healthy
+    environment:
+      SPARK_REMOTE: sc://spark-connect:15002
+      AWS_ENDPOINT_URL: http://rustfs:9000
+      S3_BUCKET: lakehouse
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:?run "just init" to generate secrets in .env}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?run "just init" to generate secrets in .env}
+      AWS_REGION: us-east-1
+      # The Hive client shim the server's Spark was built with (versions.env); test_02 asserts it.
+      SPARK_HIVE_METASTORE_SHIM: ${SPARK_HIVE_METASTORE_SHIM:?SPARK_HIVE_METASTORE_SHIM is defined in versions.env}
+      # Comma-separated Spark worker hostnames that are running: set by `just test` from
+      # `docker compose ps` (one without the "scale" profile, two with it).
+      EXPECTED_WORKERS: ${TEST_EXPECTED_WORKERS:-spark-worker-1}
+    volumes:
+      - ./tests:/tests:ro
+    command: ["pytest"]

@@ -1,0 +1,5 @@
+# The build context is the repository root; send only what the Dockerfile uses.
+*
+!images/tests/pyproject.toml
+!images/tests/uv.lock
+!images/tests/verify-build.sh
