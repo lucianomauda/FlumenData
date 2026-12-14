@@ -311,7 +311,7 @@ Agentes **nunca** fazem commit, push ou alteram versões fora do `versions.env`.
 - [x] 1.9 Docs da fase 1
 - [x] 1.10 Remoção do legado
 - [ ] 2.1 Jupyter enxuto + notebooks
-- [ ] 2.2 Declarative Pipelines
+- [x] 2.2 Declarative Pipelines
 - [x] 2.3 Trino 484
 - [ ] 2.4 Superset 6.1
 - [ ] 2.5 Docs da fase 2
