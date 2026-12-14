@@ -42,7 +42,8 @@
 # whose executors inherit them; the Connect driver; the History Server). The
 # master never touches S3 and gets none. The RustFS root credentials are never used.
 #
-# Hardening (every role): no-new-privileges and cap_drop ALL (from `hardened`),
+# Hardening (every role): no-new-privileges and cap_drop ALL (from `jvm` in
+# compose/_common.yaml, which also sets MALLOC_ARENA_MAX=2 on every JVM role),
 # read_only root filesystem, a size-capped /tmp tmpfs, a per-service named volume
 # on /opt/spark/work-dir (the only other writable path: logs, worker dir, pid files
 # and spark.local.dir for shuffle and spill, on disk, never on tmpfs). The user is
@@ -60,9 +61,17 @@
 # heap, every off-heap part and the Python workers. Standalone mode does not
 # account memoryOverhead, so the off-heap parts are capped by JVM options in
 # spark-defaults.conf (MaxDirectMemorySize, MaxMetaspaceSize, ReservedCodeCacheSize)
-# and what is left is sized with margin. Numbers are measured (see the task 1.6
-# report; NMT and docker stats):
-#   spark-master    512m : daemon heap 256m + JVM non-heap.
+# and what is left is sized with margin. Numbers are measured (NMT and docker
+# stats; the spark-connect sizing is from task 1.7):
+#   spark-master    512m : daemon heap 256m + JVM non-heap, bounded by construction
+#                          (x-spark-daemon below: metaspace <= 128m, code cache <= 48m,
+#                          direct <= 64m, 2 CPUs seen by the JVM, exit on OOM).
+#                          Idle with the options: 259 MiB working set (docker stats),
+#                          285 MiB RSS, 28 threads; metaspace 41.5 MiB used (cap about 3x),
+#                          code cache 8 MiB used (cap 6x, the floor kept for the JIT),
+#                          direct memory unused (cap as the History Server's). The
+#                          worker daemon, the same kind of JVM, gets the same bounds;
+#                          its executors are separate JVMs and are not affected.
 #   spark-worker-N  4608m: daemon heap 256m + executor heap SPARK_EXECUTOR_MEMORY
 #                          (3g) + executor off-heap (direct <= 256m, metaspace
 #                          <= 192m, code cache <= 64m, threads/GC ~150m) +
@@ -71,31 +80,44 @@
 #                          SPARK_EXECUTOR_MEMORY to executors, so it always hosts
 #                          one executor. Rule for the limit: SPARK_WORKER_MEM_LIMIT
 #                          ~= SPARK_EXECUTOR_MEMORY + 1.5g.
-#   spark-connect   2560m: driver heap 1280m + driver off-heap (direct <= 256m,
+#   spark-connect   2816m: driver heap 1280m + driver off-heap (direct <= 256m,
 #                          metaspace <= 320m [measured 247m with NMT after a
 #                          catalog-heavy session: the Hive client classloader],
 #                          code cache <= 96m; measured threads ~85m, GC ~115m,
 #                          symbols ~90m, other ~130m) + a Python process for UDF
-#                          analysis + /tmp (128m cap). Worst case sums to about
-#                          2.4g; the measured peak under a 256 MB toPandas and
-#                          a 96 MB createDataFrame was 2.3g. Uploaded artifacts
-#                          are staged on disk (java.io.tmpdir in the work-dir
-#                          volume), so the upload limit is the driver HEAP: about
-#                          100 MB per createDataFrame. A bigger one is a heap OOM,
-#                          ExitOnOutOfMemoryError restarts this container and
-#                          every session ends; load bigger data through S3/Parquet.
+#                          analysis + /tmp (128m cap). MALLOC_ARENA_MAX=2 (every
+#                          JVM role, set once in compose/_common.yaml): with glibc's
+#                          default of 8 x cores malloc arenas (256 arenas on the
+#                          32-CPU host it was measured on) the driver's native
+#                          memory outside the JVM's own accounting grew with every
+#                          suite run (NMT flat at ~2.1g while anonymous memory went
+#                          2.9, 3.1, 3.1g and kept rising; these figures were taken
+#                          under a temporary 3.5g limit, 3.1g of 3.5g after 3 runs;
+#                          an earlier 2560m limit sat at the limit and swapped). With
+#                          2 arenas it stays at about 2.1g after 3 runs. Measured
+#                          cgroup peaks in task 1.7: 2159-2283 MiB of 2816 MiB
+#                          (77-81% of the limit). Uploaded artifacts are
+#                          staged on disk (java.io.tmpdir in the work-dir volume).
+#                          The guard against a big upload is
+#                          spark.sql.session.localRelationSizeLimit (64 MiB,
+#                          spark-defaults.conf): the server rejects a larger
+#                          createDataFrame with a clear error. The driver HEAP is
+#                          the backstop: a smaller relation that still exhausts it
+#                          (millions of narrow rows) is a heap OOM,
+#                          ExitOnOutOfMemoryError restarts this container and every
+#                          session ends. Load bigger data through S3/Parquet.
 #   spark-history   768m : daemon heap 384m + metaspace <= 128m + code cache <= 48m +
 #                          direct <= 64m + threads/symbols (~50m); it replays event
 #                          logs in memory, at most 10 applications are kept.
-#                          Measured with a 512m heap: 258m heap committed, 414m
-#                          container usage after loading 6 applications.
+#                          Task 1.7 (heap 384m, `just test` applications loaded):
+#                          642 MiB sampled, 700 MiB cgroup peak of 768 MiB.
 #
 # `just scale-on` runs: docker compose --profile scale up -d --wait spark-worker-2
 
 x-spark-service: &spark-service
   extends:
     file: compose/_common.yaml
-    service: hardened
+    service: jvm
   image: flumendata.local/spark:${SPARK_VERSION:?SPARK_VERSION is defined in versions.env}
   pull_policy: never
   read_only: true
@@ -113,8 +135,19 @@ x-spark-s3: &spark-s3
   AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:?run "just init" to generate secrets in .env}
   AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?run "just init" to generate secrets in .env}
 
+# The standalone master and worker daemons (heap 256m, see SPARK_DAEMON_MEMORY): bounded
+# by construction, so the container limit is not a guess. Metaspace, code cache and
+# direct memory are capped with 2x or more headroom over what a daemon uses (idle
+# master: 41.5m metaspace, 8m code cache; spark-history, the same kind of JVM, 62m and
+# 21m with 6 applications loaded), and
+# ActiveProcessorCount=2 stops the JIT/GC thread pools from scaling with the host's
+# CPUs (32 on the measured host). Executors are separate JVMs started with
+# spark.executor.extraJavaOptions, so none of this applies to them.
 x-spark-daemon: &spark-daemon
-  SPARK_DAEMON_JAVA_OPTS: -XX:+ExitOnOutOfMemoryError
+  SPARK_DAEMON_JAVA_OPTS: >-
+    -XX:+ExitOnOutOfMemoryError -XX:MaxMetaspaceSize=128m
+    -XX:ReservedCodeCacheSize=48m -XX:MaxDirectMemorySize=64m
+    -XX:ActiveProcessorCount=2
 
 # Worker template; spark-worker-1 and spark-worker-2 differ only in name, volume and
 # profile. The worker offers exactly one executor's memory (SPARK_EXECUTOR_MEMORY),
@@ -219,7 +252,7 @@ services:
   spark-connect:
     <<: *spark-service
     hostname: spark-connect
-    mem_limit: 2560m
+    mem_limit: 2816m
     tmpfs:
       - /tmp:exec,size=128m,mode=1777
     networks:
