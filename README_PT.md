@@ -7,7 +7,7 @@
 <p align="center"><strong>Um homelab de lakehouse no estilo Databricks: Spark, Delta Lake, catálogo Hive Metastore e armazenamento compatível com S3 sobre Docker Compose</strong></p>
 
 <p align="center">
-  <a href="docs/index.pt.md">Documentação</a> ·
+  <a href="https://lucianomauda.github.io/FlumenData/pt/">Documentação</a> ·
   <a href="docs/getting-started/host-setup.pt.md">Preparação do host</a> ·
   <a href="docs/getting-started/installation.pt.md">Instalação</a> ·
   <a href="./README.md">English</a>
@@ -41,7 +41,7 @@ Depois siga o [Início Rápido](docs/getting-started/quickstart.pt.md) para cria
 
 ## Documentação
 
-As páginas abaixo são a documentação da 2.0; o site ainda documenta a 1.x até a 2.0 ser lançada.
+A documentação da 2.0 está publicada em <https://lucianomauda.github.io/FlumenData/pt/>, em português e inglês. As principais páginas, que também podem ser lidas aqui no repositório:
 
 - [Preparação do host](docs/getting-started/host-setup.pt.md)
 - [Instalação](docs/getting-started/installation.pt.md)
