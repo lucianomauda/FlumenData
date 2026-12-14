@@ -46,6 +46,24 @@
     <value>9083</value>
   </property>
 
+  <!-- No metadata transformer. The default (MetastoreDefaultTransformer) rewrites every
+       managed table created by a client without Hive's ACID capabilities, which is Spark,
+       into an EXTERNAL table (TRANSLATED_TO_EXTERNAL=TRUE, external.table.purge=TRUE).
+       On ALTER TABLE ... RENAME the metastore then moves the directory but Spark keeps
+       the old `path` serde property: a renamed parquet table reads as empty and a Delta
+       one fails with DELTA_PATH_DOES_NOT_EXIST (SPARK-31751, made worse by the
+       translation); TRUNCATE is refused as well. The value below is a single space ON
+       PURPOSE: HMSHandler trims it to the empty string and then creates no transformer,
+       so a Spark managed table stays MANAGED_TABLE, as with Hive 2.3 and 3. Do NOT
+       "clean it up" to an empty <value></value>: an empty value falls back to
+       MetastoreDefaultTransformer (see
+       docs/reference/compatibility.md). Tables created while the default transformer was
+       active keep their EXTERNAL translation and still cannot be renamed. -->
+  <property>
+    <name>metastore.metadata.transformer.class</name>
+    <value> </value>
+  </property>
+
   <!-- Iceberg is not used and its jars are removed from the image. The metastore
        still tries to load the class named by the catalog servlet factory at start,
        whatever the port says, and logs the missing class; the default factory is an
