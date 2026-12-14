@@ -307,7 +307,7 @@ Agents **never** commit, push or change versions outside `versions.env`.
 - [x] 1.7 Smoke tests
 - [ ] 1.8 CI + Renovate
 - [x] 1.9 Phase 1 docs
-- [ ] 1.10 Legacy removal
+- [x] 1.10 Legacy removal
 - [ ] 2.1 Lean Jupyter + notebooks
 - [ ] 2.2 Declarative Pipelines
 - [ ] 2.3 Trino 484

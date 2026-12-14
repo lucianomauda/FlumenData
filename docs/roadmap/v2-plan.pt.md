@@ -307,7 +307,7 @@ Agentes **nunca** fazem commit, push ou alteram versões fora do `versions.env`.
 - [x] 1.7 Smoke tests
 - [ ] 1.8 CI + Renovate
 - [x] 1.9 Docs da fase 1
-- [ ] 1.10 Remoção do legado
+- [x] 1.10 Remoção do legado
 - [ ] 2.1 Jupyter enxuto + notebooks
 - [ ] 2.2 Declarative Pipelines
 - [ ] 2.3 Trino 484
