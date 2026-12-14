@@ -2123,6 +2123,10 @@
 <td>The build itself: the epoch and revision of each image from the commits that changed its inputs, the <code>versions.env</code> keys it uses (<code>plan</code>, <code>keys</code>), the bake run (<code>bake</code>) and the skip-if-current logic of <code>just up</code> and <code>just test</code> (<code>ensure</code>)</td>
 </tr>
 <tr>
+<td><code>build-cached.sh</code></td>
+<td><code>just build</code> with one local cache directory per image (<code>read</code> imports it; <code>write</code> also exports a new one that replaces it) and the exact buildx filesystem grants (<code>--allow</code>) for those directories; used by the <code>bake</code>, <code>scan</code> and <code>stack</code> jobs</td>
+</tr>
+<tr>
 <td><code>check-dockerfile-epoch.sh</code></td>
 <td>The static check behind <code>just lint dockerfile-epoch</code></td>
 </tr>
@@ -2236,7 +2240,7 @@
 </tr>
 </tbody>
 </table>
-<p>The stack job rebuilds the images from the bake job's cache and checks that their digests equal the recorded ones, so the stack under test is the stack that was built. When a stack job fails, it uploads the logs of every service as an artifact.</p>
+<p>The <code>scan</code> and <code>stack</code> jobs rebuild the images from the bake job's cache and check that their digests equal the recorded ones, so the images scanned and the stack under test are the ones that were built. When a stack job fails, it uploads the logs of every service as an artifact.</p>
 <p>On the weekly and manual runs two checks make sure the build cache hides nothing. At the end of the <code>bake</code> job, <code>repro-check.sh</code> rebuilds with <code>--no-cache</code> and compares the digests with the cached build of the same commit. The <code>stale-cache</code> job, a separate job with no <code>needs:</code> that runs in parallel with <code>bake</code> and allows 120 minutes, runs <code>stale-cache-check.sh</code>, which covers what that cannot see, because the cache is only dangerous across commits: for each image it builds without cache at an old epoch, then builds again with the cache at a new epoch, then without cache at the same new epoch, and requires the last two digests to be equal. That is what a commit that changes one input of an image does to a cache made by an older commit. Right after the first build, a probe re-runs it at the same epoch and revision with <code>output=type=cacheonly</code> (nothing is exported) and requires every <code>RUN</code> and <code>COPY</code> step to come from the cache; otherwise the test fails with "cache not exercised (build 1's cache is not present)", because a comparison that never used the cache proves nothing. It takes three builds and a cache-only probe per image (about 11 minutes on a developer machine with the downloads cached), and it writes the images to temporary tar files instead of loading them, so the images you built stay untouched. The <code>bake</code> job allows 120 minutes. The build cache of the CI jobs is saved under the key prefix <code>buildx-r2-</code>, hashed over <code>images/**</code>, <code>conf/**</code>, <code>versions.env</code> and <code>docker-bake.hcl</code>; the prefix is raised whenever the caches saved so far must never be restored again (<code>r2</code> dropped the ones made before the Dockerfile cache rule was fixed). To run the check by hand, on a machine with Docker and <code>just</code>, one image or all of them:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>scripts/ci/stale-cache-check.sh<span class="w"> </span>hive
 <a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>scripts/ci/stale-cache-check.sh
