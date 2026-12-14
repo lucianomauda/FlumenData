@@ -1,0 +1,3122 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Open Source Lakehouse Platform with Spark, Hive Metastore, and Delta Lake">
+      
+      
+        <meta name="author" content="Luciano Mauda Junior">
+      
+      
+        <link rel="canonical" href="https://lucianomauda.github.io/FlumenData/roadmap/v2-plan/">
+      
+      
+        <link rel="prev" href="../../adr/0011-python-313/">
+      
+      
+      
+        
+          <link rel="alternate" href="./" hreflang="en">
+        
+          <link rel="alternate" href="../../pt/roadmap/v2-plan/" hreflang="pt">
+        
+      
+      
+      <link rel="icon" href="../../assets/images/flumendata.ico">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>FlumenData 2.0 plan - FlumenData</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/styles/brand.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="blue" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#flumendata-20-modernization-plan" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="FlumenData" class="md-header__button md-logo" aria-label="FlumenData" data-md-component="logo">
+      
+  <img src="../../assets/images/flumendata-logoonly.png" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            FlumenData
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              FlumenData 2.0 plan
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="blue" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="blue" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Select language">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m12.87 15.07-2.54-2.51.03-.03A17.5 17.5 0 0 0 14.07 6H17V4h-7V2H8v2H1v2h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2zm-2.62 7 1.62-4.33L19.12 17z"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="./" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="../../pt/roadmap/v2-plan/" hreflang="pt" class="md-select__link">
+              Português
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/lucianomauda/FlumenData" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    lucianomauda/FlumenData
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../getting-started/host-setup/" class="md-tabs__link">
+          
+  
+  
+  Getting Started
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../services/rustfs/" class="md-tabs__link">
+          
+  
+  
+  Services
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../configuration/environment/" class="md-tabs__link">
+          
+  
+  
+  Configuration
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../development/testing/" class="md-tabs__link">
+          
+  
+  
+  Development
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../reference/compatibility/" class="md-tabs__link">
+          
+  
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../adr/" class="md-tabs__link">
+          
+  
+  
+  Architecture Decisions
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="./" class="md-tabs__link">
+          
+  
+  
+  Roadmap
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="FlumenData" class="md-nav__button md-logo" aria-label="FlumenData" data-md-component="logo">
+      
+  <img src="../../assets/images/flumendata-logoonly.png" alt="logo">
+
+    </a>
+    FlumenData
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/lucianomauda/FlumenData" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    lucianomauda/FlumenData
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting Started
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Getting Started
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/host-setup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Host Setup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/installation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quick Start
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/remote-access/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Remote Access
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/upgrade-from-1x/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrading from 1.x
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Services
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Services
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../services/rustfs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    RustFS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../services/postgres/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PostgreSQL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../services/hive/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hive Metastore
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../services/spark/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Apache Spark
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Configuration
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/environment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Environment Variables
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Commands
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Development
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Development
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/testing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Testing and CI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/compatibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compatibility
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/known-limitations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Known Limitations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture Decisions
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Architecture Decisions
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0001-rustfs-object-storage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-001 RustFS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0002-hive-metastore-catalog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-002 Hive Metastore
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0003-spark-delta-connect/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-003 Spark and Delta
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0005-compose-include-profiles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-005 Compose and just
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0006-reproducibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-006 Reproducibility
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0007-spark-workers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-007 Spark workers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0008-remote-access/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-008 Remote access
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0010-docs-mkdocs-i18n/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-010 Documentation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0011-python-313/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-011 Python 3.13
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Roadmap
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Roadmap
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FlumenData 2.0 plan
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FlumenData 2.0 plan
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-goals" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Goals
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-non-negotiable-principles" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Non-negotiable principles
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-architecture-decisions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Architecture decisions
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-target-architecture" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Target architecture
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4. Target architecture">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#41-services-profiles-and-memory-budget" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.1 Services, profiles and memory budget
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-target-repository-layout" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Target repository layout
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-phases-and-tasks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Phases and tasks
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="6. Phases and tasks">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#phase-0-foundation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Phase 0 — Foundation
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#phase-1-reproducible-core" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Phase 1 — Reproducible core
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#phase-2-databricks-experience" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Phase 2 — Databricks experience
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#phase-3-orchestration-airflow-34" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Phase 3 — Orchestration (Airflow 3.4)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#phase-4-engine-lab" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Phase 4 — Engine lab
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#phase-5-remote-access-security-and-unity-catalog" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Phase 5 — Remote access, security and Unity Catalog
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#backlog-after-20" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Backlog (after 2.0)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-agents" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. Agents
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-workflow-definition-of-done" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. Workflow (Definition of Done)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-risks-and-mitigation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. Risks and mitigation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10-progress-checklist" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        10. Progress checklist
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-goals" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Goals
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-non-negotiable-principles" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Non-negotiable principles
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-architecture-decisions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Architecture decisions
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-target-architecture" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Target architecture
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4. Target architecture">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#41-services-profiles-and-memory-budget" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4.1 Services, profiles and memory budget
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-target-repository-layout" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Target repository layout
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-phases-and-tasks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Phases and tasks
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="6. Phases and tasks">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#phase-0-foundation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Phase 0 — Foundation
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#phase-1-reproducible-core" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Phase 1 — Reproducible core
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#phase-2-databricks-experience" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Phase 2 — Databricks experience
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#phase-3-orchestration-airflow-34" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Phase 3 — Orchestration (Airflow 3.4)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#phase-4-engine-lab" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Phase 4 — Engine lab
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#phase-5-remote-access-security-and-unity-catalog" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Phase 5 — Remote access, security and Unity Catalog
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#backlog-after-20" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Backlog (after 2.0)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-agents" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. Agents
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#8-workflow-definition-of-done" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. Workflow (Definition of Done)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-risks-and-mitigation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. Risks and mitigation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10-progress-checklist" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        10. Progress checklist
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="flumendata-20-modernization-plan">FlumenData 2.0 — Modernization plan<a class="headerlink" href="#flumendata-20-modernization-plan" title="Permanent link">&para;</a></h1>
+<blockquote>
+<p><strong>Status:</strong> approved for execution · <strong>Integration branch:</strong> <code>v2</code> · <strong>Updated:</strong> 2026-12-11</p>
+<p>This document is the source of truth for the 1.x → 2.0 migration. Each task has an executor agent, reviewers and acceptance criteria. The Portuguese version (<code>v2-plan.pt.md</code>) must be kept in parity.</p>
+</blockquote>
+<hr />
+<h2 id="1-goals">1. Goals<a class="headerlink" href="#1-goals" title="Permanent link">&para;</a></h2>
+<ol>
+<li><strong>"Databricks-like" homelab environment</strong>, reproducible on any machine: notebooks connected to a Spark cluster, Delta tables, a catalog, declarative pipelines, SQL and dashboards.</li>
+<li><strong>Engine comparison lab</strong>: run the same workload (TPC-H) on Spark, Polars, pandas, DuckDB and other engines, with equivalent resources and recorded results.</li>
+<li><strong>Orchestration</strong> of pipelines, maintenance and benchmarks with Apache Airflow.</li>
+<li><strong>Run on three kinds of host</strong> without code changes:</li>
+<li>WSL2 on Windows (current setup, distro <code>flumendata</code>);</li>
+<li>Linux installed directly on the PC;</li>
+<li>headless Linux server accessed from another computer on the local network.</li>
+</ol>
+<h2 id="2-non-negotiable-principles">2. Non-negotiable principles<a class="headerlink" href="#2-non-negotiable-principles" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Principle</th>
+<th>How it is verified</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>P1</td>
+<td><strong>Bilingual</strong> — all documentation exists in EN (<code>*.md</code>) and PT (<code>*.pt.md</code>); README and README_PT in parity</td>
+<td>Parity check in CI + <code>docs-reviewer</code></td>
+</tr>
+<tr>
+<td>P2</td>
+<td><strong>Pinned versions</strong> — images by tag <strong>and</strong> digest, Python via lockfile with hashes, JARs with checksums, no downloads at runtime</td>
+<td><code>reproducibility-reviewer</code> + CI</td>
+</tr>
+<tr>
+<td>P3</td>
+<td><strong>Single source of versions</strong> — <code>versions.env</code> is the only place where versions are declared</td>
+<td><code>reproducibility-reviewer</code></td>
+</tr>
+<tr>
+<td>P4</td>
+<td><strong>Host-agnostic</strong> — nothing WSL-specific in the core; WSL is just one chapter of the documentation</td>
+<td><code>architecture-reviewer</code></td>
+</tr>
+<tr>
+<td>P5</td>
+<td><strong>Secure by default on the network</strong> — ports bound to <code>127.0.0.1</code> by default; when exposed on the LAN, every UI requires authentication; secrets are randomly generated</td>
+<td><code>security-reviewer</code></td>
+</tr>
+<tr>
+<td>P6</td>
+<td><strong>Fits the hardware</strong> — every service has a memory limit; the default profile fits in 16 GB</td>
+<td><code>architecture-reviewer</code> + QA</td>
+</tr>
+<tr>
+<td>P7</td>
+<td><strong>Commits without co-authorship</strong> — Conventional Commits, no <code>Co-Authored-By</code> trailers or AI attribution</td>
+<td>Configured in <code>.claude/settings.json</code> + orchestrator review</td>
+</tr>
+</tbody>
+</table>
+<h2 id="3-architecture-decisions">3. Architecture decisions<a class="headerlink" href="#3-architecture-decisions" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Decision</th>
+<th>Alternatives considered</th>
+<th>Rationale</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ADR-001</td>
+<td><strong>RustFS 1.0.x</strong> replaces MinIO</td>
+<td>SeaweedFS (fallback), Garage</td>
+<td>MinIO Community archived and its images removed from Docker Hub (Sep/2026). RustFS is the closest thing to a drop-in: S3 API, web console, Apache-2.0, GA on Sep 16, 2026. S3A/Delta validation right in task 1.2; if it fails, SeaweedFS</td>
+</tr>
+<tr>
+<td>ADR-002</td>
+<td><strong>Hive Metastore 4.2.1</strong> in phases 1–4; <strong>Unity Catalog OSS 0.7</strong> as a proof of concept in phase 5</td>
+<td>Unity Catalog from phase 1; Iceberg + Lakekeeper/Polaris</td>
+<td>HMS keeps Trino 100% functional (Delta read and write). Open-source Trino removed the UC integration in version 473; UC is evaluated in isolation before becoming the default</td>
+</tr>
+<tr>
+<td>ADR-003</td>
+<td><strong>Spark 4.2.1 + Delta 4.4.1</strong>, with <strong>Spark Connect</strong> as the entry point; shared Delta tables are written by <strong>one driver only — the Spark Connect server</strong> (notebooks, pipelines, Airflow jobs and benchmark result writes go through <code>sc://spark-connect:15002</code>); any other writer — a second Spark driver, Trino, a benchmark engine — may write a shared table only when nothing else writes that table at the same time</td>
+<td>Spark 4.3.0</td>
+<td>Delta 4.5 (which supports Spark 4.3) is still an RC. Migrating to 4.3 stays in the backlog. Delta's S3 log store only serializes commits inside one driver JVM; concurrent drivers writing the same table can lose data</td>
+</tr>
+<tr>
+<td>ADR-004</td>
+<td><strong>Airflow 3.4</strong> (LocalExecutor, profile <code>orchestration</code>)</td>
+<td>Dagster, Prefect, Kestra</td>
+<td>User preference, market adoption and the analogy with Databricks Jobs. Runs in a single container (<code>airflow standalone</code>) to fit in memory; splitting the components is a documented option. Dagster is documented as a lightweight alternative</td>
+</tr>
+<tr>
+<td>ADR-005</td>
+<td><strong>One <code>compose.yaml</code> with <code>include</code> + <code>profiles</code></strong>, static configs, credentials via environment variables, one-shot init jobs, <code>just</code> as the CLI</td>
+<td>Keep the Python CLI + 4 compose files</td>
+<td>Compose v5 already handles ordering, healthchecks and initialization. The Python CLI and template rendering are no longer needed</td>
+</tr>
+<tr>
+<td>ADR-006</td>
+<td><strong>Reproducibility</strong>: <code>versions.env</code> + digests + <code>docker buildx bake</code> + <code>ADD --checksum</code> + <code>uv.lock</code> + Renovate + CI</td>
+<td>Pin tags only</td>
+<td>Tags can be republished or removed (lesson learned from MinIO); digests and checksums don't change</td>
+</tr>
+<tr>
+<td>ADR-007</td>
+<td><strong>2 Spark workers with 4 GB each</strong>, with <strong>worker 2 off by default</strong> (profile <code>scale</code>)</td>
+<td>2 workers always on</td>
+<td>Demonstrates Spark parallelism without exceeding WSL's current 16 GB. Enabled with a flag once more memory is available</td>
+</tr>
+<tr>
+<td>ADR-008</td>
+<td><strong>Remote access</strong>: configurable <code>BIND_ADDRESS</code> (natively authenticated services and the gateway), <code>LOCAL_BIND_ADDRESS</code> (endpoints without authentication: Spark UIs, Spark Connect, Trino — loopback by default) and <code>PUBLIC_HOST</code>; reverse proxy for the Spark UI; optional Caddy gateway with authentication (profile <code>gateway</code>)</td>
+<td>Expose every port with one variable</td>
+<td>A server on the LAN is a first-class scenario; endpoints without authentication must never reach the LAN except through the gateway — unauthenticated Spark Connect would let any LAN device run code with the workload's S3 credentials</td>
+</tr>
+<tr>
+<td>ADR-009</td>
+<td><strong>Benchmark</strong>: TPC-H data generated with <code>tpchgen-cli</code>, custom Python harness, each engine in a container with the <strong>same CPU and memory limits</strong></td>
+<td>Compare without limits</td>
+<td>Fair and repeatable comparison; results stored in a Delta table</td>
+</tr>
+<tr>
+<td>ADR-010</td>
+<td><strong>Docs</strong>: Material for MkDocs + <code>mkdocs-static-i18n</code>, pinned via <code>uv</code></td>
+<td>Migrate to Zensical right away</td>
+<td>Zensical doesn't have native i18n yet; migrate once it does</td>
+</tr>
+<tr>
+<td>ADR-011</td>
+<td><strong>Python 3.13 everywhere PySpark runs</strong> (Spark workers and Connect server, Jupyter, Airflow, bench, tests). The Spark image uses the official variant without Python plus CPython 3.13 from python-build-standalone (checksum-verified)</td>
+<td>Python 3.10 from the official Spark image</td>
+<td>Python 3.10 reached end of life in Oct/2026 and Airflow 3.4 requires 3.11+. Client and server must share the Python minor for UDFs. Superset is independent (Python 3.12) because it never runs PySpark</td>
+</tr>
+</tbody>
+</table>
+<p>The full decisions live in <code>docs/adr/</code> (EN + PT), one per file: the ADRs implemented in phases 0–1 are written in task 1.9; later ones together with the tasks that implement them.</p>
+<h2 id="4-target-architecture">4. Target architecture<a class="headerlink" href="#4-target-architecture" title="Permanent link">&para;</a></h2>
+<pre class="mermaid"><code>graph TB
+    subgraph clients["Clients (browser / VS Code / another PC on the LAN)"]
+        U[User]
+    end
+
+    subgraph gateway["profile: gateway (optional)"]
+        CADDY[Caddy&lt;br/&gt;auth + routing]
+    end
+
+    subgraph core["core (always on)"]
+        JUP[JupyterLab&lt;br/&gt;pyspark-client]
+        SC[Spark Connect&lt;br/&gt;:15002]
+        SM[Spark Master]
+        W1[Worker 1&lt;br/&gt;4 GB]
+        HS[Spark History Server]
+        HMS[Hive Metastore 4.2.1]
+        PG[(PostgreSQL 18.7)]
+        S3[(RustFS&lt;br/&gt;S3)]
+    end
+
+    subgraph optional["optional profiles"]
+        W2[Worker 2 · scale]
+        TR[Trino 484 · sql]
+        SS[Superset 6.1 · bi]
+        AF[Airflow 3.4 · orchestration]
+        BR[Bench runner · bench]
+        UC[Unity Catalog 0.7 · uc]
+    end
+
+    U --&gt; CADDY
+    U --&gt; JUP
+    CADDY --&gt; JUP &amp; SM &amp; HS &amp; TR &amp; SS &amp; AF &amp; S3
+    JUP --&gt; SC
+    AF --&gt; SC
+    AF --&gt; BR
+    SC --&gt; SM
+    SM --&gt; W1 &amp; W2
+    SC --&gt; HMS
+    TR --&gt; HMS
+    SS --&gt; TR
+    HMS --&gt; PG
+    AF --&gt; PG
+    SS --&gt; PG
+    SC --&gt; S3
+    W1 --&gt; S3
+    W2 --&gt; S3
+    TR --&gt; S3
+    HS --&gt; S3
+    BR --&gt; S3</code></pre>
+<h3 id="41-services-profiles-and-memory-budget">4.1 Services, profiles and memory budget<a class="headerlink" href="#41-services-profiles-and-memory-budget" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Service</th>
+<th>Profile</th>
+<th>Memory limit</th>
+<th>Idle (MiB)</th>
+<th>Peak in <code>just test</code> (MiB)</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>postgres</td>
+<td>core</td>
+<td>512 MB</td>
+<td>≈ 118</td>
+<td>133</td>
+<td>separate databases: <code>metastore</code>, <code>superset</code>, <code>airflow</code></td>
+</tr>
+<tr>
+<td>rustfs</td>
+<td>core</td>
+<td>512 MB</td>
+<td>≈ 112</td>
+<td>310</td>
+<td>buckets <code>lakehouse</code>, <code>storage</code>, <code>spark-events</code>, <code>bench</code></td>
+</tr>
+<tr>
+<td>storage-init</td>
+<td>core (one-shot)</td>
+<td>128 MB</td>
+<td>—</td>
+<td>—</td>
+<td>creates the buckets and the least-privilege workload user, then exits</td>
+</tr>
+<tr>
+<td>postgres-init</td>
+<td>core (one-shot)</td>
+<td>128 MB</td>
+<td>—</td>
+<td>—</td>
+<td>idempotently creates/updates the service roles and databases on every <code>up</code>, then exits</td>
+</tr>
+<tr>
+<td>hive-metastore</td>
+<td>core</td>
+<td>1 GB</td>
+<td>≈ 414</td>
+<td>578</td>
+<td>schema via <code>schematool</code>, TCP healthcheck on 9083</td>
+</tr>
+<tr>
+<td>spark-master</td>
+<td>core</td>
+<td>512 MB</td>
+<td>≈ 274</td>
+<td>284</td>
+<td>UI with reverse proxy enabled; the non-heap is bounded and the JVM sees 2 processors, like the History Server (<code>x-spark-daemon</code> in <code>compose/spark.yaml</code>)</td>
+</tr>
+<tr>
+<td>spark-worker-1</td>
+<td>core</td>
+<td>4 GB + 512 MB</td>
+<td>≈ 316</td>
+<td>3153</td>
+<td>limit <code>SPARK_WORKER_MEM_LIMIT</code>; one executor, heap 3 GB (<code>SPARK_EXECUTOR_MEMORY</code>, also what the worker offers) + capped off-heap + Python workers + daemon; 2–4 cores (<code>SPARK_WORKER_CORES</code>)</td>
+</tr>
+<tr>
+<td>spark-connect</td>
+<td>core</td>
+<td>2.75 GB</td>
+<td>≈ 611</td>
+<td>2176</td>
+<td>session driver (heap 1.25 GB + capped off-heap; <code>MALLOC_ARENA_MAX=2</code>, see below); dynamic allocation from 0 executors releases idle ones</td>
+</tr>
+<tr>
+<td>spark-history</td>
+<td>core</td>
+<td>768 MB</td>
+<td>≈ 601</td>
+<td>642</td>
+<td>event logs in <code>s3a://spark-events/</code>, rolled every 10 MB, deleted after 14 days; at most 10 applications in memory</td>
+</tr>
+<tr>
+<td>jupyterlab</td>
+<td>core</td>
+<td>1 GB</td>
+<td>—</td>
+<td>—</td>
+<td>no local Java/Spark</td>
+</tr>
+<tr>
+<td><strong>Core subtotal</strong></td>
+<td></td>
+<td><strong>≈ 11.5 GiB</strong> (10.5 GiB without jupyterlab)</td>
+<td>≈ 2.2–2.5 GiB (without jupyterlab)</td>
+<td>≈ 7.1 GiB (sum of the per-service maxima, 7276 MiB, without tests)</td>
+<td>limits are caps; the measured use fits a 16 GB host</td>
+</tr>
+<tr>
+<td>tests (one-shot)</td>
+<td><code>test</code></td>
+<td>2 GB</td>
+<td>—</td>
+<td>1138</td>
+<td>pytest of <code>just test</code> (the kernel's <code>memory.peak</code>, 1134–1138 MiB, 55% of the limit; sampling sees 692–1134); client network only; exists only while the tests run</td>
+</tr>
+<tr>
+<td>spark-worker-2</td>
+<td><code>scale</code></td>
+<td>4 GB + 512 MB</td>
+<td>≈ 323</td>
+<td>2679</td>
+<td>same as worker 1; enable when more memory is available</td>
+</tr>
+<tr>
+<td>trino</td>
+<td><code>sql</code></td>
+<td>3 GB</td>
+<td>—</td>
+<td>—</td>
+<td></td>
+</tr>
+<tr>
+<td>superset (+ init)</td>
+<td><code>bi</code></td>
+<td>1 GB</td>
+<td>—</td>
+<td>—</td>
+<td>requires <code>sql</code></td>
+</tr>
+<tr>
+<td>airflow (+ init)</td>
+<td><code>orchestration</code></td>
+<td>1.5 GB</td>
+<td>—</td>
+<td>—</td>
+<td><code>airflow standalone</code>, LocalExecutor</td>
+</tr>
+<tr>
+<td>docker-socket-proxy</td>
+<td><code>orchestration</code></td>
+<td>64 MB</td>
+<td>—</td>
+<td>—</td>
+<td>lets Airflow launch the benchmark containers with minimal permissions</td>
+</tr>
+<tr>
+<td>bench runner</td>
+<td><code>bench</code></td>
+<td>same as the resources of the cluster being compared</td>
+<td>—</td>
+<td>—</td>
+<td>run on demand</td>
+</tr>
+<tr>
+<td>caddy</td>
+<td><code>gateway</code></td>
+<td>128 MB</td>
+<td>—</td>
+<td>—</td>
+<td></td>
+</tr>
+<tr>
+<td>unity-catalog</td>
+<td><code>uc</code></td>
+<td>1 GB</td>
+<td>—</td>
+<td>—</td>
+<td>proof of concept only</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Recommended combinations:</strong>
+- <strong>16 GB (today):</strong> core + <code>orchestration</code>, or core + <code>sql</code>. Limits are caps, but the core plus <code>sql</code> and <code>bi</code> leaves too little headroom on a 16 GB host: 11776 + 3072 + 1024 MiB = 15872 MiB ≈ 15.5 GiB of limits (about 15.6 GiB with <code>caddy</code>). The basis is the core at 11.5 GiB, which includes JupyterLab (2.1); the core is 10.5 GiB today, before JupyterLab is added. <code>just test</code> adds 2 GiB for the tests container: on a 16 GB host, stop <code>sql</code> before <code>just test</code> (core + <code>sql</code> + tests = 16.5 GiB of limits, counting JupyterLab from 2.1).
+- <strong>24 GB or more:</strong> everything, including <code>bi</code> and <code>scale</code> (worker 2). Measured with both workers, the machine used about 10.5 GiB during <code>just test</code> (this includes the 1.7–1.8 GiB the VM uses with no containers).</p>
+<p><strong>Measured use (task 1.7).</strong> Method: <code>just down</code>, <code>just up</code>, 60 s of rest (idle), then <code>scripts/ci/measure-memory.sh run -- just test</code> twice in a row, sampling <code>docker stats</code> every 2 s (the Peak column is the highest sampled working set in a measured run) and reading the kernel's per-container <code>memory.peak</code>. Host: WSL2, 24 GiB VM, 32 CPUs, 7 GiB of swap, on 2026-12-13. Figures are MiB of working set (cgroup memory without the inactive page cache), except the tests container (the kernel's <code>memory.peak</code>) and the machine figures (<code>free -m</code>, column <code>used</code>, highest sample of the run). Final figures, measured after the review fix round with <code>MALLOC_ARENA_MAX=2</code> on every JVM role and the final limits: a fresh stack (60 s of rest), a warm-up <code>just test</code>, then the measured run; the Idle column is the highest idle reading on a fresh stack and the Peak column the highest sampled value over every fresh-stack measurement (two methods, same host).
+- <strong>Idle:</strong> about 2.2–2.5 GiB for the whole core (2278 and 2585 MiB in two measurements); about 2.5 GiB with <code>scale</code> (2523 MiB).
+- <strong>Under <code>just test</code>:</strong> about 8.9 GiB used by the machine with one worker and about 10.5 GiB with two. These include about 1.7–1.8 GiB that the VM uses with no containers (1722 MiB with the core, 1864 MiB with <code>scale</code>), so the stack itself (tests container included) adds about 7.2 and 8.7 GiB. The sum of the per-service maxima in the table is about 7.1 GiB without the tests container; the machine figures were measured before the master was bounded (it used about 420 MiB then), so they are a slightly conservative upper bound, about 0.1–0.15 GiB high; every run green (73 passed, 1 skipped, 3 xfailed without <code>scale</code>; 74 passed, 3 xfailed with it), no restart, no OOM kill, no swap. With <code>scale</code> the two workers share the tasks: worker 2 peaks at 2011–2679 MiB sampled (up to 58% of its limit), and worker 1 stays within its 2453–3153 MiB range across both profiles.
+- <strong>spark-connect</strong> is the tightest: the driver keeps the heap and native memory it has taken, about 80% of its limit. After the suite it held 2495 MiB of anonymous memory plus 260 MiB of swap against the former 2.5 GiB limit (it hit the limit 4821 times, with no kill only because the host has swap). Root cause, measured with Native Memory Tracking over three consecutive <code>just test</code> runs (taken under a temporary 3.5 GiB limit, which is why the 2.9 to 3.1 GiB below is above the 2.5 GiB limit): NMT stayed flat (about 2.1 GiB committed) while the container's anonymous memory grew from 2.9 to 3.1 GiB and kept rising (threads 621 to 663; one 46 MiB Python process), so the growth is native <code>malloc</code> memory outside the JVM's accounting, kept by glibc's per-thread arenas (8 per CPU core, on the 32-CPU host it was measured on). <code>MALLOC_ARENA_MAX=2</code> flattens it. It is set on every JVM role (master, workers, Spark Connect, History Server and Hive Metastore) from one shared definition, and every current figure (the table and the after-fix values) was measured with it on. Spark Connect stays at 2.07, 2.10 and 2.13 GiB of anonymous memory after runs 1 to 3, and the limit is now <strong>2.75 GiB</strong>: the final runs peak at 2129–2176 MiB sampled (76–77%) and 2159–2283 MiB by the kernel's <code>memory.peak</code> (77–81%), with 0 swap. The same workers went from 3.1, 4.0 and 4.2 GiB of anonymous memory (peak at the 4.5 GiB limit) to 1.7, 2.3 and 2.3 GiB, so their limit stays. The diagnostic NMT flag was removed again.
+- <strong>spark-history and spark-master</strong> with a Connect application that ran 48,000 tasks (the rolled event log stays around 10–20 MB: the History Server compacts it, so a 100 MB log never accumulates) and whose page the History Server loaded: history peaks at 642 MiB sampled and 700 MiB by the kernel's <code>memory.peak</code>, of 768 (heap capped at 384 MiB, ceiling about 675 MiB). The master is now 263–284 MiB of working set (about 55–57% of 512 MiB; the kernel's <code>memory.peak</code> is at most 294 MiB), bounded by construction: the master and the worker daemons run with <code>-XX:+ExitOnOutOfMemoryError -XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=48m -XX:MaxDirectMemorySize=64m -XX:ActiveProcessorCount=2</code> (the <code>x-spark-daemon</code> block), caps about 3 to 6 times what the JVM uses (metaspace 41.5 MiB and code cache 8 MiB, measured with <code>jcmd</code>). Before the bound it was 300–430 MiB and its kernel <code>memory.peak</code> touched the limit once, with no OOM kill. The limits stay. <code>scripts/ci/measure-memory.sh</code> now reports restarts and OOM kills (<code>OOMKilled</code> and <code>memory.events</code> <code>oom_kill</code>) and flags any working set at or above 90% of its limit; the final runs showed none.
+- <strong>spark-worker-N</strong> (after the <code>MALLOC_ARENA_MAX=2</code> fix) peaks vary between runs, at 2453–3153 MiB of working set and 2479–3216 MiB by the kernel's <code>memory.peak</code>, 54–70% of its 4.5 GiB limit; no swap, no kill. The worker daemon JVM itself is about 290 MiB (RSS), and the executor adds about 1.7 GiB while the tests run; the cores the worker registers stay at <code>SPARK_WORKER_CORES</code> (<code>--cores</code> is explicit, so <code>-XX:ActiveProcessorCount=2</code> does not change them). Before the fix it sat at the limit with 3.1, 4.0 and 4.2 GiB of anonymous memory (the same glibc arena growth, not page cache).
+- <strong>tests container:</strong> it first peaked at 2030 of 2048 MiB (the 256 MB <code>toPandas()</code> and a 2 million row <code>collect()</code>, whose <code>Row</code> objects cost about 1 KiB each in the client). The <code>collect()</code> is now 1 million rows, keeping its purpose (a result of many small rows streamed back); the 256 MB <code>toPandas()</code> stays (it is larger than one 128 MiB gRPC message). The whole suite now peaks at 1134 to 1138 MiB (the kernel's <code>memory.peak</code>, 55% of the limit). The 1.5 GiB seen for the large-data module alone comes from an earlier, separate run of that module before the <code>collect()</code> was cut to 1 million rows, so it is not comparable with the whole-suite figure and the 1134–1138 MiB is the current one. The 2 GB limit stays: it keeps about 45% headroom for other hosts. For CI, core + <code>scale</code> (13 GiB of limits with the shrunk executors) + tests is 15 GiB of limits; real CI use is not measured yet (the pipeline has not run); on WSL, core + <code>scale</code> used about 10.5 GiB.
+- A Connect upload (<code>createDataFrame</code>) costs about 8 times its size in driver heap while it is loaded: 96 MB works on a freshly started driver and kills one that has served the suite, so the server rejects uploads above 64 MiB (<code>spark.sql.session.localRelationSizeLimit</code>; a client can raise the limit for its own session, so it is a guard against accidents, not a security boundary); a relation of millions of narrow rows still exhausts the heap below that limit. Bigger data goes through S3/Parquet.</p>
+<p>On WSL, the available memory is set in <code>%UserProfile%\.wslconfig</code> (<code>memory=24GB</code>, for example). On native Linux, the machine's RAM is what counts.</p>
+<h2 id="5-target-repository-layout">5. Target repository layout<a class="headerlink" href="#5-target-repository-layout" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>compose.yaml                # entry point: include + profiles
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>compose/                    # per-domain fragments
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>  storage.yaml  catalog.yaml  spark.yaml  notebooks.yaml  tests.yaml
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>  sql.yaml  bi.yaml  orchestration.yaml  bench.yaml  gateway.yaml  uc.yaml
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>versions.env                # SINGLE source of versions, digests and checksums
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>.env.example                # host configuration: paths, ports, BIND_ADDRESS, PUBLIC_HOST, memory
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>docker-bake.hcl             # build of all images
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>images/                     # one directory per image (Dockerfile + pyproject.toml/uv.lock when Python is involved)
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>  spark/  hive/  tests/  jupyter/  superset/  airflow/  bench/
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>conf/                       # versioned static configs (spark, hive, trino, superset, caddy)
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>justfile                    # project CLI
+<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>scripts/                    # bootstrap-host.sh, gen-secrets.sh, check-bilingual.py
+<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>tests/                      # smoke tests (pytest) run in a container
+<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>pipelines/                  # Spark Declarative Pipelines (medallion example)
+<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a>dags/                       # Airflow DAGs
+<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a>bench/                      # benchmark harness, queries, per-engine adapters
+<a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a>notebooks/examples/         # example notebooks (read-only in Jupyter)
+<a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a>docs/                       # EN + PT, including docs/adr/ and docs/roadmap/
+<a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a>.github/workflows/          # CI and documentation publishing
+<a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a>renovate.json               # automated version updates via PR
+<a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a>.claude/                    # Claude Code agents and settings
+<a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a>CLAUDE.md                   # project rules for agents
+</code></pre></div>
+<p>To be removed: <code>flumen</code>, <code>Makefile</code>, <code>scripts/flumendata/</code>, <code>scripts/render_config.py</code>, <code>scripts/init_dirs.py</code>, <code>templates/</code>, <code>docker-compose.tier*.yml</code>, <code>docker/</code>.</p>
+<h2 id="6-phases-and-tasks">6. Phases and tasks<a class="headerlink" href="#6-phases-and-tasks" title="Permanent link">&para;</a></h2>
+<p><strong>Agent legend:</strong> PE = <code>platform-engineer</code> · SE = <code>spark-engineer</code> · AE = <code>analytics-engineer</code> · OE = <code>orchestration-engineer</code> · BE = <code>benchmark-engineer</code> · DW = <code>docs-writer</code> · VR = <code>version-researcher</code> · QA = <code>qa-engineer</code> · reviewers: RR = <code>reproducibility-reviewer</code>, SR = <code>security-reviewer</code>, AR = <code>architecture-reviewer</code>, DR = <code>docs-reviewer</code>.</p>
+<h3 id="phase-0-foundation">Phase 0 — Foundation<a class="headerlink" href="#phase-0-foundation" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Task</th>
+<th>Executor</th>
+<th>Reviewers</th>
+<th>Acceptance criteria</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0.1</td>
+<td>Governance: <code>CLAUDE.md</code>, agents, <code>.claude/settings.json</code> without co-authorship, this plan</td>
+<td>orchestrator</td>
+<td>AR</td>
+<td>Files on the <code>v2</code> branch ✅</td>
+</tr>
+<tr>
+<td>0.2</td>
+<td><code>scripts/bootstrap-host.sh</code>: installs Docker Engine 29.x + Compose v5 + Buildx (official repository, Ubuntu/Debian) and <code>just</code>, all pinned; verifies the apt key fingerprint; checks cgroup v2; host setup docs (incl. <code>.wslconfig</code>)</td>
+<td>PE</td>
+<td>RR, SR, AR, DR</td>
+<td>Idempotent script; <strong>the user runs it with <code>sudo</code></strong>, the output shows the pinned Docker/Compose versions and a second run changes nothing</td>
+</tr>
+<tr>
+<td>0.3</td>
+<td>Resolve versions: fill <code>versions.env</code> with the exact version + digest of each image, the checksum of each JAR/binary and the compatibility matrix (Spark ↔ bundled Hadoop ↔ hadoop-aws ↔ AWS SDK v2 ↔ Delta ↔ UC)</td>
+<td>VR</td>
+<td>RR</td>
+<td>No floating tags; Hadoop version <strong>read from the Spark image itself</strong>; matrix in <code>docs/reference/compatibility.md</code> + <code>.pt.md</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="phase-1-reproducible-core">Phase 1 — Reproducible core<a class="headerlink" href="#phase-1-reproducible-core" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Task</th>
+<th>Executor</th>
+<th>Reviewers</th>
+<th>Acceptance criteria</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1.1</td>
+<td>Skeleton: <code>compose.yaml</code> + <code>compose/*.yaml</code>, profiles, single network, shared blocks via <code>extends</code> from <code>compose/_common.yaml</code>, memory limits, <code>BIND_ADDRESS</code>/<code>LOCAL_BIND_ADDRESS</code>/<code>PUBLIC_HOST</code>, healthchecks, <code>scripts/check-pins.sh</code>; <code>.env.example</code> (host) separate from <code>versions.env</code>; <code>justfile</code> (<code>init</code>, <code>up</code>, <code>down</code>, <code>ps</code>, <code>logs</code>, <code>health</code>, <code>clean</code>, <code>scale-on/off</code>); <code>scripts/gen-secrets.sh</code></td>
+<td>PE</td>
+<td>AR, SR, RR</td>
+<td><code>just init</code> generates <code>.env</code> with random secrets; <code>docker compose config</code> valid for every profile</td>
+</tr>
+<tr>
+<td>1.2</td>
+<td>Storage: RustFS + <code>storage-init</code> (RustFS's bundled <code>rc</code> CLI: buckets + least-privilege workload user; workloads never get the root credentials)</td>
+<td>PE</td>
+<td>RR, SR</td>
+<td>Buckets and workload user created idempotently; S3A test (write, read, multipart, directory rename) passing from a Spark container <strong>with the workload key</strong> — the RustFS go/no-go of ADR-001</td>
+</tr>
+<tr>
+<td>1.3</td>
+<td>PostgreSQL 18.7: volume at <code>/var/lib/postgresql</code>, separate databases and users per service</td>
+<td>PE</td>
+<td>SR, RR</td>
+<td><code>metastore</code>, <code>superset</code> and <code>airflow</code> exist with their own credentials</td>
+</tr>
+<tr>
+<td>1.4</td>
+<td>Hive Metastore 4.2.1: image built on <code>HIVE_RUNTIME_BASE_IMAGE</code> (patched Temurin JRE) copying Hive/Hadoop from the pinned <code>apache/hive</code> stage; JDBC and <code>hadoop-aws</code> via <code>ADD --checksum</code>; non-root <code>hive</code> user; Hadoop jars the metastore does not need removed (e.g. avro 1.9.2, netty 4.1.100); <code>schematool</code>; TCP healthcheck; port 9083 never published</td>
+<td>SE</td>
+<td>RR, SR, AR</td>
+<td>Restarting does not recreate the schema; <code>SHOW DATABASES</code> via Spark works</td>
+</tr>
+<tr>
+<td>1.5</td>
+<td>Spark 4.2.1 image (java21, variant without system Python + CPython 3.13 per ADR-011): bundled JARs with checksums (Delta 4.4.1, hadoop-aws = the image's Hadoop, AWS SDK v2, JDBC); executor Python dependencies (pandas, pyarrow, numpy) via <code>uv.lock</code>; non-root user; <strong>build-time check</strong> that <code>hadoop-aws</code> = bundled Hadoop; decide Delta Connect / Python <code>DeltaTable</code> (compatibility page, items B.8 and C.1)</td>
+<td>SE</td>
+<td>RR, SR</td>
+<td>No <code>spark.jars.packages</code> or <code>metastore.jars maven</code>; the build fails if the versions diverge</td>
+</tr>
+<tr>
+<td>1.6</td>
+<td>Compose services: <code>hive-metastore</code> (gated on postgres-init + storage-init, 9083 never published) and the cluster — master, worker 1, worker 2 (<code>scale</code>), Spark Connect (15002), History Server (rolling event logs so the long-lived Connect driver shows up), UI reverse proxy, dynamic allocation with shuffle tracking; worker/driver memory sized so daemon + executor heap + overhead + Python fit each container limit; configs mounted read-only from <code>conf/</code> so edits apply on restart; hardening (<code>no-new-privileges</code>, <code>cap_drop: ALL</code>, <code>read_only: true</code> with a size-capped tmpfs only at <code>/tmp</code>; <code>/opt/spark/work-dir</code> — where the image already points <code>SPARK_LOG_DIR</code>, <code>SPARK_WORKER_DIR</code> and <code>SPARK_PID_DIR</code> — is a per-service named volume, and <code>spark.local.dir</code> (shuffle, spill), <code>fs.s3a.buffer.dir</code> (S3A upload buffers) and the Connect driver's <code>java.io.tmpdir</code> (upload staging), set in <code>conf/spark/spark-defaults.conf</code>, point to disk-backed storage under it, never to tmpfs; HMS and Spark RPC on the <code>cluster</code> network, joined only by HMS, the Spark roles and their backends (RustFS, PostgreSQL), Spark Connect being the only Spark role also on the client network; <code>spark.authenticate</code> with a secret (<code>SPARK_AUTH_SECRET</code>) from <code>gen-secrets.sh</code>, which the Spark image's entrypoint writes at container start into a tmpfs copy of the configuration directory, never on a command line (the History Server, which does no Spark RPC, gets none); Spark services run as the image's runtime uid, never as root or 185, and keep the image's <code>HADOOP_USER_NAME</code>; the hard conditions H1–H6 in the compatibility page's accepted Trivy findings hold); <code>just up</code> runs <code>docker compose up -d --wait</code> (timeout <code>WAIT_TIMEOUT</code>, default 300 s); the stop-gap <code>scripts/wait-stack.sh</code> is removed</td>
+<td>SE</td>
+<td>AR, RR, SR</td>
+<td>With <code>scale</code> enabled, the UI shows 2 workers; a session via Connect creates a Delta table; idle executors are released; a shuffle-heavy query completes without an OOM kill; <strong>task 1.4 runtime criteria</strong>: restarting HMS does not recreate the schema and <code>SHOW DATABASES</code> / CREATE TABLE / read-back work through the Hive 4.1 shim</td>
+</tr>
+<tr>
+<td>1.7</td>
+<td>Smoke tests (pytest in a <code>tests</code> container, profile <code>test</code>, client network only): S3 RW, Delta create/insert/update/time travel, HMS catalog, executors distributed across the active workers; catalog cases through the Hive 4.1 shim (partitioned tables; CREATE → DESCRIBE EXTENDED → DROP → re-CREATE; rename, drop and truncate of managed tables, which work because Hive 4's metadata transformer is disabled in <code>conf/hive/metastore-site.xml</code>; a database created with an explicit <code>LOCATION</code> keeps a Hive 4.2.1 limitation, documented and covered by three strict xfails, the third being the blocked re-CREATE after a DROP); after the full run the HMS log has no <code>ClassNotFoundException</code> or <code>NoClassDefFoundError</code>; oversized local data through Connect: the server rejects a local relation above 64 MiB with a clear error (<code>spark.sql.session.localRelationSizeLimit</code>) instead of letting the shared driver run out of heap (a client can raise the limit for its own session, so it is a guard against accidents, not a security boundary; see §4.1), and a test covers it; <code>MALLOC_ARENA_MAX=2</code> on every JVM role (master, workers, Spark Connect, History Server, Hive Metastore) stops native memory growth across runs; real memory usage measured (<code>scripts/ci/measure-memory.sh</code>) and §4.1 and the host-setup memory table updated. Delivered with it, on the CI side: Docker and Compose pinned on the runners with strict tools, a weekly <code>scale</code> entry in the stack job's matrix, and the Trivy acceptance of the tests image (H7 in the compatibility page)</td>
+<td>QA</td>
+<td>AR</td>
+<td><code>just test</code> green with and without <code>scale</code></td>
+</tr>
+<tr>
+<td>1.8</td>
+<td>CI (GitHub Actions): lint (hadolint, yamllint, shellcheck, ruff), <code>bake</code> (full-history checkout, since <code>just build</code> derives <code>SOURCE_DATE_EPOCH</code> from git history; the built image IDs are recorded per commit), <code>docker compose up --wait</code> of the core (via <code>just up</code>), smoke tests, bilingual parity; <code>bootstrap-host.sh --dry-run</code> + function tests in Ubuntu 24.04/26.04 and Debian 12/13 containers; <code>versions.env</code> lint (format, and equality of values written twice, e.g. <code>&lt;NAME&gt;_VERSION</code> vs the tag in <code>&lt;NAME&gt;_IMAGE</code>); check that values cited in <code>docs/reference/compatibility*.md</code> match <code>versions.env</code>; vulnerability scan of every built image (pinned Trivy or Grype) with the accepted risks listed in the compatibility page; cosign signature verification of the pinned images that publish signatures (at least the socket proxy); <code>renovate.json</code> with groups (e.g. Spark + Delta + hadoop-aws together) and custom managers that update every line holding the same version</td>
+<td>QA</td>
+<td>RR, SR</td>
+<td>Green pipeline on the <code>v2</code> branch</td>
+</tr>
+<tr>
+<td>1.9</td>
+<td>Phase 1 EN/PT docs: installation (WSL, Linux, server on the LAN), architecture, variables, commands, <strong>upgrade from 1.x</strong> (stop 1.x first — same Compose project name and ports; Postgres dump, data sync from MinIO to RustFS); remote access before phase 5 = SSH tunnel; README and README_PT</td>
+<td>DW</td>
+<td>DR, AR</td>
+<td>100% parity; every command tested; with images already built, <code>just up</code> works on a host without internet access (LAN server); installation starts from host setup and the bootstrap script's "next steps" pointer is updated; user-facing known limits: the 64 MiB / narrow-rows / S3-Parquet rule for local data through Connect, "run <code>just test</code> on an idle stack or with <code>-m "not large"</code>", and the explicit-<code>LOCATION</code> limitation (blocked re-CREATE and its recovery), plus the ADR-002 write-up of the disabled metadata transformer and that limitation</td>
+</tr>
+<tr>
+<td>1.10</td>
+<td>Legacy removal (Python CLI, templates, per-tier compose files, Makefile); <code>just build</code> derives <code>SOURCE_DATE_EPOCH</code> and the revision per bake target (<code>images/&lt;t&gt;</code>, <code>conf/&lt;t&gt;</code>, <code>versions.env</code>, <code>docker-bake.hcl</code>), so a change to one image does not rebuild the others (moved from 2.1: the 1.7 smoke-test image is already a third image); the per-target epoch and revision come only from the inputs each target consumes, including just the <code>versions.env</code> keys it uses, taken from the bake definition (<code>docker buildx bake --print &lt;target&gt;</code> args and labels) and not from a second hand-kept list, so a comment or an unrelated pin rebuilds nothing; <code>just up</code> and <code>just test</code> skip the build when the local images already carry the computed revision label and that revision is a clean commit (not <code>-dirty</code> and not <code>unknown</code>; otherwise they build as today), so the CLI works offline without a build cache; close the cache-sensitivity gap found in 1.9: <code>ARG SOURCE_DATE_EPOCH</code> in the hive image's <code>hive-dist</code> stage and the tests image's <code>COPY --from=venv</code> moved below its first epoch-keyed <code>RUN</code> (rule: no <code>COPY --from</code> before the first epoch-keyed <code>RUN</code> of a final stage); prune the local and CI build cache before recording reference digests, once, after the cache fix lands, and in CI by bumping the cache-key prefix; update installation options 1 and 2 and ADR-006 (decision 6 and the known gap)</td>
+<td>PE</td>
+<td>AR, RR</td>
+<td>Nothing in the repository references removed files; a stale-cache regression test over every target of the default group passes (a script, compared with <code>--metadata-file</code> and <code>scripts/ci/record-images.sh compare</code>, that runs weekly next to <code>scripts/ci/repro-check.sh</code>): (1) build 1 with <code>--no-cache</code> at any epoch, (2) <code>E2=$(( $(date +%s)+1 ))</code>, then <code>sleep 2</code>, (3) build 2 cached at <code>SOURCE_DATE_EPOCH=E2</code>, (4) build 3 with <code>--no-cache</code> at <code>E2</code> with <code>GIT_REVISION</code> held constant, (5) the digests of builds 2 and 3 are equal; a commit that changes only a <code>versions.env</code> comment, or a key no target uses, leaves every target's revision and digest unchanged, and a change under <code>images/hive</code> changes only hive's; with the images already built, <code>just up</code> and <code>just test</code> work with no network and no build cache (after <code>docker builder prune -af</code>, default route removed as in the 1.9 offline test)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="phase-2-databricks-experience">Phase 2 — Databricks experience<a class="headerlink" href="#phase-2-databricks-experience" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Task</th>
+<th>Executor</th>
+<th>Reviewers</th>
+<th>Acceptance criteria</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2.1</td>
+<td>Lean Jupyter image (uv, JupyterLab 4, <code>pyspark-client</code> 4.2.1, polars, duckdb, pandas, deltalake, jupyterlab-git), token/password authentication; notebooks: quickstart, <strong>parallelism demo with 1 and 2 workers</strong>, Delta time travel; Delta from Python via SQL (MERGE, DESCRIBE HISTORY, RESTORE, OPTIMIZE, VACUUM, VERSION AS OF) — Delta Connect was not adopted in 1.5 (backlog); per-target derivation of <code>SOURCE_DATE_EPOCH</code> and the revision is done in 1.10</td>
+<td>AE</td>
+<td>RR, SR, DR</td>
+<td>Notebooks run from scratch; no Java in the image; the quickstart shows <code>LOCAL_RELATION_SIZE_LIMIT_EXCEEDED</code> and the S3/Parquet way around it; notebooks never create schemas with an explicit <code>LOCATION</code></td>
+</tr>
+<tr>
+<td>2.2</td>
+<td>Spark Declarative Pipelines: medallion example (bronze/silver/gold) in <code>pipelines/</code>, <code>just pipeline-run</code></td>
+<td>SE</td>
+<td>AR</td>
+<td>Pipeline creates the 3 layers idempotently; pipelines never create schemas with an explicit <code>LOCATION</code></td>
+</tr>
+<tr>
+<td>2.3</td>
+<td>Trino 484 (<code>sql</code>): <code>delta</code> and <code>hive</code> catalogs with native S3, secrets via <code>${ENV:...}</code>, sized JVM</td>
+<td>AE</td>
+<td>RR, SR</td>
+<td>Trino reads and writes the Delta tables created by Spark</td>
+</tr>
+<tr>
+<td>2.4</td>
+<td>Superset 6.1 (<code>bi</code>): image with pinned drivers (<code>trino[sqlalchemy]</code>, psycopg), one-shot <code>superset-init</code>, provisioned Trino connection</td>
+<td>AE</td>
+<td>RR, SR</td>
+<td>Login works; sample dataset can be queried</td>
+</tr>
+<tr>
+<td>2.5</td>
+<td>Phase 2 EN/PT docs</td>
+<td>DW</td>
+<td>DR</td>
+<td>100% parity</td>
+</tr>
+</tbody>
+</table>
+<h3 id="phase-3-orchestration-airflow-34">Phase 3 — Orchestration (Airflow 3.4)<a class="headerlink" href="#phase-3-orchestration-airflow-34" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Task</th>
+<th>Executor</th>
+<th>Reviewers</th>
+<th>Acceptance criteria</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>3.1</td>
+<td>Airflow 3.4.0 image with the official constraints + <code>uv.lock</code>, pinned providers, <code>pyspark-client</code>; profile <code>orchestration</code>, LocalExecutor, <code>airflow</code> database</td>
+<td>OE</td>
+<td>RR, SR</td>
+<td>Authenticated UI; <code>airflow dags list</code> without errors</td>
+</tr>
+<tr>
+<td>3.2</td>
+<td>Example DAGs: medallion pipeline (SDP), PySpark job via Spark Connect, Delta maintenance (OPTIMIZE/VACUUM), benchmark trigger via DockerOperator + <code>docker-socket-proxy</code></td>
+<td>OE</td>
+<td>AR, SR</td>
+<td>The first 3 DAGs run successfully; the benchmark one is completed in phase 4</td>
+</tr>
+<tr>
+<td>3.3</td>
+<td>EN/PT docs + ADR for the lightweight alternative (Dagster)</td>
+<td>DW</td>
+<td>DR</td>
+<td>100% parity</td>
+</tr>
+</tbody>
+</table>
+<h3 id="phase-4-engine-lab">Phase 4 — Engine lab<a class="headerlink" href="#phase-4-engine-lab" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Task</th>
+<th>Executor</th>
+<th>Reviewers</th>
+<th>Acceptance criteria</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>4.1</td>
+<td>Data: pinned <code>tpchgen-cli</code> generates SF1 and SF10 Parquet in <code>s3://bench/tpch/sf{N}/</code> and in a local volume; Delta copy via Spark</td>
+<td>BE</td>
+<td>RR</td>
+<td>Deterministic generation (same checksum on every run)</td>
+</tr>
+<tr>
+<td>4.2</td>
+<td><code>bench/</code> harness (Python, uv): <code>Engine</code> interface and adapters for <strong>Spark cluster (Connect)</strong>, <strong>Spark local</strong>, <strong>Polars</strong>, <strong>pandas</strong>, <strong>DuckDB</strong>, <strong>DataFusion</strong>, <strong>Daft</strong>, <strong>Sail</strong> (Spark Connect compatible, runs the same PySpark code), <strong>Trino</strong>; 22 TPC-H queries in SQL + DataFrame implementations for Polars and pandas</td>
+<td>BE</td>
+<td>AR, RR</td>
+<td>All engines answer the 22 queries on SF1 with results validated against the reference</td>
+</tr>
+<tr>
+<td>4.3</td>
+<td>Isolated runner: <code>bench</code> image with identical CPU and memory limits ("1 worker" scenario = 4 CPU/4 GB; "2 workers" = 8 CPU/8 GB); collects time, CPU and peak memory (cgroup <code>memory.peak</code>); N repetitions, cold/warm runs; records versions and hardware; results → Delta table <code>bench.results</code> + CSV</td>
+<td>BE</td>
+<td>AR, RR</td>
+<td>Full round reproducible via <code>just bench</code> and via the Airflow DAG</td>
+</tr>
+<tr>
+<td>4.4</td>
+<td>Analysis: comparison notebook + Superset dashboard</td>
+<td>AE</td>
+<td>DR</td>
+<td>Charts by query, engine and scale</td>
+</tr>
+<tr>
+<td>4.5</td>
+<td>EN/PT methodology: fairness rules, limitations (pandas only on SF1, Spark overhead on small data), how to add an engine</td>
+<td>DW + BE</td>
+<td>DR, AR</td>
+<td>100% parity</td>
+</tr>
+</tbody>
+</table>
+<h3 id="phase-5-remote-access-security-and-unity-catalog">Phase 5 — Remote access, security and Unity Catalog<a class="headerlink" href="#phase-5-remote-access-security-and-unity-catalog" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Task</th>
+<th>Executor</th>
+<th>Reviewers</th>
+<th>Acceptance criteria</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>5.1</td>
+<td>Caddy gateway (<code>gateway</code>): single entry point, routing by path or hostname, basic auth on the UIs without authentication, TLS (required for Trino password auth), gRPC (h2c) proxying of Spark Connect with token authentication</td>
+<td>PE</td>
+<td>SR, AR</td>
+<td>Access from another computer on the LAN with everything authenticated</td>
+</tr>
+<tr>
+<td>5.2</td>
+<td>Full security review (secrets, ports, images, permissions, Docker socket)</td>
+<td>SR</td>
+<td>—</td>
+<td>No open blocking findings</td>
+</tr>
+<tr>
+<td>5.3</td>
+<td>Unity Catalog 0.7 proof of concept (<code>uc</code>): Spark with a 3-level catalog, managed tables, impact on Trino and Superset; go/no-go ADR</td>
+<td>SE</td>
+<td>AR, RR</td>
+<td>ADR published in EN/PT with a recommendation</td>
+</tr>
+<tr>
+<td>5.4</td>
+<td>Release 2.0.0: EN/PT CHANGELOG, tag, PR <code>v2</code> → <code>main</code></td>
+<td>orchestrator</td>
+<td>all</td>
+<td>Green CI; checklist complete</td>
+</tr>
+</tbody>
+</table>
+<h3 id="backlog-after-20">Backlog (after 2.0)<a class="headerlink" href="#backlog-after-20" title="Permanent link">&para;</a></h3>
+<ul>
+<li>MLflow 3 (with the model registry in Unity Catalog, if the PoC is approved).</li>
+<li>Delta Connect (Python <code>DeltaTable</code> API over Spark Connect): server jars on the Spark image plus a lock override for <code>delta-spark</code> (candidate jars listed in the compatibility page).</li>
+<li>Slimmer images: replace the full AWS SDK v2 bundle with the modules S3A needs; prune heavy unused jars from the metastore image after the 1.7 catalog tests.</li>
+<li>Optional checksum-pinned drop-ins for Spark-bundled jars flagged by Trivy (Jackson 2.21.7, snappy-java 1.1.10.9, lz4-java 1.11.4), each kept only if the 1.7 smoke tests pass (see "Accepted Trivy findings" in the compatibility page).</li>
+<li>A larger Spark Connect driver heap when memory allows (it would raise the 64 MiB upload guard).</li>
+<li>dbt (Spark adapter).</li>
+<li>Spark 4.3 once Delta 4.5 is GA and the UC connector supports it.</li>
+<li>Migrate the documentation to Zensical once it has native i18n.</li>
+<li>Local image cache (pull-through registry) to avoid depending on external registries.</li>
+</ul>
+<h2 id="7-agents">7. Agents<a class="headerlink" href="#7-agents" title="Permanent link">&para;</a></h2>
+<p>The agents live in <code>.claude/agents/</code> and follow <code>CLAUDE.md</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Agent</th>
+<th>Type</th>
+<th>Responsibility</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>platform-engineer</code></td>
+<td>executor</td>
+<td>Compose, network, volumes, profiles, <code>justfile</code>, host bootstrap, gateway, legacy removal</td>
+</tr>
+<tr>
+<td><code>spark-engineer</code></td>
+<td>executor</td>
+<td>Spark and Hive images, cluster, Spark Connect, History Server, Delta, Declarative Pipelines, Unity Catalog PoC</td>
+</tr>
+<tr>
+<td><code>analytics-engineer</code></td>
+<td>executor</td>
+<td>Jupyter, Trino, Superset, notebooks and dashboards</td>
+</tr>
+<tr>
+<td><code>orchestration-engineer</code></td>
+<td>executor</td>
+<td>Airflow, DAGs, integration with Spark Connect and the benchmark</td>
+</tr>
+<tr>
+<td><code>benchmark-engineer</code></td>
+<td>executor</td>
+<td>TPC-H data, harness, engine adapters, isolated runner, methodology</td>
+</tr>
+<tr>
+<td><code>docs-writer</code></td>
+<td>executor</td>
+<td>EN + PT documentation, ADRs, README, changelog</td>
+</tr>
+<tr>
+<td><code>version-researcher</code></td>
+<td>support</td>
+<td>Resolves exact versions, digests, checksums and compatibility; maintains <code>versions.env</code></td>
+</tr>
+<tr>
+<td><code>qa-engineer</code></td>
+<td>support</td>
+<td>Smoke tests, CI, running the actual environment and the validation report</td>
+</tr>
+<tr>
+<td><code>reproducibility-reviewer</code></td>
+<td>reviewer</td>
+<td>Pinned versions, digests, checksums, lockfiles, no downloads at runtime</td>
+</tr>
+<tr>
+<td><code>security-reviewer</code></td>
+<td>reviewer</td>
+<td>Secrets, LAN exposure, authentication, privileges, Docker socket</td>
+</tr>
+<tr>
+<td><code>architecture-reviewer</code></td>
+<td>reviewer</td>
+<td>Adherence to the plan and the ADRs, simplicity, portability across hosts, memory budget</td>
+</tr>
+<tr>
+<td><code>docs-reviewer</code></td>
+<td>reviewer</td>
+<td>EN/PT parity, technical accuracy, commands that work</td>
+</tr>
+</tbody>
+</table>
+<h2 id="8-workflow-definition-of-done">8. Workflow (Definition of Done)<a class="headerlink" href="#8-workflow-definition-of-done" title="Permanent link">&para;</a></h2>
+<ol>
+<li>The <strong>orchestrator</strong> (main Claude Code session) creates the task branch from <code>v2</code> (<code>task/&lt;phase&gt;.&lt;id&gt;-&lt;slug&gt;</code>, e.g. <code>task/1.2-rustfs</code>).</li>
+<li>The <strong>executor</strong> implements and delivers a report: changed files, how it was validated, open items.</li>
+<li>The <strong>qa-engineer</strong> validates in the real environment: build, <code>docker compose up --wait</code>, smoke tests.</li>
+<li>The <strong>reviewers</strong> run in parallel:</li>
+<li><code>reproducibility-reviewer</code> and <code>architecture-reviewer</code>: always;</li>
+<li><code>security-reviewer</code>: when the task touches ports, secrets, images or permissions;</li>
+<li><code>docs-reviewer</code>: when the task touches documentation.</li>
+<li><strong>BLOCKER</strong> findings go back to the executor; only the blocking points are reviewed again.</li>
+<li>The orchestrator makes the <strong>commit</strong> (Conventional Commits in English, <strong>without co-authorship</strong>), merges into <code>v2</code> and checks off the task in the checklist below.</li>
+<li>A phase only closes with green CI and all acceptance criteria met.</li>
+<li><strong>Phase gate:</strong> when a phase closes, the orchestrator presents the summary and <strong>waits for the project owner's explicit approval</strong> before starting the next phase.</li>
+</ol>
+<p>Agents <strong>never</strong> commit, push or change versions outside <code>versions.env</code>.</p>
+<h2 id="9-risks-and-mitigation">9. Risks and mitigation<a class="headerlink" href="#9-risks-and-mitigation" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Risk</th>
+<th>Mitigation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>RustFS incompatible with some S3A/Delta behavior</td>
+<td>Dedicated test in task 1.2 before moving on; SeaweedFS fallback (ADR-001)</td>
+</tr>
+<tr>
+<td><code>hadoop-aws</code> different from the Hadoop bundled with Spark</td>
+<td>Automatic check in the image build (task 1.5)</td>
+</tr>
+<tr>
+<td>Not enough memory with 16 GB</td>
+<td>Per-service limits, profiles, worker 2 off by default</td>
+</tr>
+<tr>
+<td>Images removed from registries (as happened with MinIO)</td>
+<td>Digests + local image cache in the backlog</td>
+</tr>
+<tr>
+<td>Airflow too heavy</td>
+<td><code>airflow standalone</code> in a single container; Dagster documented as an alternative</td>
+</tr>
+<tr>
+<td>Biased benchmark</td>
+<td>Identical resource limits, result validation, published methodology</td>
+</tr>
+<tr>
+<td>Docker socket exposed to Airflow</td>
+<td><code>docker-socket-proxy</code> with minimal permissions, only in the <code>orchestration</code> profile</td>
+</tr>
+<tr>
+<td>Immature Unity Catalog</td>
+<td>Isolated PoC with a go/no-go decision before it becomes the default</td>
+</tr>
+</tbody>
+</table>
+<h2 id="10-progress-checklist">10. Progress checklist<a class="headerlink" href="#10-progress-checklist" title="Permanent link">&para;</a></h2>
+<ul class="task-list">
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled checked/><span class="task-list-indicator"></span></label> 0.1 Governance (CLAUDE.md, agents, settings, plan)</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled checked/><span class="task-list-indicator"></span></label> 0.2 Host bootstrap</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled checked/><span class="task-list-indicator"></span></label> 0.3 Version resolution and compatibility matrix</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled checked/><span class="task-list-indicator"></span></label> 1.1 Compose skeleton + justfile + secrets</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled checked/><span class="task-list-indicator"></span></label> 1.2 RustFS + storage-init</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled checked/><span class="task-list-indicator"></span></label> 1.3 PostgreSQL 18.7</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled checked/><span class="task-list-indicator"></span></label> 1.4 Hive Metastore 4.2.1</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled checked/><span class="task-list-indicator"></span></label> 1.5 Spark 4.2.1 image</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled checked/><span class="task-list-indicator"></span></label> 1.6 Spark cluster (Connect, History, scale)</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled checked/><span class="task-list-indicator"></span></label> 1.7 Smoke tests</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> 1.8 CI + Renovate</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled checked/><span class="task-list-indicator"></span></label> 1.9 Phase 1 docs</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled checked/><span class="task-list-indicator"></span></label> 1.10 Legacy removal</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> 2.1 Lean Jupyter + notebooks</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> 2.2 Declarative Pipelines</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> 2.3 Trino 484</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> 2.4 Superset 6.1</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> 2.5 Phase 2 docs</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> 3.1 Airflow 3.4 image</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> 3.2 Example DAGs</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> 3.3 Phase 3 docs</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> 4.1 TPC-H data</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> 4.2 Harness + adapters</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> 4.3 Isolated runner + results</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> 4.4 Analysis notebook and dashboard</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> 4.5 Methodology</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> 5.1 Caddy gateway</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> 5.2 Security review</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> 5.3 Unity Catalog PoC</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> 5.4 Release 2.0.0</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+      
+      
+    
+    <a href="https://github.com/lucianomauda" target="_blank" rel="noopener" title="github.com" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+    </a>
+  
+    
+    
+    
+    
+      
+      
+    
+    <a href="https://www.linkedin.com/in/lucianomaudajunior/?locale=en_US" target="_blank" rel="noopener" title="www.linkedin.com" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M416 32H31.9C14.3 32 0 46.5 0 64.3v383.4C0 465.5 14.3 480 31.9 480H416c17.6 0 32-14.5 32-32.3V64.3c0-17.8-14.4-32.3-32-32.3M135.4 416H69V202.2h66.5V416zM102.2 96a38.5 38.5 0 1 1 0 77 38.5 38.5 0 1 1 0-77m282.1 320h-66.4V312c0-24.8-.5-56.7-34.5-56.7-34.6 0-39.9 27-39.9 54.9V416h-66.4V202.2h63.7v29.2h.9c8.9-16.8 30.6-34.5 62.9-34.5 67.2 0 79.7 44.3 79.7 101.9z"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tracking", "navigation.tabs", "navigation.sections", "navigation.expand", "navigation.top", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

@@ -15,7 +15,7 @@
         <link rel="canonical" href="https://lucianomauda.github.io/FlumenData/pt/configuration/environment/">
       
       
-        <link rel="prev" href="../../services/superset/">
+        <link rel="prev" href="../../services/spark/">
       
       
         <link rel="next" href="../commands/">
@@ -29,18 +29,18 @@
       
       
       <link rel="icon" href="../../../assets/images/flumendata.ico">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.0">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
-        <title>Environment Variables - FlumenData</title>
+        <title>Variáveis de Ambiente - FlumenData</title>
       
     
     
-      <link rel="stylesheet" href="../../../assets/stylesheets/main.618322db.min.css">
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.57a0d79d.min.css">
       
         
-        <link rel="stylesheet" href="../../../assets/stylesheets/palette.ab4e12ef.min.css">
+        <link rel="stylesheet" href="../../../assets/stylesheets/palette.fb2fffe2.min.css">
       
       
 
@@ -95,10 +95,6 @@
       
     </div>
     
-      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
-        
-      </div>
-    
     
       
 
@@ -123,7 +119,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Environment Variables
+              Variáveis de Ambiente
             
           </span>
         </div>
@@ -268,7 +264,7 @@
   
     
   
-  Home
+  Início
 
       </a>
     </li>
@@ -283,11 +279,11 @@
     
     
       <li class="md-tabs__item">
-        <a href="../../getting-started/installation/" class="md-tabs__link">
+        <a href="../../getting-started/host-setup/" class="md-tabs__link">
           
   
   
-  Getting Started
+  Começando
 
         </a>
       </li>
@@ -302,25 +298,15 @@
   
     
     
-      
-  
-  
-  
-  
-    
-    
       <li class="md-tabs__item">
-        <a href="../../services/postgres/" class="md-tabs__link">
+        <a href="../../services/rustfs/" class="md-tabs__link">
           
   
   
-  Services
+  Serviços
 
         </a>
       </li>
-    
-  
-
     
   
 
@@ -339,7 +325,7 @@
           
   
   
-  Configuration
+  Configuração
 
         </a>
       </li>
@@ -359,7 +345,67 @@
           
   
   
-  Development
+  Desenvolvimento
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../reference/compatibility/" class="md-tabs__link">
+          
+  
+  
+  Referência
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../adr/" class="md-tabs__link">
+          
+  
+  
+  Decisões de Arquitetura
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../roadmap/v2-plan/" class="md-tabs__link">
+          
+  
+  
+  Roteiro
 
         </a>
       </li>
@@ -425,7 +471,7 @@
   <span class="md-ellipsis">
     
   
-    Home
+    Início
   
 
     
@@ -470,7 +516,7 @@
   <span class="md-ellipsis">
     
   
-    Getting Started
+    Começando
   
 
     
@@ -486,11 +532,39 @@
             <span class="md-nav__icon md-icon"></span>
             
   
-    Getting Started
+    Começando
   
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/host-setup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Preparação do host
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
             
               
                 
@@ -506,7 +580,7 @@
   <span class="md-ellipsis">
     
   
-    Installation
+    Instalação
   
 
     
@@ -534,7 +608,7 @@
   <span class="md-ellipsis">
     
   
-    Quick Start
+    Início Rápido
   
 
     
@@ -562,7 +636,63 @@
   <span class="md-ellipsis">
     
   
-    Architecture
+    Arquitetura
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/remote-access/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Acesso remoto
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/upgrade-from-1x/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Atualizando da 1.x
   
 
     
@@ -615,7 +745,7 @@
   <span class="md-ellipsis">
     
   
-    Services
+    Serviços
   
 
     
@@ -631,7 +761,7 @@
             <span class="md-nav__icon md-icon"></span>
             
   
-    Services
+    Serviços
   
 
           </label>
@@ -643,33 +773,15 @@
   
   
   
-    
-    
-    
-    
-      
-      
+    <li class="md-nav__item">
+      <a href="../../services/rustfs/" class="md-nav__link">
         
-      
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-          
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3_1" >
-        
-          
-          <label class="md-nav__link" for="__nav_3_1" id="__nav_3_1_label" tabindex="0">
-            
   
   
   <span class="md-ellipsis">
     
   
-    Tier 0 - Foundation
+    RustFS
   
 
     
@@ -677,19 +789,11 @@
   
   
 
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_1_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_1">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    Tier 0 - Foundation
+      </a>
+    </li>
   
 
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
+              
             
               
                 
@@ -718,96 +822,6 @@
   
 
               
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../services/minio/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    MinIO
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    
-    
-    
-    
-      
-      
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-          
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3_2" >
-        
-          
-          <label class="md-nav__link" for="__nav_3_2" id="__nav_3_2_label" tabindex="0">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Tier 1 - Data Platform
-  
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_2_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_2">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    Tier 1 - Data Platform
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
             
               
                 
@@ -871,222 +885,6 @@
     </li>
   
 
-              
-            
-              
-                
-  
-  
-  
-  
-    
-    
-    
-    
-      
-      
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-          
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3_3" >
-        
-          
-          <label class="md-nav__link" for="__nav_3_3" id="__nav_3_3_label" tabindex="0">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Tier 2 - Analytics & Development
-  
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_3_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_3">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    Tier 2 - Analytics & Development
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../services/jupyterlab/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    JupyterLab
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    
-    
-    
-    
-      
-      
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-          
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3_4" >
-        
-          
-          <label class="md-nav__link" for="__nav_3_4" id="__nav_3_4_label" tabindex="0">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Tier 3 - SQL & BI
-  
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_4_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_4">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    Tier 3 - SQL & BI
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../services/trino/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Trino
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../services/superset/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Superset
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
     
       
       
@@ -1123,7 +921,7 @@
   <span class="md-ellipsis">
     
   
-    Configuration
+    Configuração
   
 
     
@@ -1139,7 +937,7 @@
             <span class="md-nav__icon md-icon"></span>
             
   
-    Configuration
+    Configuração
   
 
           </label>
@@ -1168,7 +966,7 @@
   <span class="md-ellipsis">
     
   
-    Environment Variables
+    Variáveis de Ambiente
   
 
     
@@ -1186,7 +984,7 @@
   <span class="md-ellipsis">
     
   
-    Environment Variables
+    Variáveis de Ambiente
   
 
     
@@ -1212,135 +1010,101 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#gestao-de-configuracao" class="md-nav__link">
+  <a href="#rede-e-exposicao" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Gestão de Configuração
+        Rede e exposição
       
     </span>
   </a>
-  
-    <nav class="md-nav" aria-label="Gestão de Configuração">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#sistema-de-templates" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Sistema de Templates
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#regenerando-configuracoes" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Regenerando Configurações
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#variaveis-principais" class="md-nav__link">
+  <a href="#dados-no-host" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Variáveis Principais
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Variáveis Principais">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#postgresql" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        PostgreSQL
+        Dados no host
       
     </span>
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
-  <a href="#minio" class="md-nav__link">
+      
+        <li class="md-nav__item">
+  <a href="#dimensionamento-do-spark" class="md-nav__link">
     <span class="md-ellipsis">
       
-        MinIO
+        Dimensionamento do Spark
       
     </span>
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
-  <a href="#hive-metastore" class="md-nav__link">
+      
+        <li class="md-nav__item">
+  <a href="#portas" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Hive Metastore
+        Portas
       
     </span>
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
-  <a href="#spark" class="md-nav__link">
+      
+        <li class="md-nav__item">
+  <a href="#armazenamento-de-objetos" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Spark
+        Armazenamento de objetos
       
     </span>
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
-  <a href="#delta-lake-e-dependencias" class="md-nav__link">
+      
+        <li class="md-nav__item">
+  <a href="#segredos" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Delta Lake e Dependências
+        Segredos
       
     </span>
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
-  <a href="#trino" class="md-nav__link">
+      
+        <li class="md-nav__item">
+  <a href="#timeouts" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Trino
+        Timeouts
       
     </span>
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
-  <a href="#superset" class="md-nav__link">
+      
+        <li class="md-nav__item">
+  <a href="#mudando-uma-configuracao" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Superset
+        Mudando uma configuração
       
     </span>
   </a>
   
 </li>
-        
-      </ul>
-    </nav>
+      
+        <li class="md-nav__item">
+  <a href="#rotacionando-segredos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rotacionando segredos
+      
+    </span>
+  </a>
   
 </li>
       
@@ -1367,7 +1131,7 @@
   <span class="md-ellipsis">
     
   
-    CLI Reference
+    Comandos
   
 
     
@@ -1420,7 +1184,7 @@
   <span class="md-ellipsis">
     
   
-    Development
+    Desenvolvimento
   
 
     
@@ -1436,7 +1200,7 @@
             <span class="md-nav__icon md-icon"></span>
             
   
-    Development
+    Desenvolvimento
   
 
           </label>
@@ -1456,7 +1220,554 @@
   <span class="md-ellipsis">
     
   
-    Testing
+    Testes e CI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Referência
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Referência
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/compatibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compatibilidade
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/known-limitations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Limitações conhecidas
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Decisões de Arquitetura
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Decisões de Arquitetura
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Visão geral
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0001-rustfs-object-storage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-001 RustFS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0002-hive-metastore-catalog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-002 Hive Metastore
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0003-spark-delta-connect/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-003 Spark e Delta
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0005-compose-include-profiles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-005 Compose e just
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0006-reproducibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-006 Reprodutibilidade
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0007-spark-workers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-007 Workers do Spark
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0008-remote-access/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-008 Acesso remoto
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0010-docs-mkdocs-i18n/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-010 Documentação
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0011-python-313/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-011 Python 3.13
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Roteiro
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Roteiro
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../roadmap/v2-plan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Plano FlumenData 2.0
   
 
     
@@ -1504,135 +1815,101 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#gestao-de-configuracao" class="md-nav__link">
+  <a href="#rede-e-exposicao" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Gestão de Configuração
+        Rede e exposição
       
     </span>
   </a>
-  
-    <nav class="md-nav" aria-label="Gestão de Configuração">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#sistema-de-templates" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Sistema de Templates
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#regenerando-configuracoes" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Regenerando Configurações
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#variaveis-principais" class="md-nav__link">
+  <a href="#dados-no-host" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Variáveis Principais
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Variáveis Principais">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#postgresql" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        PostgreSQL
+        Dados no host
       
     </span>
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
-  <a href="#minio" class="md-nav__link">
+      
+        <li class="md-nav__item">
+  <a href="#dimensionamento-do-spark" class="md-nav__link">
     <span class="md-ellipsis">
       
-        MinIO
+        Dimensionamento do Spark
       
     </span>
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
-  <a href="#hive-metastore" class="md-nav__link">
+      
+        <li class="md-nav__item">
+  <a href="#portas" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Hive Metastore
+        Portas
       
     </span>
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
-  <a href="#spark" class="md-nav__link">
+      
+        <li class="md-nav__item">
+  <a href="#armazenamento-de-objetos" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Spark
+        Armazenamento de objetos
       
     </span>
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
-  <a href="#delta-lake-e-dependencias" class="md-nav__link">
+      
+        <li class="md-nav__item">
+  <a href="#segredos" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Delta Lake e Dependências
+        Segredos
       
     </span>
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
-  <a href="#trino" class="md-nav__link">
+      
+        <li class="md-nav__item">
+  <a href="#timeouts" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Trino
+        Timeouts
       
     </span>
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
-  <a href="#superset" class="md-nav__link">
+      
+        <li class="md-nav__item">
+  <a href="#mudando-uma-configuracao" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Superset
+        Mudando uma configuração
       
     </span>
   </a>
   
 </li>
-        
-      </ul>
-    </nav>
+      
+        <li class="md-nav__item">
+  <a href="#rotacionando-segredos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rotacionando segredos
+      
+    </span>
+  </a>
   
 </li>
       
@@ -1656,212 +1933,365 @@
   
 
 
-<h1 id="variaveis-de-ambiente">Variáveis de Ambiente<a class="headerlink" href="#variaveis-de-ambiente" title="Permanent link">&para;</a></h1>
-<p>O FlumenData usa variáveis definidas no arquivo <code>.env</code> para configurar todos os serviços. Elas alimentam o Docker Compose e os templates do Makefile.</p>
-<h2 id="gestao-de-configuracao">Gestão de Configuração<a class="headerlink" href="#gestao-de-configuracao" title="Permanent link">&para;</a></h2>
-<h3 id="sistema-de-templates">Sistema de Templates<a class="headerlink" href="#sistema-de-templates" title="Permanent link">&para;</a></h3>
-<p>Os arquivos de configuração são gerados a partir de templates:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>templates/               # Templates-fonte
-<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>├── hive/
-<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>│   └── hive-site.xml.tpl
-<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>├── spark/
-<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>│   ├── spark-defaults.conf.tpl
-<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>│   └── spark-env.sh.tpl
-<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>├── jupyterlab/
-<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>│   └── spark-defaults.conf.tpl
-<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>├── minio/
-<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>│   └── policy-readonly.json.tpl
-<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>├── superset/
-<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>│   ├── superset.env.tpl
-<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>│   └── superset_config.py.tpl
-<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>└── trino/
-<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a>    └── catalog/
-<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a>
-<a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a>config/                  # Arquivos gerados (NÃO EDITE)
-<a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a>├── hive/
-<a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a>│   └── hive-site.xml
-<a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a>├── spark/
-<a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a>│   ├── spark-defaults.conf
-<a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a>│   ├── spark-env.sh
-<a id="__codelineno-0-23" name="__codelineno-0-23" href="#__codelineno-0-23"></a>│   └── hive-site.xml (cópia do hive/)
-<a id="__codelineno-0-24" name="__codelineno-0-24" href="#__codelineno-0-24"></a>├── jupyterlab/
-<a id="__codelineno-0-25" name="__codelineno-0-25" href="#__codelineno-0-25"></a>│   └── spark-defaults.conf
-<a id="__codelineno-0-26" name="__codelineno-0-26" href="#__codelineno-0-26"></a>├── minio/
-<a id="__codelineno-0-27" name="__codelineno-0-27" href="#__codelineno-0-27"></a>│   └── policy-readonly.json
-<a id="__codelineno-0-28" name="__codelineno-0-28" href="#__codelineno-0-28"></a>├── superset/
-<a id="__codelineno-0-29" name="__codelineno-0-29" href="#__codelineno-0-29"></a>│   ├── superset.env
-<a id="__codelineno-0-30" name="__codelineno-0-30" href="#__codelineno-0-30"></a>│   └── superset_config.py
-<a id="__codelineno-0-31" name="__codelineno-0-31" href="#__codelineno-0-31"></a>└── trino/
-<a id="__codelineno-0-32" name="__codelineno-0-32" href="#__codelineno-0-32"></a>    └── catalog/
-</code></pre></div>
-<h3 id="regenerando-configuracoes">Regenerando Configurações<a class="headerlink" href="#regenerando-configuracoes" title="Permanent link">&para;</a></h3>
-<p>Após alterar <code>.env</code>, gere tudo novamente:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="c1"># Gerar todos os arquivos</span>
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>python3<span class="w"> </span>flumen<span class="w"> </span>config
-<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>
-<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="c1"># Gerar serviços específicos</span>
-<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>python3<span class="w"> </span>flumen<span class="w"> </span>config<span class="w"> </span>--service<span class="w"> </span>hive
-<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>python3<span class="w"> </span>flumen<span class="w"> </span>config<span class="w"> </span>--service<span class="w"> </span>spark
-<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a>python3<span class="w"> </span>flumen<span class="w"> </span>config<span class="w"> </span>--service<span class="w"> </span>minio
-<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a>python3<span class="w"> </span>flumen<span class="w"> </span>config<span class="w"> </span>--service<span class="w"> </span>jupyterlab
-<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a>python3<span class="w"> </span>flumen<span class="w"> </span>config<span class="w"> </span>--service<span class="w"> </span>trino
-<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a>python3<span class="w"> </span>flumen<span class="w"> </span>config<span class="w"> </span>--service<span class="w"> </span>superset
-<a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a>
-<a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="c1"># Reiniciar para aplicar</span>
-<a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a>python3<span class="w"> </span>flumen<span class="w"> </span>restart
-</code></pre></div>
+<h1 id="variaveis-de-ambiente">Variáveis de ambiente<a class="headerlink" href="#variaveis-de-ambiente" title="Permanent link">&para;</a></h1>
+<p>O FlumenData lê suas configurações de dois arquivos na raiz do repositório. Eles têm donos diferentes e nunca se sobrepõem.</p>
+<table>
+<thead>
+<tr>
+<th>Arquivo</th>
+<th>O que contém</th>
+<th>Quem altera</th>
+<th>No git</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>versions.env</code></td>
+<td>Só pins: tags e digests de imagens, versões e checksums de JARs e binários, versões das ferramentas do host</td>
+<td>O agente <code>version-researcher</code> e o Renovate, com evidência</td>
+<td>Sim</td>
+</tr>
+<tr>
+<td><code>.env</code></td>
+<td>Configurações do host (endereços, portas, caminhos, dimensionamento) e os segredos gerados</td>
+<td>Você, depois que o <code>just init</code> o cria</td>
+<td>Não (ignorado pelo git, modo 600)</td>
+</tr>
+<tr>
+<td><code>.env.example</code></td>
+<td>O modelo que o <code>just init</code> copia para <code>.env</code></td>
+<td>Quem desenvolve</td>
+<td>Sim</td>
+</tr>
+</tbody>
+</table>
+<p>O Compose carrega os dois arquivos em cada <code>include</code> do <code>compose.yaml</code>, então as receitas do <code>just</code> e um <code>docker compose</code> direto enxergam os mesmos valores, sem a flag <code>--env-file</code>. O <code>scripts/check-pins.sh</code> falha se o <code>.env</code> ou o seu shell definir uma chave que pertence ao <code>versions.env</code>, porque um valor ali sobrescreveria um pin sem aviso. Não exporte essas chaves nem copie versões para o <code>.env</code>. As versões em si estão na <a href="../../reference/compatibility/">página de compatibilidade</a>.</p>
+<p>O <code>.env</code> é só <code>CHAVE=VALOR</code>, uma por linha: sem aspas, sem espaços em volta do <code>=</code>, comentários em linhas próprias.</p>
+<h2 id="rede-e-exposicao">Rede e exposição<a class="headerlink" href="#rede-e-exposicao" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Variável</th>
+<th>Padrão</th>
+<th>Significado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>BIND_ADDRESS</code></td>
+<td><code>127.0.0.1</code></td>
+<td>Endereço em que publicam os serviços com autenticação nativa: o RustFS (API e console) hoje; JupyterLab, Superset, Airflow e o gateway depois. Use um endereço da LAN só em rede confiável: o tráfego é HTTP puro, então a senha root do RustFS atravessa a LAN em claro a cada login no console e todos os dados S3 ficam sem criptografia. Um túnel SSH evita isso (<a href="../../getting-started/remote-access/">Acesso remoto</a>)</td>
+</tr>
+<tr>
+<td><code>LOCAL_BIND_ADDRESS</code></td>
+<td><code>127.0.0.1</code></td>
+<td>Endereço dos endpoints sem autenticação: UI do Spark master, History Server e Spark Connect (Trino depois). Deve continuar em loopback: o <code>scripts/check-pins.sh</code> recusa qualquer outro, porque quem alcança o Spark Connect executa código. De outra máquina, use um túnel SSH</td>
+</tr>
+<tr>
+<td><code>PUBLIC_HOST</code></td>
+<td><code>localhost</code></td>
+<td>Nome de host que as pessoas digitam no navegador. Compõe a origem CORS padrão do console do RustFS. Use o nome DNS ou o IP da LAN do servidor quando a stack roda em outra máquina. Não pode conter <code>*</code></td>
+</tr>
+</tbody>
+</table>
+<p>A justificativa e as receitas de acesso estão em <a href="../../getting-started/remote-access/">Acesso remoto</a>.</p>
+<h2 id="dados-no-host">Dados no host<a class="headerlink" href="#dados-no-host" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Variável</th>
+<th>Padrão</th>
+<th>Significado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>DATA_DIR</code></td>
+<td><code>./data</code></td>
+<td>Onde o RustFS guarda os objetos (<code>$DATA_DIR/rustfs</code>). Caminhos relativos partem da raiz do repositório. Mantenha no sistema de arquivos do Linux (ext4 ou xfs), não em <code>/mnt/c</code> no WSL2. O PostgreSQL não fica aqui: usa o volume nomeado <code>postgres-data</code>, e cada serviço do Spark tem seu próprio volume de work-dir</td>
+</tr>
+<tr>
+<td><code>HOST_UID</code>, <code>HOST_GID</code></td>
+<td>seu <code>id -u</code> e <code>id -g</code></td>
+<td>Dono dos arquivos do RustFS em <code>DATA_DIR</code>. O <code>just init</code> preenche; o <code>scripts/gen-secrets.sh</code> se recusa a rodar como root, a menos que <code>FLUMEN_ALLOW_ROOT=1</code> esteja definido</td>
+</tr>
+<tr>
+<td><code>COMPOSE_PROFILES</code></td>
+<td>vazio</td>
+<td>Profiles, separados por vírgula, que um <code>just up</code> ou <code>docker compose up</code> simples também sobe: <code>scale</code>, <code>sql</code>, <code>bi</code>, <code>orchestration</code>, <code>bench</code>, <code>gateway</code>, <code>uc</code>. Vazio significa só o core. Na fase 1 só existe o <code>scale</code>; os demais chegam com suas fases (<a href="../../roadmap/v2-plan/">plano</a>). Não coloque <code>test</code> aqui</td>
+</tr>
+</tbody>
+</table>
+<p>O <code>just init</code> cria <code>$DATA_DIR/rustfs</code> (modo 700) e um arquivo marcador, <code>$DATA_DIR/.flumendata-data</code>. O <code>just clean --data</code> se recusa a apagar qualquer coisa num diretório sem esse marcador.</p>
+<h2 id="dimensionamento-do-spark">Dimensionamento do Spark<a class="headerlink" href="#dimensionamento-do-spark" title="Permanent link">&para;</a></h2>
+<p>Estas três configurações valem para cada worker do Spark. O desenho padrão tem dois workers, cada um num container de 4,5 GiB que roda um executor de 3 GiB. O worker 2 só roda com o profile <code>scale</code> (<code>just scale-on</code>).</p>
+<table>
+<thead>
+<tr>
+<th>Variável</th>
+<th>Padrão</th>
+<th>Significado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>SPARK_WORKER_CORES</code></td>
+<td><code>2</code></td>
+<td>Cores que cada worker oferece, e cores de cada executor. Use de 2 a 4</td>
+</tr>
+<tr>
+<td><code>SPARK_EXECUTOR_MEMORY</code></td>
+<td><code>3g</code></td>
+<td>Heap do único executor que cada worker roda. É também exatamente a memória que o worker oferece, então o worker sempre consegue alocar seu executor. (<code>SPARK_WORKER_MEMORY</code> não existe mais: apague de um <code>.env</code> antigo, onde agora é ignorada)</td>
+</tr>
+<tr>
+<td><code>SPARK_WORKER_MEM_LIMIT</code></td>
+<td><code>4608m</code></td>
+<td>Limite de memória do container de um worker</td>
+</tr>
+</tbody>
+</table>
+<p><strong>A regra: mude as duas variáveis de memória juntas.</strong> O limite precisa comportar o heap do executor mais cerca de 1,5 GiB para o daemon do worker (256 MiB de heap), as partes off-heap do executor com teto (memória direta, metaspace, code cache, threads), os workers Python (um por core, cada um fazendo spill acima de 256 MiB) e o <code>/tmp</code>. Portanto <code>SPARK_WORKER_MEM_LIMIT</code> fica em torno de <code>SPARK_EXECUTOR_MEMORY</code> + 1,5g.</p>
+<table>
+<thead>
+<tr>
+<th><code>SPARK_EXECUTOR_MEMORY</code></th>
+<th><code>SPARK_WORKER_MEM_LIMIT</code></th>
+<th>Uso</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>2g</code></td>
+<td><code>3584m</code></td>
+<td>Hosts pequenos e CI: o <code>scripts/ci/size-for-ci.sh</code> aplica este par para que dois workers caibam num runner hospedado</td>
+</tr>
+<tr>
+<td><code>3g</code></td>
+<td><code>4608m</code></td>
+<td>O padrão; o que o orçamento de memória e as medições descrevem</td>
+</tr>
+<tr>
+<td><code>6g</code></td>
+<td><code>7680m</code></td>
+<td>Hosts maiores, para consultas mais pesadas</td>
+</tr>
+</tbody>
+</table>
+<p>Um limite abaixo da regra faz o kernel matar o worker (veja <code>restarts</code> e <code>oom</code> no <code>scripts/ci/measure-memory.sh</code>, em <a href="../../development/testing/">Testes e CI</a>). O Spark Connect lê os mesmos dois valores como <code>spark.executor.memory</code> e <code>spark.executor.cores</code>, então os executores que ele pede sempre cabem nos workers. O <code>just up</code> aplica a mudança recriando os serviços afetados. O dimensionamento do host inteiro está no <a href="../../roadmap/v2-plan/">orçamento de memória</a>.</p>
+<h2 id="portas">Portas<a class="headerlink" href="#portas" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Variável</th>
+<th>Padrão</th>
+<th>Serviço</th>
+<th>Publicada em</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>RUSTFS_API_PORT</code></td>
+<td><code>9000</code></td>
+<td>API S3 do RustFS</td>
+<td><code>BIND_ADDRESS</code></td>
+</tr>
+<tr>
+<td><code>RUSTFS_CONSOLE_PORT</code></td>
+<td><code>9001</code></td>
+<td>Console do RustFS</td>
+<td><code>BIND_ADDRESS</code></td>
+</tr>
+<tr>
+<td><code>JUPYTER_PORT</code></td>
+<td><code>8888</code></td>
+<td>JupyterLab (fase 2, ainda não roda)</td>
+<td><code>BIND_ADDRESS</code></td>
+</tr>
+<tr>
+<td><code>SPARK_MASTER_UI_PORT</code></td>
+<td><code>8080</code></td>
+<td>UI do Spark master</td>
+<td><code>LOCAL_BIND_ADDRESS</code></td>
+</tr>
+<tr>
+<td><code>SPARK_CONNECT_PORT</code></td>
+<td><code>15002</code></td>
+<td>Spark Connect</td>
+<td><code>LOCAL_BIND_ADDRESS</code></td>
+</tr>
+<tr>
+<td><code>SPARK_HISTORY_PORT</code></td>
+<td><code>18080</code></td>
+<td>Spark History Server</td>
+<td><code>LOCAL_BIND_ADDRESS</code></td>
+</tr>
+</tbody>
+</table>
+<p>O PostgreSQL (5432) e o Hive Metastore (9083) nunca são publicados, nem as portas de RPC do Spark. O <code>scripts/check-pins.sh</code> confere isso na configuração resolvida a cada <code>just up</code>.</p>
+<h2 id="armazenamento-de-objetos">Armazenamento de objetos<a class="headerlink" href="#armazenamento-de-objetos" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Variável</th>
+<th>Padrão</th>
+<th>Significado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>S3_BUCKETS</code></td>
+<td><code>lakehouse storage spark-events bench</code></td>
+<td>Buckets que o <code>storage-init</code> cria, separados por espaço, e os únicos que a chave de workload alcança. Mantenha <code>lakehouse</code> (o warehouse) e <code>spark-events</code> (logs de eventos): a configuração do Spark aponta para eles</td>
+</tr>
+<tr>
+<td><code>RUSTFS_ROOT_USER</code></td>
+<td><code>flumen-admin</code></td>
+<td>Nome da conta root do RustFS: login no console e administração. Não é secreto</td>
+</tr>
+<tr>
+<td><code>RUSTFS_CORS_ORIGINS</code></td>
+<td>comentada</td>
+<td>Origens permitidas pelo console e pela API do RustFS, separadas por vírgula, sem <code>*</code>. Sem ela, a origem é <code>http://&lt;PUBLIC_HOST&gt;:&lt;RUSTFS_CONSOLE_PORT&gt;</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="segredos">Segredos<a class="headerlink" href="#segredos" title="Permanent link">&para;</a></h2>
+<p>Deixe-os vazios no <code>.env.example</code>: o <code>just init</code> preenche cada um que estiver vazio com um valor aleatório e nunca muda um que já esteja definido. Os nomes abaixo são as chaves, não os valores.</p>
+<table>
+<thead>
+<tr>
+<th>Variável</th>
+<th>Usada por</th>
+<th>Notas</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>POSTGRES_USER</code></td>
+<td>PostgreSQL</td>
+<td>Nome do superusuário, padrão <code>postgres</code>. Não é secreto</td>
+</tr>
+<tr>
+<td><code>POSTGRES_PASSWORD</code></td>
+<td>PostgreSQL, <code>postgres-init</code></td>
+<td>Senha do superusuário, usada pelo <code>just psql</code></td>
+</tr>
+<tr>
+<td><code>METASTORE_DB_PASSWORD</code></td>
+<td><code>postgres-init</code>, Hive Metastore</td>
+<td>Senha do role <code>metastore</code></td>
+</tr>
+<tr>
+<td><code>SUPERSET_DB_PASSWORD</code>, <code>AIRFLOW_DB_PASSWORD</code></td>
+<td><code>postgres-init</code></td>
+<td>Roles e bancos de serviços de fases futuras; já são criados agora</td>
+</tr>
+<tr>
+<td><code>RUSTFS_ROOT_PASSWORD</code></td>
+<td>RustFS, <code>storage-init</code></td>
+<td>Senha root. Só para administração: nenhum workload a recebe</td>
+</tr>
+<tr>
+<td><code>S3_ACCESS_KEY</code>, <code>S3_SECRET_KEY</code></td>
+<td>Spark, Hive Metastore, testes, serviços futuros</td>
+<td>Chave de workload com privilégio mínimo, limitada aos <code>S3_BUCKETS</code> pelo <code>storage-init</code>. A access key tem 20 caracteres</td>
+</tr>
+<tr>
+<td><code>SPARK_AUTH_SECRET</code></td>
+<td>Spark master, workers, Spark Connect</td>
+<td>Segredo compartilhado do RPC do próprio Spark (<code>spark.authenticate</code>)</td>
+</tr>
+<tr>
+<td><code>JUPYTER_TOKEN</code></td>
+<td>JupyterLab (fase 2)</td>
+<td>Token de login</td>
+</tr>
+<tr>
+<td><code>SUPERSET_SECRET_KEY</code>, <code>SUPERSET_ADMIN_PASSWORD</code></td>
+<td>Superset (fase 2)</td>
+<td>Chave do Flask e senha inicial do admin</td>
+</tr>
+<tr>
+<td><code>AIRFLOW_ADMIN_PASSWORD</code>, <code>AIRFLOW_FERNET_KEY</code>, <code>AIRFLOW_API_SECRET_KEY</code>, <code>AIRFLOW_JWT_SECRET</code></td>
+<td>Airflow (fase 3)</td>
+<td>Senha inicial do admin, chave Fernet e segredos de assinatura</td>
+</tr>
+</tbody>
+</table>
+<p>O <code>just init</code> num <code>.env</code> existente acrescenta qualquer chave de segredo que esteja faltando, sem tocar no resto. Ele não acrescenta configurações não secretas que um <code>.env.example</code> mais novo tenha introduzido: os padrões do Compose cobrem essas, e você pode copiar à mão as linhas que quiser.</p>
+<h2 id="timeouts">Timeouts<a class="headerlink" href="#timeouts" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Variável</th>
+<th>Padrão</th>
+<th>Significado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>WAIT_TIMEOUT</code></td>
+<td><code>300</code></td>
+<td>Segundos que o <code>just up</code> e o <code>just scale-on</code> esperam até todos os serviços ficarem saudáveis e todos os one-shots terminarem com código 0</td>
+</tr>
+</tbody>
+</table>
+<p>O <code>just</code> não lê o <code>.env</code>, então defina esta na linha de comando: <code>WAIT_TIMEOUT=900 just up</code>.</p>
+<h2 id="mudando-uma-configuracao">Mudando uma configuração<a class="headerlink" href="#mudando-uma-configuracao" title="Permanent link">&para;</a></h2>
+<p>Depois de editar o <code>.env</code>, rode <code>just up</code>: o Compose recria só os serviços cuja configuração mudou. Os arquivos em <code>conf/</code> são montados somente leitura, e as edições valem quando o serviço reinicia (<code>docker compose restart &lt;serviço&gt;</code>). Reinicie o Spark Connect depois de reiniciar o master (veja <a href="../../services/spark/">Apache Spark</a>).</p>
+<h2 id="rotacionando-segredos">Rotacionando segredos<a class="headerlink" href="#rotacionando-segredos" title="Permanent link">&para;</a></h2>
+<p>Esvazie o valor no <code>.env</code> (<code>KEY=</code>), rode <code>just init</code> e depois <code>just up</code>, a não ser que a tabela peça mais. O <code>just init</code> regenera só as chaves vazias, cada uma no seu formato (por exemplo a <code>S3_ACCESS_KEY</code> de 20 caracteres), não toca nos demais valores e mostra nomes de chaves, nunca valores. Ele gera só senhas, chaves e tokens: nomes de usuário (<code>RUSTFS_ROOT_USER</code>, <code>POSTGRES_USER</code>) não são gerados pelo <code>scripts/gen-secrets.sh</code>, então edite-os no <code>.env</code> e não os esvazie (um <code>RUSTFS_ROOT_USER</code> vazio faz o <code>just up</code> parar com um erro).</p>
+<table>
+<thead>
+<tr>
+<th>Segredo</th>
+<th>O que acontece</th>
+<th>Passo extra</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>SPARK_AUTH_SECRET</code></td>
+<td>O Compose recria o master, os workers e o Spark Connect juntos; consultas em andamento e sessões do Connect terminam. O History Server não faz RPC do Spark e continua rodando</td>
+<td>Se o worker 2 estiver rodando, use <code>just up scale</code>: um <code>just up</code> simples não o recria, então ele ficaria com o segredo antigo e não conseguiria se registrar no master. Todos os demais precisam ter o mesmo valor, o que o <code>just up</code> garante</td>
+</tr>
+<tr>
+<td><code>METASTORE_DB_PASSWORD</code>, <code>SUPERSET_DB_PASSWORD</code>, <code>AIRFLOW_DB_PASSWORD</code></td>
+<td>O <code>postgres-init</code> roda a cada <code>just up</code> e ajusta a senha de cada role ao valor do <code>.env</code>; o serviço que a usa é recriado com ela</td>
+<td>Nenhum</td>
+</tr>
+<tr>
+<td><code>POSTGRES_PASSWORD</code></td>
+<td>O PostgreSQL só aplica esta variável quando cria um volume de dados novo, então o servidor em execução mantém a senha antiga até você mudá-la no banco, e o <code>postgres-init</code> entra com o valor do <code>.env</code></td>
+<td>Nesta ordem: (1) esvazie o valor e rode <code>just init</code>; o servidor ainda tem a senha antiga, e o <code>just psql</code> não precisa de senha; (2) mostre o valor novo com <code>sed -n 's/^POSTGRES_PASSWORD=//p' .env</code>, rode <code>just psql</code>, depois <code>\password postgres</code> (use o seu <code>POSTGRES_USER</code>) e digite-o duas vezes; (3) rode <code>just up</code>. Não rode <code>just up</code> entre (1) e (2): o <code>postgres-init</code> não conseguiria entrar</td>
+</tr>
+<tr>
+<td><code>RUSTFS_ROOT_USER</code>, <code>RUSTFS_ROOT_PASSWORD</code></td>
+<td>O RustFS e o <code>storage-init</code> são recriados com a nova conta root</td>
+<td>Esvazie só o <code>RUSTFS_ROOT_PASSWORD</code>; para mudar o nome de usuário, edite o <code>RUSTFS_ROOT_USER</code> à mão. Entre no console com os valores novos</td>
+</tr>
+<tr>
+<td><code>S3_SECRET_KEY</code></td>
+<td>O <code>storage-init</code> grava o novo segredo no usuário de workload, e todos os workloads são recriados com ele</td>
+<td>Nenhum</td>
+</tr>
+<tr>
+<td><code>S3_ACCESS_KEY</code></td>
+<td>O <code>storage-init</code> cria um usuário novo com a policy e os workloads passam a usá-lo; o usuário antigo continua no RustFS e continua funcionando com a policy de workload</td>
+<td>Apague o usuário antigo no console do RustFS. Depois de um vazamento, rotacione antes o <code>S3_SECRET_KEY</code> (o segredo antigo para de valer) ou apague o usuário antigo antes de trocar a chave</td>
+</tr>
+<tr>
+<td><code>JUPYTER_TOKEN</code>, segredos do Superset e do Airflow</td>
+<td>Ainda não estão em uso</td>
+<td>A página de cada serviço explica a rotação quando ele chegar</td>
+</tr>
+</tbody>
+</table>
 <div class="admonition warning">
-<p class="admonition-title">Nunca edite os arquivos gerados</p>
-<p>Tudo em <code>config/</code> é sobrescrito. Sempre edite os templates dentro de <code>templates/</code> e execute <code>python3 flumen config</code>.</p>
+<p class="admonition-title">Os segredos aparecem no <code>docker inspect</code></p>
+<p>O Compose entrega os segredos aos containers como variáveis de ambiente, então quem consegue rodar <code>docker</code> no host (membro do grupo <code>docker</code>) consegue lê-los. A imagem do Spark mantém o <code>SPARK_AUTH_SECRET</code> fora das linhas de comando e fora do ambiente das JVMs dos daemons, mas o <code>docker inspect</code> ainda o mostra. O <code>just config</code> esconde os valores; o <code>just config --full</code> os imprime.</p>
 </div>
-<h2 id="variaveis-principais">Variáveis Principais<a class="headerlink" href="#variaveis-principais" title="Permanent link">&para;</a></h2>
-<h3 id="postgresql">PostgreSQL<a class="headerlink" href="#postgresql" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="c1"># Configuração do PostgreSQL</span>
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="nv">POSTGRES_USER</span><span class="o">=</span>flumen<span class="w">           </span><span class="c1"># Usuário do banco</span>
-<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="nv">POSTGRES_PASSWORD</span><span class="o">=</span>flumen123<span class="w">    </span><span class="c1"># Senha</span>
-<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="nv">POSTGRES_DB</span><span class="o">=</span>flumendata<span class="w">         </span><span class="c1"># Nome do banco</span>
-<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="nv">POSTGRES_PORT</span><span class="o">=</span><span class="m">5432</span><span class="w">             </span><span class="c1"># Porta exposta</span>
-</code></pre></div>
-<p><strong>Usado por:</strong>
-- Contêiner PostgreSQL
-- Hive Metastore (conexão JDBC)
-- Comandos CLI que acessam o banco</p>
-<p><strong>Exemplos:</strong>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="c1"># Conectar ao PostgreSQL</span>
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>flumen_postgres<span class="w"> </span>psql<span class="w"> </span>-U<span class="w"> </span><span class="si">${</span><span class="nv">POSTGRES_USER</span><span class="si">}</span><span class="w"> </span>-d<span class="w"> </span><span class="si">${</span><span class="nv">POSTGRES_DB</span><span class="si">}</span>
-<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>
-<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="c1"># Alterar senha (exige restart)</span>
-<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="nv">POSTGRES_PASSWORD</span><span class="o">=</span>nova_senha_segura
-<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a>python3<span class="w"> </span>flumen<span class="w"> </span>config
-<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a>python3<span class="w"> </span>flumen<span class="w"> </span>restart
-</code></pre></div></p>
-<h3 id="minio">MinIO<a class="headerlink" href="#minio" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="c1"># Armazenamento S3 compatível</span>
-<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="nv">MINIO_ROOT_USER</span><span class="o">=</span>minioadmin<span class="w">           </span><span class="c1"># Usuário admin</span>
-<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="nv">MINIO_ROOT_PASSWORD</span><span class="o">=</span>minioadmin123<span class="w">    </span><span class="c1"># Senha (mínimo 8 chars)</span>
-<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="nv">MINIO_SERVER_URL</span><span class="o">=</span>http://minio:9000<span class="w">   </span><span class="c1"># Endpoint interno</span>
-<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="nv">MINIO_CONSOLE_PORT</span><span class="o">=</span><span class="m">9001</span><span class="w">              </span><span class="c1"># Porta da UI</span>
-<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="nv">MINIO_BUCKET</span><span class="o">=</span>lakehouse<span class="w">               </span><span class="c1"># Bucket do warehouse Delta</span>
-<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="nv">MINIO_STORAGE_BUCKET</span><span class="o">=</span>storage<span class="w">         </span><span class="c1"># Bucket de staging</span>
-</code></pre></div>
-<p><strong>Usado por:</strong>
-- Contêiner MinIO
-- Spark (configuração S3A)
-- Hive Metastore</p>
-<p><strong>Notas de segurança:</strong>
-- Use senhas fortes em produção
-- Credenciais padrão apenas para desenvolvimento
-- Console: http://localhost:9001</p>
-<p><strong>Exemplos:</strong>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="c1"># Trocar credenciais</span>
-<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="nv">MINIO_ROOT_USER</span><span class="o">=</span>admin
-<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="nv">MINIO_ROOT_PASSWORD</span><span class="o">=</span>SenhaMuitoForte123
-<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>python3<span class="w"> </span>flumen<span class="w"> </span>config
-<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a>python3<span class="w"> </span>flumen<span class="w"> </span>restart
-<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a>
-<a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="c1"># Criar buckets adicionais</span>
-<a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>flumen_minio<span class="w"> </span>mc<span class="w"> </span>mb<span class="w"> </span>/data/bronze
-</code></pre></div></p>
-<h3 id="hive-metastore">Hive Metastore<a class="headerlink" href="#hive-metastore" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="nv">HIVE_METASTORE_URI</span><span class="o">=</span>thrift://hive-metastore:9083
-</code></pre></div>
-<p><strong>Usado por:</strong>
-- Spark (catálogo)
-- Ferramentas que consomem o metastore</p>
-<p><strong>Exemplos:</strong>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="c1"># Verificar conectividade</span>
-<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>flumen_spark_master<span class="w"> </span>nc<span class="w"> </span>-zv<span class="w"> </span>hive-metastore<span class="w"> </span><span class="m">9083</span>
-<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>
-<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="c1"># Inspecionar logs</span>
-<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a>python3<span class="w"> </span>flumen<span class="w"> </span>logs<span class="w"> </span>--service<span class="w"> </span>hive-metastore
-</code></pre></div></p>
-<h3 id="spark">Spark<a class="headerlink" href="#spark" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="nv">SPARK_MASTER_HOST</span><span class="o">=</span>spark-master<span class="w">    </span><span class="c1"># Host do master</span>
-<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="nv">SPARK_MASTER_PORT</span><span class="o">=</span><span class="m">7077</span><span class="w">            </span><span class="c1"># Porta protocolo Spark</span>
-<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="nv">SPARK_MASTER_WEBUI_PORT</span><span class="o">=</span><span class="m">8080</span><span class="w">      </span><span class="c1"># Porta da UI</span>
-<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="nv">SPARK_WORKER_CORES</span><span class="o">=</span><span class="m">2</span><span class="w">              </span><span class="c1"># Núcleos por worker</span>
-<a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a><span class="nv">SPARK_WORKER_MEMORY</span><span class="o">=</span>2g<span class="w">            </span><span class="c1"># Memória por worker</span>
-</code></pre></div>
-<p><strong>Usado por:</strong>
-- Master e workers do Spark
-- Template <code>spark-env.sh</code></p>
-<p><strong>Exemplos:</strong>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="c1"># Aumentar recursos</span>
-<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="nv">SPARK_WORKER_CORES</span><span class="o">=</span><span class="m">4</span>
-<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="nv">SPARK_WORKER_MEMORY</span><span class="o">=</span>4g
-<a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a>python3<span class="w"> </span>flumen<span class="w"> </span>config<span class="w"> </span>--service<span class="w"> </span>spark
-<a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a>python3<span class="w"> </span>flumen<span class="w"> </span>restart
-<a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a>
-<a id="__codelineno-9-7" name="__codelineno-9-7" href="#__codelineno-9-7"></a><span class="c1"># Abrir UI</span>
-<a id="__codelineno-9-8" name="__codelineno-9-8" href="#__codelineno-9-8"></a>open<span class="w"> </span>http://localhost:8080
-</code></pre></div></p>
-<h3 id="delta-lake-e-dependencias">Delta Lake e Dependências<a class="headerlink" href="#delta-lake-e-dependencias" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="nv">DELTA_VERSION</span><span class="o">=</span><span class="m">4</span>.0.0
-<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="nv">SCALA_BINARY_VERSION</span><span class="o">=</span><span class="m">2</span>.13
-<a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="nv">POSTGRESQL_JDBC_VERSION</span><span class="o">=</span><span class="m">42</span>.7.1
-<a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a><span class="nv">HADOOP_AWS_VERSION</span><span class="o">=</span><span class="m">3</span>.3.6
-<a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a><span class="nv">AWS_SDK_BUNDLE_VERSION</span><span class="o">=</span><span class="m">1</span>.12.367
-</code></pre></div>
-<p><strong>Usado por:</strong>
-- <code>spark-defaults.conf</code>
-- Cache Ivy do Spark</p>
-<p><strong>Mudando versões:</strong>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="nv">DELTA_VERSION</span><span class="o">=</span><span class="m">4</span>.1.0
-<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>python3<span class="w"> </span>flumen<span class="w"> </span>config<span class="w"> </span>--service<span class="w"> </span>spark
-<a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a>
-<a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a><span class="c1"># Limpar cache Ivy para baixar novos JARs</span>
-<a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a>docker<span class="w"> </span>volume<span class="w"> </span>rm<span class="w"> </span>flumen_spark_ivy
-<a id="__codelineno-11-6" name="__codelineno-11-6" href="#__codelineno-11-6"></a>python3<span class="w"> </span>flumen<span class="w"> </span>restart
-</code></pre></div></p>
-<div class="admonition warning">
-<p class="admonition-title">Compatibilidade de versões</p>
-<p>Garanta compatibilidade entre Delta Lake, Spark e Scala. Consulte a <a href="https://docs.delta.io/latest/releases.html">documentação oficial</a>.</p>
-</div>
-<h3 id="trino">Trino<a class="headerlink" href="#trino" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="c1"># Coordenador Trino</span>
-<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a><span class="nv">TRINO_PORT</span><span class="o">=</span><span class="m">8082</span><span class="w">             </span><span class="c1"># Porta/UI exposta (mapeada para 8080 interno)</span>
-<a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a><span class="nv">TRINO_VERSION</span><span class="o">=</span><span class="m">450</span><span class="w">           </span><span class="c1"># Tag da imagem</span>
-<a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a><span class="nv">TRINO_ENVIRONMENT</span><span class="o">=</span>lakehouse<span class="w"> </span><span class="c1"># Valor gravado em node.properties</span>
-</code></pre></div>
-<p><strong>Usado por:</strong>
-- <code>docker-compose.tier3.yml</code> (ports, imagem)
-- <code>makefiles/trino.mk</code>
-- <code>templates/trino/node.properties.tpl</code></p>
-<p><strong>Exemplos:</strong>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="c1"># Evitar conflito de porta</span>
-<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a><span class="nv">TRINO_PORT</span><span class="o">=</span><span class="m">9090</span>
-<a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a>python3<span class="w"> </span>flumen<span class="w"> </span>up<span class="w"> </span>--tier<span class="w"> </span><span class="m">3</span>
-<a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a>
-<a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a><span class="c1"># Fixar outra versão</span>
-<a id="__codelineno-13-6" name="__codelineno-13-6" href="#__codelineno-13-6"></a><span class="nv">TRINO_VERSION</span><span class="o">=</span><span class="m">448</span>
-<a id="__codelineno-13-7" name="__codelineno-13-7" href="#__codelineno-13-7"></a>python3<span class="w"> </span>flumen<span class="w"> </span>up<span class="w"> </span>--tier<span class="w"> </span><span class="m">3</span>
-</code></pre></div></p>
-<h3 id="superset">Superset<a class="headerlink" href="#superset" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="c1"># UI de BI Superset</span>
-<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a><span class="nv">SUPERSET_VERSION</span><span class="o">=</span><span class="m">5</span>.0.0<span class="w">            </span><span class="c1"># Tag da imagem</span>
-<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a><span class="nv">SUPERSET_PORT</span><span class="o">=</span><span class="m">8088</span><span class="w">                </span><span class="c1"># Porta exposta</span>
-<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a><span class="nv">SUPERSET_DB_NAME</span><span class="o">=</span>superset<span class="w">         </span><span class="c1"># Banco de metadados no PostgreSQL</span>
-<a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a><span class="nv">SUPERSET_SECRET_KEY</span><span class="o">=</span>flumen_superset_secret
-<a id="__codelineno-14-6" name="__codelineno-14-6" href="#__codelineno-14-6"></a><span class="nv">SUPERSET_ADMIN_USERNAME</span><span class="o">=</span>admin
-<a id="__codelineno-14-7" name="__codelineno-14-7" href="#__codelineno-14-7"></a><span class="nv">SUPERSET_ADMIN_PASSWORD</span><span class="o">=</span>admin123
-<a id="__codelineno-14-8" name="__codelineno-14-8" href="#__codelineno-14-8"></a><span class="nv">SUPERSET_ADMIN_EMAIL</span><span class="o">=</span>admin@flumen.local
-<a id="__codelineno-14-9" name="__codelineno-14-9" href="#__codelineno-14-9"></a><span class="nv">SUPERSET_ADMIN_FIRST_NAME</span><span class="o">=</span>Superset
-<a id="__codelineno-14-10" name="__codelineno-14-10" href="#__codelineno-14-10"></a><span class="nv">SUPERSET_ADMIN_LAST_NAME</span><span class="o">=</span>Admin
-</code></pre></div>
-<p><strong>Usado por:</strong>
-- Templates de Superset
-- <code>makefiles/superset.mk</code> (config + bootstrap do banco)
-- <code>docker-compose.tier3.yml</code>
-- <code>docker/superset.Dockerfile</code></p>
-<p><strong>Exemplos:</strong>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="c1"># Alterar porta da UI</span>
-<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a><span class="nv">SUPERSET_PORT</span><span class="o">=</span><span class="m">8090</span>
-<a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a>python3<span class="w"> </span>flumen<span class="w"> </span>up<span class="w"> </span>--tier<span class="w"> </span><span class="m">3</span>
-<a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a>
-<a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a><span class="c1"># Mudar a senha padrão antes de gerar configs</span>
-<a id="__codelineno-15-6" name="__codelineno-15-6" href="#__codelineno-15-6"></a><span class="nv">SUPERSET_ADMIN_PASSWORD</span><span class="o">=</span>SenhaSuperForte
-<a id="__codelineno-15-7" name="__codelineno-15-7" href="#__codelineno-15-7"></a>python3<span class="w"> </span>flumen<span class="w"> </span>config<span class="w"> </span>--service<span class="w"> </span>superset
-</code></pre></div></p>
 
 
 
@@ -1944,10 +2374,10 @@
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["navigation.instant", "navigation.tracking", "navigation.tabs", "navigation.sections", "navigation.expand", "navigation.top", "navigation.selector", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate"], "search": "../../../assets/javascripts/workers/search.7a47a382.min.js", "tags": null, "translations": {"clipboard.copied": "Copiado para \u00e1rea de transfer\u00eancia", "clipboard.copy": "Copiar para \u00e1rea de transfer\u00eancia", "search.result.more.one": "Mais 1 nesta p\u00e1gina", "search.result.more.other": "Mais # nesta p\u00e1gina", "search.result.none": "Nenhum resultado encontrado", "search.result.one": "1 resultado encontrado", "search.result.other": "# resultados encontrados", "search.result.placeholder": "Digite para iniciar a busca", "search.result.term.missing": "Ausente", "select.version": "Selecione a vers\u00e3o"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["navigation.tracking", "navigation.tabs", "navigation.sections", "navigation.expand", "navigation.top", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copiado para \u00e1rea de transfer\u00eancia", "clipboard.copy": "Copiar para \u00e1rea de transfer\u00eancia", "search.result.more.one": "Mais 1 nesta p\u00e1gina", "search.result.more.other": "Mais # nesta p\u00e1gina", "search.result.none": "Nenhum resultado encontrado", "search.result.one": "1 resultado encontrado", "search.result.other": "# resultados encontrados", "search.result.placeholder": "Digite para iniciar a busca", "search.result.term.missing": "Ausente", "select.version": "Selecione a vers\u00e3o"}, "version": null}</script>
     
     
-      <script src="../../../assets/javascripts/bundle.e71a0d61.min.js"></script>
+      <script src="../../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
       
     
   </body>

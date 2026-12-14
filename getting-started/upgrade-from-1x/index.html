@@ -1,0 +1,2337 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Open Source Lakehouse Platform with Spark, Hive Metastore, and Delta Lake">
+      
+      
+        <meta name="author" content="Luciano Mauda Junior">
+      
+      
+        <link rel="canonical" href="https://lucianomauda.github.io/FlumenData/getting-started/upgrade-from-1x/">
+      
+      
+        <link rel="prev" href="../remote-access/">
+      
+      
+        <link rel="next" href="../../services/rustfs/">
+      
+      
+        
+          <link rel="alternate" href="./" hreflang="en">
+        
+          <link rel="alternate" href="../../pt/getting-started/upgrade-from-1x/" hreflang="pt">
+        
+      
+      
+      <link rel="icon" href="../../assets/images/flumendata.ico">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Upgrading from 1.x - FlumenData</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/styles/brand.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="blue" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#upgrading-from-1x" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="FlumenData" class="md-header__button md-logo" aria-label="FlumenData" data-md-component="logo">
+      
+  <img src="../../assets/images/flumendata-logoonly.png" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            FlumenData
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Upgrading from 1.x
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="blue" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="blue" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Select language">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m12.87 15.07-2.54-2.51.03-.03A17.5 17.5 0 0 0 14.07 6H17V4h-7V2H8v2H1v2h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2zm-2.62 7 1.62-4.33L19.12 17z"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="./" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="../../pt/getting-started/upgrade-from-1x/" hreflang="pt" class="md-select__link">
+              Português
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/lucianomauda/FlumenData" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    lucianomauda/FlumenData
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../host-setup/" class="md-tabs__link">
+          
+  
+  
+  Getting Started
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../services/rustfs/" class="md-tabs__link">
+          
+  
+  
+  Services
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../configuration/environment/" class="md-tabs__link">
+          
+  
+  
+  Configuration
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../development/testing/" class="md-tabs__link">
+          
+  
+  
+  Development
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../reference/compatibility/" class="md-tabs__link">
+          
+  
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../adr/" class="md-tabs__link">
+          
+  
+  
+  Architecture Decisions
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../roadmap/v2-plan/" class="md-tabs__link">
+          
+  
+  
+  Roadmap
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="FlumenData" class="md-nav__button md-logo" aria-label="FlumenData" data-md-component="logo">
+      
+  <img src="../../assets/images/flumendata-logoonly.png" alt="logo">
+
+    </a>
+    FlumenData
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/lucianomauda/FlumenData" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    lucianomauda/FlumenData
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting Started
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Getting Started
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../host-setup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Host Setup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../installation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quick Start
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../remote-access/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Remote Access
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrading from 1.x
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrading from 1.x
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#what-changes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What changes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#stop-1x" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Stop 1.x
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#back-up" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Back up 1.x
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#install" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Install 2.0
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#restore-metastore" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Restore the metastore
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#copy-objects" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Start 2.0 and copy the objects
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#table-locations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Table locations
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#old-tables" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. What changes for tables created by 1.x
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#verify" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. Verify
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#roll-back" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. Roll back
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#retire-1x" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        10. Retire 1.x
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#next-steps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Next steps
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Services
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Services
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../services/rustfs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    RustFS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../services/postgres/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PostgreSQL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../services/hive/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hive Metastore
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../services/spark/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Apache Spark
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Configuration
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/environment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Environment Variables
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Commands
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Development
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Development
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/testing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Testing and CI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/compatibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compatibility
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/known-limitations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Known Limitations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture Decisions
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Architecture Decisions
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0001-rustfs-object-storage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-001 RustFS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0002-hive-metastore-catalog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-002 Hive Metastore
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0003-spark-delta-connect/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-003 Spark and Delta
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0005-compose-include-profiles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-005 Compose and just
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0006-reproducibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-006 Reproducibility
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0007-spark-workers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-007 Spark workers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0008-remote-access/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-008 Remote access
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0010-docs-mkdocs-i18n/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-010 Documentation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0011-python-313/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-011 Python 3.13
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Roadmap
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Roadmap
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../roadmap/v2-plan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FlumenData 2.0 plan
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#what-changes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What changes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#stop-1x" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Stop 1.x
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#back-up" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Back up 1.x
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#install" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Install 2.0
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#restore-metastore" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Restore the metastore
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#copy-objects" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Start 2.0 and copy the objects
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#table-locations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Table locations
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#old-tables" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. What changes for tables created by 1.x
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#verify" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8. Verify
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#roll-back" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. Roll back
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#retire-1x" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        10. Retire 1.x
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#next-steps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Next steps
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="upgrading-from-1x">Upgrading from 1.x<a class="headerlink" href="#upgrading-from-1x" title="Permanent link">&para;</a></h1>
+<p>FlumenData 2.0 replaces the whole stack of 1.x: MinIO becomes RustFS, the metastore database gets its own role, and the <code>flumen</code> CLI and the Makefile become <a href="https://github.com/casey/just"><code>just</code></a> recipes. There is no in-place upgrade. You install 2.0 next to 1.x, bring over the two things that hold your data (the metastore database and the objects in the bucket), check that your tables read, and only then retire 1.x. Until that moment 1.x stays untouched, so you can go back; the last step, <a href="#retire-1x">Retire 1.x</a>, removes its MinIO data, database volume and checkout, and lists what it leaves on purpose.</p>
+<h2 id="what-changes">What changes<a class="headerlink" href="#what-changes" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>1.x</th>
+<th>2.0</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Command line</td>
+<td><code>flumen</code> / <code>make</code>, tiers 0 to 3</td>
+<td><code>just</code> recipes, one <code>compose.yaml</code> with profiles</td>
+</tr>
+<tr>
+<td>Compose project name</td>
+<td><code>flumendata</code></td>
+<td><code>flumendata</code> (the same: see the warning below)</td>
+</tr>
+<tr>
+<td>Containers</td>
+<td><code>flumen_postgres</code>, <code>flumen_minio</code>, <code>flumen_hive_metastore</code>, ...</td>
+<td><code>&lt;project&gt;-&lt;service&gt;-1</code>, no fixed names</td>
+</tr>
+<tr>
+<td>Networks</td>
+<td><code>flumendata_default</code></td>
+<td><code>flumendata_net</code> (client) and <code>flumendata_cluster</code> (engine)</td>
+</tr>
+<tr>
+<td>Object storage</td>
+<td>MinIO on 9000 (API) and 9001 (console)</td>
+<td>RustFS on 9000 (API) and 9001 (console)</td>
+</tr>
+<tr>
+<td>MinIO data</td>
+<td><code>$DATA_DIR/minio/&lt;bucket&gt;</code></td>
+<td>RustFS: <code>$DATA_DIR/rustfs</code></td>
+</tr>
+<tr>
+<td>PostgreSQL</td>
+<td>published on 5432; one database <code>POSTGRES_DB</code> (default <code>flumendata</code>) holds the metastore, plus <code>superset</code></td>
+<td>not published; databases and roles <code>metastore</code>, <code>superset</code>, <code>airflow</code></td>
+</tr>
+<tr>
+<td>Credentials</td>
+<td>fixed defaults in <code>.env.example</code></td>
+<td>random secrets generated into <code>.env</code> by <code>just init</code></td>
+</tr>
+<tr>
+<td>Buckets</td>
+<td><code>lakehouse</code> (tables) and <code>storage</code> (staging)</td>
+<td><code>lakehouse</code>, <code>storage</code>, <code>spark-events</code>, <code>bench</code></td>
+</tr>
+<tr>
+<td>Warehouse</td>
+<td><code>s3a://lakehouse/warehouse</code></td>
+<td><code>s3a://lakehouse/warehouse</code> (the same)</td>
+</tr>
+</tbody>
+</table>
+<p>Because the bucket and the warehouse path are the same, the table locations stored in the metastore stay valid and nothing has to be rewritten, unless you changed <code>MINIO_BUCKET</code> in 1.x (see <a href="#table-locations">Table locations</a>).</p>
+<div class="admonition warning">
+<p class="admonition-title">Same project name and same ports</p>
+<p>1.x and 2.0 both use the Compose project name <code>flumendata</code> and both publish ports 9000, 9001 and 8080 by default. Never run them at the same time. Stop 1.x first, and do not run <code>just down</code> or <code>just clean</code> of 2.0 while 1.x is still running: with the same project name, Compose treats the 1.x containers as orphans and removes them.</p>
+</div>
+<p>The steps below are the same on WSL2, on bare-metal Linux and on a headless server (over SSH). Everything is run from a shell on the host that runs Docker. Keep the 1.x checkout where it is and install 2.0 in a <strong>new directory</strong>: the 1.x <code>.env</code> has other variable names and weak default passwords, and <code>just init</code> never overwrites an existing <code>.env</code>.</p>
+<p>In the commands, <code>~/FlumenData-1x</code> is your 1.x checkout and <code>~/flumendata-1x-backup</code> is where the backups go. Use your own paths.</p>
+<h2 id="stop-1x">1. Stop 1.x<a class="headerlink" href="#stop-1x" title="Permanent link">&para;</a></h2>
+<p>From the 1.x checkout:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nb">cd</span><span class="w"> </span>~/FlumenData-1x
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>make<span class="w"> </span>down
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>docker<span class="w"> </span>ps<span class="w"> </span>--filter<span class="w"> </span><span class="nv">name</span><span class="o">=</span>flumen_
+</code></pre></div>
+<p><code>make down</code> is the same as <code>python3 flumen down</code>. The second command must list no container. <code>down</code> removes containers and networks and keeps the volumes and <code>$DATA_DIR</code>, which is what you want. Do not run any <code>clean</code> or <code>cleanup</code> command of 1.x from now on.</p>
+<h2 id="back-up">2. Back up 1.x<a class="headerlink" href="#back-up" title="Permanent link">&para;</a></h2>
+<p>You need the metastore database (it knows every database and table) and the objects of the <code>lakehouse</code> bucket (the data). The objects are copied in <a href="#copy-objects">step 5</a>; here you dump PostgreSQL. Start only the 1.x PostgreSQL, dump, and remove its container again (the data volume stays):</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="o">(</span><span class="nb">umask</span><span class="w"> </span><span class="m">077</span><span class="p">;</span><span class="w"> </span>mkdir<span class="w"> </span>-p<span class="w"> </span>~/flumendata-1x-backup<span class="o">)</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="nb">cd</span><span class="w"> </span>~/FlumenData-1x
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="nv">POSTGRES_PORT</span><span class="o">=</span><span class="m">127</span>.0.0.1:5432<span class="w"> </span>docker<span class="w"> </span>compose<span class="w"> </span>-f<span class="w"> </span>docker-compose.tier0.yml<span class="w"> </span>up<span class="w"> </span>-d<span class="w"> </span>--wait<span class="w"> </span>--pull<span class="w"> </span>never<span class="w"> </span>postgres
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="o">(</span><span class="nb">umask</span><span class="w"> </span><span class="m">077</span><span class="p">;</span><span class="w"> </span>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>flumen_postgres<span class="w"> </span>sh<span class="w"> </span>-c<span class="w"> </span><span class="s1">'exec pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB"'</span><span class="w"> </span>&gt;<span class="w"> </span>~/flumendata-1x-backup/metastore.dump<span class="o">)</span>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="o">(</span><span class="nb">umask</span><span class="w"> </span><span class="m">077</span><span class="p">;</span><span class="w"> </span>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>flumen_postgres<span class="w"> </span>sh<span class="w"> </span>-c<span class="w"> </span><span class="s1">'exec pg_dump -U "$POSTGRES_USER" -Fc superset'</span><span class="w"> </span>&gt;<span class="w"> </span>~/flumendata-1x-backup/superset.dump<span class="o">)</span>
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-i<span class="w"> </span>flumen_postgres<span class="w"> </span>pg_restore<span class="w"> </span>-l<span class="w"> </span>&lt;<span class="w"> </span>~/flumendata-1x-backup/metastore.dump<span class="w"> </span><span class="p">|</span><span class="w"> </span>head<span class="w"> </span>-n<span class="w"> </span><span class="m">5</span>
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a>docker<span class="w"> </span>compose<span class="w"> </span>-f<span class="w"> </span>docker-compose.tier0.yml<span class="w"> </span>down
+</code></pre></div>
+<p>The dump is made by the 1.x container itself, so its <code>pg_dump</code> matches the 1.x server. The variables <code>POSTGRES_USER</code> and <code>POSTGRES_DB</code> are read inside the container (in 1.x the database is <code>flumendata</code> unless you changed <code>POSTGRES_DB</code>). The <code>pg_restore -l</code> line lists the start of the dump to prove it is readable.</p>
+<p>Two details protect the 1.x database while it is up. 1.x publishes PostgreSQL on every interface with the public default credentials, so <code>POSTGRES_PORT=127.0.0.1:5432</code> publishes it on the loopback of this host only (any local account can still reach it, and its container is removed again at the end; the volume stays). <code>--pull never</code> makes Compose use the image 1.x already pulled instead of downloading a tag again. The <code>umask 077</code> keeps the dumps readable by your user only.</p>
+<p>The <code>superset</code> database holds Superset's dashboards and users. Superset comes back in phase 2 of the <a href="../../roadmap/v2-plan/">plan</a>; it will not read this dump automatically, so keep the file until then. <code>superset.dump</code> contains password hashes and the connection passwords of your data sources, encrypted with the 1.x default Superset key, which is public: treat it as a secret, and delete it or move it to protected storage once the migration is done (see <a href="#retire-1x">Retire 1.x</a>). Any other database you created by hand in the 1.x PostgreSQL is not part of 2.0: dump it the same way (<code>pg_dump -Fc &lt;name&gt;</code>) and keep it.</p>
+<h2 id="install">3. Install 2.0<a class="headerlink" href="#install" title="Permanent link">&para;</a></h2>
+<p>Follow <a href="../installation/">Installation</a> in a new directory, but stop after <code>just init</code> and the build: do not run <code>just up</code> yet. In short:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nb">cd</span><span class="w"> </span>~/FlumenData
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>just<span class="w"> </span>init
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>just<span class="w"> </span>build<span class="w"> </span>stack
+</code></pre></div>
+<p><code>just init</code> writes a new <code>.env</code> with random secrets. <code>just build stack</code> builds the images of the stack, so that the first <code>just up</code> does not have to. If port 9000 or 9001 is used by something else on this host, change <code>RUSTFS_API_PORT</code> and <code>RUSTFS_CONSOLE_PORT</code> in <code>.env</code> (see <a href="../../configuration/environment/">Environment variables</a>).</p>
+<h2 id="restore-metastore">4. Restore the metastore<a class="headerlink" href="#restore-metastore" title="Permanent link">&para;</a></h2>
+<p>Start only PostgreSQL, let the one-shot <code>postgres-init</code> create the <code>metastore</code> role and database, and restore the 1.x dump into that empty database before the Hive Metastore has ever started:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>docker<span class="w"> </span>compose<span class="w"> </span>up<span class="w"> </span>-d<span class="w"> </span>--wait<span class="w"> </span>postgres
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>docker<span class="w"> </span>compose<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>--no-deps<span class="w"> </span>postgres-init
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>docker<span class="w"> </span>compose<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-T<span class="w"> </span>postgres<span class="w"> </span>pg_restore<span class="w"> </span>-U<span class="w"> </span>metastore<span class="w"> </span>-d<span class="w"> </span>metastore<span class="w"> </span>--no-owner<span class="w"> </span>--exit-on-error<span class="w"> </span>&lt;<span class="w"> </span>~/flumendata-1x-backup/metastore.dump
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>docker<span class="w"> </span>compose<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-T<span class="w"> </span>postgres<span class="w"> </span>psql<span class="w"> </span>-U<span class="w"> </span>metastore<span class="w"> </span>-d<span class="w"> </span>metastore<span class="w"> </span>-Atc<span class="w"> </span><span class="s1">'SELECT "SCHEMA_VERSION" FROM "VERSION"'</span>
+</code></pre></div>
+<p>The restore runs as the <code>metastore</code> role itself, and <code>--no-owner</code> makes every restored table belong to that role, as the service expects. The last command prints the schema version of 1.x. It is older than the one 2.0 needs, and that is fine: the Hive Metastore entrypoint runs <code>schematool -initOrUpgradeSchema</code> on every start, which upgrades an older schema and does nothing when the schema is current. It never recreates a schema that exists.</p>
+<div class="admonition warning">
+<p class="admonition-title">Restore before the first start</p>
+<p>The restore must come before the first <code>just up</code>. Once the Hive Metastore has created its own schema in the <code>metastore</code> database, restoring a 1.x dump over it fails: the old upgrade script then stops with <code>relation "CATALOG_PARAMS" already exists</code>, and the metastore does not start. The <code>--clean</code> option of <code>pg_restore</code> does not fix that. If you already ran <code>just up</code>, empty the database first (this deletes only the metastore, which you are replacing):</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>docker<span class="w"> </span>compose<span class="w"> </span>stop<span class="w"> </span>hive-metastore
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>just<span class="w"> </span>psql<span class="w"> </span>-c<span class="w"> </span><span class="s1">'DROP DATABASE metastore WITH (FORCE)'</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>docker<span class="w"> </span>compose<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>--no-deps<span class="w"> </span>postgres-init
+</code></pre></div>
+<p>Then run the restore command above again.</p>
+</div>
+<h2 id="copy-objects">5. Start 2.0 and copy the objects<a class="headerlink" href="#copy-objects" title="Permanent link">&para;</a></h2>
+<p>Start the stack. The metastore upgrades the restored schema while it starts:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>just<span class="w"> </span>up
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>docker<span class="w"> </span>compose<span class="w"> </span>logs<span class="w"> </span>hive-metastore<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-E<span class="w"> </span><span class="s1">'Upgrading from|Metastore schema is ready'</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>tail<span class="w"> </span>-n<span class="w"> </span><span class="m">2</span>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>docker<span class="w"> </span>compose<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-T<span class="w"> </span>postgres<span class="w"> </span>psql<span class="w"> </span>-U<span class="w"> </span>metastore<span class="w"> </span>-d<span class="w"> </span>metastore<span class="w"> </span>-Atc<span class="w"> </span><span class="s1">'SELECT "SCHEMA_VERSION" FROM "VERSION"'</span>
+</code></pre></div>
+<p>The log shows the upgrade steps and the last query prints the new schema version. The tables are registered now, but the bucket is still empty. The objects are copied with <code>rclone</code>, from the same pinned image (<code>S3_CLI_IMAGE</code> in <code>versions.env</code>) that <a href="../../reference/known-limitations/#explicit-location">Known limitations</a> uses. The credentials travel in environment variables, not in a config file, and are never written on a command line.</p>
+<p>MinIO's data directory is not plain files: it must be served by a MinIO. Start your old MinIO <strong>alone</strong>, from the image 1.x itself uses, on the 2.0 client network and without publishing any port, so that it cannot clash with RustFS on 9000. Its image is no longer available from Docker Hub, so check that you have it before you go on, and do not remove it until the migration is verified. The image is read from the configuration of your 1.x checkout (the one that was running), not guessed from the local tags, and a newer MinIO must not touch this data: a newer release can migrate the on-disk format and make the rollback impossible.</p>
+<p>Paste the block below in a shell you can keep open, and read the output of each check. Nothing in it ends the shell: if a check fails, stop and fix it before you run the next block.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="nb">cd</span><span class="w"> </span>~/FlumenData
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="nv">OLD_ENV</span><span class="o">=</span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/FlumenData-1x/.env"</span>
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="nv">d</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span><span class="nb">cd</span><span class="w"> </span>~/FlumenData-1x<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>sed<span class="w"> </span>-n<span class="w"> </span><span class="s1">'s/^DATA_DIR=//p'</span><span class="w"> </span>.env<span class="w"> </span><span class="p">|</span><span class="w"> </span>head<span class="w"> </span>-n<span class="w"> </span><span class="m">1</span><span class="k">)</span><span class="s2">"</span>
+<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="nv">d</span><span class="o">=</span><span class="s2">"</span><span class="si">${</span><span class="nv">d</span><span class="p">/#</span><span class="se">\~</span><span class="p">/</span><span class="nv">$HOME</span><span class="si">}</span><span class="s2">"</span>
+<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="nv">OLD_DATA</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span><span class="nb">cd</span><span class="w"> </span>~/FlumenData-1x<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>realpath<span class="w"> </span>-m<span class="w"> </span>--<span class="w"> </span><span class="s2">"</span><span class="nv">$d</span><span class="s2">"</span><span class="k">)</span><span class="s2">"</span>
+<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="nv">OLD_MINIO_IMAGE</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span><span class="nb">cd</span><span class="w"> </span>~/FlumenData-1x<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>docker<span class="w"> </span>compose<span class="w"> </span>-f<span class="w"> </span>docker-compose.tier0.yml<span class="w"> </span>config<span class="w"> </span>--images<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>minio<span class="k">)</span><span class="s2">"</span>
+<a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="nb">echo</span><span class="w"> </span><span class="s2">"1.x data:  </span><span class="nv">$OLD_DATA</span><span class="s2">/minio"</span>
+<a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="nb">echo</span><span class="w"> </span><span class="s2">"1.x image: </span><span class="nv">$OLD_MINIO_IMAGE</span><span class="s2">"</span>
+<a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a>ls<span class="w"> </span><span class="s2">"</span><span class="nv">$OLD_DATA</span><span class="s2">/minio"</span>
+<a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a>docker<span class="w"> </span>image<span class="w"> </span>inspect<span class="w"> </span>--format<span class="w"> </span><span class="s1">'{{.Id}}'</span><span class="w"> </span><span class="s2">"</span><span class="nv">$OLD_MINIO_IMAGE</span><span class="s2">"</span>
+</code></pre></div>
+<p><code>ls</code> must list the bucket directories of 1.x (<code>lakehouse</code>, <code>storage</code>, ...), and <code>docker image inspect</code> must print an image ID. If either fails or prints nothing, <strong>stop here</strong>: the path or the image is wrong (an empty <code>DATA_DIR</code> in the 1.x <code>.env</code>, a <code>DATA_DIR</code> that is relative to another directory, or an image that was removed). Do not run the next block until both work. Then start MinIO:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">MINIO_ROOT_USER</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span>sed<span class="w"> </span>-n<span class="w"> </span><span class="s1">'s/^MINIO_ROOT_USER=//p'</span><span class="w"> </span><span class="s2">"</span><span class="nv">$OLD_ENV</span><span class="s2">"</span><span class="k">)</span><span class="s2">"</span>
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="nb">export</span><span class="w"> </span><span class="nv">MINIO_ROOT_PASSWORD</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span>sed<span class="w"> </span>-n<span class="w"> </span><span class="s1">'s/^MINIO_ROOT_PASSWORD=//p'</span><span class="w"> </span><span class="s2">"</span><span class="nv">$OLD_ENV</span><span class="s2">"</span><span class="k">)</span><span class="s2">"</span>
+<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>docker<span class="w"> </span>run<span class="w"> </span>-d<span class="w"> </span>--pull<span class="w"> </span>never<span class="w"> </span>--name<span class="w"> </span>flumendata-minio-1x<span class="w"> </span>--network<span class="w"> </span>flumendata_net<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="w">  </span>-e<span class="w"> </span>MINIO_ROOT_USER<span class="w"> </span>-e<span class="w"> </span>MINIO_ROOT_PASSWORD<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="w">  </span>--mount<span class="w"> </span><span class="nv">type</span><span class="o">=</span>bind,src<span class="o">=</span><span class="s2">"</span><span class="nv">$OLD_DATA</span><span class="s2">/minio"</span>,dst<span class="o">=</span>/data<span class="w"> </span><span class="s2">"</span><span class="nv">$OLD_MINIO_IMAGE</span><span class="s2">"</span><span class="w"> </span>server<span class="w"> </span>/data
+</code></pre></div>
+<p><code>--mount</code> is used instead of <code>-v</code> because it fails when the source path does not exist, where <code>-v</code> would silently create an empty directory owned by root. <code>--pull never</code> makes Docker use the local image only.</p>
+<p>MinIO writes its own bookkeeping files inside the data directory while it runs, so the directory is not byte for byte the same afterwards; the objects are not changed. Now define a helper that runs <code>rclone</code> with two remotes, <code>old</code> (MinIO) and <code>new</code> (RustFS, with the workload key of the new <code>.env</code>, which has write access to the buckets in <code>S3_BUCKETS</code>), and copy:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">RCLONE_CONFIG_OLD_ACCESS_KEY_ID</span><span class="o">=</span><span class="s2">"</span><span class="nv">$MINIO_ROOT_USER</span><span class="s2">"</span>
+<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="nb">export</span><span class="w"> </span><span class="nv">RCLONE_CONFIG_OLD_SECRET_ACCESS_KEY</span><span class="o">=</span><span class="s2">"</span><span class="nv">$MINIO_ROOT_PASSWORD</span><span class="s2">"</span>
+<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="nb">export</span><span class="w"> </span><span class="nv">RCLONE_CONFIG_NEW_ACCESS_KEY_ID</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span>sed<span class="w"> </span>-n<span class="w"> </span><span class="s1">'s/^S3_ACCESS_KEY=//p'</span><span class="w"> </span>.env<span class="k">)</span><span class="s2">"</span>
+<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="nb">export</span><span class="w"> </span><span class="nv">RCLONE_CONFIG_NEW_SECRET_ACCESS_KEY</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span>sed<span class="w"> </span>-n<span class="w"> </span><span class="s1">'s/^S3_SECRET_KEY=//p'</span><span class="w"> </span>.env<span class="k">)</span><span class="s2">"</span>
+<a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a>fd_rclone<span class="o">()</span><span class="w"> </span><span class="o">{</span>
+<a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a><span class="w">  </span>docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>--user<span class="w"> </span><span class="m">65534</span>:65534<span class="w"> </span>--network<span class="w"> </span>flumendata_net<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a><span class="w">    </span>-e<span class="w"> </span><span class="nv">RCLONE_CONFIG_OLD_TYPE</span><span class="o">=</span>s3<span class="w"> </span>-e<span class="w"> </span><span class="nv">RCLONE_CONFIG_OLD_PROVIDER</span><span class="o">=</span>Minio<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-8-8" name="__codelineno-8-8" href="#__codelineno-8-8"></a><span class="w">    </span>-e<span class="w"> </span><span class="nv">RCLONE_CONFIG_OLD_ENDPOINT</span><span class="o">=</span>http://flumendata-minio-1x:9000<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-8-9" name="__codelineno-8-9" href="#__codelineno-8-9"></a><span class="w">    </span>-e<span class="w"> </span>RCLONE_CONFIG_OLD_ACCESS_KEY_ID<span class="w"> </span>-e<span class="w"> </span>RCLONE_CONFIG_OLD_SECRET_ACCESS_KEY<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-8-10" name="__codelineno-8-10" href="#__codelineno-8-10"></a><span class="w">    </span>-e<span class="w"> </span><span class="nv">RCLONE_CONFIG_NEW_TYPE</span><span class="o">=</span>s3<span class="w"> </span>-e<span class="w"> </span><span class="nv">RCLONE_CONFIG_NEW_PROVIDER</span><span class="o">=</span>Other<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-8-11" name="__codelineno-8-11" href="#__codelineno-8-11"></a><span class="w">    </span>-e<span class="w"> </span><span class="nv">RCLONE_CONFIG_NEW_ENDPOINT</span><span class="o">=</span>http://rustfs:9000<span class="w"> </span>-e<span class="w"> </span><span class="nv">RCLONE_CONFIG_NEW_NO_CHECK_BUCKET</span><span class="o">=</span><span class="nb">true</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-8-12" name="__codelineno-8-12" href="#__codelineno-8-12"></a><span class="w">    </span>-e<span class="w"> </span>RCLONE_CONFIG_NEW_ACCESS_KEY_ID<span class="w"> </span>-e<span class="w"> </span>RCLONE_CONFIG_NEW_SECRET_ACCESS_KEY<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-8-13" name="__codelineno-8-13" href="#__codelineno-8-13"></a><span class="w">    </span><span class="s2">"</span><span class="k">$(</span>sed<span class="w"> </span>-n<span class="w"> </span><span class="s1">'s/^S3_CLI_IMAGE=//p'</span><span class="w"> </span>versions.env<span class="k">)</span><span class="s2">"</span><span class="w"> </span><span class="s2">"</span><span class="nv">$@</span><span class="s2">"</span>
+<a id="__codelineno-8-14" name="__codelineno-8-14" href="#__codelineno-8-14"></a><span class="o">}</span>
+<a id="__codelineno-8-15" name="__codelineno-8-15" href="#__codelineno-8-15"></a>fd_rclone<span class="w"> </span>lsd<span class="w"> </span>old:
+<a id="__codelineno-8-16" name="__codelineno-8-16" href="#__codelineno-8-16"></a><span class="k">for</span><span class="w"> </span>b<span class="w"> </span><span class="k">in</span><span class="w"> </span>lakehouse<span class="w"> </span>storage<span class="p">;</span><span class="w"> </span><span class="k">do</span>
+<a id="__codelineno-8-17" name="__codelineno-8-17" href="#__codelineno-8-17"></a><span class="w">  </span>fd_rclone<span class="w"> </span>copy<span class="w"> </span><span class="s2">"old:</span><span class="nv">$b</span><span class="s2">"</span><span class="w"> </span><span class="s2">"new:</span><span class="nv">$b</span><span class="s2">"</span><span class="w"> </span>--stats-one-line<span class="w"> </span>-v
+<a id="__codelineno-8-18" name="__codelineno-8-18" href="#__codelineno-8-18"></a><span class="w">  </span>fd_rclone<span class="w"> </span>check<span class="w"> </span><span class="s2">"old:</span><span class="nv">$b</span><span class="s2">"</span><span class="w"> </span><span class="s2">"new:</span><span class="nv">$b</span><span class="s2">"</span>
+<a id="__codelineno-8-19" name="__codelineno-8-19" href="#__codelineno-8-19"></a><span class="k">done</span>
+</code></pre></div>
+<p><code>lsd</code> lists the buckets of the old MinIO. <code>copy</code> does not delete anything on either side, so you can run it again; <code>check</code> compares the two sides and must end with <code>0 differences found</code>. The <code>NO_CHECK_BUCKET</code> setting stops rclone from trying to create buckets, which the workload key may not do: the buckets are created by <code>just up</code>. If your 1.x had other buckets, add their names to <code>S3_BUCKETS</code> in <code>.env</code>, run <code>just up</code> again (the one-shot <code>storage-init</code> creates them and extends the workload policy) and copy them the same way.</p>
+<p>When every copy is checked, remove the temporary MinIO and wipe the credentials and the helper from your shell:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>docker<span class="w"> </span>rm<span class="w"> </span>-f<span class="w"> </span>flumendata-minio-1x
+<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="nb">unset</span><span class="w"> </span>MINIO_ROOT_USER<span class="w"> </span>MINIO_ROOT_PASSWORD
+<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="nb">unset</span><span class="w"> </span>RCLONE_CONFIG_OLD_ACCESS_KEY_ID<span class="w"> </span>RCLONE_CONFIG_OLD_SECRET_ACCESS_KEY
+<a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a><span class="nb">unset</span><span class="w"> </span>RCLONE_CONFIG_NEW_ACCESS_KEY_ID<span class="w"> </span>RCLONE_CONFIG_NEW_SECRET_ACCESS_KEY
+<a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a><span class="nb">unset</span><span class="w"> </span>-f<span class="w"> </span>fd_rclone
+</code></pre></div>
+<p>Run the same block if any command above fails, before you try again: a temporary MinIO that is left on <code>flumendata_net</code> blocks <code>just down</code>. After that, paste the earlier blocks again to restart from a clean state.</p>
+<h2 id="table-locations">6. Table locations<a class="headerlink" href="#table-locations" title="Permanent link">&para;</a></h2>
+<p>List where the metastore thinks the data is. The Hive image has no <code>metatool</code> script, so the command runs its class directly:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>fd_metatool<span class="o">()</span><span class="w"> </span><span class="o">{</span>
+<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="w">  </span>docker<span class="w"> </span>compose<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>--no-deps<span class="w"> </span>-T<span class="w"> </span>--entrypoint<span class="w"> </span>/bin/bash<span class="w"> </span>hive-metastore<span class="w"> </span>-c<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="w">    </span><span class="s1">'export HADOOP_CLASSPATH="/opt/hive/conf:/opt/hive/lib/*"; exec /opt/hadoop/bin/hadoop jar /opt/hive/lib/hive-standalone-metastore-server-*.jar org.apache.hadoop.hive.metastore.tools.metatool.HiveMetaTool "$@"'</span><span class="w"> </span>metatool<span class="w"> </span><span class="s2">"</span><span class="nv">$@</span><span class="s2">"</span>
+<a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a><span class="o">}</span>
+<a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a>fd_metatool<span class="w"> </span>-listFSRoot<span class="w"> </span><span class="m">2</span>&gt;<span class="p">&amp;</span><span class="m">1</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-A5<span class="w"> </span><span class="s1">'Listing FS Roots'</span>
+</code></pre></div>
+<p>With the default 1.x setup you see locations such as <code>s3a://lakehouse/warehouse/&lt;database&gt;.db</code>. They already match 2.0 and you can go to the next step.</p>
+<p>If the bucket or the warehouse path of 1.x was different (for example you had set <code>MINIO_BUCKET=mydata</code>), copy that bucket into <code>lakehouse</code> (<code>fd_rclone copy old:mydata new:lakehouse</code>, in <a href="#copy-objects">step 5</a> before the cleanup block, while the old MinIO and <code>fd_rclone</code> still exist) and rewrite the locations. The <code>-dryRun</code> flag only prints what would change; <code>-serdePropKey path</code> also rewrites the <code>path</code> property that Spark stores for each table:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>fd_metatool<span class="w"> </span>-updateLocation<span class="w"> </span>s3a://lakehouse<span class="w"> </span>s3a://mydata<span class="w"> </span>-serdePropKey<span class="w"> </span>path<span class="w"> </span>-dryRun<span class="w"> </span><span class="m">2</span>&gt;<span class="p">&amp;</span><span class="m">1</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-E<span class="w"> </span><span class="s1">'^(old|Found)'</span>
+<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>fd_metatool<span class="w"> </span>-updateLocation<span class="w"> </span>s3a://lakehouse<span class="w"> </span>s3a://mydata<span class="w"> </span>-serdePropKey<span class="w"> </span>path<span class="w"> </span><span class="m">2</span>&gt;<span class="p">&amp;</span><span class="m">1</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-E<span class="w"> </span><span class="s1">'^Updated'</span>
+<a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a>docker<span class="w"> </span>compose<span class="w"> </span>restart<span class="w"> </span>hive-metastore
+</code></pre></div>
+<p>The metastore reads the new locations from its database on the next start. Delta logs use relative paths, so the files themselves need no change.</p>
+<h2 id="old-tables">7. What changes for tables created by 1.x<a class="headerlink" href="#old-tables" title="Permanent link">&para;</a></h2>
+<p>Reading, inserting, updating, time travel and <code>OPTIMIZE</code> work as before. Two limitations from the 2.0 metastore apply to what 1.x created; both are described in <a href="../../reference/known-limitations/">Known limitations</a>:</p>
+<ul>
+<li><strong>Managed tables of 1.x cannot be renamed or truncated.</strong> The 1.x metastore stored the tables that Spark created as <code>EXTERNAL</code>. They keep that type, so <code>ALTER TABLE ... RENAME TO</code> is refused with <code>New location ... already exists</code> and nothing changes, and <code>TRUNCATE TABLE</code> is refused. See <a href="../../reference/known-limitations/#pre-1-7-tables">Tables created before task 1.7</a>. To rename or convert a table, copy it with <code>CREATE TABLE new USING DELTA AS SELECT * FROM old</code> into a database without <code>LOCATION</code> and drop the old one.</li>
+<li><strong>Databases created with an explicit <code>LOCATION</code></strong> (the 1.x documentation did this: <code>CREATE DATABASE x LOCATION 's3a://lakehouse/warehouse/x.db'</code>) keep the behaviour described in <a href="../../reference/known-limitations/#explicit-location">Databases with an explicit LOCATION</a>: <code>DROP</code> of a managed table leaves its files, a rename reads empty, and creating a dropped name again is blocked until you delete the leftover files. Reading and writing work. Create new databases without <code>LOCATION</code>.</li>
+</ul>
+<h2 id="verify">8. Verify<a class="headerlink" href="#verify" title="Permanent link">&para;</a></h2>
+<p>Open a Spark session through Spark Connect as in the <a href="../quickstart/">Quick start</a> and run:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="n">spark</span><span class="o">.</span><span class="n">sql</span><span class="p">(</span><span class="s2">"SHOW DATABASES"</span><span class="p">)</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
+<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a><span class="n">spark</span><span class="o">.</span><span class="n">sql</span><span class="p">(</span><span class="s2">"SHOW TABLES IN quickstart"</span><span class="p">)</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
+<a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a><span class="n">spark</span><span class="o">.</span><span class="n">sql</span><span class="p">(</span><span class="s2">"SELECT count(*) FROM quickstart.customers"</span><span class="p">)</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
+<a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a><span class="n">spark</span><span class="o">.</span><span class="n">sql</span><span class="p">(</span><span class="s2">"DESCRIBE HISTORY quickstart.customers"</span><span class="p">)</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
+</code></pre></div>
+<p>Replace <code>quickstart</code> and <code>customers</code> with one of your own databases and tables. <code>SHOW DATABASES</code> must list every database of 1.x, the count must match what you had, and <code>DESCRIBE HISTORY</code> (or <code>VERSION AS OF 1</code>) shows that the Delta history came across. Then run the smoke tests on the idle stack:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>just<span class="w"> </span><span class="nb">test</span>
+</code></pre></div>
+<p>The tests write only under <code>fdsmoke/</code> and in databases named <code>fdsmoke_*</code>, so they leave your tables alone. Do not delete anything of 1.x before all of this passes.</p>
+<h2 id="roll-back">9. Roll back<a class="headerlink" href="#roll-back" title="Permanent link">&para;</a></h2>
+<div class="admonition warning">
+<p class="admonition-title">1.x is exposed on the network</p>
+<p>1.x publishes its services on every interface of the host with its default, public passwords. Roll back only on a host whose network you trust, and stop 1.x again (<code>make down</code>) as soon as you do not need it.</p>
+</div>
+<p>Nothing in the steps above changes the 1.x PostgreSQL volume (<code>flumen_postgres_data</code>) or the bucket files under <code>$DATA_DIR/minio</code>. To go back:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="nb">cd</span><span class="w"> </span>~/FlumenData
+<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>just<span class="w"> </span>down
+<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a><span class="nb">cd</span><span class="w"> </span>~/FlumenData-1x
+<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a>make<span class="w"> </span>up
+</code></pre></div>
+<p><code>just down</code> removes the 2.0 containers and keeps its data. <code>make up</code> (or <code>python3 flumen up</code>) starts 1.x as before. 2.0 keeps its own data (<code>$DATA_DIR/rustfs</code> and the <code>postgres-data</code> volume), so you can try again later: <code>just clean --data</code> deletes it when you want a clean start.</p>
+<h2 id="retire-1x">10. Retire 1.x<a class="headerlink" href="#retire-1x" title="Permanent link">&para;</a></h2>
+<p>Do this only after 2.0 is verified (<a href="#verify">step 8</a>) and you have decided not to go back. It cannot be undone. The old MinIO is an old release with known vulnerabilities and runs as root, and the 1.x checkout holds default passwords, so keep none of it longer than you need.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="nb">cd</span><span class="w"> </span>~/FlumenData-1x
+<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a><span class="nv">OLD_MINIO_IMAGE</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span>docker<span class="w"> </span>compose<span class="w"> </span>-f<span class="w"> </span>docker-compose.tier0.yml<span class="w"> </span>config<span class="w"> </span>--images<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>minio<span class="k">)</span><span class="s2">"</span>
+<a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a><span class="nv">d</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span>sed<span class="w"> </span>-n<span class="w"> </span><span class="s1">'s/^DATA_DIR=//p'</span><span class="w"> </span>.env<span class="w"> </span><span class="p">|</span><span class="w"> </span>head<span class="w"> </span>-n<span class="w"> </span><span class="m">1</span><span class="k">)</span><span class="s2">"</span>
+<a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a><span class="nv">d</span><span class="o">=</span><span class="s2">"</span><span class="si">${</span><span class="nv">d</span><span class="p">/#</span><span class="se">\~</span><span class="p">/</span><span class="nv">$HOME</span><span class="si">}</span><span class="s2">"</span>
+<a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a><span class="nv">OLD_DATA</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span>realpath<span class="w"> </span>-m<span class="w"> </span>--<span class="w"> </span><span class="s2">"</span><span class="nv">$d</span><span class="s2">"</span><span class="k">)</span><span class="s2">"</span>
+<a id="__codelineno-15-6" name="__codelineno-15-6" href="#__codelineno-15-6"></a><span class="nb">echo</span><span class="w"> </span><span class="s2">"</span><span class="nv">$OLD_MINIO_IMAGE</span><span class="s2">"</span><span class="w"> </span><span class="s2">"</span><span class="nv">$OLD_DATA</span><span class="s2">/minio"</span>
+<a id="__codelineno-15-7" name="__codelineno-15-7" href="#__codelineno-15-7"></a>ls<span class="w"> </span>-ld<span class="w"> </span><span class="s2">"</span><span class="nv">$OLD_DATA</span><span class="s2">/minio"</span>
+</code></pre></div>
+<p>The lines above print what is about to be removed: read them before you go on. If <code>OLD_DATA</code> is empty or <code>ls</code> finds no directory, stop here and fix the values. Run the next block in the same shell, only if the output above is what you expect:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>docker<span class="w"> </span>image<span class="w"> </span>rm<span class="w"> </span><span class="s2">"</span><span class="nv">$OLD_MINIO_IMAGE</span><span class="s2">"</span>
+<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>docker<span class="w"> </span>volume<span class="w"> </span>rm<span class="w"> </span>flumen_postgres_data
+<a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a><span class="o">[</span><span class="w"> </span>-n<span class="w"> </span><span class="s2">"</span><span class="nv">$OLD_DATA</span><span class="s2">"</span><span class="w"> </span><span class="o">]</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="o">[</span><span class="w"> </span>-d<span class="w"> </span><span class="s2">"</span><span class="nv">$OLD_DATA</span><span class="s2">/minio"</span><span class="w"> </span><span class="o">]</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>sudo<span class="w"> </span>rm<span class="w"> </span>-rf<span class="w"> </span><span class="s2">"</span><span class="nv">$OLD_DATA</span><span class="s2">/minio"</span>
+</code></pre></div>
+<p><code>docker volume rm</code> fails while a container still uses the volume, which is the safe outcome. The MinIO files are owned by root, so removing them needs <code>sudo</code>; the guard skips the <code>rm</code> when the path is empty or missing.</p>
+<p>Step 10 leaves some things on purpose. Keep <code>$OLD_DATA/notebooks</code>: JupyterLab returns in phase 2 and your 1.x notebooks live there (<code>DATA_DIR/notebooks</code>). The 1.x volumes <code>flumen_spark_conf</code>, <code>flumen_spark_ivy</code>, <code>flumen_spark_work</code>, <code>flumen_spark_logs</code> and <code>flumen_superset_home</code>, and the 1.x images (<code>flumendata/hive</code>, <code>flumendata/spark</code>, <code>flumendata/jupyterlab</code>, <code>flumendata/superset</code>, <code>trinodb/trino</code>, <code>postgres</code>), hold caches, logs and configuration that 2.0 does not use, and the Superset data is in the backup from <a href="#back-up">step 2</a>. <code>docker volume ls --filter name=flumen_</code> and <code>docker image ls</code> show them; remove them by name with <code>docker volume rm</code> and <code>docker image rm</code> when you want the disk space back.</p>
+<p>Then delete the backups when you no longer need them (<code>superset.dump</code> holds secrets, so do not keep it longer than the Superset data it protects) and, last, the 1.x checkout together with its <code>.env</code>. <strong>If <code>DATA_DIR</code> in the 1.x <code>.env</code> points inside the checkout</strong> (for example <code>./data</code>), move <code>notebooks</code> and anything else you want to keep out of it first: <code>rm -rf ~/FlumenData-1x</code> deletes everything under it.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a>rm<span class="w"> </span>-rf<span class="w"> </span>~/flumendata-1x-backup
+<a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a><span class="nb">cd</span><span class="w"> </span>~
+<a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a>rm<span class="w"> </span>-rf<span class="w"> </span>~/FlumenData-1x
+</code></pre></div>
+<p>If you used another path for the backups or the checkout, use yours.</p>
+<h2 id="next-steps">Next steps<a class="headerlink" href="#next-steps" title="Permanent link">&para;</a></h2>
+<ul>
+<li><a href="../quickstart/">Quick start</a>: a first session on 2.0.</li>
+<li><a href="../architecture/">Architecture</a>: what runs where in 2.0.</li>
+<li><a href="../../reference/known-limitations/">Known limitations</a>: the two limitations that apply to old tables.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+      
+      
+    
+    <a href="https://github.com/lucianomauda" target="_blank" rel="noopener" title="github.com" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+    </a>
+  
+    
+    
+    
+    
+      
+      
+    
+    <a href="https://www.linkedin.com/in/lucianomaudajunior/?locale=en_US" target="_blank" rel="noopener" title="www.linkedin.com" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M416 32H31.9C14.3 32 0 46.5 0 64.3v383.4C0 465.5 14.3 480 31.9 480H416c17.6 0 32-14.5 32-32.3V64.3c0-17.8-14.4-32.3-32-32.3M135.4 416H69V202.2h66.5V416zM102.2 96a38.5 38.5 0 1 1 0 77 38.5 38.5 0 1 1 0-77m282.1 320h-66.4V312c0-24.8-.5-56.7-34.5-56.7-34.6 0-39.9 27-39.9 54.9V416h-66.4V202.2h63.7v29.2h.9c8.9-16.8 30.6-34.5 62.9-34.5 67.2 0 79.7 44.3 79.7 101.9z"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tracking", "navigation.tabs", "navigation.sections", "navigation.expand", "navigation.top", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

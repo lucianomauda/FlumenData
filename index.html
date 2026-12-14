@@ -16,7 +16,7 @@
       
       
       
-        <link rel="next" href="getting-started/installation/">
+        <link rel="next" href="getting-started/host-setup/">
       
       
         
@@ -27,7 +27,7 @@
       
       
       <link rel="icon" href="assets/images/flumendata.ico">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.0">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -35,10 +35,10 @@
       
     
     
-      <link rel="stylesheet" href="assets/stylesheets/main.618322db.min.css">
+      <link rel="stylesheet" href="assets/stylesheets/main.57a0d79d.min.css">
       
         
-        <link rel="stylesheet" href="assets/stylesheets/palette.ab4e12ef.min.css">
+        <link rel="stylesheet" href="assets/stylesheets/palette.fb2fffe2.min.css">
       
       
 
@@ -92,10 +92,6 @@
     <div data-md-component="announce">
       
     </div>
-    
-      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
-        
-      </div>
     
     
       
@@ -283,7 +279,7 @@
     
     
       <li class="md-tabs__item">
-        <a href="getting-started/installation/" class="md-tabs__link">
+        <a href="getting-started/host-setup/" class="md-tabs__link">
           
   
   
@@ -302,15 +298,8 @@
   
     
     
-      
-  
-  
-  
-  
-    
-    
       <li class="md-tabs__item">
-        <a href="services/postgres/" class="md-tabs__link">
+        <a href="services/rustfs/" class="md-tabs__link">
           
   
   
@@ -318,9 +307,6 @@
 
         </a>
       </li>
-    
-  
-
     
   
 
@@ -358,6 +344,66 @@
   
   
   Development
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="reference/compatibility/" class="md-tabs__link">
+          
+  
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="adr/" class="md-tabs__link">
+          
+  
+  
+  Architecture Decisions
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="roadmap/v2-plan/" class="md-tabs__link">
+          
+  
+  
+  Roadmap
 
         </a>
       </li>
@@ -476,10 +522,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#quickstart" class="md-nav__link">
+  <a href="#what-flumendata-is" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Quickstart
+        What FlumenData is
       
     </span>
   </a>
@@ -487,38 +533,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#architecture" class="md-nav__link">
+  <a href="#what-phase-1-delivers" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Architecture
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Architecture">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#technology-stack" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Technology Stack
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#project-structure" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Project Structure
+        What phase 1 delivers
       
     </span>
   </a>
@@ -526,226 +544,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#services" class="md-nav__link">
+  <a href="#what-comes-next" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Services
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Services">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#tier-0-foundation" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Tier 0 - Foundation
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#tier-1-data-platform" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Tier 1 - Data Platform
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#tier-2-analytics-development" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Tier 2 - Analytics &amp; Development
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#tier-3-sql-bi" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Tier 3 - SQL &amp; BI
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#key-features" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Key Features
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Key Features">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#delta-lake-integration" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Delta Lake Integration
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#hive-metastore-catalog" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Hive Metastore Catalog
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#spark-cluster" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Spark Cluster
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#make-commands" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Make Commands
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Make Commands">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#initialization" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Initialization
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#service-management" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Service Management
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#health-validation" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Health &amp; Validation
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#testing" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Testing
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#verification" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Verification
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#logs" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Logs
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#development" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Development
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#maintenance" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Maintenance
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#conventions" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Conventions
+        What comes next
       
     </span>
   </a>
@@ -753,10 +555,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#web-interfaces" class="md-nav__link">
+  <a href="#where-to-start" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Web Interfaces
+        Where to start
       
     </span>
   </a>
@@ -764,10 +566,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#roadmap" class="md-nav__link">
+  <a href="#documentation-map" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Roadmap
+        Documentation map
       
     </span>
   </a>
@@ -835,6 +637,34 @@
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="getting-started/host-setup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Host Setup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
             
               
                 
@@ -920,6 +750,62 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="getting-started/remote-access/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Remote Access
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="getting-started/upgrade-from-1x/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrading from 1.x
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -987,33 +873,15 @@
   
   
   
-    
-    
-    
-    
-      
-      
+    <li class="md-nav__item">
+      <a href="services/rustfs/" class="md-nav__link">
         
-      
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-          
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3_1" >
-        
-          
-          <label class="md-nav__link" for="__nav_3_1" id="__nav_3_1_label" tabindex="0">
-            
   
   
   <span class="md-ellipsis">
     
   
-    Tier 0 - Foundation
+    RustFS
   
 
     
@@ -1021,19 +889,11 @@
   
   
 
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_1_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_1">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    Tier 0 - Foundation
+      </a>
+    </li>
   
 
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
+              
             
               
                 
@@ -1062,96 +922,6 @@
   
 
               
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="services/minio/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    MinIO
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    
-    
-    
-    
-      
-      
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-          
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3_2" >
-        
-          
-          <label class="md-nav__link" for="__nav_3_2" id="__nav_3_2_label" tabindex="0">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Tier 1 - Data Platform
-  
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_2_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_2">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    Tier 1 - Data Platform
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
             
               
                 
@@ -1204,222 +974,6 @@
   
 
       </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    
-    
-    
-    
-      
-      
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-          
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3_3" >
-        
-          
-          <label class="md-nav__link" for="__nav_3_3" id="__nav_3_3_label" tabindex="0">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Tier 2 - Analytics & Development
-  
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_3_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_3">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    Tier 2 - Analytics & Development
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="services/jupyterlab/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    JupyterLab
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    
-    
-    
-    
-      
-      
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-          
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3_4" >
-        
-          
-          <label class="md-nav__link" for="__nav_3_4" id="__nav_3_4_label" tabindex="0">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Tier 3 - SQL & BI
-  
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_4_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_4">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    Tier 3 - SQL & BI
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="services/trino/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Trino
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="services/superset/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Superset
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
     </li>
   
 
@@ -1528,7 +1082,7 @@
   <span class="md-ellipsis">
     
   
-    CLI Reference
+    Commands
   
 
     
@@ -1617,7 +1171,554 @@
   <span class="md-ellipsis">
     
   
-    Testing
+    Testing and CI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="reference/compatibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compatibility
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="reference/known-limitations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Known Limitations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture Decisions
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Architecture Decisions
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="adr/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="adr/0001-rustfs-object-storage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-001 RustFS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="adr/0002-hive-metastore-catalog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-002 Hive Metastore
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="adr/0003-spark-delta-connect/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-003 Spark and Delta
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="adr/0005-compose-include-profiles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-005 Compose and just
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="adr/0006-reproducibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-006 Reproducibility
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="adr/0007-spark-workers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-007 Spark workers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="adr/0008-remote-access/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-008 Remote access
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="adr/0010-docs-mkdocs-i18n/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-010 Documentation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="adr/0011-python-313/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-011 Python 3.13
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Roadmap
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Roadmap
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="roadmap/v2-plan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FlumenData 2.0 plan
   
 
     
@@ -1665,10 +1766,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#quickstart" class="md-nav__link">
+  <a href="#what-flumendata-is" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Quickstart
+        What FlumenData is
       
     </span>
   </a>
@@ -1676,38 +1777,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#architecture" class="md-nav__link">
+  <a href="#what-phase-1-delivers" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Architecture
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Architecture">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#technology-stack" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Technology Stack
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#project-structure" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Project Structure
+        What phase 1 delivers
       
     </span>
   </a>
@@ -1715,226 +1788,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#services" class="md-nav__link">
+  <a href="#what-comes-next" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Services
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Services">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#tier-0-foundation" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Tier 0 - Foundation
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#tier-1-data-platform" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Tier 1 - Data Platform
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#tier-2-analytics-development" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Tier 2 - Analytics &amp; Development
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#tier-3-sql-bi" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Tier 3 - SQL &amp; BI
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#key-features" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Key Features
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Key Features">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#delta-lake-integration" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Delta Lake Integration
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#hive-metastore-catalog" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Hive Metastore Catalog
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#spark-cluster" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Spark Cluster
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#make-commands" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Make Commands
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Make Commands">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#initialization" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Initialization
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#service-management" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Service Management
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#health-validation" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Health &amp; Validation
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#testing" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Testing
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#verification" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Verification
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#logs" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Logs
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#development" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Development
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#maintenance" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Maintenance
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#conventions" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Conventions
+        What comes next
       
     </span>
   </a>
@@ -1942,10 +1799,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#web-interfaces" class="md-nav__link">
+  <a href="#where-to-start" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Web Interfaces
+        Where to start
       
     </span>
   </a>
@@ -1953,10 +1810,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#roadmap" class="md-nav__link">
+  <a href="#documentation-map" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Roadmap
+        Documentation map
       
     </span>
   </a>
@@ -1986,219 +1843,137 @@
 <h1 id="flumendata">FlumenData<a class="headerlink" href="#flumendata" title="Permanent link">&para;</a></h1>
 <div class="fd-hero">
   <img src="assets/images/flumendata-logowithname.png" alt="FlumenData logo">
-  <p>Composable, Docker Compose–based Lakehouse with Spark 4, Delta Lake 4, Trino, Superset, and MinIO.</p>
+  <p>A Databricks-like lakehouse for your own machine: Spark, Delta Lake, a Hive Metastore catalog and S3-compatible storage, on Docker Compose.</p>
   <div class="fd-tags">
-    <span class="fd-tag trino">Trino SQL</span>
-    <span class="fd-tag jupiter">JupyterLab</span>
-    <span class="fd-tag superset">Superset BI</span>
-    <span class="fd-tag healthy">Healthy tiers</span>
+    <span class="fd-tag trino">Spark Connect</span>
+    <span class="fd-tag jupiter">Delta Lake</span>
+    <span class="fd-tag healthy">Reproducible</span>
   </div>
 </div>
 
-<div class="admonition tip">
-<p class="admonition-title">Project Status</p>
-<p><strong>Tier 0 is validated</strong>: PostgreSQL and MinIO expose healthchecks, named volumes, and generated config under <code>/config</code>.
-<strong>Tier 1 is operational</strong>: Apache Spark 4.0.1, Hive Metastore 4.1.0, and Delta Lake 4.0 are deployed and tested.
-<strong>Tier 2 &amp; Tier 3 are live</strong>: JupyterLab, Trino, and Superset are ready for demos.</p>
+<div class="admonition info">
+<p class="admonition-title">Status: FlumenData 2.0 is in progress</p>
+<p>Phase 1 of the <a href="roadmap/v2-plan/">FlumenData 2.0 plan</a> delivers a reproducible core that you can run today. Notebooks, SQL, BI, orchestration and the engine benchmark lab arrive in later phases. Coming from 1.x? Read <a href="getting-started/upgrade-from-1x/">Upgrading from 1.x</a>.</p>
 </div>
-<h2 id="quickstart">Quickstart<a class="headerlink" href="#quickstart" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="c1"># 1) Clone the repository</span>
-<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/lucianomauda/FlumenData.git
-<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="nb">cd</span><span class="w"> </span>FlumenData
-<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>
-<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="c1"># 2) Initialize the complete environment</span>
-<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>make<span class="w"> </span>init
-<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>
-<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="c1"># 3) Verify all services are healthy</span>
-<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>make<span class="w"> </span>health
-<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>
-<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="c1"># 4) View environment summary</span>
-<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>make<span class="w"> </span>summary
-</code></pre></div>
-<h2 id="architecture">Architecture<a class="headerlink" href="#architecture" title="Permanent link">&para;</a></h2>
-<p>FlumenData implements a modern lakehouse architecture with:</p>
-<pre class="mermaid"><code>graph TD
-    subgraph Tier0
-        MINIO[MinIO S3]
-        POSTGRES[PostgreSQL]
-    end
-    subgraph Tier1
-        SPARK[Spark 4.0.1]
-        HIVE[Hive Metastore]
-        DELTA[Delta Lake Tables]
-    end
-    subgraph Tier2
-        JUPYTER[JupyterLab]
-    end
-    subgraph Tier3
-        TRINO[Trino]
-        SUPERSET[Superset]
-    end
-
-    MINIO --&gt; DELTA
-    POSTGRES --&gt; HIVE
-    HIVE --&gt; SPARK
-    SPARK --&gt; DELTA
-    TRINO --&gt; HIVE
-    TRINO --&gt; MINIO
-    SUPERSET --&gt; TRINO
-    JUPYTER --&gt; SPARK</code></pre>
-<h3 id="technology-stack">Technology Stack<a class="headerlink" href="#technology-stack" title="Permanent link">&para;</a></h3>
-<p><strong>Storage Layer:</strong>
-- <strong>MinIO</strong> - S3-compatible object storage for the data lake
-- <strong>Delta Lake 4.0</strong> - ACID table format with time travel capabilities</p>
-<p><strong>Metadata Layer:</strong>
-- <strong>Hive Metastore 4.1.0</strong> - Industry-standard catalog (2-level namespace: database.table)
-- <strong>PostgreSQL</strong> - Backend for Hive Metastore metadata</p>
-<p><strong>Compute Layer:</strong>
-- <strong>Apache Spark 4.0.1</strong> - Distributed query and processing engine (Master + 2 Workers)</p>
-<p><strong>Analytics Layer:</strong>
-- <strong>JupyterLab</strong> - Browser-based PySpark IDE baked into the stack</p>
-<p><strong>SQL &amp; BI Layer:</strong>
-- <strong>Trino</strong> - Distributed SQL gateway across the lakehouse
-- <strong>Apache Superset</strong> - Dashboards, charts, and SQL Lab</p>
-<h2 id="project-structure">Project Structure<a class="headerlink" href="#project-structure" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>/FlumenData/
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>├── config/             # Rendered configuration (auto-generated, do not edit)
-<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>├── docker/             # Custom Dockerfiles
-<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>├── docs/               # MkDocs Material documentation (EN + PT)
-<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>├── makefiles/          # Service-specific Makefile modules
-<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>├── templates/          # Configuration templates
-<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a>├── .env                # Environment variables
-<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a>├── docker-compose.tier0.yml  # Foundation services
-<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a>├── docker-compose.tier1.yml  # Data platform services
-<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a>└── Makefile            # Main orchestration
-</code></pre></div>
-<h2 id="services">Services<a class="headerlink" href="#services" title="Permanent link">&para;</a></h2>
-<h3 id="tier-0-foundation">Tier 0 - Foundation<a class="headerlink" href="#tier-0-foundation" title="Permanent link">&para;</a></h3>
-<ul>
-<li>
-<p><a href="services/postgres/"><strong>PostgreSQL 17.6</strong></a> – Relational metadata store
-  <code>postgres:17.6-alpine3.22</code></p>
-</li>
-<li>
-<p><a href="services/minio/"><strong>MinIO</strong></a> – S3-compatible object storage
-  <code>minio/minio:RELEASE.2025-09-07T16-13-09Z</code></p>
-</li>
-</ul>
-<h3 id="tier-1-data-platform">Tier 1 - Data Platform<a class="headerlink" href="#tier-1-data-platform" title="Permanent link">&para;</a></h3>
-<ul>
-<li>
-<p><a href="services/hive/"><strong>Hive Metastore 4.1.0</strong></a> – Lakehouse catalog
-  Custom image: <code>flumendata/hive:standalone-metastore-4.1.0</code></p>
-</li>
-<li>
-<p><a href="services/spark/"><strong>Apache Spark 4.0.1</strong></a> – Distributed compute engine
-  Custom image: <code>flumendata/spark:4.0.1-health</code></p>
-</li>
-</ul>
-<h3 id="tier-2-analytics-development">Tier 2 - Analytics &amp; Development<a class="headerlink" href="#tier-2-analytics-development" title="Permanent link">&para;</a></h3>
-<ul>
-<li><a href="services/jupyterlab/"><strong>JupyterLab (Spark 4.0.1)</strong></a> – Ready-to-use PySpark IDE
-  Custom image: <code>flumendata/jupyterlab:spark-4.0.1</code></li>
-</ul>
-<h3 id="tier-3-sql-bi">Tier 3 - SQL &amp; BI<a class="headerlink" href="#tier-3-sql-bi" title="Permanent link">&para;</a></h3>
-<ul>
-<li>
-<p><a href="services/trino/"><strong>Trino 450</strong></a> – Federated SQL query engine
-  Image: <code>trinodb/trino:450</code></p>
-</li>
-<li>
-<p><a href="services/superset/"><strong>Apache Superset 5.0.0</strong></a> – BI dashboards &amp; charts
-  Custom image: <code>flumendata/superset:5.0.0</code></p>
-</li>
-</ul>
-<h2 id="key-features">Key Features<a class="headerlink" href="#key-features" title="Permanent link">&para;</a></h2>
-<h3 id="delta-lake-integration">Delta Lake Integration<a class="headerlink" href="#delta-lake-integration" title="Permanent link">&para;</a></h3>
-<ul>
-<li>ACID transactions on object storage</li>
-<li>Time travel (historical queries)</li>
-<li>Schema evolution</li>
-<li>Unified batch and streaming</li>
-</ul>
-<h3 id="hive-metastore-catalog">Hive Metastore Catalog<a class="headerlink" href="#hive-metastore-catalog" title="Permanent link">&para;</a></h3>
-<ul>
-<li>2-level namespace (database.table)</li>
-<li>PostgreSQL backend for reliability</li>
-<li>Compatible with Spark, Presto, Trino</li>
-<li>Standard Thrift API (port 9083)</li>
-</ul>
-<h3 id="spark-cluster">Spark Cluster<a class="headerlink" href="#spark-cluster" title="Permanent link">&para;</a></h3>
-<ul>
-<li>1 Master + 2 Workers</li>
-<li>Pre-configured for Delta Lake</li>
-<li>S3A integration with MinIO</li>
-<li>Ivy cache for fast dependency resolution</li>
-</ul>
-<h2 id="make-commands">Make Commands<a class="headerlink" href="#make-commands" title="Permanent link">&para;</a></h2>
-<h3 id="initialization">Initialization<a class="headerlink" href="#initialization" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>make<span class="w"> </span>init<span class="w">          </span><span class="c1"># Complete environment setup</span>
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>make<span class="w"> </span>config<span class="w">        </span><span class="c1"># Generate all configuration files</span>
-<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>make<span class="w"> </span>up<span class="w">            </span><span class="c1"># Start all services</span>
-</code></pre></div>
-<h3 id="service-management">Service Management<a class="headerlink" href="#service-management" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>make<span class="w"> </span>up-tier0<span class="w">      </span><span class="c1"># Start foundation services</span>
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>make<span class="w"> </span>up-tier1<span class="w">      </span><span class="c1"># Start data platform services</span>
-<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>make<span class="w"> </span>down<span class="w">          </span><span class="c1"># Stop all services</span>
-<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>make<span class="w"> </span>restart<span class="w">       </span><span class="c1"># Restart all services</span>
-</code></pre></div>
-<h3 id="health-validation">Health &amp; Validation<a class="headerlink" href="#health-validation" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>make<span class="w"> </span>health<span class="w">        </span><span class="c1"># Check all services health</span>
-<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>make<span class="w"> </span>health-tier0<span class="w">  </span><span class="c1"># Check Tier 0 services</span>
-<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>make<span class="w"> </span>health-tier1<span class="w">  </span><span class="c1"># Check Tier 1 services</span>
-</code></pre></div>
-<h3 id="testing">Testing<a class="headerlink" href="#testing" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>make<span class="w"> </span><span class="nb">test</span><span class="w">          </span><span class="c1"># Run all tests</span>
-<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>make<span class="w"> </span>test-tier0<span class="w">    </span><span class="c1"># Test foundation services</span>
-<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>make<span class="w"> </span>test-tier1<span class="w">    </span><span class="c1"># Test data platform services</span>
-</code></pre></div>
-<h3 id="verification">Verification<a class="headerlink" href="#verification" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>make<span class="w"> </span>verify-hive<span class="w">   </span><span class="c1"># Verify Hive Metastore setup</span>
-<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>make<span class="w"> </span>summary<span class="w">       </span><span class="c1"># Display environment summary</span>
-<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>make<span class="w"> </span>ps<span class="w">            </span><span class="c1"># Show running containers</span>
-</code></pre></div>
-<h3 id="logs">Logs<a class="headerlink" href="#logs" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>make<span class="w"> </span>logs<span class="w">          </span><span class="c1"># Show logs for all services</span>
-<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>make<span class="w"> </span>logs-tier0<span class="w">    </span><span class="c1"># Show Tier 0 logs</span>
-<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>make<span class="w"> </span>logs-tier1<span class="w">    </span><span class="c1"># Show Tier 1 logs</span>
-<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a>make<span class="w"> </span>logs-spark<span class="w">    </span><span class="c1"># Show Spark logs</span>
-<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a>make<span class="w"> </span>logs-hive<span class="w">     </span><span class="c1"># Show Hive Metastore logs</span>
-</code></pre></div>
-<h3 id="development">Development<a class="headerlink" href="#development" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>make<span class="w"> </span>shell-postgres<span class="w">    </span><span class="c1"># Open PostgreSQL shell</span>
-<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>make<span class="w"> </span>shell-spark<span class="w">       </span><span class="c1"># Open Spark shell</span>
-<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>make<span class="w"> </span>shell-pyspark<span class="w">     </span><span class="c1"># Open PySpark shell</span>
-<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a>make<span class="w"> </span>shell-spark-sql<span class="w">   </span><span class="c1"># Open Spark SQL shell</span>
-<a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a>make<span class="w"> </span>mc<span class="w">                </span><span class="c1"># Open MinIO client</span>
-</code></pre></div>
-<h3 id="maintenance">Maintenance<a class="headerlink" href="#maintenance" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>make<span class="w"> </span>reset<span class="w">         </span><span class="c1"># Complete reset and reinitialize</span>
-<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>make<span class="w"> </span>clean<span class="w">         </span><span class="c1"># Stop and remove all data (DANGEROUS)</span>
-</code></pre></div>
-<h2 id="conventions">Conventions<a class="headerlink" href="#conventions" title="Permanent link">&para;</a></h2>
-<ul>
-<li>All <strong>code and comments</strong> are in <strong>English</strong></li>
-<li>Configuration is generated via <strong>Makefile</strong> targets into <code>/config/</code> - never edit rendered files manually</li>
-<li>Every service must have a <strong>healthcheck</strong>, <strong>named volumes</strong>, and static config under <code>/config/</code></li>
-<li>Documentation is maintained in both <strong>English</strong> (<code>docs/*.md</code>) and <strong>Portuguese</strong> (<code>docs/*.pt.md</code>)</li>
-</ul>
-<h2 id="web-interfaces">Web Interfaces<a class="headerlink" href="#web-interfaces" title="Permanent link">&para;</a></h2>
-<p>After running <code>make init</code>, access these UIs:</p>
-<ul>
-<li><strong>Spark Master UI</strong>: http://localhost:8080</li>
-<li><strong>MinIO Console</strong>: http://localhost:9001 (minioadmin / minioadmin123)</li>
-<li>Buckets: <code>lakehouse</code> (Delta tables) and <code>storage</code> (staging files)</li>
-<li><strong>JupyterLab</strong>: http://localhost:8888 (run <code>make token-jupyterlab</code> for access)</li>
-<li><strong>Trino Console</strong>: http://localhost:${TRINO_PORT}</li>
-<li><strong>Superset</strong>: http://localhost:${SUPERSET_PORT} (login: <code>admin</code> / <code>admin123</code>)</li>
-</ul>
-<h2 id="roadmap">Roadmap<a class="headerlink" href="#roadmap" title="Permanent link">&para;</a></h2>
-<ul>
-<li>✅ <strong>Tier 0 – Foundation</strong>: PostgreSQL, MinIO</li>
-<li>✅ <strong>Tier 1 – Data Platform</strong>: Spark, Hive Metastore, Delta Lake</li>
-<li>✅ <strong>Tier 2 – Analytics &amp; Development</strong>: JupyterLab</li>
-<li>✅ <strong>Tier 3 – SQL &amp; BI</strong>: Trino, Superset</li>
-</ul>
+<h2 id="what-flumendata-is">What FlumenData is<a class="headerlink" href="#what-flumendata-is" title="Permanent link">&para;</a></h2>
+<p>FlumenData is a lakehouse homelab: the building blocks of a managed data platform, running on one machine you control. Tables are Delta Lake tables stored as files in S3-compatible object storage, a metastore keeps the catalog, and Apache Spark runs the queries. Everything is started with <code>just</code> recipes on top of a single Docker Compose project, and everything is pinned: container images by digest, JARs and binaries by checksum, Python dependencies by lockfile. The same repository runs unchanged on WSL2, on Linux installed directly on a PC and on a headless Linux server on your local network.</p>
+<h2 id="what-phase-1-delivers">What phase 1 delivers<a class="headerlink" href="#what-phase-1-delivers" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Component</th>
+<th>Role</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>RustFS</td>
+<td>S3-compatible object storage; holds the tables, the event logs and the buckets</td>
+</tr>
+<tr>
+<td>PostgreSQL</td>
+<td>Backend of the Hive Metastore (one database and one role per service)</td>
+</tr>
+<tr>
+<td>Hive Metastore</td>
+<td>The catalog: databases and tables, <code>database.table</code> namespace</td>
+</tr>
+<tr>
+<td>Spark master and worker</td>
+<td>The Spark standalone cluster; a second worker is available behind the <code>scale</code> profile</td>
+</tr>
+<tr>
+<td>Spark Connect</td>
+<td>The single entry point for clients (<code>sc://localhost:15002</code>) and the one driver that writes shared Delta tables</td>
+</tr>
+<tr>
+<td>Spark History Server</td>
+<td>Web UI for finished and rolling applications</td>
+</tr>
+<tr>
+<td>Smoke tests</td>
+<td>A pytest suite, run with <code>just test</code>, that exercises storage, Delta, the catalog and the cluster</td>
+</tr>
+<tr>
+<td>CI</td>
+<td>Lint, image builds, the full stack with its smoke tests, bilingual documentation checks and image scans</td>
+</tr>
+</tbody>
+</table>
+<h2 id="what-comes-next">What comes next<a class="headerlink" href="#what-comes-next" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Phase</th>
+<th>Adds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2</td>
+<td>JupyterLab with notebooks, Trino for SQL, Superset for dashboards</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Apache Airflow for orchestration</td>
+</tr>
+<tr>
+<td>4</td>
+<td>The engine benchmark lab (the same workload on Spark, Polars, DuckDB and others)</td>
+</tr>
+<tr>
+<td>5</td>
+<td>A gateway with authentication for remote access, and a Unity Catalog proof of concept</td>
+</tr>
+</tbody>
+</table>
+<p>The tasks, decisions and acceptance criteria of every phase are in the <a href="roadmap/v2-plan/">FlumenData 2.0 plan</a>.</p>
+<h2 id="where-to-start">Where to start<a class="headerlink" href="#where-to-start" title="Permanent link">&para;</a></h2>
+<ol>
+<li><a href="getting-started/host-setup/">Host setup</a>: prepare a WSL2, bare-metal Linux or headless Linux host with Docker, Compose and <code>just</code>.</li>
+<li><a href="getting-started/installation/">Installation</a>: clone the repository, run <code>just init</code> and <code>just up</code>.</li>
+<li><a href="getting-started/quickstart/">Quick Start</a>: open a Spark Connect session and create your first Delta table.</li>
+</ol>
+<p>Then read the <a href="getting-started/architecture/">Architecture</a>, set up <a href="getting-started/remote-access/">Remote Access</a> if the stack runs on another machine, and keep the <a href="configuration/commands/">Commands</a> and <a href="reference/known-limitations/">Known Limitations</a> pages at hand.</p>
+<h2 id="documentation-map">Documentation map<a class="headerlink" href="#documentation-map" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Section</th>
+<th>What you find there</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Getting Started</td>
+<td>Host setup, installation, quick start, architecture, remote access and the upgrade from 1.x</td>
+</tr>
+<tr>
+<td>Services</td>
+<td>RustFS, PostgreSQL, Hive Metastore and Apache Spark: ports, credentials, data and tuning</td>
+</tr>
+<tr>
+<td>Configuration</td>
+<td>Every variable of <code>.env</code> and every <code>just</code> recipe</td>
+</tr>
+<tr>
+<td>Development</td>
+<td>The smoke tests and the CI pipeline</td>
+</tr>
+<tr>
+<td>Reference</td>
+<td>The compatibility matrix with every pinned version, and the known limitations</td>
+</tr>
+<tr>
+<td>Architecture Decisions</td>
+<td>The ADRs that explain why the repository looks the way it does</td>
+</tr>
+<tr>
+<td>Roadmap</td>
+<td>The FlumenData 2.0 plan</td>
+</tr>
+</tbody>
+</table>
 
 
 
@@ -2281,10 +2056,10 @@
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": ".", "features": ["navigation.instant", "navigation.tracking", "navigation.tabs", "navigation.sections", "navigation.expand", "navigation.top", "navigation.selector", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate"], "search": "assets/javascripts/workers/search.7a47a382.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": ".", "features": ["navigation.tracking", "navigation.tabs", "navigation.sections", "navigation.expand", "navigation.top", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate"], "search": "assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
     
     
-      <script src="assets/javascripts/bundle.e71a0d61.min.js"></script>
+      <script src="assets/javascripts/bundle.a5f9d56c.min.js"></script>
       
     
   </body>

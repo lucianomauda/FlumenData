@@ -1,0 +1,3186 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Open Source Lakehouse Platform with Spark, Hive Metastore, and Delta Lake">
+      
+      
+        <meta name="author" content="Luciano Mauda Junior">
+      
+      
+        <link rel="canonical" href="https://lucianomauda.github.io/FlumenData/reference/compatibility/">
+      
+      
+        <link rel="prev" href="../../development/testing/">
+      
+      
+        <link rel="next" href="../known-limitations/">
+      
+      
+        
+          <link rel="alternate" href="./" hreflang="en">
+        
+          <link rel="alternate" href="../../pt/reference/compatibility/" hreflang="pt">
+        
+      
+      
+      <link rel="icon" href="../../assets/images/flumendata.ico">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Compatibility - FlumenData</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/styles/brand.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="blue" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#compatibility-matrix" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="FlumenData" class="md-header__button md-logo" aria-label="FlumenData" data-md-component="logo">
+      
+  <img src="../../assets/images/flumendata-logoonly.png" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            FlumenData
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Compatibility
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="blue" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="blue" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Select language">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m12.87 15.07-2.54-2.51.03-.03A17.5 17.5 0 0 0 14.07 6H17V4h-7V2H8v2H1v2h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2zm-2.62 7 1.62-4.33L19.12 17z"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="./" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="../../pt/reference/compatibility/" hreflang="pt" class="md-select__link">
+              Português
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/lucianomauda/FlumenData" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    lucianomauda/FlumenData
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../getting-started/host-setup/" class="md-tabs__link">
+          
+  
+  
+  Getting Started
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../services/rustfs/" class="md-tabs__link">
+          
+  
+  
+  Services
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../configuration/environment/" class="md-tabs__link">
+          
+  
+  
+  Configuration
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../development/testing/" class="md-tabs__link">
+          
+  
+  
+  Development
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="./" class="md-tabs__link">
+          
+  
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../adr/" class="md-tabs__link">
+          
+  
+  
+  Architecture Decisions
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../roadmap/v2-plan/" class="md-tabs__link">
+          
+  
+  
+  Roadmap
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="FlumenData" class="md-nav__button md-logo" aria-label="FlumenData" data-md-component="logo">
+      
+  <img src="../../assets/images/flumendata-logoonly.png" alt="logo">
+
+    </a>
+    FlumenData
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/lucianomauda/FlumenData" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    lucianomauda/FlumenData
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting Started
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Getting Started
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/host-setup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Host Setup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/installation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quick Start
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/remote-access/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Remote Access
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/upgrade-from-1x/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrading from 1.x
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Services
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Services
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../services/rustfs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    RustFS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../services/postgres/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PostgreSQL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../services/hive/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hive Metastore
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../services/spark/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Apache Spark
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Configuration
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/environment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Environment Variables
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Commands
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Development
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Development
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/testing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Testing and CI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compatibility
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compatibility
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#matrix" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Matrix
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Matrix">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#spark-stack" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Spark stack
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#other-services" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Other services
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#selection-notes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Selection notes
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#python-version-alignment" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Python version alignment
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#why-not-spark-43-yet" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Why not Spark 4.3 yet
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#upgrade-procedure" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Upgrade procedure
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#tooling" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tooling
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Tooling">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#reproducible-apt" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reproducible apt
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#ci-tool-images-task-18" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CI tool images (task 1.8)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#verifying-the-pinned-third-party-images-with-cosign-task-18" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verifying the pinned third-party images with cosign (task 1.8)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#dockerfile-build-behaviour-verified" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Dockerfile build behaviour (verified)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#facts-about-the-built-images-tasks-14-and-15" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Facts about the built images (tasks 1.4 and 1.5)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#security-notes-and-accepted-risks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Security notes and accepted risks
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Security notes and accepted risks">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#accepted-trivy-findings-in-the-built-images" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Accepted Trivy findings in the built images
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#verification-status" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verification status
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Verification status">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-verified-with-docker-closed-task-03" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A. Verified with Docker (closed task 0.3)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#b-verified-when-the-stack-exists" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        B. Verified when the stack exists
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#c-open-decisions-and-reviews" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        C. Open decisions and reviews
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sources" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sources
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../known-limitations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Known Limitations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture Decisions
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Architecture Decisions
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0001-rustfs-object-storage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-001 RustFS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0002-hive-metastore-catalog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-002 Hive Metastore
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0003-spark-delta-connect/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-003 Spark and Delta
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0005-compose-include-profiles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-005 Compose and just
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0006-reproducibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-006 Reproducibility
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0007-spark-workers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-007 Spark workers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0008-remote-access/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-008 Remote access
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0010-docs-mkdocs-i18n/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-010 Documentation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0011-python-313/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-011 Python 3.13
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Roadmap
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Roadmap
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../roadmap/v2-plan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FlumenData 2.0 plan
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#matrix" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Matrix
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Matrix">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#spark-stack" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Spark stack
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#other-services" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Other services
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#selection-notes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Selection notes
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#python-version-alignment" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Python version alignment
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#why-not-spark-43-yet" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Why not Spark 4.3 yet
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#upgrade-procedure" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Upgrade procedure
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#tooling" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tooling
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Tooling">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#reproducible-apt" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reproducible apt
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#ci-tool-images-task-18" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CI tool images (task 1.8)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#verifying-the-pinned-third-party-images-with-cosign-task-18" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verifying the pinned third-party images with cosign (task 1.8)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#dockerfile-build-behaviour-verified" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Dockerfile build behaviour (verified)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#facts-about-the-built-images-tasks-14-and-15" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Facts about the built images (tasks 1.4 and 1.5)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#security-notes-and-accepted-risks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Security notes and accepted risks
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Security notes and accepted risks">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#accepted-trivy-findings-in-the-built-images" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Accepted Trivy findings in the built images
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#verification-status" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verification status
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Verification status">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-verified-with-docker-closed-task-03" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A. Verified with Docker (closed task 0.3)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#b-verified-when-the-stack-exists" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        B. Verified when the stack exists
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#c-open-decisions-and-reviews" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        C. Open decisions and reviews
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sources" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sources
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="compatibility-matrix">Compatibility matrix<a class="headerlink" href="#compatibility-matrix" title="Permanent link">&para;</a></h1>
+<p>FlumenData pins every image, JAR, binary and host tool in <code>versions.env</code> at the repository root, and every Python library in the <code>uv.lock</code> of the image or tool that uses it. This page explains which of those versions depend on each other, why, and how to upgrade them without breaking the stack. The values were resolved on 2026-12-11 (plan task 0.3) from primary sources: registry manifests, Maven Central POMs and checksums, release notes, advisory databases and the contents of the pinned images.</p>
+<h2 id="matrix">Matrix<a class="headerlink" href="#matrix" title="Permanent link">&para;</a></h2>
+<h3 id="spark-stack">Spark stack<a class="headerlink" href="#spark-stack" title="Permanent link">&para;</a></h3>
+<p>These entries form the Renovate group <code>spark-stack</code> and move together, with three exceptions: the Python row belongs to the group <code>python</code>; PostgreSQL JDBC is ungrouped (it is bundled in the Spark image but is not coupled to Spark's version); and the executor libraries (numpy, pandas, pyarrow) in the Spark image's <code>uv.lock</code> are ungrouped too (see the Renovate groups under <a href="#upgrade-procedure">Upgrade procedure</a>).</p>
+<table>
+<thead>
+<tr>
+<th>Component</th>
+<th>Version (<code>versions.env</code> key)</th>
+<th>Must match</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Apache Spark image</td>
+<td>4.2.1, Scala 2.13, Java 21 (Temurin 21.0.13.1+2), Ubuntu 22.04; Docker Official Image <code>library/spark</code>, variant without Python (<code>SPARK_VERSION</code>, <code>SCALA_BINARY_VERSION</code>, <code>SPARK_IMAGE</code>)</td>
+<td>Delta and Unity Catalog artifact suffix <code>_4.2_2.13</code>; <code>pyspark-client</code></td>
+<td>Spark connectors are compiled per Spark minor version and Scala binary version</td>
+</tr>
+<tr>
+<td>Hadoop (bundled with Spark)</td>
+<td>3.5.0 (<code>HADOOP_VERSION</code>)</td>
+<td><code>hadoop-aws</code></td>
+<td>Read from the image itself (<code>/opt/spark/jars/hadoop-client-api-3.5.0.jar</code>) and from <code>hadoop.version</code> in <code>spark-parent_2.13:4.2.1</code>. Spark 4.2.0 and 4.3.0 bundle the same 3.5.0</td>
+</tr>
+<tr>
+<td><code>hadoop-aws</code></td>
+<td>3.5.0 (<code>HADOOP_AWS_*</code>)</td>
+<td>exactly <code>HADOOP_VERSION</code></td>
+<td>S3A is built against Hadoop's internal APIs; any other version fails at runtime (<code>NoSuchMethodError</code>, <code>ClassNotFoundException</code>). The Spark image build must fail if they differ (task 1.5). Its runtime-scope dependency <code>wildfly-openssl</code> is intentionally omitted, so <code>fs.s3a.ssl.channel.mode</code> must stay <code>default_jsse</code>, Hadoop 3.5.0's default (set explicitly in the task 1.5 configuration)</td>
+</tr>
+<tr>
+<td>AWS SDK v2 <code>bundle</code></td>
+<td>2.35.4 (<code>AWS_SDK_BUNDLE_*</code>)</td>
+<td><code>aws-java-sdk-v2.version</code> of <code>hadoop-project:3.5.0</code></td>
+<td>Compile dependency of <code>hadoop-aws</code> 3.5.0; S3A is released and tested against this SDK. Spark's own <code>aws.java.sdk.v2.version</code> is also 2.35.4</td>
+</tr>
+<tr>
+<td><code>analyticsaccelerator-s3</code></td>
+<td>1.3.1 (<code>ANALYTICS_ACCELERATOR_S3_*</code>)</td>
+<td><code>amazon-s3-analyticsaccelerator-s3.version</code> of <code>hadoop-project:3.5.0</code></td>
+<td>Compile dependency of <code>hadoop-aws</code> 3.5.0 (<code>hadoop-aws</code> 3.4.1 does not have it); it must be on the classpath next to <code>hadoop-aws</code></td>
+</tr>
+<tr>
+<td>Delta Lake <code>delta-spark_4.2_2.13</code>, <code>delta-storage</code>, <code>delta-kernel-api</code>, <code>delta-kernel-defaults</code>, <code>delta-kernel-unitycatalog</code></td>
+<td>4.4.1 (<code>DELTA_*</code>)</td>
+<td>Spark minor 4.2 and Scala 2.13 (artifact <code>delta-spark_4.2_2.13</code>)</td>
+<td>Delta 4.4.1 is built for Spark 4.2.0 (release notes; its POM declares <code>spark-sql_2.13:4.2.0</code>, provided). 4.2.1 is a patch release of the same minor. These five jars, plus the jars in the two rows below, are the runtime dependencies of <code>delta-spark_4.2_2.13</code> that Spark does not already ship</td>
+</tr>
+<tr>
+<td><code>unitycatalog-client</code>, <code>unitycatalog-hadoop</code> (Delta dependencies)</td>
+<td>0.6.0 (<code>DELTA_UNITYCATALOG_*</code>)</td>
+<td><code>delta-storage</code> 4.4.1</td>
+<td>Compile dependencies of <code>delta-storage</code> 4.4.1. Replaced by the 0.7.0 jars when the Unity Catalog connector is enabled</td>
+</tr>
+<tr>
+<td><code>jackson-datatype-jdk8</code></td>
+<td>2.21.2 (<code>JACKSON_DATATYPE_JDK8_*</code>)</td>
+<td>Spark's bundled Jackson (<code>jackson-databind-2.21.2.jar</code>)</td>
+<td>Needed by <code>delta-kernel-api</code>, absent from Spark. Jackson modules must match <code>jackson-databind</code>, so it follows Spark's Jackson instead of the 2.13.5 that <code>delta-kernel-api</code> declares</td>
+</tr>
+<tr>
+<td>PostgreSQL JDBC (ungrouped)</td>
+<td>42.7.15 (<code>POSTGRES_JDBC_*</code>)</td>
+<td>—</td>
+<td>Latest stable 42.7.x; bundled in the Spark and Hive Metastore images</td>
+</tr>
+<tr>
+<td>Python in the Spark image, the only one (group <code>python</code>)</td>
+<td>CPython 3.13.18 from python-build-standalone 20261210 (<code>PYTHON_VERSION</code>, <code>PYTHON_STANDALONE_*</code>)</td>
+<td><code>PYTHON_VERSION</code> minor</td>
+<td>See <a href="#python-version-alignment">Python version alignment</a></td>
+</tr>
+<tr>
+<td><code>pyspark-client</code> (Python, in each <code>uv.lock</code>)</td>
+<td>4.2.1</td>
+<td>exactly <code>SPARK_VERSION</code></td>
+<td>Spark Connect client and server must be the same Spark version; checked at image build time</td>
+</tr>
+<tr>
+<td>Executor Python libraries in the Spark image (<code>images/spark/uv.lock</code>)</td>
+<td>numpy 2.5.5, pandas 2.3.3, pyarrow 26.0.1 (with <code>pyspark-client</code> 4.2.1 in the same lock)</td>
+<td><code>pandas&lt;3</code>; <code>pyspark-client</code> exactly <code>SPARK_VERSION</code></td>
+<td><code>pandas</code> is capped below 3: PySpark 4.2.1 itself warns <code>PySpark does not yet fully support pandas &gt;= 3.0.0. It is recommended to use pandas &lt; 3.0.0 for now.</code> (<code>pyspark/sql/pandas/utils.py</code> in the <a href="https://pypi.org/project/pyspark-client/4.2.1/"><code>pyspark-client</code> 4.2.1 sdist</a>). <code>pyspark-client</code> is locked only so that its dependencies resolve together and the build can check the version against <code>SPARK_VERSION</code>; it is not installed, because the image already ships PySpark in <code>/opt/spark/python</code> and a second copy would shadow it. Read from the built image: Python 3.13.18, numpy 2.5.5, pandas 2.3.3, pyarrow 26.0.1</td>
+</tr>
+<tr>
+<td><code>delta-spark</code> (Python)</td>
+<td>not adopted</td>
+<td>—</td>
+<td><code>delta-spark</code> 4.4.1 on PyPI requires the full <code>pyspark&gt;=4.0.1,&lt;=4.2.0</code> distribution, which installs the same <code>pyspark</code> import package as <code>pyspark-client</code> (and excludes 4.2.1), so the two cannot be locked together. Decided in task 1.5: Delta Connect is not adopted and Python clients use SQL for Delta (<code>MERGE INTO</code>, <code>DESCRIBE HISTORY</code>, <code>RESTORE</code>, <code>OPTIMIZE</code>, <code>VACUUM</code>, <code>VERSION AS OF</code>); the <code>DeltaTable</code> API is in the backlog. If it is ever adopted, the lock must override that requirement (uv <code>override-dependencies</code>) and the build must fail if the full <code>pyspark</code> distribution gets installed</td>
+</tr>
+<tr>
+<td>Unity Catalog connector <code>unitycatalog-spark_4.2_2.13</code> (+ <code>unitycatalog-client</code>, <code>unitycatalog-hadoop</code>)</td>
+<td>0.7.0 (<code>UNITYCATALOG_*</code>)</td>
+<td>Spark minor 4.2; replaces Delta's UC client 0.6.0</td>
+<td>Only for the phase 5 proof of concept. The UC 0.7.0 Spark guide pairs this connector with <code>delta-spark_4.2_2.13</code> 4.4.0. The same guide recommends <code>hadoop-aws</code> 3.4.2 for Spark 4.2.x, which does not apply here: Spark 4.2.1 bundles Hadoop 3.5.0</td>
+</tr>
+</tbody>
+</table>
+<h3 id="other-services">Other services<a class="headerlink" href="#other-services" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Component</th>
+<th>Version (<code>versions.env</code> key)</th>
+<th>Must match</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Hive Metastore</td>
+<td>4.2.1; <code>HIVE_IMAGE</code> (<code>standalone-metastore-4.2.1</code>) is used only as a build stage (<code>HIVE_VERSION</code>, <code>HIVE_IMAGE</code>)</td>
+<td>its own Hadoop 3.4.1, not Spark's</td>
+<td>The Iceberg REST catalog servlet of the official image is <strong>disabled</strong> (<code>metastore.catalog.servlet.port=-1</code> in <code>metastore-site.xml</code>, with the catalog servlet factory pointed at the property servlet, the Acid-only compactor optimizer and the housekeeping task list without the Iceberg service; see <a href="#facts-about-the-built-images-tasks-14-and-15">Facts about the built images</a>) and the Iceberg handler and REST catalog jars are pruned from the image (none in <code>/opt/hive/lib</code>); the metastore speaks binary Thrift only. Re-enabling the REST catalog means restoring the jars and putting it behind the authenticated gateway (condition H6 below). Task 1.4 builds FROM <code>HIVE_RUNTIME_BASE_IMAGE</code> and copies <code>/opt/hive</code> and <code>/opt/hadoop</code> (Hadoop 3.4.1) from <code>HIVE_IMAGE</code>. The official image's own runtime is stale: UBI 9 minimal base layer 9.4 (2024-06-06), updated by <code>microdnf update</code> at build time (2026-08-21) to RHEL 9.8, but with Temurin JRE 21.0.3 and old bundled jars (see <a href="#security-notes-and-accepted-risks">Security notes</a>)</td>
+</tr>
+<tr>
+<td>Hive Metastore runtime base</td>
+<td>Eclipse Temurin JRE 21.0.13.1+2 on Ubuntu 24.04 (<code>HIVE_RUNTIME_BASE_IMAGE</code>)</td>
+<td>Java 21, like the image it replaces</td>
+<td>Current Java 21 runtime; see <a href="#selection-notes">Selection notes</a></td>
+</tr>
+<tr>
+<td><code>hadoop-aws</code> for the metastore</td>
+<td>3.4.1 (<code>HIVE_HADOOP_AWS_*</code>)</td>
+<td>exactly <code>HIVE_HADOOP_VERSION</code></td>
+<td>Already in <code>HIVE_IMAGE</code> under <code>/opt/hadoop/share/hadoop/tools/lib/</code> (byte-identical to Maven Central); it is not on the default classpath</td>
+</tr>
+<tr>
+<td>AWS SDK v2 <code>bundle</code> for the metastore</td>
+<td>2.24.6 (<code>HIVE_AWS_SDK_BUNDLE_*</code>)</td>
+<td><code>aws-java-sdk-v2.version</code> of <code>hadoop-project:3.4.1</code></td>
+<td><code>HIVE_IMAGE</code> does not ship the SDK bundle; S3A needs it to create <code>s3a://</code> locations</td>
+</tr>
+<tr>
+<td>Hive client of Spark, baked into the Spark image</td>
+<td>Hive 4.2.1 client jars (147 jars, 113 MB on disk) copied, pruned, from the pinned <code>HIVE_IMAGE</code> stage into <code>/opt/hive-metastore-client</code>; <code>spark.sql.hive.metastore.version 4.1</code>, <code>spark.sql.hive.metastore.jars path</code>, <code>spark.sql.hive.metastore.jars.path file:///opt/hive-metastore-client/*.jar</code> (<code>SPARK_HIVE_METASTORE_SHIM</code>, <code>HIVE_VERSION</code>, <code>HIVE_IMAGE</code>)</td>
+<td>Thrift API of HMS 4.2.1; shim <code>4.1</code> must exist in Spark</td>
+<td>The shim is a pinned value: <code>spark-hive_2.13-4.2.1.jar</code> of the Spark image contains <code>org/apache/spark/sql/hive/client/Shim_v4_1.class</code>, and it must move with the <code>spark-stack</code> and <code>hive-stack</code> groups (the Spark image build asserts it). Spark's built-in Hive client (2.3.10, <code>builtin</code>) cannot read tables from HMS 4.2.1: <code>get_table</code> fails with <code>Invalid method name: 'get_table'</code> (the 4.x server dropped the legacy Thrift calls), although <code>CREATE DATABASE</code> works. <a href="https://spark.apache.org/docs/4.2.1/sql-data-sources-hive-tables.html">Spark's documentation</a> lists metastore versions 2.0.0 to 2.3.10, 3.0.0 to 3.1.3 and 4.0.0 to 4.1.0, so 4.1 is the newest shim in Spark 4.2; it says the <code>path</code> jars "should be the same version" as <code>spark.sql.hive.metastore.version</code>, and here they are 4.2.1 under the 4.1 shim (see <a href="#security-notes-and-accepted-risks">Security notes</a>). <code>jars=maven</code> is forbidden by rule 2 and <code>builtin</code> does not work, hence <code>path</code>. Both Spark and the Hive client jars come from pinned images, so the client moves with <code>HIVE_IMAGE</code> (group <code>hive-stack</code>)</td>
+</tr>
+<tr>
+<td>Trino</td>
+<td>484 (<code>TRINO_IMAGE</code>)</td>
+<td>HMS Thrift API; Delta tables written by Delta 4.4.1</td>
+<td>Trino reads and writes the same Delta tables through the metastore; its image ships its own Java 25</td>
+</tr>
+<tr>
+<td>PostgreSQL</td>
+<td>18.7 on Debian 13 trixie (<code>POSTGRES_IMAGE</code>)</td>
+<td>keep the Debian release fixed across minor upgrades</td>
+<td>Changing the base distribution changes glibc, which can change collation order and requires reindexing text indexes</td>
+</tr>
+<tr>
+<td>RustFS</td>
+<td>1.0.7 (<code>RUSTFS_IMAGE</code>), with the <code>rc</code> CLI 0.1.38 (pre-1.0) bundled in the image</td>
+<td>S3A path-style access, multipart, rename; <code>rc</code> commands used by <code>storage-init</code></td>
+<td>ADR-001; to be validated by the S3A test in task 1.2. <code>storage-init</code> depends on <code>rc</code> for bucket creation and for the least-privilege workload user and policy (<code>rc bucket create --ignore-existing</code>, <code>rc admin policy create</code>, <code>rc admin user add</code>, <code>rc admin policy attach</code>); <code>rc</code> is pre-1.0, so its commands can change between releases. <strong>Any <code>RUSTFS_IMAGE</code> bump must re-test <code>storage-init</code></strong> (buckets, user, policy)</td>
+</tr>
+<tr>
+<td>rclone</td>
+<td>1.76.1 (<code>S3_CLI_IMAGE</code>)</td>
+<td>S3 API of RustFS</td>
+<td>Not used by Compose: <code>storage-init</code> uses the <code>rc</code> CLI bundled in <code>RUSTFS_IMAGE</code> (see the RustFS row). The task 1.7 smoke tests do not use it (they use boto3). Used by two documented procedures, run by hand: the copy of the 1.x MinIO buckets into RustFS (<a href="../../getting-started/upgrade-from-1x/">upgrade from 1.x</a>) and the recovery of a blocked re-CREATE (<a href="../known-limitations/#explicit-location">known limitations</a>); both run it as <code>--user 65534:65534</code>. See <a href="#selection-notes">Selection notes</a></td>
+</tr>
+<tr>
+<td>Airflow</td>
+<td>3.4.0, <code>slim</code> image (only the <code>common-compat</code>, <code>common-io</code>, <code>common-sql</code>, <code>smtp</code> and <code>standard</code> providers preinstalled), Python 3.13.18 (<code>AIRFLOW_VERSION</code>, <code>AIRFLOW_IMAGE</code>)</td>
+<td><code>PYTHON_VERSION</code> minor; official constraints <code>constraints-3.4.0/constraints-3.13.txt</code> as input to <code>uv lock</code></td>
+<td>Airflow DAGs run PySpark code through Spark Connect. The image installs from its hashed <code>uv.lock</code>, never from the constraints URL at build time</td>
+</tr>
+<tr>
+<td>Docker socket proxy</td>
+<td>wollomatic/socket-proxy 1.14.0 (<code>DOCKER_SOCKET_PROXY_IMAGE</code>)</td>
+<td>Docker Engine API paths (<code>/v1.xx/...</code>) used by the <code>DockerOperator</code></td>
+<td>Lets Airflow start benchmark containers with a minimal allowlist (task 3.2)</td>
+</tr>
+<tr>
+<td>Superset</td>
+<td>6.1.0, lean build on Python 3.12.14 (<code>SUPERSET_IMAGE</code>)</td>
+<td>—</td>
+<td>Talks to Trino through SQLAlchemy and does not run PySpark, so it is outside the Python rule</td>
+</tr>
+<tr>
+<td>Caddy</td>
+<td>2.11.9 (<code>CADDY_IMAGE</code>)</td>
+<td>—</td>
+<td>Gateway with authentication (profile <code>gateway</code>, task 5.1)</td>
+</tr>
+<tr>
+<td>Jupyter, bench runner, tests</td>
+<td><code>python:3.13.18-slim-trixie</code> (<code>PYTHON_SLIM_IMAGE</code>)</td>
+<td><code>PYTHON_VERSION</code></td>
+<td>Spark Connect clients</td>
+</tr>
+<tr>
+<td><code>uv</code></td>
+<td>0.13.14 (<code>UV_VERSION</code>, <code>UV_IMAGE</code>)</td>
+<td>—</td>
+<td>Copied into images with <code>COPY --from</code>; the same version outside images</td>
+</tr>
+<tr>
+<td>Unity Catalog server</td>
+<td>0.7.0 (<code>UNITYCATALOG_IMAGE</code>)</td>
+<td>connector 0.7.0</td>
+<td>Server and connector are released together</td>
+</tr>
+<tr>
+<td>Host tools</td>
+<td>Docker Engine 29.10.2-1, containerd.io 2.4.3-1, Buildx 0.39.1-1, Compose 5.8.1-1, <code>just</code> 1.59.0 (<code>DOCKER_CE_VERSION</code>, <code>CONTAINERD_IO_VERSION</code>, <code>DOCKER_BUILDX_PLUGIN_VERSION</code>, <code>DOCKER_COMPOSE_PLUGIN_VERSION</code>, <code>JUST_*</code>)</td>
+<td>the same apt revision on Ubuntu noble/resolute and Debian bookworm/trixie, amd64 and arm64</td>
+<td>Installed and held by <code>scripts/bootstrap-host.sh</code>; see <a href="../../getting-started/host-setup/">Host setup</a></td>
+</tr>
+</tbody>
+</table>
+<h3 id="selection-notes">Selection notes<a class="headerlink" href="#selection-notes" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Spark image: <code>library/spark:4.2.1-scala2.13-java21-ubuntu</code></strong>, the Docker Official Image built from the same <code>apache/spark-docker</code> Dockerfile as <code>apache/spark</code> (<code>FROM eclipse-temurin:21-jammy</code>). Official Images are rebuilt when their base updates: <code>library/spark</code> was rebuilt on 2026-11-30 with Temurin 21.0.13.1+2, while <code>apache/spark:4.2.1</code> still carries 21.0.13+9 from 2026-11-02, which the <a href="https://openjdk.org/groups/vulnerability/advisories/2026-11-17">OpenJDK 2026-11-17 advisory</a> lists as affected. Both images contain the same 323 Spark jars. This variant has no Python; it keeps the Spark distribution's <code>/opt/spark/python</code> (<code>pyspark</code> and <code>lib/py4j-0.10.9.9-src.zip</code>), so the FlumenData Spark image only has to add an interpreter. The <code>-python3-</code> variant would add Ubuntu 22.04's <code>python3</code> (3.10.12) and leave two Pythons in the image.</li>
+<li><strong>Hive Metastore runtime base: <code>eclipse-temurin:21.0.13.1_2-jre-noble</code></strong> rather than the <code>ubi9-minimal</code> flavour of the same JRE: same OS family as the Spark image (Ubuntu, apt) and smaller (102 MB against 121.5 MB compressed, amd64). It has <code>bash</code> and <code>/usr/bin/ps</code>, and the image installs no new apt packages (it only upgrades <code>libc6</code>, <code>libc-bin</code> and <code>locales</code> from <code>UBUNTU_SNAPSHOT</code>). <code>envsubst</code> (used by the official image's entrypoint) is not needed: the metastore configuration expands <code>${env.VAR}</code> itself, through Hadoop's <code>Configuration</code>. <code>HIVE_VERSION</code> is read by the Hive Dockerfile (a build-time check of the metastore server jar, <code>hive-standalone-metastore-server-&lt;version&gt;.jar</code>) and by the Spark image's <code>verify-build.sh</code> (check of the baked client jars); nothing reads a <code>HIVE_VER</code> variable. The base runs as root (uid 0): task 1.4 creates a non-root <code>hive</code> user, sets <code>USER</code>, and removes the Hadoop jars the metastore does not need (e.g. <code>avro-1.9.2</code>, netty 4.1.100).</li>
+<li><strong>PostgreSQL</strong> uses the Debian (glibc) variant <code>18.7-trixie</code>, which has the same digest as the upstream default <code>18.7</code> tag and matches the other Debian-based images. Alpine uses musl, whose locale support is limited, and that affects libc collations.</li>
+<li><strong>RustFS</strong> uses the default <code>1.0.7</code> variant (Alpine/musl, 139 MB compressed), the same digest as upstream <code>latest</code>. A <code>1.0.7-glibc</code> variant (Ubuntu 26.04 base, 199 MB) exists if the musl build ever shows a problem.</li>
+<li><strong>Superset</strong> uses <code>6.1.0-py312</code>. The plain <code>6.1.0</code> and <code>6.1.0-lean</code> tags are the same lean build on Python 3.10.21, which reached end of life in October 2026; the <code>py312</code> preset builds the same <code>lean</code> target on Python 3.12.14.</li>
+<li><strong>Docker socket proxy: <code>wollomatic/socket-proxy</code> 1.14.0</strong> rather than <code>tecnativa/docker-socket-proxy</code>. wollomatic allows each HTTP method through its own regex over API paths, restricts which clients may connect (<code>-allowfrom</code>) and which host directories may be bind-mounted (<code>-allowbindmountfrom</code>), runs as user 65534 in a 6 MB image and has cosign-signed releases (1.13.0 to 1.14.0 between August and November 2026). Tecnativa enables whole API sections, and a single global <code>POST</code> switch opens every write operation on them; it cannot restrict bind mounts, its image runs as root, and its latest GitHub release (v0.6.0, 2026-11-17) has no published image (the newest image tag is v0.5.0).</li>
+<li><strong>rclone 1.76.1 (<code>S3_CLI_IMAGE</code>), originally chosen as the S3 CLI for <code>storage-init</code></strong>, rather than <code>amazon/aws-cli</code> 2.43.7. rclone is 34 MB compressed against 147 MB, is multi-arch, has an actively maintained S3 backend with a generic <code>Other</code> provider for S3-compatible servers and can be configured entirely through <code>RCLONE_CONFIG_&lt;REMOTE&gt;_*</code> environment variables, so the one-shot job needs no config file. Superseded for bucket creation: Compose's <code>storage-init</code> uses the <code>rc</code> CLI bundled in the RustFS image (0.1.38, pre-1.0), which also creates the least-privilege workload user and policy. The task 1.7 smoke tests use boto3, not rclone. Task 1.9 adopted rclone for two procedures run by hand, not by Compose: the copy of the 1.x MinIO buckets into RustFS and the recovery of a blocked re-CREATE. Both run it as the unprivileged user <code>65534:65534</code>, because the image defines no user.</li>
+<li><strong>Unity Catalog</strong> stays on 0.7.0 (ADR-002). <strong>0.8.0</strong> (GA on 2026-12-10) is the candidate to re-evaluate in task 5.3: it is built against Delta 4.4.1 (the 0.7.0 build uses 4.3.1), adds S3-compatible storage (its release notes name MinIO, Vast, Ceph and RustFS) with STS-scoped or static credentials, adds a Spark 4.3 connector, and its server image is 920 MB compressed against 2.76 GB for 0.7.0.</li>
+<li><strong><code>tpchgen-cli</code></strong> is a Python wheel, so it is locked (with hashes) in the bench image's <code>uv.lock</code>, its single source, and is not in <code>versions.env</code>. At resolution time the latest release was 4.0.0 from <a href="https://github.com/datafusion-contrib/tpcgen-rs"><code>datafusion-contrib/tpcgen-rs</code></a> (a DataFusion community organization, not an Apache project), distributed on crates.io and as binary wheels on PyPI, without GitHub release binaries. Since 4.0.0, <code>tpcgen-cli tpch</code> is the new name of the same generator; <code>tpchgen-cli</code> remains for backward compatibility.</li>
+</ul>
+<h2 id="python-version-alignment">Python version alignment<a class="headerlink" href="#python-version-alignment" title="Permanent link">&para;</a></h2>
+<p><strong>Rule:</strong> every place that runs PySpark code uses the same Python minor version, <code>PYTHON_VERSION</code>: the Spark Python workers (executors and the Spark Connect server), Jupyter, the bench runner, the test container and Airflow. PySpark refuses to run Python UDFs when the client and the workers use different minor versions (<code>PYTHON_VERSION_MISMATCH</code>).</p>
+<p>Superset is deliberately outside this rule: it never runs PySpark (it queries Trino through SQLAlchemy), so its Python (3.12.14 in <code>6.1.0-py312</code>) does not need to match <code>PYTHON_VERSION</code>.</p>
+<p><strong>Why the Spark base image has no Python.</strong> The official Spark 4.2.1 <code>-python3-</code> images install <code>python3</code> from Ubuntu 22.04, which is Python <strong>3.10.12</strong> (<code>python3.10 3.10.12-1~22.04.18</code>, read from the dpkg database of <code>apache/spark:4.2.1-scala2.13-java21-python3-ubuntu</code>). Python 3.10 reached end of life in October 2026, the last <code>python:3.10</code> image is 3.10.22, and Airflow 3.4.0 requires Python &gt;= 3.11 (images only for 3.11 to 3.14). Aligning on 3.10 is therefore impossible. <code>SPARK_IMAGE</code> is the variant without Python: no layer contains a <code>python3</code> package or binary (checked on amd64 and arm64; none of the 174 packages in its dpkg database is a Python package), while <code>/opt/spark/python</code> with <code>pyspark</code> and py4j is present.</p>
+<p><strong>What is used instead:</strong> Python <strong>3.13.18</strong> everywhere:</p>
+<table>
+<thead>
+<tr>
+<th>Where</th>
+<th>How</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Spark image (task 1.5)</td>
+<td>CPython 3.13.18 from python-build-standalone release <code>PYTHON_STANDALONE_RELEASE</code>, added with <code>ADD --checksum</code> (<code>PYTHON_STANDALONE_SHA256_*</code>) and set as <code>PYSPARK_PYTHON</code>; it is the only Python in the image. These builds need glibc 2.17 or later, so they run on the Ubuntu 22.04 base. Executor libraries (pandas, pyarrow, numpy) are installed into it from a <code>uv.lock</code></td>
+</tr>
+<tr>
+<td>Jupyter, bench, tests</td>
+<td><code>PYTHON_SLIM_IMAGE</code> = <code>python:3.13.18-slim-trixie</code></td>
+</tr>
+<tr>
+<td>Airflow</td>
+<td><code>AIRFLOW_IMAGE</code> = <code>apache/airflow:slim-3.4.0-python3.13</code> (Python 3.13.18 inside)</td>
+</tr>
+</tbody>
+</table>
+<p>3.13 is supported by PySpark 4.2.1 (3.10 to 3.14), by Airflow 3.4.0 (its default image uses 3.13) and by the benchmark engines, and receives security fixes until October 2029. Every image that ships <code>pyspark-client</code>, and the Spark image, which ships PySpark itself, must check at build time that <code>sys.version_info[:2]</code> equals the major.minor of <code>PYTHON_VERSION</code>.</p>
+<h2 id="why-not-spark-43-yet">Why not Spark 4.3 yet<a class="headerlink" href="#why-not-spark-43-yet" title="Permanent link">&para;</a></h2>
+<p>Spark 4.3.0 is released, but the rest of the stack is not ready for it (checked on 2026-12-11):</p>
+<ul>
+<li><strong>Delta Lake:</strong> no stable release supports Spark 4.3. The newest stable release, 4.4.1, is built for Spark 4.2.0, 4.1.0 and 4.0.1. Delta 4.5.0 exists only as the tag <code>v4.5.0rc1</code>, and Maven Central has no <code>delta-spark_4.3_2.13</code> artifact.</li>
+<li><strong>Unity Catalog:</strong> the Spark 4.3 connector appeared only in UC 0.8.0 (2026-12-10), whose release notes say to use Delta Lake 4.5.0 for Delta tables on Spark 4.3 "once it is released".</li>
+</ul>
+<p>The upgrade will be smaller than it looks: Spark 4.3.0 bundles the same Hadoop 3.5.0 and AWS SDK 2.35.4 (<code>spark-parent_2.13:4.3.0</code>), so the S3A jars stay. It is in the backlog: Spark image 4.3.x, <code>delta-spark_4.3_2.13</code> 4.5.x, UC connector <code>_4.3_2.13</code> (requires UC &gt;= 0.8.0, see task 5.3) and <code>pyspark-client</code> 4.3.x, once Delta 4.5 is stable.</p>
+<h2 id="upgrade-procedure">Upgrade procedure<a class="headerlink" href="#upgrade-procedure" title="Permanent link">&para;</a></h2>
+<p>Renovate opens pull requests against <code>versions.env</code> and the <code>uv.lock</code> files. Related entries are grouped so they never move alone:</p>
+<table>
+<thead>
+<tr>
+<th>Renovate group</th>
+<th>Entries</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>spark-stack</code></td>
+<td><code>SPARK_*</code> (including <code>SPARK_HIVE_METASTORE_SHIM</code>, which a <code>hive-stack</code> change must also re-check), <code>SCALA_BINARY_VERSION</code>, <code>HADOOP_VERSION</code>, <code>HADOOP_AWS_*</code>, <code>AWS_SDK_BUNDLE_*</code>, <code>ANALYTICS_ACCELERATOR_S3_*</code>, <code>DELTA_*</code>, <code>JACKSON_DATATYPE_JDK8_*</code>, <code>UNITYCATALOG_*</code>, plus <code>pyspark-client</code> in every <code>uv.lock</code> (and <code>delta-spark</code>, only if it is adopted)</td>
+</tr>
+<tr>
+<td><code>hive-stack</code></td>
+<td><code>HIVE_*</code> (<code>HIVE_IMAGE</code>, <code>HIVE_RUNTIME_BASE_IMAGE</code>, <code>HIVE_HADOOP_*</code>, <code>HIVE_AWS_SDK_BUNDLE_*</code>)</td>
+</tr>
+<tr>
+<td><code>python</code></td>
+<td><code>PYTHON_VERSION</code>, <code>PYTHON_SLIM_IMAGE</code>, <code>PYTHON_STANDALONE_*</code>, the Python suffix of <code>AIRFLOW_IMAGE</code></td>
+</tr>
+<tr>
+<td><code>docker-engine</code></td>
+<td><code>DOCKER_CE_VERSION</code>, <code>CONTAINERD_IO_VERSION</code>, <code>DOCKER_BUILDX_PLUGIN_VERSION</code>, <code>DOCKER_COMPOSE_PLUGIN_VERSION</code>, <code>BUILDKIT_IMAGE</code>. BuildKit must match the BuildKit embedded in the engine, so they move in one pull request; CI (task 1.8) asserts that the BuildKit version reported by <code>docker buildx inspect</code> equals the <code>BUILDKIT_IMAGE</code> tag. That proves only that the builder uses <code>BUILDKIT_IMAGE</code>; on every bump of the group, also verify by hand that it equals the BuildKit vendored by moby (see <a href="#dockerfile-build-behaviour-verified">Dockerfile build behaviour</a>)</td>
+</tr>
+<tr>
+<td><code>uv</code></td>
+<td><code>UV_VERSION</code> and <code>UV_IMAGE</code>, one version in two keys</td>
+</tr>
+<tr>
+<td><code>airflow</code></td>
+<td><code>AIRFLOW_VERSION</code> and <code>AIRFLOW_IMAGE</code>, one version in two keys (the Python suffix of the image stays under the <code>python</code> group rules)</td>
+</tr>
+<tr>
+<td>ungrouped</td>
+<td>everything else: <code>POSTGRES_JDBC_*</code>, <code>JUST_*</code>, the CI tool images, the base images of the host-setup tests (<code>UBUNTU_*_IMAGE</code>, <code>DEBIAN_*_IMAGE</code>), the other service images, and the Python libraries in each <code>uv.lock</code> other than <code>pyspark-client</code> (for example numpy, pandas and pyarrow of the Spark image: Renovate updates them lock by lock; <code>pandas</code> stays below 3 and the Python minor is guarded by the <code>python</code> group)</td>
+</tr>
+</tbody>
+</table>
+<p>Renovate proposes only the entries that have a manager in <code>renovate.json</code>: <code>SPARK_VERSION</code>, <code>DELTA_VERSION</code>, <code>UNITYCATALOG_VERSION</code>, <code>HIVE_VERSION</code>, <code>AIRFLOW_VERSION</code>, <code>PYTHON_VERSION</code>, <code>PYTHON_STANDALONE_RELEASE</code>, <code>UV_VERSION</code>, <code>JUST_VERSION</code>, <code>POSTGRES_JDBC_VERSION</code>, the four <code>docker-engine</code> version keys (<code>DOCKER_CE_VERSION</code>, <code>CONTAINERD_IO_VERSION</code>, <code>DOCKER_BUILDX_PLUGIN_VERSION</code>, <code>DOCKER_COMPOSE_PLUGIN_VERSION</code>) and every <code>*_IMAGE</code> key (the Spark, Hive, Python and Airflow images, the service images, the CI tool images and the test-fixture images). The derived entries have no manager and must equal what the leader ships: <code>SCALA_BINARY_VERSION</code>, <code>SPARK_HIVE_METASTORE_SHIM</code>, <code>HADOOP_VERSION</code>, <code>HADOOP_AWS_VERSION</code>, <code>AWS_SDK_BUNDLE_VERSION</code>, <code>ANALYTICS_ACCELERATOR_S3_VERSION</code>, <code>DELTA_SPARK_ARTIFACT</code>, <code>DELTA_UNITYCATALOG_VERSION</code>, <code>JACKSON_DATATYPE_JDK8_VERSION</code>, <code>UNITYCATALOG_SPARK_ARTIFACT</code>, <code>HIVE_HADOOP_VERSION</code>, <code>HIVE_HADOOP_AWS_VERSION</code>, <code>HIVE_AWS_SDK_BUNDLE_VERSION</code>, and so on. The same holds for every <code>*_SHA256</code> and for the <code>*_SNAPSHOT</code> keys. The <code>version-researcher</code> re-derives all of them. A new minor or major of Spark, Delta, Unity Catalog or Hive, a new Java major of <code>HIVE_RUNTIME_BASE_IMAGE</code> and a new minor of <code>POSTGRES_JDBC_VERSION</code> wait in the Renovate Dependency Dashboard until someone approves them; the <code>version-researcher</code> approves a Spark minor only when Delta and Unity Catalog support it. The CI tool images and the test-fixture images (<code>UBUNTU_*_IMAGE</code>, <code>DEBIAN_*_IMAGE</code>) are proposed on a weekly schedule, and the GitHub Actions are one weekly pull request (group <code>github-actions</code>).</p>
+<p>CI re-downloads every checksummed artifact for both architectures, and verifies every image digest and its <code>linux/amd64</code> and <code>linux/arm64</code> entries, whenever <code>versions.env</code> or a Dockerfile changes and every week.</p>
+<p>Renovate's lock maintenance uses its own <code>uv</code>. CI re-locks every <code>uv</code> project with the pinned <code>uv</code> (<code>UV_IMAGE</code>) and fails on a diff, so apply lock changes with <code>just lock &lt;image&gt;</code> or <code>scripts/ci/lock-tools.sh</code>, never with another <code>uv</code>.</p>
+<p>In <code>renovate.json</code>, the rule "python group: patch updates only" disables minor and major updates of the <code>python</code> image, so a Python minor upgrade (for example 3.13 to 3.14) is a manual change across the whole group, and the build-time checks fail if any image drifts.</p>
+<p>The tooling used in the steps below: <code>docker-bake.hcl</code> and <code>just build</code> exist since tasks 1.4 and 1.5; the smoke tests and <code>just test</code> exist since task 1.7, and <code>renovate.json</code> and CI since task 1.8.</p>
+<p>Steps for a <code>spark-stack</code> change:</p>
+<ol>
+<li>Renovate opens a single pull request for the group. Nothing in it is merged on its own.</li>
+<li>The <code>version-researcher</code> re-derives the chain from primary sources: the Hadoop version from the new Spark image's jars and from <code>spark-parent</code>; <code>hadoop-aws</code> and its compile dependencies (SDK bundle, analytics accelerator) from <code>hadoop-project</code>; the <code>delta-spark_&lt;spark-minor&gt;_2.13</code> artifact and the Spark version in its POM; the Delta runtime dependencies against the image's <code>jars/</code>; the UC connector; the Python versions. It updates every checksum and digest and this page.</li>
+<li><code>just build</code> rebuilds the images (plain <code>docker buildx bake</code> fails validation by design: it does not pass <code>versions.env</code>). The Spark image build fails if <code>hadoop-aws</code> differs from the bundled Hadoop, and every image that ships <code>pyspark-client</code>, and the Spark image, fails if <code>pyspark-client</code> differs from <code>SPARK_VERSION</code> or the Python minor differs from <code>PYTHON_VERSION</code>.</li>
+<li>CI brings up the core with <code>docker compose up --wait</code> and runs the smoke tests (<code>just test</code>), with and without the <code>scale</code> profile: S3A read and write against RustFS, Delta create, insert, update and time travel, metastore catalog, distributed executors.</li>
+<li>The pull request is merged only when the smoke tests pass. Patch updates follow the same path; a new Spark minor also needs the matching <code>delta-spark_&lt;minor&gt;_2.13</code> and UC connector to exist as stable releases.</li>
+</ol>
+<p>Additional steps for a <code>hive-stack</code> change: besides the checks above, re-diff the five metastore settings that switch the Iceberg features off against the defaults of the new <code>MetastoreConf</code>: the three class lists (<code>metastore.task.threads.remote</code>, <code>compactor.table.optimizers</code>, <code>metastore.catalog.servlet.factory</code>) and the two servlet ports (<code>metastore.catalog.servlet.port</code>, <code>hive.metastore.properties.servlet.port</code>). Also re-check that Spark's shim (<code>SPARK_HIVE_METASTORE_SHIM</code>) still exists. The Hive build stage asserts that the classes named in the three class lists exist in the jars, but nothing checks the port keys: a renamed port key would be ignored and its default would apply, silently breaking H6.</p>
+<h2 id="tooling">Tooling<a class="headerlink" href="#tooling" title="Permanent link">&para;</a></h2>
+<p>Build and CI tooling, resolved on 2026-12-11 (inputs of tasks 1.4, 1.5 and 1.8). Every value is in <code>versions.env</code>, except the GitHub Actions: those are pinned by full commit SHA, with the release tag in a comment, in the workflow files under <code>.github/workflows/</code> (CLAUDE.md, rule 3, exceptions), so a version-bump pull request reviews the SHA and the tag together.</p>
+<h3 id="reproducible-apt">Reproducible apt<a class="headerlink" href="#reproducible-apt" title="Permanent link">&para;</a></h3>
+<p><strong>Consumers.</strong> <code>UBUNTU_SNAPSHOT</code> is used by both locally built images: the Hive Metastore image (noble) and the Spark image (jammy) point apt at the snapshot and upgrade <strong>only</strong> <code>libc6</code>, <code>libc-bin</code> and <code>locales</code> from it (noble <code>2.39-0ubuntu8.12</code> to <code>8.13</code>, jammy <code>2.35-0ubuntu3.18</code> to <code>3.19</code>, because the base images' glibc predates a published fix); nothing else is installed. <code>DEBIAN_SNAPSHOT</code> is used by the smoke-test image (task 1.7, Debian trixie), which upgrades <code>libc6</code>, <code>libc-bin</code>, <code>libssl3t64</code>, <code>openssl</code>, <code>openssl-provider-legacy</code> and <code>libzstd1</code> from it (the packages with a published fix at the time of the scan; see <a href="#accepted-trivy-findings-in-the-built-images">Accepted Trivy findings</a>); nothing else is installed. The recipes below were tested for all three bases.</p>
+<p>An <code>apt-get install</code> in a Dockerfile resolves to whatever the archive holds at build time, so two builds of the same Dockerfile differ. The Ubuntu and Debian snapshot services serve the archive as it was at a given moment, and <code>versions.env</code> pins that moment:</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Value</th>
+<th>Used by</th>
+<th>Archive</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>UBUNTU_SNAPSHOT</code></td>
+<td><code>20261211T000000Z</code></td>
+<td><code>HIVE_RUNTIME_BASE_IMAGE</code> (Ubuntu 24.04 noble, apt 2.8.4) and <code>SPARK_IMAGE</code> (Ubuntu 22.04 jammy, apt 2.4.15): <code>--only-upgrade libc6 libc-bin locales</code></td>
+<td><code>https://snapshot.ubuntu.com/ubuntu/&lt;ID&gt;/</code></td>
+</tr>
+<tr>
+<td><code>DEBIAN_SNAPSHOT</code></td>
+<td><code>20261211T000000Z</code></td>
+<td>the smoke-test image (<code>images/tests</code>, based on <code>PYTHON_SLIM_IMAGE</code>, Debian 13 trixie, apt 3.0.4): <code>--only-upgrade libc6 libc-bin libssl3t64 openssl openssl-provider-legacy libzstd1</code></td>
+<td><code>https://snapshot.debian.org/archive/debian/&lt;ID&gt;/</code> and <code>.../debian-security/&lt;ID&gt;/</code></td>
+</tr>
+</tbody>
+</table>
+<p>The ID is a UTC timestamp, <code>YYYYMMDDTHHMMSSZ</code>. Ubuntu serves any timestamp after 2023-03-01 (<a href="https://documentation.ubuntu.com/server/how-to/software/snapshot-service/">snapshot service</a>); Debian redirects a timestamp to the nearest archive state. The IDs are refreshed by hand (the <code>version-researcher</code>), together with the base image digests; Renovate does not bump them. Rule: a snapshot must be <strong>newer than the base image's build date</strong>, otherwise apt may need to downgrade a package that is already installed and the build fails.</p>
+<p><strong>Recipe: rewrite the sources to the snapshot URL.</strong> It is the same on every apt version and architecture and it leaves exactly one source, so nothing can resolve from the live archive. In each Dockerfile, with <code>ARG UBUNTU_SNAPSHOT</code> (or <code>DEBIAN_SNAPSHOT</code>) fed from <code>versions.env</code>, and as <code>root</code>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="c"># noble (HIVE_RUNTIME_BASE_IMAGE): the image uses the deb822 file ubuntu.sources</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="k">RUN</span><span class="w"> </span><span class="nb">set</span><span class="w"> </span>-eux<span class="p">;</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">    </span><span class="nb">printf</span><span class="w"> </span><span class="s1">'%s\n'</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">      </span><span class="s1">'Types: deb'</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">      </span><span class="s2">"URIs: https://snapshot.ubuntu.com/ubuntu/</span><span class="si">${</span><span class="nv">UBUNTU_SNAPSHOT</span><span class="si">}</span><span class="s2">/"</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="w">      </span><span class="s1">'Suites: noble noble-updates noble-security'</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">      </span><span class="s1">'Components: main universe'</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">      </span><span class="s1">'Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg'</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">      </span>&gt;<span class="w"> </span>/etc/apt/sources.list.d/ubuntu.sources<span class="p">;</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="w">    </span>apt-get<span class="w"> </span>update<span class="p">;</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="w">    </span>apt-get<span class="w"> </span>install<span class="w"> </span>-y<span class="w"> </span>--no-install-recommends<span class="w"> </span>--only-upgrade<span class="w"> </span>libc6<span class="w"> </span>libc-bin<span class="w"> </span>locales<span class="p">;</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="w">    </span>rm<span class="w"> </span>-rf<span class="w"> </span>/var/lib/apt/lists/*<span class="w"> </span>/var/cache/apt<span class="w"> </span>/var/log/apt<span class="w"> </span>/var/log/dpkg.log<span class="w"> </span>/var/log/alternatives.log<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="w">           </span>/var/cache/ldconfig/aux-cache<span class="w"> </span>/var/cache/debconf/*-old
+<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>
+<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a><span class="c"># jammy (SPARK_IMAGE): the image uses the one-line /etc/apt/sources.list</span>
+<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a><span class="k">RUN</span><span class="w"> </span><span class="nb">set</span><span class="w"> </span>-eux<span class="p">;</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a><span class="w">    </span><span class="nb">printf</span><span class="w"> </span><span class="s1">'%s\n'</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a><span class="w">      </span><span class="s2">"deb https://snapshot.ubuntu.com/ubuntu/</span><span class="si">${</span><span class="nv">UBUNTU_SNAPSHOT</span><span class="si">}</span><span class="s2">/ jammy main universe"</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a><span class="w">      </span><span class="s2">"deb https://snapshot.ubuntu.com/ubuntu/</span><span class="si">${</span><span class="nv">UBUNTU_SNAPSHOT</span><span class="si">}</span><span class="s2">/ jammy-updates main universe"</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a><span class="w">      </span><span class="s2">"deb https://snapshot.ubuntu.com/ubuntu/</span><span class="si">${</span><span class="nv">UBUNTU_SNAPSHOT</span><span class="si">}</span><span class="s2">/ jammy-security main universe"</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a><span class="w">      </span>&gt;<span class="w"> </span>/etc/apt/sources.list<span class="p">;</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a><span class="w">    </span>apt-get<span class="w"> </span>update<span class="p">;</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-23" name="__codelineno-0-23" href="#__codelineno-0-23"></a><span class="w">    </span>apt-get<span class="w"> </span>install<span class="w"> </span>-y<span class="w"> </span>--no-install-recommends<span class="w"> </span>--only-upgrade<span class="w"> </span>libc6<span class="w"> </span>libc-bin<span class="w"> </span>locales<span class="p">;</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-24" name="__codelineno-0-24" href="#__codelineno-0-24"></a><span class="w">    </span>rm<span class="w"> </span>-rf<span class="w"> </span>/var/lib/apt/lists/*<span class="w"> </span>/var/cache/apt<span class="w"> </span>/var/log/apt<span class="w"> </span>/var/log/dpkg.log<span class="w"> </span>/var/log/alternatives.log<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-25" name="__codelineno-0-25" href="#__codelineno-0-25"></a><span class="w">           </span>/var/cache/ldconfig/aux-cache<span class="w"> </span>/var/cache/debconf/*-old
+<a id="__codelineno-0-26" name="__codelineno-0-26" href="#__codelineno-0-26"></a>
+<a id="__codelineno-0-27" name="__codelineno-0-27" href="#__codelineno-0-27"></a><span class="c"># trixie (PYTHON_SLIM_IMAGE): the image uses the deb822 file debian.sources</span>
+<a id="__codelineno-0-28" name="__codelineno-0-28" href="#__codelineno-0-28"></a><span class="k">RUN</span><span class="w"> </span><span class="nb">set</span><span class="w"> </span>-eux<span class="p">;</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-29" name="__codelineno-0-29" href="#__codelineno-0-29"></a><span class="w">    </span><span class="nb">printf</span><span class="w"> </span><span class="s1">'%s\n'</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-30" name="__codelineno-0-30" href="#__codelineno-0-30"></a><span class="w">      </span><span class="s1">'Types: deb'</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-31" name="__codelineno-0-31" href="#__codelineno-0-31"></a><span class="w">      </span><span class="s2">"URIs: https://snapshot.debian.org/archive/debian/</span><span class="si">${</span><span class="nv">DEBIAN_SNAPSHOT</span><span class="si">}</span><span class="s2">/"</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-32" name="__codelineno-0-32" href="#__codelineno-0-32"></a><span class="w">      </span><span class="s1">'Suites: trixie trixie-updates'</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-33" name="__codelineno-0-33" href="#__codelineno-0-33"></a><span class="w">      </span><span class="s1">'Components: main'</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-34" name="__codelineno-0-34" href="#__codelineno-0-34"></a><span class="w">      </span><span class="s1">'Signed-By: /usr/share/keyrings/debian-archive-keyring.pgp'</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-35" name="__codelineno-0-35" href="#__codelineno-0-35"></a><span class="w">      </span><span class="s1">''</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-36" name="__codelineno-0-36" href="#__codelineno-0-36"></a><span class="w">      </span><span class="s1">'Types: deb'</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-37" name="__codelineno-0-37" href="#__codelineno-0-37"></a><span class="w">      </span><span class="s2">"URIs: https://snapshot.debian.org/archive/debian-security/</span><span class="si">${</span><span class="nv">DEBIAN_SNAPSHOT</span><span class="si">}</span><span class="s2">/"</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-38" name="__codelineno-0-38" href="#__codelineno-0-38"></a><span class="w">      </span><span class="s1">'Suites: trixie-security'</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-39" name="__codelineno-0-39" href="#__codelineno-0-39"></a><span class="w">      </span><span class="s1">'Components: main'</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-40" name="__codelineno-0-40" href="#__codelineno-0-40"></a><span class="w">      </span><span class="s1">'Signed-By: /usr/share/keyrings/debian-archive-keyring.pgp'</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-41" name="__codelineno-0-41" href="#__codelineno-0-41"></a><span class="w">      </span>&gt;<span class="w"> </span>/etc/apt/sources.list.d/debian.sources<span class="p">;</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-42" name="__codelineno-0-42" href="#__codelineno-0-42"></a><span class="w">    </span>apt-get<span class="w"> </span>-o<span class="w"> </span>Acquire::Check-Valid-Until<span class="o">=</span><span class="nb">false</span><span class="w"> </span>update<span class="p">;</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-43" name="__codelineno-0-43" href="#__codelineno-0-43"></a><span class="w">    </span>apt-get<span class="w"> </span>install<span class="w"> </span>-y<span class="w"> </span>--no-install-recommends<span class="w"> </span>&lt;packages&gt;<span class="p">;</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-44" name="__codelineno-0-44" href="#__codelineno-0-44"></a><span class="w">    </span>rm<span class="w"> </span>-rf<span class="w"> </span>/var/lib/apt/lists/*<span class="w"> </span>/var/cache/apt<span class="w"> </span>/var/log/apt<span class="w"> </span>/var/log/dpkg.log<span class="w"> </span>/var/log/alternatives.log<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-45" name="__codelineno-0-45" href="#__codelineno-0-45"></a><span class="w">           </span>/var/cache/ldconfig/aux-cache<span class="w"> </span>/var/cache/debconf/*-old
+</code></pre></div>
+<p>Notes:</p>
+<ul>
+<li>The Spark image's default user is not root: use <code>USER root</code> for the step and switch back afterwards. The Hive base image already runs as root.</li>
+<li>The <code>Suites:</code> lines drop <code>*-backports</code>; <code>restricted</code> and <code>multiverse</code> are dropped too. Add them back, with the same snapshot URL, only if a package needs them.</li>
+<li><code>Check-Valid-Until=false</code> is needed for Debian only: the snapshot <code>InRelease</code> files of <code>trixie-updates</code> and <code>trixie-security</code> carry <code>Valid-Until</code> seven days after their <code>Date</code>, so apt refuses them once the snapshot is older than a week. The <code>trixie</code> file has none; Ubuntu's snapshot files have none.</li>
+<li>Integrity does not depend on the transport: apt verifies the signed <code>InRelease</code> against the distribution keyring named in <code>Signed-By</code>. Both distributions use https (the Spark, Hive and tests images have <code>ca-certificates</code>). Plain http would also verify, but <code>Check-Valid-Until=false</code> (needed for Debian, see above) would then leave apt open to a replay of an older, validly signed <code>InRelease</code>, so the recipe does not use it.</li>
+<li>Not used on purpose: apt's own <code>--snapshot</code> option, the <code>Snapshot:</code> field and <code>APT::Snapshot</code>. Tested on the pinned noble image (apt 2.8.4), they still download the live <code>archive.ubuntu.com</code> and <code>security.ubuntu.com</code> indexes next to the snapshot ones; apt 2.4.15 on jammy needs <code>[snapshot=yes]</code> in every source line (Ubuntu documentation, not run); and apt's built-in host table has no entry for <code>ports.ubuntu.com</code>, the usual arm64 mirror (<code>apt-config dump</code>). On trixie (apt 3.0.4) the <code>--snapshot</code> flag also mixed live and snapshot sources.</li>
+<li>The <code>debian.sources</code> of <code>python:3.13.18-slim-trixie</code> already mentions a snapshot (<code># http://snapshot.debian.org/archive/debian/20261123T000000Z</code>), but only in a comment: its source is the live <code>deb.debian.org</code>. The recipe replaces the file.</li>
+<li>The recipes were run as Docker builds on amd64 with the pinned base images; arm64 was checked only over HTTP (the snapshot hosts serve the arm64 indexes and pool files of the same IDs), not by running an arm64 build.</li>
+<li>A build that cannot reach the snapshot host fails; it never falls back to the live archive.</li>
+<li>Keep the whole cleanup line (apt lists, <code>/var/cache/apt</code>, <code>/var/log/apt</code>, <code>dpkg.log</code>, <code>alternatives.log</code>, the ldconfig <code>aux-cache</code> and the debconf <code>*-old</code> files), exactly as in <code>images/hive/Dockerfile</code> and <code>images/spark/Dockerfile</code>: those files carry timestamps and caches, and removing them is what keeps the layers reproducible.</li>
+</ul>
+<h3 id="ci-tool-images-task-18">CI tool images (task 1.8)<a class="headerlink" href="#ci-tool-images-task-18" title="Permanent link">&para;</a></h3>
+<p>All run as containers by digest, so the workflows need no installer action. Each digest is the multi-arch index; each tool was run once on 2026-12-11 (<code>docker run --rm</code>); actionlint, Renovate and the host-setup base images were added and run on 2026-12-12.</p>
+<p>The version of each tool is the tag of its key in <code>versions.env</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Tool</th>
+<th><code>versions.env</code> key</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>hadolint</td>
+<td><code>HADOLINT_IMAGE</code></td>
+<td><code>ghcr.io</code> and Docker Hub have the same digest. Not signed</td>
+</tr>
+<tr>
+<td>ShellCheck</td>
+<td><code>SHELLCHECK_IMAGE</code></td>
+<td>Docker Hub only. Not signed</td>
+</tr>
+<tr>
+<td>Trivy</td>
+<td><code>TRIVY_IMAGE</code></td>
+<td>Vulnerability scanner and SBOM generator; see below. Signed keyless</td>
+</tr>
+<tr>
+<td>cosign</td>
+<td><code>COSIGN_IMAGE</code></td>
+<td>Signature verification. Signed keyless (identity <code>keyless@projectsigstore.iam.gserviceaccount.com</code>, issuer <code>https://accounts.google.com</code>)</td>
+</tr>
+<tr>
+<td>actionlint</td>
+<td><code>ACTIONLINT_IMAGE</code></td>
+<td>Linter for the GitHub workflows. Docker Hub only (no <code>ghcr.io</code> image). Signature not checked</td>
+</tr>
+<tr>
+<td>Renovate</td>
+<td><code>RENOVATE_IMAGE</code></td>
+<td>Used only to run <code>renovate-config-validator</code> (<code>--entrypoint renovate-config-validator</code>), locally and in CI. The plain tag is the slim image; the <code>-full</code> tag bundles every language toolchain and is not used. <code>ghcr.io</code> and Docker Hub have the same digest. Renovate publishes releases several times a day, so the key is on the weekly schedule. Signature not checked</td>
+</tr>
+<tr>
+<td>Ubuntu 24.04, Ubuntu 26.04</td>
+<td><code>UBUNTU_2404_IMAGE</code> (<code>noble-20261120.1</code>), <code>UBUNTU_2604_IMAGE</code> (<code>resolute-20261123</code>)</td>
+<td>Base images of the <code>scripts/bootstrap-host.sh --dry-run</code> and function tests; test fixtures that never reach a built image. Docker Official Images, dated tags; the floating tags <code>24.04</code> and <code>26.04</code> resolve to the same digests. Indexes list <code>linux/amd64</code> and <code>linux/arm64</code> (reported as <code>linux/arm64/v8</code>). Signature not checked</td>
+</tr>
+<tr>
+<td>Debian 12, Debian 13</td>
+<td><code>DEBIAN_12_IMAGE</code> (<code>bookworm-20261123</code>), <code>DEBIAN_13_IMAGE</code> (<code>trixie-20261123</code>)</td>
+<td>Same purpose and properties as the Ubuntu rows; the floating tags <code>12</code> and <code>13</code> resolve to the same digests. Signature not checked</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Scanner: Trivy rather than Grype</strong> (compared on 2026-12-11; Grype is not pinned, and <code>anchore/grype</code> is mentioned for information only). Both are actively maintained: on that date Trivy's latest release was 0.77.0 (2026-12-01, after three 0.76.x releases between 2026-10-14 and 2026-11-05) and Grype's was 0.122.1 (2026-11-18, after 0.122.0 on 2026-11-16).</p>
+<table>
+<thead>
+<tr>
+<th>Criterion</th>
+<th>Trivy</th>
+<th>Grype</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Vulnerability database</td>
+<td><code>trivy-db</code> (about 2 GB unpacked) from <code>ghcr.io/aquasecurity/trivy-db</code>, with mirror fallbacks. Scanning JARs also downloads the Java DB (967 MiB download, 1.6 GB unpacked, measured), used to identify JARs without Maven metadata</td>
+<td>One database, 218 MB (<code>vulnerability-db_v6.1.10</code>, 2026-12-11), from <code>grype.anchore.io</code>; no second database</td>
+</tr>
+<tr>
+<td>Offline</td>
+<td>Verified: after one online run, <code>--skip-db-update --skip-java-db-update --offline-scan</code> scanned an image with <code>--network none</code> (<a href="https://trivy.dev/docs/latest/advanced/air-gap/">air-gap docs</a>)</td>
+<td><code>grype db import</code>, <code>GRYPE_DB_AUTO_UPDATE=false</code> (not run)</td>
+</tr>
+<tr>
+<td>SBOM</td>
+<td>Built in: <code>--format cyclonedx</code> produced CycloneDX 1.7 from an image (verified); SPDX too; scans SBOMs</td>
+<td>Reads SBOMs; producing one needs Syft, a second tool and a second pinned image</td>
+</tr>
+<tr>
+<td>Accepted risks</td>
+<td><code>.trivyignore.yaml</code> with a <code>statement</code> and <code>expired_at</code> for each ID (<a href="https://trivy.dev/docs/latest/configuration/filtering/">docs</a>), so an accepted risk in <a href="#security-notes-and-accepted-risks">Security notes</a> can expire and is reviewed again</td>
+<td><code>.grype.yaml</code> ignore rules and OpenVEX</td>
+</tr>
+<tr>
+<td>Image provenance</td>
+<td>The image index is signed keyless by Aqua's release workflow; verified with cosign (below)</td>
+<td>No cosign signature found with <code>cosign verify</code></td>
+</tr>
+</tbody>
+</table>
+<p>The price of Trivy is the database size and one supply-chain incident: on 2026-03-19 and 2026-03-22 a malicious Trivy v0.69.4 release, force-pushed tags of <code>aquasecurity/trivy-action</code> and <code>aquasecurity/setup-trivy</code>, and Docker Hub images 0.69.5 and 0.69.6 were published with stolen credentials (<a href="https://github.com/aquasecurity/trivy/security/advisories/GHSA-69fq-xp46-6x23">GHSA-69fq-xp46-6x23</a>); the advisory lists 0.69.3 and earlier as unaffected, and GitHub immutable releases were enabled for the project on 2026-03-03; the pinned version is far past the affected ones. The mitigations are part of the decision:</p>
+<ul>
+<li>run Trivy only through <code>TRIVY_IMAGE</code> (digest), never through <code>aquasecurity/trivy-action</code>, <code>aquasecurity/setup-trivy</code> or an install script;</li>
+<li>verify the image with cosign before the first scan of a run: <code>cosign verify --certificate-identity "https://github.com/aquasecurity/trivy/.github/workflows/reusable-release.yaml@refs/tags/v${TRIVY_TAG}" --certificate-oidc-issuer https://token.actions.githubusercontent.com "$TRIVY_IMAGE"</code>, where the workflow derives <code>TRIVY_TAG</code> from the tag of <code>TRIVY_IMAGE</code>, so no version literal lives in the workflow (the identity was verified for the index digest of the pinned tag, on <code>ghcr.io</code> and on Docker Hub; its form is <code>.../reusable-release.yaml@refs/tags/v&lt;version&gt;</code>);</li>
+<li>cache <code>~/.cache/trivy</code> (about 3.6 GB with the Java DB) between runs, keyed by date, instead of downloading it on every run; if a run must not hit the network, use the offline flags above.</li>
+</ul>
+<p>If the database size or the incident record becomes a problem, Grype is the replacement: it needs <code>GRYPE_IMAGE</code> and <code>SYFT_IMAGE</code> in <code>versions.env</code>.</p>
+<h3 id="verifying-the-pinned-third-party-images-with-cosign-task-18">Verifying the pinned third-party images with cosign (task 1.8)<a class="headerlink" href="#verifying-the-pinned-third-party-images-with-cosign-task-18" title="Permanent link">&para;</a></h3>
+<p>Only images that publish signatures can be verified. Checked on 2026-12-11 with <code>COSIGN_IMAGE</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Image</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>DOCKER_SOCKET_PROXY_IMAGE</code> (wollomatic/socket-proxy 1.14.0)</td>
+<td>Signed with a <strong>key pair</strong>, not keyless: the digest in <code>versions.env</code> verifies with the project's public key (signature stored on Docker Hub; Rekor entry verified offline)</td>
+</tr>
+<tr>
+<td><code>TRIVY_IMAGE</code></td>
+<td>Signed keyless (GitHub Actions identity above)</td>
+</tr>
+<tr>
+<td><code>HADOLINT_IMAGE</code>, <code>SHELLCHECK_IMAGE</code>, Grype</td>
+<td>No signature found</td>
+</tr>
+<tr>
+<td><code>ACTIONLINT_IMAGE</code>, <code>RENOVATE_IMAGE</code>, <code>UBUNTU_*_IMAGE</code>, <code>DEBIAN_*_IMAGE</code></td>
+<td>Signature not checked</td>
+</tr>
+</tbody>
+</table>
+<p>Trust anchor for the socket proxy (it lives in <code>scripts/ci/verify-signatures.sh</code>, as the SHA-256 constant below, and in <code>.github/cosign/socket-proxy.pub</code>, not in <code>versions.env</code>, so a version-bump pull request cannot replace it):</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>-----BEGIN PUBLIC KEY-----
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEYdXlfRbkO6KqPU7Khn1mSjbOIaD3
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>um421A0NeT1wi840iWNp6MVKyj3tpnAyaQcLgd5/22O+eEHY+5+EHwB+eA==
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>-----END PUBLIC KEY-----
+</code></pre></div>
+<p>ECDSA P-256; SHA-256 of the DER encoding <code>4c35848505d94226aaf5112e69e46674434a02fd2a5b951414e9049ada0c3928</code>; SHA-256 of the PEM file <code>d42f66d2cf647897edc9a6425449d949e6a75e5cf20c5cd18ea7bd369701e5b1</code>. First-party sources, all identical: <a href="https://raw.githubusercontent.com/wollomatic/socket-proxy/1.14.0/cosign.pub"><code>cosign.pub</code> at tag 1.14.0</a> (and at <code>main</code> and at 1.0.0), <a href="https://github.com/wollomatic/socket-proxy/blob/main/SECURITY.md"><code>SECURITY.md</code></a> (PGP-signed by the maintainer, "Signed Docker Images"), <a href="https://wollomatic.de/socket-proxy/cosign.pub">wollomatic.de/socket-proxy/cosign.pub</a> and the <a href="https://github.com/wollomatic/socket-proxy#readme">README</a> ("Every socket-proxy release image is signed with Cosign"). Command: <code>cosign verify --key cosign.pub "$DOCKER_SOCKET_PROXY_IMAGE"</code> (cosign 3.1.6 accepts the legacy signature format used here). <code>scripts/ci/verify-signatures.sh</code> verifies with <code>.github/cosign/socket-proxy.pub</code> and fails if the file's SHA-256 differs from the constant in the script (the PEM-file SHA-256 above).</p>
+<h3 id="dockerfile-build-behaviour-verified">Dockerfile build behaviour (verified)<a class="headerlink" href="#dockerfile-build-behaviour-verified" title="Permanent link">&para;</a></h3>
+<p><strong>One BuildKit for local and CI builds.</strong> Dockerfiles carry no <code># syntax=</code> line: the Dockerfile frontend is the one bundled in BuildKit, and BuildKit comes with the pinned Docker Engine (the BuildKit version reported by <code>docker buildx inspect default</code> on the pinned engine, which is the tag of <code>BUILDKIT_IMAGE</code>). CI uses the same BuildKit: the workflow reads <code>BUILDKIT_IMAGE</code> (a multi-arch index digest) from <code>versions.env</code> and passes it to <code>docker/setup-buildx-action</code> as <code>driver-opts: image=&lt;BUILDKIT_IMAGE&gt;</code> (docker-container driver). Without it the action pulls the unpinned <code>moby/buildkit:buildx-stable-1</code>. <code>BUILDKIT_IMAGE</code> and the engine keys form the Renovate group <code>docker-engine</code>; CI asserts that the BuildKit version of <code>docker buildx inspect</code> equals the <code>BUILDKIT_IMAGE</code> tag, which proves only that the builder uses <code>BUILDKIT_IMAGE</code>, not that it is the engine's BuildKit. On every <code>docker-engine</code> bump, verify that <code>BUILDKIT_IMAGE</code> equals the BuildKit vendored by moby at tag <code>docker-v&lt;DOCKER_CE_VERSION without the revision&gt;</code>: the <code>github.com/moby/buildkit</code> line of <code>go.mod</code> (and <code>vendor/modules.txt</code>; older moby releases used <code>vendor.mod</code>). Checked on 2026-12-12 for the current pins: <code>docker-v29.10.2</code> vendors <code>github.com/moby/buildkit v0.35.2</code>, equal to <code>BUILDKIT_IMAGE</code> (and to <code>docker buildx inspect default</code>).</p>
+<p>Verified on 2026-12-11 on the pinned engine, a Dockerfile with no <code># syntax=</code> line builds <code>COPY --from=&lt;image&gt;@sha256:...</code> and <code>ADD --checksum=sha256:... &lt;https URL&gt;</code>, and fails on a wrong checksum with <code>digest mismatch</code>. Files added with <code>ADD</code> from a URL are created with mode <code>0600</code> and owned by root: add <code>--chmod=0644</code> when a non-root user must read them (for example the JARs under <code>/opt/spark/jars</code>).</p>
+<h3 id="facts-about-the-built-images-tasks-14-and-15">Facts about the built images (tasks 1.4 and 1.5)<a class="headerlink" href="#facts-about-the-built-images-tasks-14-and-15" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Spark talks to HMS 4.2.1 through the 4.1 shim (<code>SPARK_HIVE_METASTORE_SHIM</code>), using a pruned Hive 4.2.1 client jar set (147 jars) baked into <code>/opt/hive-metastore-client</code>. Spark's built-in Hive 2.3 client fails against HMS 4.2.1 with <code>Invalid method name: 'get_table'</code>.</li>
+<li><strong>Hive 4's metadata transformer is switched off.</strong> Server side: <code>metastore.metadata.transformer.class</code> is a single space in <code>conf/hive/metastore-site.xml</code> (the key and its behaviour were read from <code>MetastoreConf</code> and <code>HMSHandler</code> in the 4.2.1 jars: the handler trims the class name and creates no transformer when it is empty; an empty <code>&lt;value&gt;&lt;/value&gt;</code> does not work, the table was still translated, a single space does). With the default <code>MetastoreDefaultTransformer</code>, a managed table created by Spark, a client without Hive's ACID capabilities, is stored as <code>EXTERNAL</code> with <code>TRANSLATED_TO_EXTERNAL=TRUE</code> and <code>external.table.purge=TRUE</code>. Measured on 2026-12-12: <code>ALTER TABLE ... RENAME TO</code> moves the directory and updates the location in the metastore, but Spark keeps the old <code>path</code> serde property (SPARK-31751), so a parquet table reads as empty and a Delta table fails with <code>DELTA_TABLE_NOT_FOUND</code> or <code>DELTA_PATH_DOES_NOT_EXIST</code>; <code>TRUNCATE TABLE</code> is refused (<code>CANNOT_TRUNCATE_EXTERNAL_TABLE</code>). <code>metastore.metadata.transformer.translated.to.external.follows.renames</code> cannot fix it: it only decides whether the metastore moves the directory, not what Spark stores in <code>path</code>. Now a Spark table stays <code>MANAGED_TABLE</code> (<code>DESCRIBE EXTENDED</code> shows <code>Type MANAGED</code> and no <code>TRANSLATED_TO_EXTERNAL</code>); the metastore accepts it with the current settings (strict managed tables and create-as-ACID are off); and rename, <code>TRUNCATE</code> and <code>DROP</code> behave as with Hive 2.3 and 3: a rename keeps the data, <code>DROP</code> of a managed table deletes its data, <code>DROP</code> of a table with an explicit <code>LOCATION</code> (<code>EXTERNAL</code>) keeps it. Tables created <strong>before</strong> the change stay as they were stored (<code>EXTERNAL</code>, translated): reading, writing and <code>DROP</code> (which still purges the data) are unchanged and <code>TRUNCATE</code> stays refused. A rename of such a table is refused by the metastore with <code>Unable to alter table. New location for this table &lt;db&gt;.&lt;new&gt; already exists : &lt;old directory&gt;</code> (tested on 2026-12-13 with the transformer off and <code>translated.to.external.follows.renames</code> both true and false): nothing changes, the table keeps its old name and its data stays readable. To rename or convert one, <code>CREATE TABLE ... AS SELECT</code> into a new table and drop the old one (tested).</li>
+<li><strong>A database created with an explicit <code>LOCATION</code> does not get working managed tables (known limitation, covered by three strict <code>xfail</code> tests).</strong> For a managed data source table Spark records only the <code>path</code> serde property, <code>&lt;database location&gt;/&lt;table&gt;</code>, and leaves the table location to the metastore. In 4.2.1 <code>Warehouse.getDatabaseManagedPath</code> returns the database's managed location when it has one and otherwise <code>&lt;warehouse&gt;/&lt;db&gt;.db</code>; there is no metastore setting that makes managed tables follow the database <code>LOCATION</code> (the <code>metastore.metadata.transformer.*</code> keys do not change it), and Spark's <code>CREATE DATABASE</code> cannot set a managed location. So the table directory the metastore manages (<code>&lt;warehouse&gt;/&lt;db&gt;.db/&lt;table&gt;</code>) and the one Spark writes to differ: <code>DROP TABLE</code> leaves the data in place and <code>ALTER TABLE ... RENAME</code> makes the table read as empty. A further consequence blocks the name: in such a database, <code>DROP TABLE</code> followed by <code>CREATE TABLE</code> with the same name <strong>fails</strong>, because the old table directory <code>&lt;db location&gt;/&lt;table&gt;/</code> is still there. Delta refuses with <code>DELTA_CREATE_TABLE_WITH_NON_EMPTY_LOCATION</code> and Parquet with <code>LOCATION_ALREADY_EXISTS</code>, and the name stays blocked until that directory is deleted. Recovery: delete <code>&lt;db location&gt;/&lt;table&gt;/</code> with an S3 client using the workload key (never the root credentials). Workarounds: create databases without <code>LOCATION</code> (they then use the warehouse and everything above holds), or give the tables an explicit <code>LOCATION</code> (they are <code>EXTERNAL</code>: <code>DROP</code> keeps the data and rename keeps the location). Notebooks and pipelines of the later phases never create schemas with an explicit <code>LOCATION</code>.</li>
+<li>The S3 endpoint variable is <code>AWS_ENDPOINT_URL</code> (standard, read natively by boto3 and <code>object_store</code> clients); <code>S3_ENDPOINT_URL</code> no longer exists.</li>
+<li>Locally built images are named <code>flumendata.local/hive:&lt;HIVE_VERSION&gt;</code>, <code>flumendata.local/spark:&lt;SPARK_VERSION&gt;</code> and <code>flumendata.local/tests:&lt;SPARK_VERSION&gt;</code> (registry-qualified, never resolvable on Docker Hub).</li>
+<li><code>HIVE_VER</code> was removed: nothing reads it.</li>
+<li>Trivy needs <code>--timeout 60m</code> to scan the Spark image.</li>
+<li><strong>Spark runtime identity (condition C4, linked to H3).</strong> The Spark image runs as the dedicated user <code>sparkrt</code>, uid and gid 10002, with no supplementary groups and shell <code>nologin</code>; its home is <code>/opt/spark/work-dir</code>. <code>/opt/spark</code> stays owned by <code>185:185</code>, as the base image ships it, while <code>/opt/python</code>, <code>/opt/hive-metastore-client</code>, the added jars and the configuration are owned by root. Only <code>/opt/spark/work-dir</code> is writable (besides <code>/tmp</code> and the usual OS scratch directories); <code>HOME</code>, <code>SPARK_LOG_DIR</code>, <code>SPARK_WORKER_DIR</code>, <code>SPARK_PID_DIR</code> and <code>spark.local.dir</code> all live under it. <code>verify-build.sh</code> asserts this at build time (non-root, non-185 uid, nologin shell, no group- or world-writable files outside the work directory, no setuid or setgid file). Compose must never start Spark as root or as 185, because the base image's entrypoint switches a root start to 185.</li>
+<li><strong>Hadoop identity.</strong> The Spark image sets <code>HADOOP_USER_NAME=spark</code>, so the metastore owner of databases and tables, the user shown by the Spark and History UIs and the owner of S3A objects stay <code>spark</code> whatever the OS user (<code>sparkrt</code>) is. Compose must not override it; <code>verify-build.sh</code> asserts the value.</li>
+<li><strong><code>connect-repl</code> removed.</strong> <code>/opt/spark/jars/connect-repl</code> (the <code>spark-connect-shell</code> client) is not in the image; the Spark CRITICAL count dropped accordingly (see <a href="#accepted-trivy-findings-in-the-built-images">Accepted Trivy findings</a>).</li>
+<li><strong>Metastore settings that switch the Iceberg features off</strong> (<code>metastore-site.xml</code> of the Hive image; the Iceberg jars stay removed): <code>metastore.catalog.servlet.factory</code> is <code>org.apache.hadoop.hive.metastore.PropertyServlet</code>, because the metastore loads the catalog servlet factory class unconditionally at start, whatever the port says, and the default factory is an Iceberg class; <code>metastore.catalog.servlet.port</code> and <code>hive.metastore.properties.servlet.port</code> are pinned to <code>-1</code> (the property servlet's own port, which keeps that factory from returning a servlet) as the second guard, so that it never depends on a default; <code>compactor.table.optimizers</code> is the Acid table optimizer only; <code>metastore.task.threads.remote</code> is the default list minus the Iceberg housekeeper service. Re-enabling Iceberg means restoring the jars and these settings and putting the servlet behind the authenticated gateway (condition H6).</li>
+<li><strong>Build tooling.</strong> <code>just lock &lt;image&gt; [uv lock arguments]</code> regenerates <code>images/&lt;image&gt;/uv.lock</code> with the pinned uv, from <code>images/lock.Dockerfile</code> (generic for every image); <code>scripts/ci/lock-tools.sh</code> does the same for the CI tools. CI re-locks every <code>uv</code> project with the pinned <code>uv</code> and fails on a diff, and Renovate's lock maintenance uses its own <code>uv</code>, so lock changes are applied with these commands. <code>just build</code> derives <code>SOURCE_DATE_EPOCH</code> and the revision label of each image from the last commit that changed what that image consumes (<code>images/&lt;image&gt;</code>, <code>conf/&lt;image&gt;</code>, <code>docker-bake.hcl</code> and the <code>versions.env</code> keys the image uses; <code>scripts/ci/build-plan.sh keys</code> lists them), so a docs-only commit keeps the build cache and a change to one image leaves the others alone; when those inputs have uncommitted changes (untracked and ignored files included) that image's revision gets a <code>-dirty</code> suffix (<a href="../../configuration/commands/#build">how it works</a>). Without git history the fallback is the Unix timestamp <code>1767225600</code> (2026-01-01T00:00:00Z) and revision <code>unknown</code>; builds from a tarball stay reproducible.</li>
+<li><strong>Reproducibility check (2026-12-11).</strong> Two <code>--no-cache</code> builds of the same tree gave identical image IDs for each image. The IDs are not recorded here: they came from an uncommitted tree and cannot be reproduced from any commit. Task 1.8's CI records the BuildKit manifest and config digests of each image per commit (artifact <code>image-record-&lt;sha&gt;</code>, kept 90 days) instead of <code>docker image inspect .Id</code>, which depends on the image store; the config digest is <code>-</code> when the build uses BuildKit's <code>type=docker</code> exporter, which does not report it (this comes from the exporter, not from the image store). Local reproduction of the <code>containerimage.digest</code> recorded by CI needs the containerd image store (the default on fresh Docker Engine 29 installs; an engine upgraded from an older version keeps the classic store, so check that <code>docker info</code> lists <code>io.containerd.snapshotter.v1</code> under DriverStatus) or a <code>docker-container</code> builder created from <code>BUILDKIT_IMAGE</code>. The classic image store with the <code>docker</code> driver may report different fields, for example only the config digest, so its values are not comparable.</li>
+</ul>
+<h2 id="security-notes-and-accepted-risks">Security notes and accepted risks<a class="headerlink" href="#security-notes-and-accepted-risks" title="Permanent link">&para;</a></h2>
+<p>Known advisories in the pinned components and what is done about them (advisory data from <a href="https://osv.dev/">OSV</a> and the GitHub Advisory Database, queried on 2026-12-11).</p>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Advisories</th>
+<th>Decision</th>
+<th>Owner</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Java runtime of the Spark image</td>
+<td><code>apache/spark:4.2.1</code> ships Temurin 21.0.13+9, affected by the <a href="https://openjdk.org/groups/vulnerability/advisories/2026-11-17">OpenJDK 2026-11-17 advisory</a> (e.g. CVE-2026-114938, hotspot/compiler, CVSS 8.1, Java 17/21/25/27)</td>
+<td>Resolved: <code>SPARK_IMAGE</code> is <code>library/spark</code>, rebuilt with Temurin 21.0.13.1+2, i.e. OpenJDK 21.0.13.1 (2026-11-17)</td>
+<td>task 0.3 (done)</td>
+</tr>
+<tr>
+<td>Spark-bundled Jackson 2.21.2, netty 4.2.13.Final, snappy-java 1.1.10.8</td>
+<td><code>jackson-databind</code> 2.21.2: 16 advisories, 5 high (e.g. <a href="https://github.com/advisories/GHSA-j3rv-43j4-c7qm">GHSA-j3rv-43j4-c7qm</a>, <a href="https://github.com/advisories/GHSA-cxp5-3px4-pw24">GHSA-cxp5-3px4-pw24</a>); <code>jackson-core</code> 2.21.2: 3 high (e.g. <a href="https://github.com/advisories/GHSA-p6pp-m3f8-5c89">GHSA-p6pp-m3f8-5c89</a>); all fixed in 2.21.7. netty 4.2.13: critical <a href="https://github.com/advisories/GHSA-c4c3-7fpv-j4q5">GHSA-c4c3-7fpv-j4q5</a> (fixed in 4.2.17) and high ones in <code>codec-http</code>, <code>codec-http2</code>, <code>codec-compression</code>, <code>handler</code>. snappy-java 1.1.10.8: <a href="https://github.com/advisories/GHSA-gwq9-9ffj-mvrv">GHSA-gwq9-9ffj-mvrv</a>, <a href="https://github.com/advisories/GHSA-q233-g92q-qxp6">GHSA-q233-g92q-qxp6</a> (fixed in 1.1.10.9)</td>
+<td>Decided in task 1.5: no override (these are Spark's own jars, and replacing them diverges from the tested distribution); the optional drop-ins are in the backlog, see <a href="#accepted-trivy-findings-in-the-built-images">Accepted Trivy findings</a></td>
+<td>task 1.5 (done)</td>
+</tr>
+<tr>
+<td>netty relocated inside the AWS SDK bundles</td>
+<td>SDK 2.35.4 embeds netty 4.1.126.Final and SDK 2.24.6 embeds 4.1.100.Final (<code>netty.version</code> of <code>aws-sdk-java-pom</code>); e.g. the client-side <a href="https://github.com/advisories/GHSA-57rv-r2g8-2cj3">GHSA-57rv-r2g8-2cj3</a> (<code>HttpClientCodec</code> response desynchronization, high), fixed in 4.1.133.Final</td>
+<td>Accepted: S3A only talks to the internal RustFS endpoint</td>
+<td>tasks 1.4, 1.5</td>
+</tr>
+<tr>
+<td>Hive Metastore jars and runtime (as analysed before the build)</td>
+<td><code>libthrift</code> 0.16.0: 4 high (e.g. <a href="https://github.com/advisories/GHSA-6h9h-5c4r-fqgf">GHSA-6h9h-5c4r-fqgf</a>, <a href="https://github.com/advisories/GHSA-8wv5-x4w7-5gww">GHSA-8wv5-x4w7-5gww</a>); jetty 9.4.57 and 9.4.53: <a href="https://github.com/advisories/GHSA-355h-qmc2-wpwf">GHSA-355h-qmc2-wpwf</a>; <code>log4j-core</code> 2.24.3: 5 moderate (e.g. <a href="https://github.com/advisories/GHSA-6hg6-v5c8-fphq">GHSA-6hg6-v5c8-fphq</a>); netty 4.1.100.Final; <code>jackson-databind</code> 2.12.7.1 and 2.16.1; <code>avro</code> 1.9.2 in Hadoop's libraries: critical <a href="https://github.com/advisories/GHSA-r7pg-v2c8-mfg3">GHSA-r7pg-v2c8-mfg3</a> (CVE-2024-47561). JRE 21.0.3</td>
+<td>Removed in task 1.4: the JRE (replaced by <code>HIVE_RUNTIME_BASE_IMAGE</code>), Hadoop's <code>avro</code> 1.9.2, netty 4.1.100, jetty 9.4.53 and <code>jackson-databind</code> 2.12.7.1 (<code>images/hive/Dockerfile</code>; none of them is in <code>flumendata.local/hive</code>). The remaining jars are accepted, see <a href="#accepted-trivy-findings-in-the-built-images">Accepted Trivy findings</a> (H1, H6)</td>
+<td>task 1.4 (done)</td>
+</tr>
+<tr>
+<td>Unity Catalog server images</td>
+<td>0.7.0 and 0.8.0 run on Alpine 3.20.9, whose support <a href="https://alpinelinux.org/releases/">ended on 2026-04-01</a>, with Java 17.0.18 (Corretto 17.0.18.9.1 in 0.7.0, a jlink-built 17.0.18 runtime in 0.8.0), in the range of the OpenJDK 2026-11-17 advisory</td>
+<td>Not used before phase 5; the proof of concept rebuilds the server on a pinned Temurin base</td>
+<td>task 5.3</td>
+</tr>
+<tr>
+<td>RustFS defaults</td>
+<td>The image sets <code>RUSTFS_CONSOLE_CORS_ALLOWED_ORIGINS=*</code> (<a href="https://github.com/rustfs/rustfs/blob/1.0.7/Dockerfile">Dockerfile</a>); the default build includes FTPS and WebDAV servers (<a href="https://github.com/rustfs/rustfs/blob/1.0.7/README.md">README</a>)</td>
+<td>Set CORS to explicit origins; keep the alternate protocol listeners off; publish only the S3 and console ports</td>
+<td>task 1.2</td>
+</tr>
+<tr>
+<td>Images that run as root</td>
+<td>The <code>caddy</code> image defines no user. The <code>rclone</code> image defines none either, but it is resolved: the documented helpers run it as <code>--user 65534:65534</code> (see the matrix)</td>
+<td>Run <code>caddy</code> with a non-root user</td>
+<td>task 5.1</td>
+</tr>
+<tr>
+<td>Delta on S3A: single-writer log store</td>
+<td>Delta's default S3 mode is single-cluster: concurrent writes to a table must come from a single Spark driver, because S3 offers no mutual exclusion; concurrent writes from several drivers "can lead to data loss" (<a href="https://docs.delta.io/delta-storage/">Delta storage configuration</a>)</td>
+<td>Accepted. The constraint is <strong>one driver</strong>, not one cluster: one Spark driver, the Spark Connect server, writes shared tables. Pipelines, Airflow jobs and benchmark result writes go through <code>sc://spark-connect:15002</code>, or never write the same table concurrently; a second Spark driver or another Delta-writing engine (Trino, the benchmark engines) must not write a table that the Connect server may write at the same time (ADR-003)</td>
+<td>tasks 1.7, 2.3, 4.x</td>
+</tr>
+<tr>
+<td>Hive client jars under the 4.1 shim</td>
+<td>Spark 4.2 documents metastore versions up to 4.1.0; the client jars are 4.2.1</td>
+<td>Accepted; confirmed by the task 1.7 smoke tests (the catalog cases run through the shim); recheck on every <code>HIVE_IMAGE</code> or Spark bump, which move in the <code>hive-stack</code> and <code>spark-stack</code> groups</td>
+<td>tasks 1.5, 1.7</td>
+</tr>
+<tr>
+<td>Docker socket proxy</td>
+<td>Past advisory <a href="https://github.com/wollomatic/socket-proxy/security/advisories/GHSA-c7vj-4cqh-8cv9">GHSA-c7vj-4cqh-8cv9</a> (<code>-allowbindmountfrom</code> did not restrict every bind-mount source; 1.8.0 to 1.12.3, fixed in 1.13.0; the pinned 1.14.0 is not affected)</td>
+<td>Negative tests: a bind mount outside the allowed path and <code>Privileged: true</code> must be rejected; CI verifies the cosign signature with the project's public key (see <a href="#verifying-the-pinned-third-party-images-with-cosign-task-18">Tooling</a>)</td>
+<td>tasks 3.2, 1.8</td>
+</tr>
+<tr>
+<td>Superset image age</td>
+<td><code>6.1.0-py312</code> was last rebuilt on 2026-09-21; 7.0 is still a release candidate (<code>7.0.0rc3</code>)</td>
+<td>Scan the image; track 7.0 GA</td>
+<td>task 2.4</td>
+</tr>
+<tr>
+<td>Image scanning</td>
+<td>—</td>
+<td>Vulnerability scanning of every pinned and built image in CI with Trivy (<code>TRIVY_IMAGE</code>), with an expiring ignore file for the risks accepted above; see <a href="#tooling">Tooling</a></td>
+<td>task 1.8</td>
+</tr>
+</tbody>
+</table>
+<h3 id="accepted-trivy-findings-in-the-built-images">Accepted Trivy findings in the built images<a class="headerlink" href="#accepted-trivy-findings-in-the-built-images" title="Permanent link">&para;</a></h3>
+<p>Scan of the built <code>flumendata.local/hive:&lt;HIVE_VERSION&gt;</code> and <code>flumendata.local/spark:&lt;SPARK_VERSION&gt;</code> with the pinned Trivy (HIGH and CRITICAL, 2026-12-11): the Hive image has 54 HIGH and 1 CRITICAL findings. For the Spark image the scan found 101 HIGH and 3 CRITICAL; the <code>connect-repl</code> client jars were removed afterwards (the <code>spark-connect-shell</code> client, <code>/opt/spark/jars/connect-repl</code>), so the figures below, <strong>92 HIGH and 2 CRITICAL</strong> (CVE-2026-75595 twice: the SDK bundle and <code>netty-handler</code> 4.2.13), are the scanned list minus the findings located in that directory and <strong>were not re-scanned</strong>. Every remaining finding listed in the scan summaries is in a third-party jar bundled by Spark, Hadoop or Hive or in an AWS SDK bundle (no OS package is listed for these two images), and fixing one means replacing a jar or a bundle that the project qualified as a whole. The decisions below are the security reviewer's. Task 1.8's expiring Trivy ignore file is generated from this table, so each row lists every ID it covers.</p>
+<p>The smoke-test image <code>flumendata.local/tests:&lt;SPARK_VERSION&gt;</code> (task 1.7, base <code>PYTHON_SLIM_IMAGE</code>, Debian 13 trixie) is scanned the same way (2026-12-13). The first scan found 56 HIGH and no CRITICAL findings, all in Debian packages. The nine that had a published fix (glibc <code>CVE-2026-136270</code>, OpenSSL <code>CVE-2026-107494</code> and <code>CVE-2026-124709</code>, zstd <code>CVE-2026-124851</code>, in <code>libc6</code>, <code>libc-bin</code>, <code>libssl3t64</code>, <code>openssl</code>, <code>openssl-provider-legacy</code> and <code>libzstd1</code>) are <strong>fixed</strong>: the image upgrades exactly those packages from <code>DEBIAN_SNAPSHOT</code> (see <a href="#reproducible-apt">Reproducible apt</a>). <strong>47 HIGH findings remain, 11 distinct IDs in 18 packages, none with a Debian fix</strong> (Trivy status <code>affected</code>, and <code>fix_deferred</code> for Perl); they are accepted in the last five rows of the table, scoped to the Debian result of this image. The Python libraries of the image have no finding.</p>
+<p><strong>Conditions the acceptance depends on</strong> (hard conditions from task 1.6 on; breaking one reopens every row that cites it):</p>
+<ul>
+<li><strong>H1.</strong> HMS 9083, Spark RPC 7077, the worker, executor and block-manager ports and PostgreSQL are never published. Clients (Jupyter, Airflow, the bench runner) reach only Spark Connect 15002 and Trino, never the metastore or Spark RPC, through a separate cluster network.</li>
+<li><strong>H2.</strong> Spark Connect, the Spark UIs and the History Server publish only on <code>LOCAL_BIND_ADDRESS</code>; the LAN reaches them only through the authenticated gateway.</li>
+<li><strong>H3.</strong> Every metastore and Spark service runs with <code>no-new-privileges</code>, <code>cap_drop: ALL</code> and <code>read_only</code>, with its own <code>/tmp</code> tmpfs and only the work directory and <code>spark.local.dir</code> writable. Compose must never start Spark as root or as uid 185: the base image's entrypoint switches a root start to 185, and the dedicated runtime user is <code>sparkrt</code> (security condition C4, see <a href="#facts-about-the-built-images-tasks-14-and-15">Facts about the built images</a>).</li>
+<li><strong>H4 (recommended).</strong> <code>spark.authenticate</code> with a secret generated by <code>scripts/gen-secrets.sh</code>.</li>
+<li><strong>H5.</strong> S3A talks only to the internal RustFS. Pointing it at an external or TLS endpoint triggers a new review.</li>
+<li><strong>H6.</strong> The metastore keeps binary Thrift, both guards (<code>metastore.catalog.servlet.factory=org.apache.hadoop.hive.metastore.PropertyServlet</code> and <code>hive.metastore.properties.servlet.port=-1</code>, plus <code>metastore.catalog.servlet.port=-1</code>) and the REST catalog jars removed.</li>
+<li><strong>H7.</strong> The smoke-test image runs only on demand and only through its Compose service <code>tests</code> (profile <code>test</code>), in one of three ways: <code>just test</code>; its documented Compose equivalent (<a href="../../getting-started/installation/">installation</a>, offline option 2); or the quickstart client exactly as written. <code>run</code> never gets extra flags: <code>-p</code>/<code>--service-ports</code>, <code>-v</code>/<code>--mount</code>, <code>--user</code>, <code>--cap-add</code>, <code>--privileged</code>, <code>--network</code>. An interactive session runs only the operator's own code, which must not feed untrusted input to <code>sqlite3</code>, <code>infocmp</code> or Perl. The container runs as the non-root uid 10003, on the client network only, with no published port, <code>read_only</code>, <code>cap_drop: ALL</code> and <code>no-new-privileges</code>. It runs no service and none of the affected Debian tools (<code>mount</code>, <code>nsenter</code>, <code>infocmp</code>, <code>perl</code>); no long-running service is built from this image. The ignores are scoped to the tar of this image: a future image built on <code>PYTHON_SLIM_IMAGE</code> (JupyterLab in 2.1, the benchmark runner) is scanned on its own and reopens the Debian rows by design, so it needs its own decision. Publishing a port, mounting the Docker socket or a host path other than <code>tests/</code> (read-only), adding a capability, or running it as root reopens the Debian rows.</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Finding (package, version, where)</th>
+<th>IDs</th>
+<th>Reachability and decision</th>
+<th>Conditions</th>
+<th>Paths</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>netty relocated inside the AWS SDK bundles: 4.1.100 in <code>bundle-2.24.6</code> (Hive), 4.1.126 in <code>bundle-2.35.4</code> (Spark); modules <code>netty-codec</code>, <code>-codec-http</code>, <code>-codec-http2</code>, <code>-handler</code></td>
+<td>CRITICAL CVE-2026-75595 / GHSA-c4c3-7fpv-j4q5 (<code>netty-handler</code>); HIGH CVE-2026-42583 / GHSA-mj4r-2hfc-f8p6, CVE-2026-59901 / GHSA-558v-64gr-wgg4, CVE-2026-33870 / GHSA-pwqr-wmgm-9rr8, CVE-2026-42584 / GHSA-57rv-r2g8-2cj3, CVE-2026-42587 / GHSA-f6hv-jmp6-3vwv, CVE-2026-55831 / GHSA-6jqx-86gh-f27w, CVE-2026-55833 / GHSA-mvh2-crg5-v77c, CVE-2026-56745 / GHSA-jppx-w49h-x2qq, CVE-2026-33871 / GHSA-w9fj-cfpg-grvv, CVE-2026-56819 / GHSA-93wv-jw9v-4972, CVE-2026-44249 / GHSA-3qp7-7mw8-wx86, CVE-2026-45416 / GHSA-x4gw-5cx5-pgmh, CVE-2026-50010 / GHSA-c653-97m9-rcg9</td>
+<td>The CRITICAL one is server-side SNI handling, which the S3A client does not use (assessed, not tested); the SDK's netty is a client toward the internal RustFS only. <strong>Accept.</strong> A newer SDK bundle is not recommended (it diverges from what <code>hadoop-aws</code> was qualified against)</td>
+<td>H1, H5</td>
+<td><code>opt/hive/lib/bundle-*.jar</code>, <code>opt/spark/jars/bundle-*.jar</code></td>
+</tr>
+<tr>
+<td>netty 4.1.100 relocated inside <code>bundle-2.24.6</code> (Hive only); modules <code>netty-codec-http2</code>, <code>-handler</code></td>
+<td>HIGH CVE-2025-55163 / GHSA-prj3-ccx8-p6x4, CVE-2025-24970 / GHSA-4g8c-wm8x-jfhw</td>
+<td>The CRITICAL one is server-side SNI handling, which the S3A client does not use (assessed, not tested); the SDK's netty is a client toward the internal RustFS only. <strong>Accept.</strong> A newer SDK bundle is not recommended (it diverges from what <code>hadoop-aws</code> was qualified against)</td>
+<td>H1, H5</td>
+<td><code>opt/hive/lib/bundle-*.jar</code></td>
+</tr>
+<tr>
+<td>Spark's own netty 4.2.13.Final (<code>netty-handler</code>, <code>-codec-http</code>, <code>-codec-http2</code>, <code>-codec-compression</code>, <code>-resolver-dns</code>; the copies that were inside the removed <code>connect-repl</code> client jar are gone, count derived, not re-scanned)</td>
+<td>CVE-2026-75595 / GHSA-c4c3-7fpv-j4q5 (CRITICAL), CVE-2026-44249 / GHSA-3qp7-7mw8-wx86, CVE-2026-45416 / GHSA-x4gw-5cx5-pgmh, CVE-2026-50010 / GHSA-c653-97m9-rcg9, CVE-2026-55831 / GHSA-6jqx-86gh-f27w, CVE-2026-55833 / GHSA-mvh2-crg5-v77c, CVE-2026-56745 / GHSA-jppx-w49h-x2qq, CVE-2026-56819 / GHSA-93wv-jw9v-4972, CVE-2026-59901 / GHSA-558v-64gr-wgg4, CVE-2026-45674 / GHSA-676x-f7gg-47vc, CVE-2026-47691 / GHSA-5pvg-856g-cp85</td>
+<td>These are Spark's own jars on the internal Spark network. <strong>Accept until a Spark patch release</strong> that moves netty; overriding netty inside Spark is not recommended</td>
+<td>H1, H2</td>
+<td><code>opt/spark/jars/netty-*.jar</code></td>
+</tr>
+<tr>
+<td>Jackson, every copy: <code>jackson-databind</code> and <code>jackson-core</code> 2.21.2 (Spark jars), 2.19.2 (<code>parquet-jackson</code>), 2.18.6 (shaded in <code>hadoop-client-runtime</code>), 2.18.1 (<code>parquet-hadoop-bundle</code>), 2.16.1 (Hive <code>lib</code>, Spark <code>hive-metastore-client</code>)</td>
+<td>databind: CVE-2026-54512 / GHSA-j3rv-43j4-c7qm, CVE-2026-54513 / GHSA-rmj7-2vxq-3g9f, CVE-2026-68497 / GHSA-q4xh-88c3-wmh7, CVE-2026-91776 / GHSA-wv8q-qhhj-9h54, CVE-2026-91777 / GHSA-cxp5-3px4-pw24; core: CVE-2026-68494 / GHSA-r7wm-3cxj-wff9, CVE-2026-89407 / GHSA-p6pp-m3f8-5c89, CVE-2026-89425 / GHSA-7hhh-6rmp-j9qf</td>
+<td>No default typing is enabled (assessed, not tested). <strong>Accept</strong></td>
+<td>H1, H2</td>
+<td><code>opt/hive/lib/jackson-*.jar</code>, <code>opt/hive/lib/parquet-hadoop-bundle-*.jar</code>, <code>opt/hive-metastore-client/jackson-*.jar</code>, <code>opt/hive-metastore-client/parquet-hadoop-bundle-*.jar</code>, <code>opt/spark/jars/jackson-*.jar</code>, <code>opt/spark/jars/parquet-jackson-*.jar</code>, <code>opt/spark/jars/hadoop-client-runtime-*.jar</code></td>
+</tr>
+<tr>
+<td><code>libthrift</code> 0.16.0 (Hive <code>lib</code>, Spark <code>jars</code>, Spark <code>hive-metastore-client</code>)</td>
+<td>CVE-2026-43869 / GHSA-7pwc-h2j2-rjgj, CVE-2026-43871 / GHSA-8wv5-x4w7-5gww, CVE-2026-48586 / GHSA-6h9h-5c4r-fqgf</td>
+<td>The fix (0.23.0 and 0.24.0) needs a Hive release; the Thrift port is never published. <strong>Accept</strong></td>
+<td>H1</td>
+<td><code>opt/hive/lib/libthrift-*.jar</code>, <code>opt/hive-metastore-client/libthrift-*.jar</code>, <code>opt/spark/jars/libthrift-*.jar</code></td>
+</tr>
+<tr>
+<td>jetty 9.4.57 (Hive <code>jetty-http</code>, <code>jetty-security</code>), 9.4.58 shaded in <code>hadoop-client-runtime</code>, 12.1.8 <code>jetty-security</code> in <code>spark-core</code></td>
+<td>CVE-2026-2332 / GHSA-355h-qmc2-wpwf, CVE-2026-10050 / GHSA-2fvj-hgj9-j2gr</td>
+<td>Web endpoints are the Spark UIs behind the gateway; the metastore's HTTP servlets are disabled. <strong>Accept</strong></td>
+<td>H2, H6</td>
+<td><code>opt/hive/lib/jetty-*.jar</code>, <code>opt/spark/jars/hadoop-client-runtime-*.jar</code>, <code>opt/spark/jars/spark-core_*.jar</code></td>
+</tr>
+<tr>
+<td><code>snappy-java</code> 1.1.10.8 (Spark) and 1.1.10.4 (Hadoop libraries in Hive)</td>
+<td>CVE-2026-108106 / GHSA-q233-g92q-qxp6, CVE-2026-93451 / GHSA-gwq9-9ffj-mvrv</td>
+<td><strong>Accept.</strong> Optional drop-in: 1.1.10.9 (see backlog)</td>
+<td>H1</td>
+<td><code>opt/hadoop/share/hadoop/common/lib/snappy-java-*.jar</code>, <code>opt/spark/jars/snappy-java-*.jar</code></td>
+</tr>
+<tr>
+<td><code>lz4-java</code> 1.11.0 (Spark)</td>
+<td>CVE-2026-106451 / GHSA-mcr4-qmvw-px4g</td>
+<td>Temporary-file handling; services run with read-only roots and private <code>/tmp</code>. <strong>Accept.</strong> Optional drop-in: 1.11.4 (see backlog)</td>
+<td>H3</td>
+<td><code>opt/spark/jars/lz4-java-*.jar</code></td>
+</tr>
+<tr>
+<td><code>commons-beanutils</code> 1.9.4</td>
+<td>CVE-2025-48734 / GHSA-wxr5-93ph-8wr9</td>
+<td>Transitive libraries of Hadoop, Hive and Spark behind the internal network (H1). <strong>Accept</strong></td>
+<td>H1</td>
+<td><code>opt/hive/lib/commons-beanutils-*.jar</code>, <code>opt/hadoop/share/hadoop/common/lib/commons-beanutils-*.jar</code>, <code>opt/hive-metastore-client/commons-beanutils-*.jar</code></td>
+</tr>
+<tr>
+<td><code>guava</code> 22.0 / 27.0-jre / 32.0.1 (shaded) / 33.4.8 / 33.6.0 (all copies)</td>
+<td>CVE-2026-102554 / GHSA-xxph-c9ww-hj94</td>
+<td>Transitive libraries of Hadoop, Hive and Spark behind the internal network (H1). <strong>Accept</strong></td>
+<td>H1</td>
+<td><code>opt/hive/lib/guava-*.jar</code>, <code>opt/hadoop/share/hadoop/common/lib/guava-*.jar</code>, <code>opt/hadoop/share/hadoop/common/lib/hadoop-shaded-guava-*.jar</code>, <code>opt/hive-metastore-client/guava-*.jar</code>, <code>opt/spark/jars/guava-*.jar</code>, <code>opt/spark/jars/spark-network-common_*.jar</code>, <code>opt/spark/jars/hadoop-client-runtime-*.jar</code></td>
+</tr>
+<tr>
+<td><code>json-smart</code> 2.5.0</td>
+<td>CVE-2024-57699 / GHSA-pq2g-wx69-c263</td>
+<td>Transitive libraries of Hadoop, Hive and Spark behind the internal network (H1). <strong>Accept</strong></td>
+<td>H1</td>
+<td><code>opt/hive/lib/json-smart-*.jar</code></td>
+</tr>
+<tr>
+<td><code>httpcore5</code> and <code>httpcore5-h2</code> 5.1.3</td>
+<td>httpcore5 CVE-2026-54399 / GHSA-hf6x-8p5f-cgmf; httpcore5-h2 CVE-2026-54428 / GHSA-v3jc-474w-2wm6</td>
+<td>Transitive libraries of Hadoop, Hive and Spark behind the internal network (H1). <strong>Accept</strong></td>
+<td>H1</td>
+<td><code>opt/hive/lib/httpcore5-*.jar</code>, <code>opt/hive-metastore-client/httpcore5-*.jar</code></td>
+</tr>
+<tr>
+<td><code>aircompressor</code> 2.0.2</td>
+<td>CVE-2025-67721 / GHSA-vx9q-rhv9-3jvg</td>
+<td>Transitive libraries of Hadoop, Hive and Spark behind the internal network (H1). <strong>Accept</strong></td>
+<td>H1</td>
+<td><code>opt/hive/lib/aircompressor-*.jar</code>, <code>opt/hive-metastore-client/aircompressor-*.jar</code></td>
+</tr>
+<tr>
+<td><code>commons-io</code> 2.8.0 (inside <code>velocity-engine-core</code>)</td>
+<td>CVE-2024-47554 / GHSA-78wr-2p64-hpwj</td>
+<td>Transitive libraries of Hadoop, Hive and Spark behind the internal network (H1). <strong>Accept</strong></td>
+<td>H1</td>
+<td><code>opt/hive/lib/velocity-engine-core-*.jar</code>, <code>opt/hive-metastore-client/velocity-engine-core-*.jar</code></td>
+</tr>
+<tr>
+<td><code>jline</code> 3.9.0 / 3.25.0 / 3.29.0</td>
+<td>jline-builtins CVE-2026-77422 / GHSA-r2xf-8xr9-62gw and CVE-2026-77423 / GHSA-2v9w-34q6-wpqx, jline-remote-telnet CVE-2026-56740 / GHSA-47qp-hqvx-6r3f and CVE-2026-56741 / GHSA-2r2c-cx56-8933</td>
+<td>Transitive libraries of Hadoop, Hive and Spark behind the internal network (H1). <strong>Accept</strong></td>
+<td>H1</td>
+<td><code>opt/hive/lib/jline-*.jar</code>, <code>opt/spark/jars/jline-*.jar</code>, <code>opt/spark/jars/hadoop-client-runtime-*.jar</code></td>
+</tr>
+<tr>
+<td><code>spring-core</code> 5.3.39 (Hive)</td>
+<td>CVE-2025-41249 / GHSA-jmp9-x22r-554x</td>
+<td>Transitive libraries of Hadoop, Hive and Spark behind the internal network (H1). <strong>Accept</strong></td>
+<td>H1</td>
+<td><code>opt/hive/lib/spring-core-*.jar</code></td>
+</tr>
+<tr>
+<td>AWS SDK <code>cloudfront</code> module inside the SDK bundles (2.24.6 in Hive, 2.35.4 in Spark)</td>
+<td>GHSA-443w-3rq3-5m5h</td>
+<td>S3A never calls the CloudFront client. <strong>Accept</strong></td>
+<td>none</td>
+<td><code>opt/hive/lib/bundle-*.jar</code>, <code>opt/spark/jars/bundle-*.jar</code></td>
+</tr>
+<tr>
+<td>util-linux 2.41.5 (<code>util-linux</code>, <code>bsdutils</code>, <code>mount</code>, <code>login</code>, <code>libblkid1</code>, <code>libmount1</code>, <code>libsmartcols1</code>, <code>libuuid1</code>, <code>liblastlog2-2</code>) in the tests image</td>
+<td>CVE-2026-76642, CVE-2026-78408, CVE-2026-78409, CVE-2026-78410</td>
+<td>Local privilege issues in <code>mount</code> helpers, <code>nsenter --join-cgroup</code> and <code>X-mount.*</code> options: they need a local user running those tools with privileges. The container runs the tests as uid 10003 with no capability and <code>no-new-privileges</code>, and starts none of them. No Debian fix yet (status <code>affected</code>). <strong>Accept</strong></td>
+<td>H7</td>
+<td><code>**/flumendata.local_tests_*.tar (debian 13.*)</code></td>
+</tr>
+<tr>
+<td>ncurses 6.5+20250216 (<code>libncursesw6</code>, <code>libtinfo6</code>, <code>ncurses-base</code>, <code>ncurses-bin</code>) in the tests image</td>
+<td>CVE-2025-69720</td>
+<td>Stack overflow in the <code>infocmp</code> command-line tool, which nothing runs. No Debian fix yet. <strong>Accept</strong></td>
+<td>H7</td>
+<td><code>**/flumendata.local_tests_*.tar (debian 13.*)</code></td>
+</tr>
+<tr>
+<td>SQLite 3.46.1 (<code>libsqlite3-0</code>) in the tests image</td>
+<td>CVE-2026-119373, CVE-2026-119374, CVE-2026-119379</td>
+<td>Heap overflows in FTS5 and in the session extension, reachable only through attacker-controlled SQLite databases, FTS5 statements or changesets; nothing in the image uses SQLite as long as H7 holds (no <code>sqlite3</code> is run on untrusted input). No Debian fix yet. <strong>Accept</strong></td>
+<td>H7</td>
+<td><code>**/flumendata.local_tests_*.tar (debian 13.*)</code></td>
+</tr>
+<tr>
+<td>systemd 257.13 (<code>libsystemd0</code>, <code>libudev1</code>) in the tests image</td>
+<td>CVE-2026-16742</td>
+<td>The flaw is in <code>systemd-homed</code>, which is not installed (only two shared libraries are), and the container has no init system. No Debian fix yet. <strong>Accept</strong></td>
+<td>H7</td>
+<td><code>**/flumendata.local_tests_*.tar (debian 13.*)</code></td>
+</tr>
+<tr>
+<td>acl 2.3.2 (<code>libacl1</code>) and Perl 5.40.1 (<code>perl-base</code>) in the tests image</td>
+<td>libacl CVE-2026-54369; perl CVE-2026-9538 (<code>Archive::Tar</code>, which is not installed: no <code>Tar.pm</code> in the image)</td>
+<td>libacl: symlink traversal through its path-based functions for a local user, none of which the tests call. Perl: no Perl program runs and the vulnerable module is absent. No Debian fix yet (<code>fix_deferred</code> for Perl). <strong>Accept</strong></td>
+<td>H7</td>
+<td><code>**/flumendata.local_tests_*.tar (debian 13.*)</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Recheck trigger:</strong> the next Spark or Hive version bump, a <code>PYTHON_SLIM_IMAGE</code> or <code>DEBIAN_SNAPSHOT</code> bump (the tests image rows), or 90 days from 2026-12-11, whichever comes first.</p>
+<p>The <code>Paths</code> column scopes each ignore entry to the image-relative globs listed, taken from the jar paths in the scan summaries (the <code>connect-repl</code> directory is gone and not listed), so the same ID found in any other file still fails the scan. Operating-system packages have no file path in the scan, so the Debian rows of the tests image use the scan target instead: the archive that <code>scripts/ci/scan.sh</code> scans (<code>flumendata.local_tests_&lt;tag&gt;.tar</code>) with the OS family and release Trivy reports (<code>debian 13.&lt;minor&gt;</code>); the same ID in the Spark or Hive images (Ubuntu), or in any other Debian image, is not ignored. An ID that appears in several rows is limited to the union of their paths. CI fails whenever this table, or one of the <code>versions.env</code> inputs listed in the header of <code>.trivyignore.yaml</code>, changes. Those inputs are the scanned images and every jar, Python and apt-snapshot pin in them, for example the next Spark or Hive bump, a PostgreSQL JDBC bump, a new <code>UBUNTU_SNAPSHOT</code> or <code>DEBIAN_SNAPSHOT</code>, or a new <code>PYTHON_SLIM_IMAGE</code>: review this table, then regenerate the file with <code>scripts/ci/gen-trivyignore.sh</code>.</p>
+<p>Backlog, optional and <strong>not done now</strong> (each would be kept only if the task 1.7 smoke tests pass): drop-in replacement of the direct Jackson jars 2.21.2 with 2.21.7 (moving <code>jackson-datatype-jdk8</code> with it), <code>snappy-java</code> 1.1.10.9 and <code>lz4-java</code> 1.11.4. Not recommended: a newer AWS SDK bundle, and a netty override inside Spark.</p>
+<h2 id="verification-status">Verification status<a class="headerlink" href="#verification-status" title="Permanent link">&para;</a></h2>
+<h3 id="a-verified-with-docker-closed-task-03">A. Verified with Docker (closed task 0.3)<a class="headerlink" href="#a-verified-with-docker-closed-task-03" title="Permanent link">&para;</a></h3>
+<p>All verified on 2026-12-11 with Docker Engine 29.10.2, Compose 5.8.1 and Buildx 0.39.1, pulling only by the digests in <code>versions.env</code> (<code>docker pull &lt;repo&gt;:&lt;tag&gt;@sha256:&lt;digest&gt;</code>) and running throwaway containers (<code>docker run --rm</code>):</p>
+<ol>
+<li><code>docker buildx imagetools inspect</code> matches the pinned digest of all 14 <code>*_IMAGE</code> entries, and each lists linux/amd64 and linux/arm64.</li>
+<li><code>SPARK_IMAGE</code>: <code>java -version</code> reports <code>Temurin-21.0.13.1+2</code>; <code>/opt/spark/jars</code> holds <code>hadoop-client-api-3.5.0.jar</code> and <code>/opt/spark/RELEASE</code> says "Spark 4.2.1 ... built for Hadoop 3.5.0"; <code>command -v</code> finds no <code>python</code>, <code>python3</code> or <code>python3.x</code>, no file named <code>python*</code> exists and <code>dpkg -l</code> lists no Python package; <code>/opt/spark/python</code> holds <code>pyspark/</code> and <code>lib/py4j-0.10.9.9-src.zip</code> plus <code>lib/pyspark.zip</code>.</li>
+<li><code>HIVE_RUNTIME_BASE_IMAGE</code>: <code>java -version</code> reports <code>Temurin-21.0.13.1+2</code> on Ubuntu 24.04.5 LTS; <code>bash</code> and <code>/usr/bin/ps</code> are present, <code>envsubst</code> is not (not needed: the metastore configuration expands <code>${env.VAR}</code> itself); the image runs as root (task 1.4 sets a non-root <code>hive</code> user).</li>
+<li><code>python --version</code> is 3.13.18 in <code>PYTHON_SLIM_IMAGE</code> and in <code>AIRFLOW_IMAGE</code> (where <code>airflow version</code> is 3.4.0).</li>
+<li><code>SUPERSET_IMAGE</code>: Python 3.12.14 in <code>/app/.venv</code>; it is the <code>lean</code> build target: its 160 packages include none of what the <code>dev</code> target adds in the 6.1.0 Dockerfile (<code>requirements/development.txt</code>, the <code>postgres</code> extra, <code>mysqlclient</code>), e.g. no <code>psycopg2</code>, <code>mysqlclient</code> or <code>pytest</code>. Task 2.4 adds the PostgreSQL and Trino drivers.</li>
+</ol>
+<h3 id="b-verified-when-the-stack-exists">B. Verified when the stack exists<a class="headerlink" href="#b-verified-when-the-stack-exists" title="Permanent link">&para;</a></h3>
+<ol>
+<li>CPython 3.13.18 is the only Python in the built Spark image, works as <code>PYSPARK_PYTHON</code>, and a Python UDF over Spark Connect reports 3.13 on the workers (tasks 1.5, 1.7).</li>
+<li>The Delta 4.4.1 jar set: a session with <code>DeltaSparkSessionExtension</code> and <code>DeltaCatalog</code> starts without missing classes (kernel and UC client jars), and create, insert, update and time travel work; <code>jackson-datatype-jdk8</code> 2.21.2 works with Spark's Jackson 2.21.2 (tasks 1.5, 1.7).</li>
+<li>S3A with <code>hadoop-aws</code> 3.5.0, SDK 2.35.4 and analytics accelerator 1.3.1 against RustFS 1.0.7: path-style access, multipart upload, directory rename and the SDK's default request checksums (task 1.2).</li>
+<li><code>storage-init</code> creates the buckets, the workload user and its policy on RustFS with the bundled <code>rc</code> CLI 0.1.38 (task 1.2), and keeps working after a <code>RUSTFS_IMAGE</code> bump (re-test on every bump). rclone is not part of this check; the task 1.7 tests use boto3, and its only uses are the two manual procedures adopted in task 1.9 (the MinIO to RustFS copy and the blocked re-CREATE recovery), which are not part of Compose.</li>
+<li>Correction: Spark's built-in Hive client 2.3.10 does <strong>not</strong> work against Hive Metastore 4.2.1 (<code>CREATE DATABASE</code> works, reading a table fails with <code>Invalid method name: 'get_table'</code>), as found while building tasks 1.4 and 1.5. Verified by the reviewer on 2026-12-11, on an isolated network with no egress, with <code>POSTGRES_IMAGE</code> and the built Hive and Spark images: the schema initialises (version 4.2.0), the metastore is healthy after a restart without recreating the schema, and <code>CREATE DATABASE</code>, <code>CREATE TABLE</code>, <code>SHOW</code> and <code>DESCRIBE TABLE</code> (which calls <code>get_table</code>) succeed through the Hive 4.2.1 client jars with the 4.1 shim (<code>/opt/hive-metastore-client</code>, <code>jars path</code>). The compose-level runtime criteria were met in task 1.6 (restart without schema re-creation, with no <code>ClassNotFoundException</code> in the metastore log; <code>SHOW DATABASES</code>, <code>CREATE TABLE</code> and read-back through Spark Connect). Partitioned tables and Hive 4's metadata transformer (<code>CREATE</code>, <code>DESCRIBE EXTENDED</code>, rename, <code>TRUNCATE</code>, <code>DROP</code>, re-<code>CREATE</code>) were exercised in task 1.7 (see the transformer note under "Facts about the built images"). Also expected, not yet shown: the metastore creating <code>s3a://</code> locations with the <code>HIVE_HADOOP_AWS_*</code> jar and SDK bundle on its classpath (task 1.4).</li>
+<li>Trino 484 reads and writes the Delta tables created by Delta 4.4.1 through the metastore (task 2.3).</li>
+<li>The Airflow 3.4.0 constraints for Python 3.13 resolve together with <code>pyspark-client</code> 4.2.1 and the Docker provider (task 3.1; <code>uv lock</code> only, no Docker needed).</li>
+<li>Backlog, only if the <code>DeltaTable</code> API is ever adopted (Delta Connect was decided against in task 1.5): the <code>delta-spark</code> override resolves next to <code>pyspark-client</code> without installing the full <code>pyspark</code> distribution (<code>uv lock</code> only, no Docker needed).</li>
+<li>A wollomatic allowlist that is enough for the <code>DockerOperator</code> (create, start and wait for containers, read their logs, remove them) and nothing more (task 3.2).</li>
+<li><code>tpchgen-cli</code> produces byte-identical Parquet files on every run (task 4.1).</li>
+</ol>
+<h3 id="c-open-decisions-and-reviews">C. Open decisions and reviews<a class="headerlink" href="#c-open-decisions-and-reviews" title="Permanent link">&para;</a></h3>
+<ol>
+<li>Delta Connect: <strong>decided in task 1.5, not adopted; moved to the backlog.</strong> Python uses SQL over Spark Connect (<code>MERGE INTO</code>, <code>DESCRIBE HISTORY</code>, <code>RESTORE</code>, <code>OPTIMIZE</code>, <code>VACUUM</code>, <code>VERSION AS OF</code>); only the Python <code>DeltaTable</code> API over Spark Connect would need it. Backlog information, candidate jars that are not in <code>versions.env</code> and not in the image:<ul>
+<li><code>io.delta:delta-connect-server_4.2_2.13:4.4.1</code> and <code>io.delta:delta-connect-common_4.2_2.13:4.4.1</code> (their checksums are not recorded here: nothing outside <code>versions.env</code> declares a checksum; they would be resolved and pinned there if the backlog item is taken);</li>
+<li>unshaded dependencies, versions only (checksums to be resolved if the backlog item is taken): <code>protobuf-java</code> 3.24.4, <code>grpc-protobuf</code> 1.62.2, <code>grpc-stub</code> 1.62.2, <code>javax.annotation-api</code> 1.3.2.</li>
+</ul>
+</li>
+<li>Unity Catalog 0.7.0 or 0.8.0, and the rest of the connector's runtime dependencies (<code>jackson-dataformat-xml</code> 2.21.7, <code>woodstox-core</code> 7.1.1, <code>stax2-api</code> 4.2.2, <code>antlr4</code> 4.13.1, <code>org.abego.treelayout.core</code> 1.0.3, <code>jackson-databind-nullable</code> 0.2.11) (task 5.3).</li>
+<li>Image sizes, measured on the built images (sum of layer sizes, <code>docker history</code>): <code>flumendata.local/spark:&lt;SPARK_VERSION&gt;</code> about 2.36 GB, of which the AWS SDK bundle 686 MB, the Python layer 463 MB (445 MB on disk by <code>du</code>), the Spark distribution 514 MB and the Hive client jars 118 MB as a layer (147 jars, 113 MB by <code>du</code>); <code>flumendata.local/hive:&lt;HIVE_VERSION&gt;</code> about 1.12 GB, of which its AWS SDK bundle 558 MB. Backlog: trim the SDK bundle (686 MB and 558 MB) to the services S3A uses (S3, STS, credentials) instead of the all-services <code>bundle</code> jar, if the S3A tests (task 1.2) and the smoke tests (task 1.7) keep passing; it needs a custom, checksum-pinned artifact, so it is a deliberate departure from the Maven artifact and is not done by default.</li>
+<li>The accepted risks in <a href="#security-notes-and-accepted-risks">Security notes and accepted risks</a>, reviewed again in the full security review (task 5.2).</li>
+</ol>
+<h2 id="sources">Sources<a class="headerlink" href="#sources" title="Permanent link">&para;</a></h2>
+<p>Per-entry sources are in the comments of <code>versions.env</code>. Key references:</p>
+<ul>
+<li>Spark: <a href="https://hub.docker.com/_/spark">Docker Official Image <code>spark</code></a>, <a href="https://github.com/apache/spark-docker/blob/master/4.2.1/scala2.13-java21-ubuntu/Dockerfile"><code>apache/spark-docker</code> Dockerfile</a>, <a href="https://repo1.maven.org/maven2/org/apache/spark/spark-parent_2.13/4.2.1/spark-parent_2.13-4.2.1.pom"><code>spark-parent_2.13:4.2.1</code> POM</a></li>
+<li>Hadoop: <a href="https://repo1.maven.org/maven2/org/apache/hadoop/hadoop-project/3.5.0/hadoop-project-3.5.0.pom"><code>hadoop-project:3.5.0</code> POM</a>, <a href="https://repo1.maven.org/maven2/org/apache/hadoop/hadoop-project/3.4.1/hadoop-project-3.4.1.pom"><code>hadoop-project:3.4.1</code> POM</a></li>
+<li>Delta: <a href="https://github.com/delta-io/delta/releases/tag/v4.4.1">release 4.4.1</a>; Unity Catalog: <a href="https://github.com/unitycatalog/unitycatalog/releases/tag/v0.7.0">release 0.7.0</a>, <a href="https://github.com/unitycatalog/unitycatalog/releases/tag/v0.8.0">release 0.8.0</a></li>
+<li>Python: <a href="https://pypi.org/project/pyspark/4.2.1/">PySpark 4.2.1</a>, <a href="https://pypi.org/project/apache-airflow/3.4.0/">Airflow 3.4.0</a>, <a href="https://pypi.org/project/delta-spark/4.4.1/"><code>delta-spark</code> 4.4.1</a>, <a href="https://github.com/astral-sh/python-build-standalone/releases/tag/20261210">python-build-standalone 20261210</a></li>
+<li>Tooling: <a href="https://documentation.ubuntu.com/server/how-to/software/snapshot-service/">Ubuntu snapshot service</a>, <a href="https://snapshot.debian.org/">snapshot.debian.org</a>, <a href="https://trivy.dev/docs/latest/advanced/air-gap/">Trivy air-gap</a>, <a href="https://github.com/aquasecurity/trivy/security/advisories/GHSA-69fq-xp46-6x23">Trivy incident advisory</a>, releases of <a href="https://github.com/hadolint/hadolint/releases/tag/v2.16.1">hadolint</a>, <a href="https://github.com/koalaman/shellcheck/releases/tag/v0.12.0">ShellCheck</a>, <a href="https://github.com/aquasecurity/trivy/releases/tag/v0.77.0">Trivy</a>, <a href="https://github.com/sigstore/cosign/releases/tag/v3.1.6">cosign</a>, <a href="https://github.com/anchore/grype/releases/tag/v0.122.1">Grype</a></li>
+<li>Java: <a href="https://openjdk.org/groups/vulnerability/advisories/2026-11-17">OpenJDK advisory 2026-11-17</a>, <a href="https://hub.docker.com/_/eclipse-temurin">Docker Official Image <code>eclipse-temurin</code></a></li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+      
+      
+    
+    <a href="https://github.com/lucianomauda" target="_blank" rel="noopener" title="github.com" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+    </a>
+  
+    
+    
+    
+    
+      
+      
+    
+    <a href="https://www.linkedin.com/in/lucianomaudajunior/?locale=en_US" target="_blank" rel="noopener" title="www.linkedin.com" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M416 32H31.9C14.3 32 0 46.5 0 64.3v383.4C0 465.5 14.3 480 31.9 480H416c17.6 0 32-14.5 32-32.3V64.3c0-17.8-14.4-32.3-32-32.3M135.4 416H69V202.2h66.5V416zM102.2 96a38.5 38.5 0 1 1 0 77 38.5 38.5 0 1 1 0-77m282.1 320h-66.4V312c0-24.8-.5-56.7-34.5-56.7-34.6 0-39.9 27-39.9 54.9V416h-66.4V202.2h63.7v29.2h.9c8.9-16.8 30.6-34.5 62.9-34.5 67.2 0 79.7 44.3 79.7 101.9z"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tracking", "navigation.tabs", "navigation.sections", "navigation.expand", "navigation.top", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

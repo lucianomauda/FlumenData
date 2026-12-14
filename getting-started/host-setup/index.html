@@ -1,0 +1,2792 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Open Source Lakehouse Platform with Spark, Hive Metastore, and Delta Lake">
+      
+      
+        <meta name="author" content="Luciano Mauda Junior">
+      
+      
+        <link rel="canonical" href="https://lucianomauda.github.io/FlumenData/getting-started/host-setup/">
+      
+      
+        <link rel="prev" href="../..">
+      
+      
+        <link rel="next" href="../installation/">
+      
+      
+        
+          <link rel="alternate" href="./" hreflang="en">
+        
+          <link rel="alternate" href="../../pt/getting-started/host-setup/" hreflang="pt">
+        
+      
+      
+      <link rel="icon" href="../../assets/images/flumendata.ico">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Host Setup - FlumenData</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/styles/brand.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="blue" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#host-setup" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="FlumenData" class="md-header__button md-logo" aria-label="FlumenData" data-md-component="logo">
+      
+  <img src="../../assets/images/flumendata-logoonly.png" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            FlumenData
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Host Setup
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="blue" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="blue" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Select language">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m12.87 15.07-2.54-2.51.03-.03A17.5 17.5 0 0 0 14.07 6H17V4h-7V2H8v2H1v2h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2zm-2.62 7 1.62-4.33L19.12 17z"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="./" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="../../pt/getting-started/host-setup/" hreflang="pt" class="md-select__link">
+              Português
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/lucianomauda/FlumenData" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    lucianomauda/FlumenData
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="./" class="md-tabs__link">
+          
+  
+  
+  Getting Started
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../services/rustfs/" class="md-tabs__link">
+          
+  
+  
+  Services
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../configuration/environment/" class="md-tabs__link">
+          
+  
+  
+  Configuration
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../development/testing/" class="md-tabs__link">
+          
+  
+  
+  Development
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../reference/compatibility/" class="md-tabs__link">
+          
+  
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../adr/" class="md-tabs__link">
+          
+  
+  
+  Architecture Decisions
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../roadmap/v2-plan/" class="md-tabs__link">
+          
+  
+  
+  Roadmap
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="FlumenData" class="md-nav__button md-logo" aria-label="FlumenData" data-md-component="logo">
+      
+  <img src="../../assets/images/flumendata-logoonly.png" alt="logo">
+
+    </a>
+    FlumenData
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/lucianomauda/FlumenData" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    lucianomauda/FlumenData
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting Started
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Getting Started
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Host Setup
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Host Setup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#supported-hosts-and-minimum-hardware" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Supported hosts and minimum hardware
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Supported hosts and minimum hardware">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#memory-and-profiles" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Memory and profiles
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#cpu-and-disk" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CPU and disk
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-the-script-does" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What the script does
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="What the script does">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-stops-the-script" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What stops the script
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#pinned-versions-and-the-docker-key" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pinned versions and the Docker key
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#running-the-script" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Running the script
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Running the script">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#before-you-start" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Before you start
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#options" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Options
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#after-the-script" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        After the script
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#notes-per-host" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Notes per host
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Notes per host">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#wsl2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        WSL2
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#bare-metal-linux" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Bare-metal Linux
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#headless-server-on-the-lan" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Headless server on the LAN
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#security-note-the-docker-group" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Security note: the docker group
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Troubleshooting
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Troubleshooting">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#is-not-in-dockers-apt-repository" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        "... is not in Docker's apt repository"
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#held-packages-and-security-updates" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Held packages and security updates
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#systemd-is-not-running-as-pid-1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        "systemd is not running as PID 1"
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#cgroup-v2-not-found" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        "cgroup v2 not found"
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#other-apt-sources-for-downloaddockercom-conflict" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        "other apt sources for download.docker.com conflict"
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#dockers-key-in-the-legacy-apt-keyrings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Docker's key in the legacy apt keyrings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#dockers-apt-key-fingerprint-mismatch" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        "Docker's apt key fingerprint mismatch"
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#apt-would-also-change-packages-this-script-does-not-manage" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        "apt would also change packages this script does not manage"
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#permission-denied-while-trying-to-connect-to-the-docker-daemon-socket" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        "permission denied while trying to connect to the Docker daemon socket"
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#next-steps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Next steps
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../installation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quick Start
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../remote-access/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Remote Access
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../upgrade-from-1x/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrading from 1.x
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Services
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Services
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../services/rustfs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    RustFS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../services/postgres/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PostgreSQL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../services/hive/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hive Metastore
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../services/spark/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Apache Spark
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Configuration
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/environment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Environment Variables
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Commands
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Development
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Development
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/testing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Testing and CI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/compatibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compatibility
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/known-limitations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Known Limitations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture Decisions
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Architecture Decisions
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0001-rustfs-object-storage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-001 RustFS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0002-hive-metastore-catalog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-002 Hive Metastore
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0003-spark-delta-connect/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-003 Spark and Delta
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0005-compose-include-profiles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-005 Compose and just
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0006-reproducibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-006 Reproducibility
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0007-spark-workers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-007 Spark workers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0008-remote-access/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-008 Remote access
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0010-docs-mkdocs-i18n/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-010 Documentation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0011-python-313/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-011 Python 3.13
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Roadmap
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Roadmap
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../roadmap/v2-plan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FlumenData 2.0 plan
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#supported-hosts-and-minimum-hardware" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Supported hosts and minimum hardware
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Supported hosts and minimum hardware">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#memory-and-profiles" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Memory and profiles
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#cpu-and-disk" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CPU and disk
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-the-script-does" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What the script does
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="What the script does">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-stops-the-script" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What stops the script
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#pinned-versions-and-the-docker-key" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pinned versions and the Docker key
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#running-the-script" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Running the script
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Running the script">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#before-you-start" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Before you start
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#options" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Options
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#after-the-script" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        After the script
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#notes-per-host" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Notes per host
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Notes per host">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#wsl2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        WSL2
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#bare-metal-linux" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Bare-metal Linux
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#headless-server-on-the-lan" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Headless server on the LAN
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#security-note-the-docker-group" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Security note: the docker group
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Troubleshooting
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Troubleshooting">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#is-not-in-dockers-apt-repository" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        "... is not in Docker's apt repository"
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#held-packages-and-security-updates" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Held packages and security updates
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#systemd-is-not-running-as-pid-1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        "systemd is not running as PID 1"
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#cgroup-v2-not-found" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        "cgroup v2 not found"
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#other-apt-sources-for-downloaddockercom-conflict" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        "other apt sources for download.docker.com conflict"
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#dockers-key-in-the-legacy-apt-keyrings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Docker's key in the legacy apt keyrings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#dockers-apt-key-fingerprint-mismatch" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        "Docker's apt key fingerprint mismatch"
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#apt-would-also-change-packages-this-script-does-not-manage" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        "apt would also change packages this script does not manage"
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#permission-denied-while-trying-to-connect-to-the-docker-daemon-socket" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        "permission denied while trying to connect to the Docker daemon socket"
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#next-steps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Next steps
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="host-setup">Host setup<a class="headerlink" href="#host-setup" title="Permanent link">&para;</a></h1>
+<p>FlumenData runs on Docker Engine with the Compose plugin and uses <a href="https://github.com/casey/just"><code>just</code></a> as its command runner. <code>scripts/bootstrap-host.sh</code> prepares a Linux host with the exact versions pinned in <code>versions.env</code>, so every host runs the same toolchain. It works the same way on WSL2, on Linux installed directly on a PC and on a headless server on your local network.</p>
+<h2 id="supported-hosts-and-minimum-hardware">Supported hosts and minimum hardware<a class="headerlink" href="#supported-hosts-and-minimum-hardware" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Supported</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Distribution</td>
+<td>Ubuntu 24.04 (noble), Ubuntu 26.04 (resolute), Debian 12 (bookworm), Debian 13 (trixie)</td>
+</tr>
+<tr>
+<td>Architecture</td>
+<td>x86_64 (amd64), aarch64 (arm64)</td>
+</tr>
+<tr>
+<td>Init system</td>
+<td>systemd running as PID 1</td>
+</tr>
+<tr>
+<td>cgroups</td>
+<td>cgroup v2 (unified hierarchy)</td>
+</tr>
+<tr>
+<td>Kind of host</td>
+<td>WSL2 on Windows, bare-metal Linux, headless Linux server on the LAN</td>
+</tr>
+</tbody>
+</table>
+<h3 id="memory-and-profiles">Memory and profiles<a class="headerlink" href="#memory-and-profiles" title="Permanent link">&para;</a></h3>
+<p>The script measures the memory available to Linux and prints its class. On WSL2 this is the memory of the WSL VM, not of the whole PC (see <a href="#wsl2">WSL2</a>). What fits, from the <a href="../../roadmap/v2-plan/#41-services-profiles-and-memory-budget">memory budget</a> of the 2.0 plan:</p>
+<table>
+<thead>
+<tr>
+<th>Memory class</th>
+<th>What to run</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Below 16 GB</td>
+<td>Not recommended: the core alone has limits of about 10.5 GiB and the machine used about 8.9 GiB while the smoke tests ran (about 10.5 GiB with <code>scale</code>)</td>
+</tr>
+<tr>
+<td>16 GB</td>
+<td>The core plus <code>orchestration</code>, or the core plus <code>sql</code>; keep <code>bi</code> and <code>scale</code> off (the core plus <code>sql</code> and <code>bi</code> leaves too little headroom; see the note below the table). On 16 GB, stop <code>sql</code> before <code>just test</code></td>
+</tr>
+<tr>
+<td>24 GB or more</td>
+<td>Everything, including <code>bi</code> and <code>scale</code> (Spark worker 2)</td>
+</tr>
+</tbody>
+</table>
+<p>The core plus <code>sql</code> and <code>bi</code> adds up to about 15.5 GiB of limits (11776 + 3072 + 1024 MiB), or about 15.6 GiB with <code>caddy</code>. That sum takes the core at 11.5 GiB, which includes JupyterLab, added in 2.1; today the core is 10.5 GiB. <code>just test</code> adds 2 GiB for the tests container, so core + <code>sql</code> + tests is 16.5 GiB of limits (counting JupyterLab from 2.1).</p>
+<p>The kernel keeps part of the RAM for itself, so a 16 GB host reports about 15.5 GiB; the script allows for that when it picks the class. The limits come from the plan; the real use was measured by task 1.7 on WSL2 (<code>scripts/ci/measure-memory.sh</code>):</p>
+<table>
+<thead>
+<tr>
+<th>Stack</th>
+<th>At rest (the stack's working set)</th>
+<th>During <code>just test</code> (the whole WSL VM)</th>
+<th>Limits added up</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Core (one Spark worker)</td>
+<td>about 2.2–2.5 GiB</td>
+<td>about 8.9 GiB used by the WSL VM: the stack about 7.2 GiB plus about 1.7 GiB of VM baseline</td>
+<td>10.5 GiB (+ 2 GiB for the tests container while it runs)</td>
+</tr>
+<tr>
+<td>Core + <code>scale</code> (two workers)</td>
+<td>about 2.5 GiB</td>
+<td>about 10.5 GiB used by the WSL VM: the stack about 8.7 GiB plus about 1.8 GiB of VM baseline</td>
+<td>15 GiB (+ 2 GiB for the tests container)</td>
+</tr>
+</tbody>
+</table>
+<p>The limits are caps, not reservations. Spark Connect (2.75 GiB limit) grows to about 80% of its limit under load and keeps that memory. A Spark worker reaches about 55–70% of its limit while executors run and drops back when dynamic allocation releases them. Size the host for the "During <code>just test</code>" column, not for the rest figure; on another host, add its own operating-system use to the stack figure. Per-service numbers: <a href="../../roadmap/v2-plan/#41-services-profiles-and-memory-budget">memory budget</a>.</p>
+<h3 id="cpu-and-disk">CPU and disk<a class="headerlink" href="#cpu-and-disk" title="Permanent link">&para;</a></h3>
+<p>These are recommendations; the script does not check them.</p>
+<table>
+<thead>
+<tr>
+<th>Resource</th>
+<th>Minimum</th>
+<th>Recommended</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Logical CPUs</td>
+<td>4</td>
+<td>8 or more (for the <code>scale</code> profile)</td>
+</tr>
+<tr>
+<td>Free disk</td>
+<td>30 GB</td>
+<td>50 GB or more (images, Delta tables and TPC-H data grow quickly)</td>
+</tr>
+</tbody>
+</table>
+<p>The free space that matters is on the filesystem that holds the repository and Docker's data (<code>/var/lib/docker</code>). On WSL2, <code>df</code> inside the distro shows the size of the distro's virtual disk (VHDX), not the real free space: what counts is the free space on the Windows drive that holds the VHDX.</p>
+<h2 id="what-the-script-does">What the script does<a class="headerlink" href="#what-the-script-does" title="Permanent link">&para;</a></h2>
+<ol>
+<li><strong>Checks the host</strong>: distribution and architecture, the versions file, systemd as PID 1, cgroup v2 and the memory class, plus WSL2-specific checks.</li>
+<li><strong>Installs missing prerequisites</strong> from the distribution's own repositories: <code>ca-certificates</code>, <code>curl</code> and <code>gpg</code> (and <code>apparmor</code> when the kernel enforces AppArmor but its tools are missing).</li>
+<li><strong>Removes conflicting distribution packages</strong> (<code>docker.io</code>, <code>docker-doc</code>, <code>docker-compose</code>, <code>docker-compose-v2</code>, <code>docker-buildx</code>, <code>podman-docker</code>, <code>containerd</code>, <code>runc</code>) if they are installed. It first shows the <code>Inst</code>/<code>Remv</code> lines of an apt simulation, then asks for confirmation. Images, containers and volumes in <code>/var/lib/docker</code> are kept.</li>
+<li><strong>Offers to remove unused packages from Docker's repository</strong> (<code>docker-ce-rootless-extras</code>, <code>docker-model-plugin</code>) if they are installed: FlumenData does not use them, and they would keep following the repository while the engine stays held.</li>
+<li><strong>Adds Docker's official apt repository</strong>. It downloads Docker's signing key, checks that its only primary key has the fingerprint built into the script, and installs a minimal export of exactly that key as <code>/etc/apt/keyrings/docker.gpg</code>. It then writes <code>/etc/apt/sources.list.d/docker.sources</code>, a file the script manages.</li>
+<li><strong>Installs the pinned Docker packages</strong> <code>docker-ce</code>, <code>docker-ce-cli</code>, <code>containerd.io</code>, <code>docker-buildx-plugin</code> and <code>docker-compose-plugin</code>. For each one, <code>apt-cache madison</code> must list exactly one version in Docker's repository that matches the pin. The script shows the apt simulation, installs exactly those versions without recommended packages (so nothing unpinned comes from Docker's repository) and holds them with <code>apt-mark hold</code>.</li>
+<li><strong>Enables and starts</strong> <code>docker.service</code>.</li>
+<li><strong>Adds your user to the <code>docker</code> group</strong>, the user who ran <code>sudo</code>, after confirmation (see the <a href="#security-note-the-docker-group">security note</a>).</li>
+<li><strong>Installs <code>just</code></strong> from its GitHub release. It downloads the archive for your architecture, verifies its SHA-256 checksum before extracting it and installs the binary as <code>/usr/local/bin/just</code>.</li>
+<li><strong>Prints a verification</strong>: <code>docker version</code>, <code>docker compose version</code>, <code>docker buildx version</code>, <code>just --version</code> and the cgroup driver and version reported by <code>docker info</code>.</li>
+</ol>
+<p>The script never runs a container, never pulls an image and never changes files on the Windows side.</p>
+<h3 id="what-stops-the-script">What stops the script<a class="headerlink" href="#what-stops-the-script" title="Permanent link">&para;</a></h3>
+<p>These conditions stop the script <strong>immediately</strong>, even with <code>--dry-run</code>:</p>
+<ul>
+<li>an unsupported distribution, release or architecture (or a dpkg architecture that does not match the kernel);</li>
+<li>a versions file that is missing, unreadable or not in the required format, or a required variable that is missing, empty or malformed;</li>
+<li>running without root and without <code>--dry-run</code>;</li>
+<li>when running as root (also with <code>sudo … --dry-run</code>): <code>/tmp</code> is not root-owned with the sticky bit.</li>
+</ul>
+<p>These stop a real run. <code>--dry-run</code> lists them as blockers at the end and exits with status 1:</p>
+<ul>
+<li>systemd is not PID 1;</li>
+<li>cgroup v2 is missing;</li>
+<li>another apt source points to <code>download.docker.com</code>;</li>
+<li>a pinned Docker version matches more than one version in Docker's repository;</li>
+<li>the apt simulation fails, or would remove or downgrade a package the script does not manage;</li>
+<li>the apt simulation would change a package that is on hold (<code>apt-mark hold</code>) and is not one of the Docker packages: the script never overrides an administrator's hold.</li>
+</ul>
+<p>These can only happen in a real run:</p>
+<ul>
+<li>the downloaded key does not have the expected fingerprint;</li>
+<li><code>apt-get update</code> fails;</li>
+<li>a pinned Docker version is not in Docker's repository for your release (a dry run only notes it, because the host's apt lists may not include Docker's repository yet);</li>
+<li>the <code>just</code> checksum does not match;</li>
+<li>the installed versions are not the pinned ones after the install;</li>
+<li><code>docker version</code> fails at the end;</li>
+<li>you decline removing conflicting packages, changing installed Docker versions or replacing a different <code>just</code>;</li>
+<li>a required confirmation is needed and there is no terminal and no <code>--yes</code>.</li>
+</ul>
+<p>These only print warnings:</p>
+<ul>
+<li>memory below the 16 GB class;</li>
+<li>the repository under <code>/mnt/&lt;drive&gt;</code> on WSL2;</li>
+<li>Docker Desktop's WSL integration enabled for the distro;</li>
+<li>Docker's key found in the legacy apt keyrings;</li>
+<li>another <code>just</code> in <code>PATH</code>;</li>
+<li>the <code>docker</code> group being root-equivalent;</li>
+<li>Docker reporting a cgroup version other than 2, or versions other than the pinned ones.</li>
+</ul>
+<p>Declining to add your user to the <code>docker</code> group or to remove the unused Docker packages is not an error: the step is skipped. Without a terminal and without <code>--yes</code>, the optional removal of the unused Docker packages counts as declined: they are kept, with a warning.</p>
+<h3 id="pinned-versions-and-the-docker-key">Pinned versions and the Docker key<a class="headerlink" href="#pinned-versions-and-the-docker-key" title="Permanent link">&para;</a></h3>
+<p>The script reads these variables from <code>versions.env</code>, the single source of versions for the project:</p>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Used for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>DOCKER_CE_VERSION</code></td>
+<td><code>docker-ce</code> and <code>docker-ce-cli</code></td>
+</tr>
+<tr>
+<td><code>CONTAINERD_IO_VERSION</code></td>
+<td><code>containerd.io</code></td>
+</tr>
+<tr>
+<td><code>DOCKER_BUILDX_PLUGIN_VERSION</code></td>
+<td><code>docker-buildx-plugin</code></td>
+</tr>
+<tr>
+<td><code>DOCKER_COMPOSE_PLUGIN_VERSION</code></td>
+<td><code>docker-compose-plugin</code> (the Compose version pinned in <code>versions.env</code>)</td>
+</tr>
+<tr>
+<td><code>JUST_VERSION</code></td>
+<td><code>just</code> release</td>
+</tr>
+<tr>
+<td><code>JUST_SHA256_X86_64</code>, <code>JUST_SHA256_AARCH64</code></td>
+<td>SHA-256 of the <code>just</code> archive for each architecture</td>
+</tr>
+</tbody>
+</table>
+<p>Docker versions use the format <code>X.Y.Z-N</code>: the upstream version plus the Debian revision, without the epoch (<code>5:</code>) and without the distribution suffix (<code>~ubuntu.24.04~noble</code>). For example, <code>X.Y.Z-N</code> matches the apt version <code>5:X.Y.Z-N~ubuntu.24.04~noble</code>, and only that one. The file is read as plain <code>KEY=VALUE</code> lines; it is never executed, and any line in another format stops the script.</p>
+<p>The fingerprint of Docker's signing key (<code>9DC8 5822 9FC7 DD38 854A E2D8 8D81 803C 0EBF CD88</code>) is <strong>not</strong> in <code>versions.env</code>: it is a constant in the script. It is the trust anchor that decides which key apt accepts for Docker's repository, so a routine version update must not be able to change it. Docker printed this fingerprint in its install docs until 2021; the script's source cites that record and the date it was last checked against the key Docker serves.</p>
+<h2 id="running-the-script">Running the script<a class="headerlink" href="#running-the-script" title="Permanent link">&para;</a></h2>
+<h3 id="before-you-start">Before you start<a class="headerlink" href="#before-you-start" title="Permanent link">&para;</a></h3>
+<p>You need a user that can run <code>sudo</code>. A minimal Debian installation may not have it. As root (<code>su -</code>):</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>apt-get<span class="w"> </span>install<span class="w"> </span>-y<span class="w"> </span>sudo
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>usermod<span class="w"> </span>-aG<span class="w"> </span>sudo<span class="w"> </span>&lt;user&gt;
+</code></pre></div>
+<p>Then log in again as <code>&lt;user&gt;</code>. Install <code>git</code> if it is missing (<code>sudo apt-get install -y git</code>) and clone the repository on the Linux host:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/lucianomauda/FlumenData.git
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="nb">cd</span><span class="w"> </span>FlumenData
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="c1"># 1. Preview: needs no root, changes nothing, uses no network</span>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>scripts/bootstrap-host.sh<span class="w"> </span>--dry-run
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="c1"># 2. Apply</span>
+<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a>sudo<span class="w"> </span>scripts/bootstrap-host.sh
+</code></pre></div>
+<h3 id="options">Options<a class="headerlink" href="#options" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--dry-run</code></td>
+<td>Prints every action without changing anything; does not need root. Platform and versions-file errors stop the preview immediately; other problems are listed as blockers at the end, with exit status 1.</td>
+</tr>
+<tr>
+<td><code>-y</code>, <code>--yes</code></td>
+<td>Answers yes to every confirmation: removing conflicting packages, removing unused Docker packages, changing installed Docker versions, replacing a different <code>just</code> and adding your user to the <code>docker</code> group. Without a terminal (for example in automation), a required confirmation stops the script unless <code>--yes</code> is given, and the optional removal of unused Docker packages is skipped.</td>
+</tr>
+<tr>
+<td><code>--no-docker-group</code></td>
+<td>Does not add any user to the <code>docker</code> group and does not ask about it.</td>
+</tr>
+<tr>
+<td><code>--versions-file PATH</code></td>
+<td>Reads another versions file instead of <code>versions.env</code> at the repository root.</td>
+</tr>
+<tr>
+<td><code>-h</code>, <code>--help</code></td>
+<td>Shows the help.</td>
+</tr>
+</tbody>
+</table>
+<p>The script is idempotent: steps that are already in the desired state are skipped, so you can run it again at any time. If an installed version differs from the pinned one (for example after a <code>git pull</code> that changes <code>versions.env</code>), it shows the current and the pinned version and changes it only after you confirm (or with <code>--yes</code>).</p>
+<h3 id="after-the-script">After the script<a class="headerlink" href="#after-the-script" title="Permanent link">&para;</a></h3>
+<p>If you were added to the <code>docker</code> group, start a new login session (see the notes for your host below). Then check as your normal user, without <code>sudo</code>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>docker<span class="w"> </span>compose<span class="w"> </span>version
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>docker<span class="w"> </span>buildx<span class="w"> </span>version
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>just<span class="w"> </span>--version
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>docker<span class="w"> </span>info<span class="w"> </span>--format<span class="w"> </span><span class="s1">'{{.CgroupDriver}} / cgroup v{{.CgroupVersion}}'</span>
+</code></pre></div>
+<h2 id="notes-per-host">Notes per host<a class="headerlink" href="#notes-per-host" title="Permanent link">&para;</a></h2>
+<h3 id="wsl2">WSL2<a class="headerlink" href="#wsl2" title="Permanent link">&para;</a></h3>
+<p><strong>Enable systemd.</strong> Docker runs as a systemd service. Inside the distro, <code>/etc/wsl.conf</code> must contain:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="k">[boot]</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="na">systemd</span><span class="o">=</span><span class="s">true</span>
+</code></pre></div>
+<p>Then run <code>wsl --shutdown</code> from Windows (PowerShell or cmd) and reopen the distro. <code>ps -p 1 -o comm=</code> must print <code>systemd</code>.</p>
+<p><strong>Give WSL enough memory.</strong> The memory and CPUs Linux sees are set on the Windows side, in <code>%UserProfile%\.wslconfig</code> (create the file if it does not exist):</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="k">[wsl2]</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="na">memory</span><span class="o">=</span><span class="s">24GB</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="na">processors</span><span class="o">=</span><span class="s">8</span>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="na">swap</span><span class="o">=</span><span class="s">8GB</span>
+</code></pre></div>
+<ul>
+<li><code>memory</code>: the maximum memory of the WSL VM; this is what the memory check measures. Leave enough for Windows itself (for example, <code>24GB</code> on a 32 GB PC).</li>
+<li><code>processors</code>: the number of logical CPUs given to the VM.</li>
+<li><code>swap</code>: the size of the VM's swap file; it helps absorb peaks but is much slower than RAM.</li>
+</ul>
+<p>Run <code>wsl --shutdown</code> after editing the file, then check inside the distro with <code>free -h</code> and <code>nproc</code>. The script never edits Windows files.</p>
+<p><strong>Keep data on the Linux filesystem.</strong> Clone the repository and keep all FlumenData data inside the distro (for example <code>~/FlumenData</code>), never under <code>/mnt/c</code> or another <code>/mnt/&lt;drive&gt;</code>: Windows drives are much slower from WSL and do not keep Linux permissions. From Windows, you can still open the files at <code>\\wsl.localhost\&lt;distro&gt;\home\&lt;user&gt;\FlumenData</code>. Keep enough free space on the Windows drive that holds the distro's virtual disk (see <a href="#cpu-and-disk">CPU and disk</a>).</p>
+<p><strong>Docker Desktop.</strong> If Docker Desktop is installed, turn off its WSL integration for this distro (Docker Desktop &gt; Settings &gt; Resources &gt; WSL integration), so that only the Docker Engine installed by the script is used.</p>
+<p><strong>After the <code>docker</code> group change</strong>, start a new session: close every terminal and every VS Code window connected to the distro, or run <code>wsl --terminate &lt;distro&gt;</code> (or <code>wsl --shutdown</code>) from Windows, then reopen it.</p>
+<h3 id="bare-metal-linux">Bare-metal Linux<a class="headerlink" href="#bare-metal-linux" title="Permanent link">&para;</a></h3>
+<p>On Linux installed directly on the PC, the supported distributions already use systemd and cgroup v2, and the memory check uses the machine's RAM. After the <code>docker</code> group change, log out and back in (or reboot).</p>
+<h3 id="headless-server-on-the-lan">Headless server on the LAN<a class="headerlink" href="#headless-server-on-the-lan" title="Permanent link">&para;</a></h3>
+<p>Run everything over SSH from another computer:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>ssh<span class="w"> </span>&lt;user&gt;@&lt;server&gt;
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/lucianomauda/FlumenData.git
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="nb">cd</span><span class="w"> </span>FlumenData
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>scripts/bootstrap-host.sh<span class="w"> </span>--dry-run
+<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a>sudo<span class="w"> </span>scripts/bootstrap-host.sh
+<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="nb">exit</span><span class="w">   </span><span class="c1"># reconnect so the docker group applies</span>
+</code></pre></div>
+<p>FlumenData publishes its ports on <code>127.0.0.1</code> by default, so nothing is reachable from the network. Several endpoints (Spark Connect, the Spark UIs) have no authentication of their own, so they stay on the loopback interface until the authenticated gateway arrives in phase 5. Until then, keep the default and reach each service through an SSH tunnel from your computer:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>ssh<span class="w"> </span>-N<span class="w"> </span>-L<span class="w"> </span><span class="m">127</span>.0.0.1:&lt;port&gt;:127.0.0.1:&lt;port&gt;<span class="w"> </span>&lt;user&gt;@&lt;server&gt;
+</code></pre></div>
+<p>Loopback is per host, not per user: any local account or process on the server can reach those endpoints, so use this setup only on a server whose users you trust.</p>
+<p>Then open <code>http://localhost:&lt;port&gt;</code> on your computer. <a href="../remote-access/">Remote Access</a> lists the ports, the tunnel command for the whole stack and the three variables that control exposure.</p>
+<h2 id="security-note-the-docker-group">Security note: the <code>docker</code> group<a class="headerlink" href="#security-note-the-docker-group" title="Permanent link">&para;</a></h2>
+<p>Members of the <code>docker</code> group control the Docker daemon, which runs as root. In practice they are <strong>root on the host</strong>: they can start privileged containers and mount any host directory, including <code>/</code>.</p>
+<ul>
+<li>The script asks before adding the user who ran <code>sudo</code>. <code>--yes</code> accepts; <code>--no-docker-group</code> skips the step without asking. <code>--dry-run</code> shows what it would decide.</li>
+<li>If there is no <code>sudo</code> user (you ran the script from a root login or with <code>su</code>), nobody is added; the script prints the <code>usermod -aG docker &lt;user&gt;</code> command to run for the intended user.</li>
+<li>Without the group, run Docker commands with <code>sudo</code> (for example <code>sudo docker compose version</code>).</li>
+<li>To remove a user: <code>sudo gpasswd -d &lt;user&gt; docker</code>, then start a new login session.</li>
+</ul>
+<h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
+<h3 id="is-not-in-dockers-apt-repository">"... is not in Docker's apt repository"<a class="headerlink" href="#is-not-in-dockers-apt-repository" title="Permanent link">&para;</a></h3>
+<p>The pinned version was not found by <code>apt-cache madison</code> for your distribution and architecture, or it matched more than one entry ("matches more than one version"). Compare the two:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>apt-cache<span class="w"> </span>madison<span class="w"> </span>docker-ce
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>grep<span class="w"> </span>-E<span class="w"> </span><span class="s1">'^(DOCKER_CE|CONTAINERD_IO|DOCKER_BUILDX_PLUGIN|DOCKER_COMPOSE_PLUGIN)_VERSION='</span><span class="w"> </span>versions.env
+</code></pre></div>
+<p>The exact <code>X.Y.Z-N</code> must appear in <code>apt-cache madison</code> for your release (for example <code>5:X.Y.Z-N~ubuntu.26.04~resolute</code>). Docker sometimes publishes for a new distribution release later. <code>versions.env</code> is maintained with the project: if a pinned version is missing for a supported release, open an issue.</p>
+<h3 id="held-packages-and-security-updates">Held packages and security updates<a class="headerlink" href="#held-packages-and-security-updates" title="Permanent link">&para;</a></h3>
+<p>The Docker packages are held on purpose, so <code>apt upgrade</code> lists them as "kept back" and does not move them away from the pinned versions. See the holds with <code>apt-mark showhold</code>. This also means that <strong>Docker security updates do not arrive through <code>apt upgrade</code></strong>: they arrive only when the project updates <code>versions.env</code>. To get them, update the repository (<code>git pull</code>) and run the script again; it asks before changing an installed version. Avoid <code>apt-mark unhold</code>: Docker would then follow whatever the repository publishes next.</p>
+<h3 id="systemd-is-not-running-as-pid-1">"systemd is not running as PID 1"<a class="headerlink" href="#systemd-is-not-running-as-pid-1" title="Permanent link">&para;</a></h3>
+<p>On WSL2, enable systemd in <code>/etc/wsl.conf</code> as shown in <a href="#wsl2">WSL2</a>, run <code>wsl --shutdown</code> from Windows and reopen the distro. Inside containers, chroots or systems with another init, use a regular systemd-based installation of a supported distribution.</p>
+<h3 id="cgroup-v2-not-found">"cgroup v2 not found"<a class="headerlink" href="#cgroup-v2-not-found" title="Permanent link">&para;</a></h3>
+<p>On WSL2, update WSL with <code>wsl --update</code> from Windows and run <code>wsl --shutdown</code>. On other hosts, remove <code>systemd.unified_cgroup_hierarchy=0</code> from the kernel command line (for example in <code>/etc/default/grub</code>, then <code>sudo update-grub</code>) and reboot.</p>
+<h3 id="other-apt-sources-for-downloaddockercom-conflict">"other apt sources for download.docker.com conflict"<a class="headerlink" href="#other-apt-sources-for-downloaddockercom-conflict" title="Permanent link">&para;</a></h3>
+<p>Another apt source still points to Docker's repository, for example a <code>docker.list</code> from an earlier install. apt refuses two entries with different keys ("Conflicting values set for option Signed-By"). The script stops, lists each file with the matching lines and prints the command to fix it. Typically that is <code>sudo rm -- /etc/apt/sources.list.d/&lt;file&gt;</code> when the file only lists Docker's repository; otherwise edit the file and delete those lines. Then run the script again.</p>
+<h3 id="dockers-key-in-the-legacy-apt-keyrings">Docker's key in the legacy apt keyrings<a class="headerlink" href="#dockers-key-in-the-legacy-apt-keyrings" title="Permanent link">&para;</a></h3>
+<p>A warning that Docker's key is in <code>/etc/apt/trusted.gpg</code> or <code>/etc/apt/trusted.gpg.d/</code> means an old installation (with <code>apt-key</code>) trusts it for <strong>every</strong> repository, not only Docker's. Find the files:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="k">for</span><span class="w"> </span>f<span class="w"> </span><span class="k">in</span><span class="w"> </span>/etc/apt/trusted.gpg<span class="w"> </span>/etc/apt/trusted.gpg.d/*<span class="p">;</span><span class="w"> </span><span class="k">do</span>
+<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="o">[</span><span class="w"> </span>-f<span class="w"> </span><span class="s2">"</span><span class="nv">$f</span><span class="s2">"</span><span class="w"> </span><span class="o">]</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>gpg<span class="w"> </span>--show-keys<span class="w"> </span>--with-colons<span class="w"> </span><span class="s2">"</span><span class="nv">$f</span><span class="s2">"</span><span class="w"> </span><span class="m">2</span>&gt;/dev/null<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-q<span class="w"> </span>9DC858229FC7DD38854AE2D88D81803C0EBFCD88<span class="p">;</span><span class="w"> </span><span class="k">then</span><span class="w"> </span><span class="nb">echo</span><span class="w"> </span><span class="s2">"</span><span class="nv">$f</span><span class="s2">"</span><span class="p">;</span><span class="w"> </span><span class="k">fi</span>
+<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="k">done</span>
+</code></pre></div>
+<p>A file under <code>/etc/apt/trusted.gpg.d/</code> that holds only Docker's key can be deleted (<code>sudo rm -- &lt;file&gt;</code>). From the shared <code>/etc/apt/trusted.gpg</code>, delete only Docker's key:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>sudo<span class="w"> </span>gpg<span class="w"> </span>--no-default-keyring<span class="w"> </span>--keyring<span class="w"> </span>/etc/apt/trusted.gpg<span class="w"> </span>--batch<span class="w"> </span>--yes<span class="w"> </span>--delete-keys<span class="w"> </span>9DC858229FC7DD38854AE2D88D81803C0EBFCD88
+</code></pre></div>
+<p>gpg keeps a backup as <code>/etc/apt/trusted.gpg~</code>, which apt ignores. The script's own keyring, <code>/etc/apt/keyrings/docker.gpg</code>, is used only for Docker's repository.</p>
+<h3 id="dockers-apt-key-fingerprint-mismatch">"Docker's apt key fingerprint mismatch"<a class="headerlink" href="#dockers-apt-key-fingerprint-mismatch" title="Permanent link">&para;</a></h3>
+<p>The downloaded key is not Docker's signing key. Do not bypass the check: make sure nothing (a proxy or TLS inspection) rewrites traffic to <code>download.docker.com</code>, then try again.</p>
+<h3 id="apt-would-also-change-packages-this-script-does-not-manage">"apt would also change packages this script does not manage"<a class="headerlink" href="#apt-would-also-change-packages-this-script-does-not-manage" title="Permanent link">&para;</a></h3>
+<p>The apt simulation shows that installing or removing the Docker packages would also remove, downgrade or change other packages, including packages on hold (listed in the message, with the <code>Remv</code>, <code>DOWNGRADE</code> and <code>HELD</code> lines above it). The script stops before this step changes anything. Decide what to do with those packages yourself, then run it again.</p>
+<h3 id="permission-denied-while-trying-to-connect-to-the-docker-daemon-socket">"permission denied while trying to connect to the Docker daemon socket"<a class="headerlink" href="#permission-denied-while-trying-to-connect-to-the-docker-daemon-socket" title="Permanent link">&para;</a></h3>
+<p>Your session does not have the <code>docker</code> group yet. Start a new login session (on WSL2: close every terminal and VS Code window connected to the distro, or run <code>wsl --terminate &lt;distro&gt;</code>), then check with <code>id -nG</code>. If you chose not to join the group, use <code>sudo docker ...</code>.</p>
+<h2 id="next-steps">Next steps<a class="headerlink" href="#next-steps" title="Permanent link">&para;</a></h2>
+<p>With the host ready, install FlumenData itself: follow <a href="../installation/">Installation</a>, then open your first session in the <a href="../quickstart/">Quick Start</a>. If you are moving from a 1.x install, read <a href="../upgrade-from-1x/">Upgrading from 1.x</a> first.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+      
+      
+    
+    <a href="https://github.com/lucianomauda" target="_blank" rel="noopener" title="github.com" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+    </a>
+  
+    
+    
+    
+    
+      
+      
+    
+    <a href="https://www.linkedin.com/in/lucianomaudajunior/?locale=en_US" target="_blank" rel="noopener" title="www.linkedin.com" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M416 32H31.9C14.3 32 0 46.5 0 64.3v383.4C0 465.5 14.3 480 31.9 480H416c17.6 0 32-14.5 32-32.3V64.3c0-17.8-14.4-32.3-32-32.3M135.4 416H69V202.2h66.5V416zM102.2 96a38.5 38.5 0 1 1 0 77 38.5 38.5 0 1 1 0-77m282.1 320h-66.4V312c0-24.8-.5-56.7-34.5-56.7-34.6 0-39.9 27-39.9 54.9V416h-66.4V202.2h63.7v29.2h.9c8.9-16.8 30.6-34.5 62.9-34.5 67.2 0 79.7 44.3 79.7 101.9z"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tracking", "navigation.tabs", "navigation.sections", "navigation.expand", "navigation.top", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

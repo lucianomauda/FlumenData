@@ -15,10 +15,10 @@
         <link rel="canonical" href="https://lucianomauda.github.io/FlumenData/pt/services/postgres/">
       
       
-        <link rel="prev" href="../../getting-started/architecture/">
+        <link rel="prev" href="../rustfs/">
       
       
-        <link rel="next" href="../minio/">
+        <link rel="next" href="../hive/">
       
       
         
@@ -29,7 +29,7 @@
       
       
       <link rel="icon" href="../../../assets/images/flumendata.ico">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.0">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -37,10 +37,10 @@
       
     
     
-      <link rel="stylesheet" href="../../../assets/stylesheets/main.618322db.min.css">
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.57a0d79d.min.css">
       
         
-        <link rel="stylesheet" href="../../../assets/stylesheets/palette.ab4e12ef.min.css">
+        <link rel="stylesheet" href="../../../assets/stylesheets/palette.fb2fffe2.min.css">
       
       
 
@@ -86,7 +86,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#postgresql-tier-0-fundacao" class="md-skip">
+        <a href="#postgresql" class="md-skip">
           Ir para o conteúdo
         </a>
       
@@ -94,10 +94,6 @@
     <div data-md-component="announce">
       
     </div>
-    
-      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
-        
-      </div>
     
     
       
@@ -268,7 +264,7 @@
   
     
   
-  Home
+  Início
 
       </a>
     </li>
@@ -283,11 +279,11 @@
     
     
       <li class="md-tabs__item">
-        <a href="../../getting-started/installation/" class="md-tabs__link">
+        <a href="../../getting-started/host-setup/" class="md-tabs__link">
           
   
   
-  Getting Started
+  Começando
 
         </a>
       </li>
@@ -304,27 +300,15 @@
   
     
     
-      
-  
-  
-  
-    
-  
-  
-    
-    
       <li class="md-tabs__item md-tabs__item--active">
-        <a href="./" class="md-tabs__link">
+        <a href="../rustfs/" class="md-tabs__link">
           
   
   
-  Services
+  Serviços
 
         </a>
       </li>
-    
-  
-
     
   
 
@@ -341,7 +325,7 @@
           
   
   
-  Configuration
+  Configuração
 
         </a>
       </li>
@@ -361,7 +345,67 @@
           
   
   
-  Development
+  Desenvolvimento
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../reference/compatibility/" class="md-tabs__link">
+          
+  
+  
+  Referência
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../adr/" class="md-tabs__link">
+          
+  
+  
+  Decisões de Arquitetura
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../roadmap/v2-plan/" class="md-tabs__link">
+          
+  
+  
+  Roteiro
 
         </a>
       </li>
@@ -427,7 +471,7 @@
   <span class="md-ellipsis">
     
   
-    Home
+    Início
   
 
     
@@ -472,7 +516,7 @@
   <span class="md-ellipsis">
     
   
-    Getting Started
+    Começando
   
 
     
@@ -488,11 +532,39 @@
             <span class="md-nav__icon md-icon"></span>
             
   
-    Getting Started
+    Começando
   
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/host-setup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Preparação do host
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
             
               
                 
@@ -508,7 +580,7 @@
   <span class="md-ellipsis">
     
   
-    Installation
+    Instalação
   
 
     
@@ -536,7 +608,7 @@
   <span class="md-ellipsis">
     
   
-    Quick Start
+    Início Rápido
   
 
     
@@ -564,7 +636,63 @@
   <span class="md-ellipsis">
     
   
-    Architecture
+    Arquitetura
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/remote-access/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Acesso remoto
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/upgrade-from-1x/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Atualizando da 1.x
   
 
     
@@ -620,7 +748,7 @@
   <span class="md-ellipsis">
     
   
-    Services
+    Serviços
   
 
     
@@ -636,7 +764,7 @@
             <span class="md-nav__icon md-icon"></span>
             
   
-    Services
+    Serviços
   
 
           </label>
@@ -646,38 +774,17 @@
                 
   
   
-    
   
   
-  
-    
-    
-    
-    
-      
-      
+    <li class="md-nav__item">
+      <a href="../rustfs/" class="md-nav__link">
         
-          
-          
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_1" checked>
-        
-          
-          <label class="md-nav__link" for="__nav_3_1" id="__nav_3_1_label" tabindex="">
-            
   
   
   <span class="md-ellipsis">
     
   
-    Tier 0 - Foundation
+    RustFS
   
 
     
@@ -685,19 +792,11 @@
   
   
 
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_1_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_3_1">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    Tier 0 - Foundation
+      </a>
+    </li>
   
 
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
+              
             
               
                 
@@ -766,10 +865,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#imagem" class="md-nav__link">
+  <a href="#acesso" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Imagem
+        Acesso
       
     </span>
   </a>
@@ -777,10 +876,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#configuracao" class="md-nav__link">
+  <a href="#bancos-e-roles" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Configuração
+        Bancos e roles
       
     </span>
   </a>
@@ -788,10 +887,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#como-e-gerado" class="md-nav__link">
+  <a href="#armazenamento" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Como é gerado
+        Armazenamento
       
     </span>
   </a>
@@ -799,21 +898,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#validacao" class="md-nav__link">
+  <a href="#backup-e-restauracao" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Validação
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#endpoints-uteis" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Endpoints úteis
+        Backup e restauração
       
     </span>
   </a>
@@ -828,99 +916,6 @@
   
 
               
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../minio/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    MinIO
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    
-    
-    
-    
-      
-      
-        
-          
-          
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-          
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3_2" >
-        
-          
-          <label class="md-nav__link" for="__nav_3_2" id="__nav_3_2_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Tier 1 - Data Platform
-  
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_2_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_2">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    Tier 1 - Data Platform
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
             
               
                 
@@ -984,228 +979,6 @@
     </li>
   
 
-              
-            
-              
-                
-  
-  
-  
-  
-    
-    
-    
-    
-      
-      
-        
-          
-          
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-          
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3_3" >
-        
-          
-          <label class="md-nav__link" for="__nav_3_3" id="__nav_3_3_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Tier 2 - Analytics & Development
-  
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_3_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_3">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    Tier 2 - Analytics & Development
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../jupyterlab/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    JupyterLab
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    
-    
-    
-    
-      
-      
-        
-          
-          
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-          
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3_4" >
-        
-          
-          <label class="md-nav__link" for="__nav_3_4" id="__nav_3_4_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Tier 3 - SQL & BI
-  
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_4_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_4">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    Tier 3 - SQL & BI
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../trino/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Trino
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../superset/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Superset
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
     
       
       
@@ -1239,7 +1012,7 @@
   <span class="md-ellipsis">
     
   
-    Configuration
+    Configuração
   
 
     
@@ -1255,7 +1028,7 @@
             <span class="md-nav__icon md-icon"></span>
             
   
-    Configuration
+    Configuração
   
 
           </label>
@@ -1275,7 +1048,7 @@
   <span class="md-ellipsis">
     
   
-    Environment Variables
+    Variáveis de Ambiente
   
 
     
@@ -1303,7 +1076,7 @@
   <span class="md-ellipsis">
     
   
-    CLI Reference
+    Comandos
   
 
     
@@ -1356,7 +1129,7 @@
   <span class="md-ellipsis">
     
   
-    Development
+    Desenvolvimento
   
 
     
@@ -1372,7 +1145,7 @@
             <span class="md-nav__icon md-icon"></span>
             
   
-    Development
+    Desenvolvimento
   
 
           </label>
@@ -1392,7 +1165,554 @@
   <span class="md-ellipsis">
     
   
-    Testing
+    Testes e CI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Referência
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Referência
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/compatibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compatibilidade
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/known-limitations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Limitações conhecidas
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Decisões de Arquitetura
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Decisões de Arquitetura
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Visão geral
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0001-rustfs-object-storage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-001 RustFS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0002-hive-metastore-catalog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-002 Hive Metastore
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0003-spark-delta-connect/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-003 Spark e Delta
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0005-compose-include-profiles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-005 Compose e just
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0006-reproducibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-006 Reprodutibilidade
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0007-spark-workers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-007 Workers do Spark
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0008-remote-access/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-008 Acesso remoto
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0010-docs-mkdocs-i18n/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-010 Documentação
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0011-python-313/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-011 Python 3.13
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Roteiro
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Roteiro
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../roadmap/v2-plan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Plano FlumenData 2.0
   
 
     
@@ -1440,10 +1760,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#imagem" class="md-nav__link">
+  <a href="#acesso" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Imagem
+        Acesso
       
     </span>
   </a>
@@ -1451,10 +1771,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#configuracao" class="md-nav__link">
+  <a href="#bancos-e-roles" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Configuração
+        Bancos e roles
       
     </span>
   </a>
@@ -1462,10 +1782,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#como-e-gerado" class="md-nav__link">
+  <a href="#armazenamento" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Como é gerado
+        Armazenamento
       
     </span>
   </a>
@@ -1473,21 +1793,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#validacao" class="md-nav__link">
+  <a href="#backup-e-restauracao" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Validação
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#endpoints-uteis" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Endpoints úteis
+        Backup e restauração
       
     </span>
   </a>
@@ -1514,36 +1823,62 @@
   
 
 
-<h1 id="postgresql-tier-0-fundacao">PostgreSQL (Tier 0 – Fundação)<a class="headerlink" href="#postgresql-tier-0-fundacao" title="Permanent link">&para;</a></h1>
-<p><strong>Finalidade:</strong> Banco relacional para metadados usados por orquestração, BI e serviços da plataforma.</p>
-<h2 id="imagem">Imagem<a class="headerlink" href="#imagem" title="Permanent link">&para;</a></h2>
-<ul>
-<li>Docker image: <code>postgres:17.6-alpine3.22</code> (fixa, nunca <code>:latest</code>)</li>
-</ul>
-<h2 id="configuracao">Configuração<a class="headerlink" href="#configuracao" title="Permanent link">&para;</a></h2>
-<ul>
-<li>Variáveis do <code>.env</code>: <code>POSTGRES_USER</code>, <code>POSTGRES_PASSWORD</code>, <code>POSTGRES_DB</code>, <code>POSTGRES_PORT</code>.</li>
-<li>Volume persistente: <code>postgres_data</code> → <code>/var/lib/postgresql/data</code>.</li>
-<li>Healthcheck: <code>pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}</code>.</li>
-<li>Arquivos estáticos: usando defaults do container (sem arquivo customizado em <code>/config/postgres</code> neste tier).</li>
-</ul>
-<h2 id="como-e-gerado">Como é gerado<a class="headerlink" href="#como-e-gerado" title="Permanent link">&para;</a></h2>
-<p>Config é criada via <strong>CLI Python</strong>; não edite arquivos manualmente.
-- Comando: <code>python3 flumen config --service postgres</code> (sem alterações, usa defaults).</p>
-<h2 id="validacao">Validação<a class="headerlink" href="#validacao" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="c1"># Aguardar saúde</span>
-<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>python3<span class="w"> </span>flumen<span class="w"> </span>health<span class="w"> </span>--service<span class="w"> </span>postgres
-<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>
-<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="c1"># Smoke test (criar tabela, inserir, selecionar)</span>
-<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>python3<span class="w"> </span>flumen<span class="w"> </span><span class="nb">test</span><span class="w"> </span>--service<span class="w"> </span>postgres
-<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>
-<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="c1"># Persistência (reiniciar e verificar linhas)</span>
-<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>python3<span class="w"> </span>flumen<span class="w"> </span><span class="nb">test</span><span class="w"> </span>--service<span class="w"> </span>postgres<span class="w"> </span>--persistence
+<h1 id="postgresql">PostgreSQL<a class="headerlink" href="#postgresql" title="Permanent link">&para;</a></h1>
+<p>O PostgreSQL é o banco relacional da plataforma. Um único servidor abriga um banco e um role por serviço: o Hive Metastore hoje, Superset e Airflow nas fases seguintes. A imagem é travada como <code>POSTGRES_IMAGE</code> no <code>versions.env</code> (versão na <a href="../../reference/compatibility/">página de compatibilidade</a>).</p>
+<h2 id="acesso">Acesso<a class="headerlink" href="#acesso" title="Permanent link">&para;</a></h2>
+<p>O PostgreSQL <strong>nunca é publicado</strong> no host. Os outros containers o alcançam como <code>postgres:5432</code> nas redes da stack, cada um entrando com o seu próprio role e uma senha scram-sha-256. As pessoas usam o <code>just psql</code>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>just<span class="w"> </span>psql
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>just<span class="w"> </span>psql<span class="w"> </span>-d<span class="w"> </span>metastore
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>just<span class="w"> </span>psql<span class="w"> </span>-d<span class="w"> </span>metastore<span class="w"> </span>-c<span class="w"> </span><span class="s1">'\dt'</span>
 </code></pre></div>
-<h2 id="endpoints-uteis">Endpoints úteis<a class="headerlink" href="#endpoints-uteis" title="Permanent link">&para;</a></h2>
-<ul>
-<li>Porta no host: <code>5432</code> (mapeada para <code>5432</code>).</li>
-</ul>
+<p>O <code>just psql</code> roda o <code>psql</code> dentro do container como o superusuário <code>POSTGRES_USER</code>. Dentro do container a imagem confia em conexões pelo socket local, por isso nenhuma senha é pedida; qualquer outro cliente precisa de uma.</p>
+<h2 id="bancos-e-roles">Bancos e roles<a class="headerlink" href="#bancos-e-roles" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Banco</th>
+<th>Role dono</th>
+<th>Variável da senha</th>
+<th>Usado por</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>metastore</code></td>
+<td><code>metastore</code></td>
+<td><code>METASTORE_DB_PASSWORD</code></td>
+<td>Hive Metastore</td>
+</tr>
+<tr>
+<td><code>superset</code></td>
+<td><code>superset</code></td>
+<td><code>SUPERSET_DB_PASSWORD</code></td>
+<td>Superset (fase 2)</td>
+</tr>
+<tr>
+<td><code>airflow</code></td>
+<td><code>airflow</code></td>
+<td><code>AIRFLOW_DB_PASSWORD</code></td>
+<td>Airflow (fase 3)</td>
+</tr>
+</tbody>
+</table>
+<p>O one-shot <code>postgres-init</code> os cria e os mantém alinhados com o <code>.env</code>. Ele roda a <strong>cada</strong> <code>just up</code>, como superusuário, com o script <code>conf/postgres/init-databases.sql</code>, e é idempotente. Cria os roles e bancos que faltam, redefine a senha de cada role para o valor do <code>.env</code>, faz cada role dono do próprio banco e revoga o acesso dos demais a ele. Trocar uma senha no <code>.env</code> exige, portanto, só o <code>just up</code> (para a senha do superusuário, que é diferente, veja <a href="../../configuration/environment/">Variáveis de ambiente</a>). As senhas dos serviços só são visíveis ao <code>postgres-init</code>, nunca ao container <code>postgres</code>. Os serviços que precisam de um banco esperam o one-shot com <code>condition: service_completed_successfully</code>.</p>
+<h2 id="armazenamento">Armazenamento<a class="headerlink" href="#armazenamento" title="Permanent link">&para;</a></h2>
+<p>Os dados ficam no volume nomeado <code>postgres-data</code>, montado em <code>/var/lib/postgresql</code>. É um volume, e não uma pasta sob o <code>DATA_DIR</code>, porque os arquivos pertencem ao usuário <code>postgres</code> da imagem e um bind mount deixaria no <code>DATA_DIR</code> arquivos que o seu usuário não consegue apagar. O <code>just down</code> o mantém; o <code>just clean --data</code> o apaga, junto com o metastore.</p>
+<p>O container tem limite de 512 MiB e o servidor está ajustado a ele (<code>shared_buffers=128MB</code>, <code>max_connections=100</code>). O sistema de arquivos raiz é somente leitura. O healthcheck conecta por TCP de propósito: durante a inicialização do primeiro start, o entrypoint roda um servidor temporário que escuta só no socket, e isso não pode contar como saudável.</p>
+<h2 id="backup-e-restauracao">Backup e restauração<a class="headerlink" href="#backup-e-restauracao" title="Permanent link">&para;</a></h2>
+<p>O banco <code>metastore</code> guarda a definição de todas as tabelas, então é ele que se deve copiar. Um dump em formato custom, com a stack no ar:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="o">(</span><span class="nb">umask</span><span class="w"> </span><span class="m">077</span><span class="p">;</span><span class="w"> </span>mkdir<span class="w"> </span>-p<span class="w"> </span>~/flumendata-backup
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w"> </span>docker<span class="w"> </span>compose<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-T<span class="w"> </span>postgres<span class="w"> </span>sh<span class="w"> </span>-c<span class="w"> </span><span class="s1">'exec pg_dump -U "$POSTGRES_USER" -Fc metastore'</span><span class="w"> </span>&gt;<span class="w"> </span>~/flumendata-backup/metastore.dump<span class="o">)</span>
+</code></pre></div>
+<p>O dump vai para fora do repositório, legível só por você (<code>umask 077</code>), porque guarda o seu catálogo. Ele não contém as senhas dos roles, que o <code>postgres-init</code> recria. Para restaurar numa stack no ar, pare antes os serviços que usam o banco, restaure como o role dono e suba de novo:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>docker<span class="w"> </span>compose<span class="w"> </span>stop<span class="w"> </span>hive-metastore
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>docker<span class="w"> </span>compose<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-T<span class="w"> </span>postgres<span class="w"> </span>sh<span class="w"> </span>-c<span class="w"> </span><span class="s1">'exec pg_restore -U metastore -d metastore --clean --if-exists --no-owner --exit-on-error'</span><span class="w"> </span>&lt;<span class="w"> </span>~/flumendata-backup/metastore.dump
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>just<span class="w"> </span>up
+</code></pre></div>
+<p>Isso restaura um dump feito na mesma versão do FlumenData, cuja versão de schema é a do metastore em execução. Não funciona para o dump de um schema de metastore mais antigo: o <code>--clean</code> não remove as tabelas que o schema mais novo acrescentou, e o metastore então se recusa a iniciar. Um metastore da 1.x precisa ser restaurado num banco <code>metastore</code> vazio antes do primeiro start do metastore, como descreve <a href="../../getting-started/upgrade-from-1x/">Atualizando da 1.x</a>.</p>
+<p>Faça backup dos dados dos objetos (<code>$DATA_DIR/rustfs</code>) junto com o dump: uma tabela precisa dos dois.</p>
 
 
 
@@ -1626,10 +1961,10 @@
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["navigation.instant", "navigation.tracking", "navigation.tabs", "navigation.sections", "navigation.expand", "navigation.top", "navigation.selector", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate"], "search": "../../../assets/javascripts/workers/search.7a47a382.min.js", "tags": null, "translations": {"clipboard.copied": "Copiado para \u00e1rea de transfer\u00eancia", "clipboard.copy": "Copiar para \u00e1rea de transfer\u00eancia", "search.result.more.one": "Mais 1 nesta p\u00e1gina", "search.result.more.other": "Mais # nesta p\u00e1gina", "search.result.none": "Nenhum resultado encontrado", "search.result.one": "1 resultado encontrado", "search.result.other": "# resultados encontrados", "search.result.placeholder": "Digite para iniciar a busca", "search.result.term.missing": "Ausente", "select.version": "Selecione a vers\u00e3o"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["navigation.tracking", "navigation.tabs", "navigation.sections", "navigation.expand", "navigation.top", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copiado para \u00e1rea de transfer\u00eancia", "clipboard.copy": "Copiar para \u00e1rea de transfer\u00eancia", "search.result.more.one": "Mais 1 nesta p\u00e1gina", "search.result.more.other": "Mais # nesta p\u00e1gina", "search.result.none": "Nenhum resultado encontrado", "search.result.one": "1 resultado encontrado", "search.result.other": "# resultados encontrados", "search.result.placeholder": "Digite para iniciar a busca", "search.result.term.missing": "Ausente", "select.version": "Selecione a vers\u00e3o"}, "version": null}</script>
     
     
-      <script src="../../../assets/javascripts/bundle.e71a0d61.min.js"></script>
+      <script src="../../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
       
     
   </body>

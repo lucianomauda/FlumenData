@@ -15,7 +15,7 @@
         <link rel="canonical" href="https://lucianomauda.github.io/FlumenData/getting-started/installation/">
       
       
-        <link rel="prev" href="../..">
+        <link rel="prev" href="../host-setup/">
       
       
         <link rel="next" href="../quickstart/">
@@ -29,7 +29,7 @@
       
       
       <link rel="icon" href="../../assets/images/flumendata.ico">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.0">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -37,10 +37,10 @@
       
     
     
-      <link rel="stylesheet" href="../../assets/stylesheets/main.618322db.min.css">
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
       
         
-        <link rel="stylesheet" href="../../assets/stylesheets/palette.ab4e12ef.min.css">
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
       
       
 
@@ -94,10 +94,6 @@
     <div data-md-component="announce">
       
     </div>
-    
-      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
-        
-      </div>
     
     
       
@@ -285,7 +281,7 @@
     
     
       <li class="md-tabs__item md-tabs__item--active">
-        <a href="./" class="md-tabs__link">
+        <a href="../host-setup/" class="md-tabs__link">
           
   
   
@@ -304,15 +300,8 @@
   
     
     
-      
-  
-  
-  
-  
-    
-    
       <li class="md-tabs__item">
-        <a href="../../services/postgres/" class="md-tabs__link">
+        <a href="../../services/rustfs/" class="md-tabs__link">
           
   
   
@@ -320,9 +309,6 @@
 
         </a>
       </li>
-    
-  
-
     
   
 
@@ -360,6 +346,66 @@
   
   
   Development
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../reference/compatibility/" class="md-tabs__link">
+          
+  
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../adr/" class="md-tabs__link">
+          
+  
+  
+  Architecture Decisions
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../roadmap/v2-plan/" class="md-tabs__link">
+          
+  
+  
+  Roadmap
 
         </a>
       </li>
@@ -499,6 +545,34 @@
                 
   
   
+  
+  
+    <li class="md-nav__item">
+      <a href="../host-setup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Host Setup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
     
   
   
@@ -562,22 +636,88 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#prerequisites" class="md-nav__link">
+  <a href="#before-you-start" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Prerequisites
+        Before you start
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Prerequisites">
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#get-the-code" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Get the code
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#initialize-just-init" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Initialize: just init
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#start-just-up" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Start: just up
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#check-the-stack" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Check the stack
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#stop-and-start-again" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Stop and start again
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#notes-per-host" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Notes per host
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Notes per host">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#required-software" class="md-nav__link">
+  <a href="#wsl2" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Required Software
+        WSL2
       
     </span>
   </a>
@@ -585,10 +725,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#hardware-requirements" class="md-nav__link">
+  <a href="#bare-metal-linux" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Hardware Requirements
+        Bare-metal Linux
       
     </span>
   </a>
@@ -596,10 +736,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#operating-system" class="md-nav__link">
+  <a href="#headless-server-on-the-lan" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Operating System
+        Headless server on the LAN
       
     </span>
   </a>
@@ -612,185 +752,13 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#installation-steps" class="md-nav__link">
+  <a href="#a-server-without-internet-access" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Installation Steps
+        A server without internet access
       
     </span>
   </a>
-  
-    <nav class="md-nav" aria-label="Installation Steps">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#1-clone-the-repository" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        1. Clone the Repository
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#2-verify-docker-installation" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        2. Verify Docker Installation
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#3-configure-environment-variables" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        3. Configure Environment Variables
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#4-initialize-the-environment" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        4. Initialize the Environment
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#5-verify-installation" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        5. Verify Installation
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#6-access-web-interfaces" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        6. Access Web Interfaces
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#post-installation" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Post-Installation
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Post-Installation">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#test-the-installation" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Test the Installation
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#create-your-first-database" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Create Your First Database
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#troubleshooting-installation" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Troubleshooting Installation
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Troubleshooting Installation">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#docker-permission-denied" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Docker permission denied
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#port-already-in-use" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Port already in use
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#services-not-starting" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Services not starting
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#slow-initialization" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Slow initialization
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
@@ -798,18 +766,7 @@
   <a href="#next-steps" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Next Steps
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#uninstallation" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Uninstallation
+        Next steps
       
     </span>
   </a>
@@ -868,6 +825,62 @@
     
   
     Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../remote-access/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Remote Access
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../upgrade-from-1x/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrading from 1.x
   
 
     
@@ -948,33 +961,15 @@
   
   
   
-    
-    
-    
-    
-      
-      
+    <li class="md-nav__item">
+      <a href="../../services/rustfs/" class="md-nav__link">
         
-      
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-          
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3_1" >
-        
-          
-          <label class="md-nav__link" for="__nav_3_1" id="__nav_3_1_label" tabindex="0">
-            
   
   
   <span class="md-ellipsis">
     
   
-    Tier 0 - Foundation
+    RustFS
   
 
     
@@ -982,19 +977,11 @@
   
   
 
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_1_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_1">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    Tier 0 - Foundation
+      </a>
+    </li>
   
 
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
+              
             
               
                 
@@ -1023,96 +1010,6 @@
   
 
               
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../services/minio/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    MinIO
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    
-    
-    
-    
-      
-      
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-          
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3_2" >
-        
-          
-          <label class="md-nav__link" for="__nav_3_2" id="__nav_3_2_label" tabindex="0">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Tier 1 - Data Platform
-  
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_2_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_2">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    Tier 1 - Data Platform
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
             
               
                 
@@ -1165,222 +1062,6 @@
   
 
       </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    
-    
-    
-    
-      
-      
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-          
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3_3" >
-        
-          
-          <label class="md-nav__link" for="__nav_3_3" id="__nav_3_3_label" tabindex="0">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Tier 2 - Analytics & Development
-  
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_3_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_3">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    Tier 2 - Analytics & Development
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../services/jupyterlab/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    JupyterLab
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    
-    
-    
-    
-      
-      
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-          
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3_4" >
-        
-          
-          <label class="md-nav__link" for="__nav_3_4" id="__nav_3_4_label" tabindex="0">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Tier 3 - SQL & BI
-  
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_4_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_4">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    Tier 3 - SQL & BI
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../services/trino/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Trino
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../services/superset/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Superset
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
     </li>
   
 
@@ -1489,7 +1170,7 @@
   <span class="md-ellipsis">
     
   
-    CLI Reference
+    Commands
   
 
     
@@ -1578,7 +1259,554 @@
   <span class="md-ellipsis">
     
   
-    Testing
+    Testing and CI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/compatibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compatibility
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/known-limitations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Known Limitations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture Decisions
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Architecture Decisions
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0001-rustfs-object-storage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-001 RustFS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0002-hive-metastore-catalog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-002 Hive Metastore
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0003-spark-delta-connect/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-003 Spark and Delta
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0005-compose-include-profiles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-005 Compose and just
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0006-reproducibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-006 Reproducibility
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0007-spark-workers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-007 Spark workers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0008-remote-access/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-008 Remote access
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0010-docs-mkdocs-i18n/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-010 Documentation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0011-python-313/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-011 Python 3.13
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Roadmap
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Roadmap
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../roadmap/v2-plan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FlumenData 2.0 plan
   
 
     
@@ -1626,22 +1854,88 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#prerequisites" class="md-nav__link">
+  <a href="#before-you-start" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Prerequisites
+        Before you start
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Prerequisites">
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#get-the-code" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Get the code
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#initialize-just-init" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Initialize: just init
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#start-just-up" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Start: just up
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#check-the-stack" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Check the stack
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#stop-and-start-again" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Stop and start again
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#notes-per-host" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Notes per host
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Notes per host">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#required-software" class="md-nav__link">
+  <a href="#wsl2" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Required Software
+        WSL2
       
     </span>
   </a>
@@ -1649,10 +1943,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#hardware-requirements" class="md-nav__link">
+  <a href="#bare-metal-linux" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Hardware Requirements
+        Bare-metal Linux
       
     </span>
   </a>
@@ -1660,10 +1954,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#operating-system" class="md-nav__link">
+  <a href="#headless-server-on-the-lan" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Operating System
+        Headless server on the LAN
       
     </span>
   </a>
@@ -1676,185 +1970,13 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#installation-steps" class="md-nav__link">
+  <a href="#a-server-without-internet-access" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Installation Steps
+        A server without internet access
       
     </span>
   </a>
-  
-    <nav class="md-nav" aria-label="Installation Steps">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#1-clone-the-repository" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        1. Clone the Repository
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#2-verify-docker-installation" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        2. Verify Docker Installation
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#3-configure-environment-variables" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        3. Configure Environment Variables
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#4-initialize-the-environment" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        4. Initialize the Environment
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#5-verify-installation" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        5. Verify Installation
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#6-access-web-interfaces" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        6. Access Web Interfaces
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#post-installation" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Post-Installation
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Post-Installation">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#test-the-installation" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Test the Installation
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#create-your-first-database" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Create Your First Database
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#troubleshooting-installation" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Troubleshooting Installation
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Troubleshooting Installation">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#docker-permission-denied" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Docker permission denied
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#port-already-in-use" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Port already in use
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#services-not-starting" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Services not starting
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#slow-initialization" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Slow initialization
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
@@ -1862,18 +1984,7 @@
   <a href="#next-steps" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Next Steps
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#uninstallation" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Uninstallation
+        Next steps
       
     </span>
   </a>
@@ -1901,200 +2012,199 @@
 
 
 <h1 id="installation">Installation<a class="headerlink" href="#installation" title="Permanent link">&para;</a></h1>
-<p>This guide will help you install and set up FlumenData on your system.</p>
-<h2 id="prerequisites">Prerequisites<a class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h2>
-<h3 id="required-software">Required Software<a class="headerlink" href="#required-software" title="Permanent link">&para;</a></h3>
+<p>This page takes a prepared host to a running FlumenData stack: clone the repository, create the configuration with <code>just init</code>, start the services with <code>just up</code> and check them. Everything is driven by <code>just</code> recipes run from the repository root. <a href="../../configuration/commands/">Commands</a> documents every recipe and <a href="../../configuration/environment/">Environment Variables</a> every setting.</p>
+<p>Coming from a 1.x install? Stop it first and follow <a href="../upgrade-from-1x/">Upgrading from 1.x</a>: the two versions use the same Compose project name and the same ports.</p>
+<h2 id="before-you-start">Before you start<a class="headerlink" href="#before-you-start" title="Permanent link">&para;</a></h2>
+<p>Finish <a href="../host-setup/">Host setup</a> first. It installs Docker Engine, the Compose plugin, Buildx and <code>just</code> at the pinned versions and explains the memory the stack needs (16 GB of RAM for the default profile set). Check that your user can run Docker without <code>sudo</code>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>docker<span class="w"> </span>compose<span class="w"> </span>version
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>just<span class="w"> </span>--version
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>git<span class="w"> </span>--version
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>openssl<span class="w"> </span>version
+</code></pre></div>
+<p><code>openssl</code> is used by <code>just init</code> to generate the secrets. Ports <code>9000</code>, <code>9001</code>, <code>8080</code>, <code>15002</code> and <code>18080</code> must be free on the host; the variables in <code>.env</code> can move them (see <a href="../../configuration/environment/">Environment Variables</a>).</p>
+<h2 id="get-the-code">Get the code<a class="headerlink" href="#get-the-code" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/lucianomauda/FlumenData.git
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="nb">cd</span><span class="w"> </span>FlumenData
+</code></pre></div>
+<div class="admonition note">
+<p class="admonition-title">The 2.0 code is on the <code>v2</code> branch</p>
+<p>Until 2.0 is merged into <code>main</code>, add <code>--branch v2</code> to the <code>git clone</code> command to get the 2.0 stack.</p>
+</div>
+<h2 id="initialize-just-init">Initialize: <code>just init</code><a class="headerlink" href="#initialize-just-init" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>just<span class="w"> </span>init
+</code></pre></div>
+<p><code>just init</code> prepares the host for the first start. It is safe to run again at any time:</p>
+<ol>
+<li>
+<p>Checks that every file under <code>conf/</code> and <code>tests/</code> is readable by other users. The containers run as unprivileged users and read these directories through read-only mounts; a checkout made with <code>umask 027</code> or <code>077</code> would make the services fail at start. If the check fails, the recipe lists the files and the fix:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>chmod<span class="w"> </span>-R<span class="w"> </span>a+rX<span class="w"> </span>conf<span class="w"> </span>tests
+</code></pre></div>
+<p><code>conf/</code> is world-readable by design, so never put a credential in it: secrets live in <code>.env</code>.</p>
+</li>
+<li>
+<p>Runs <code>scripts/gen-secrets.sh</code>, which creates <code>.env</code> from <code>.env.example</code> when <code>.env</code> does not exist, and fills every empty secret with a random value (PostgreSQL and RustFS passwords, the workload S3 key, the Spark RPC secret and the tokens that later phases use). Values that are already set are never overwritten, and <code>.env</code> is created with mode 600. It also writes <code>HOST_UID</code> and <code>HOST_GID</code>, the owner of the object files on disk. <code>.env</code> is git-ignored; never commit it.</p>
+</li>
+<li>Creates the data directory: <code>DATA_DIR</code> (default <code>./data</code>, set it in <code>.env</code>) with a <code>rustfs</code> subdirectory (mode 700), and a marker file <code>.flumendata-data</code> that <code>just clean --data</code> requires before it deletes anything.</li>
+<li>Runs <code>scripts/check-pins.sh</code>, which refuses a configuration that overrides a pinned version, publishes an endpoint without authentication beyond loopback, or uses an image without a digest.</li>
+</ol>
+<div class="admonition note">
+<p class="admonition-title">A <code>.env</code> from before the Spark authentication change</p>
+<p>A <code>.env</code> created by an earlier 2.0 build may lack <code>SPARK_AUTH_SECRET</code> (the shared secret of Spark's own RPC). Run <code>just init</code> again: it appends the missing keys and leaves every existing value untouched. Settings that were removed since (such as <code>SPARK_WORKER_MEMORY</code>, now replaced by <code>SPARK_EXECUTOR_MEMORY</code> and <code>SPARK_WORKER_MEM_LIMIT</code>) are ignored; delete them from <code>.env</code> when you like.</p>
+</div>
+<p>Review <code>.env</code> before the first start if you want to change something: the memory of the Spark workers, the ports, <code>DATA_DIR</code>, or <code>PUBLIC_HOST</code> and the bind addresses for <a href="../remote-access/">Remote Access</a>. Keep <code>DATA_DIR</code> on the Linux filesystem (ext4 or xfs).</p>
+<h2 id="start-just-up">Start: <code>just up</code><a class="headerlink" href="#start-just-up" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>just<span class="w"> </span>up
+</code></pre></div>
+<p><code>just up</code> runs, in order:</p>
+<ol>
+<li>the same configuration and permission checks as <code>just init</code>;</li>
+<li><code>scripts/ci/build-plan.sh ensure stack</code>, which builds the images of the stack, <code>flumendata.local/hive</code> and <code>flumendata.local/spark</code>, with <code>docker buildx bake</code>, but only those whose local image is not current (it prints <code>build skipped</code> for the others). Every base image is pinned by digest and every JAR and binary is checksum-verified at build time. The first build downloads these inputs and takes several minutes; later runs skip an image whose inputs have not changed and finish in seconds;</li>
+<li><code>docker compose up -d --wait</code>, which starts the services in dependency order and returns when every long-running service is healthy and the one-shot services (<code>postgres-init</code>, <code>storage-init</code>) have exited with status 0.</li>
+</ol>
+<p>The wait is limited to 300 seconds by default. On a slow host, raise it for that command (the limit covers the wait only, not the image build):</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="nv">WAIT_TIMEOUT</span><span class="o">=</span><span class="m">600</span><span class="w"> </span>just<span class="w"> </span>up
+</code></pre></div>
+<p>Optional components are profiles: <code>just up scale</code> also starts the second Spark worker (it needs about 4.5 GB more memory; see the <a href="../host-setup/#memory-and-profiles">memory budget</a>). The <code>test</code> profile is refused here: it belongs to <code>just test</code>.</p>
+<p>If <code>just up</code> reports an unhealthy service, look at the state and the logs:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>just<span class="w"> </span>ps
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>just<span class="w"> </span>logs<span class="w"> </span>hive-metastore
+</code></pre></div>
+<h2 id="check-the-stack">Check the stack<a class="headerlink" href="#check-the-stack" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>just<span class="w"> </span>health
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>just<span class="w"> </span>ps
+</code></pre></div>
+<p><code>just health</code> prints one line per service with its state and health. A healthy stack looks like this: <code>postgres</code>, <code>rustfs</code>, <code>hive-metastore</code>, <code>spark-master</code>, <code>spark-worker-1</code>, <code>spark-connect</code> and <code>spark-history</code> are <code>running</code> and <code>healthy</code>; <code>postgres-init</code> and <code>storage-init</code> are <code>exited</code> with code 0, which is their normal final state. <code>just ps</code> shows the same containers with their ports. The published endpoints are:</p>
+<table>
+<thead>
+<tr>
+<th>Endpoint</th>
+<th>URL</th>
+<th>Credentials</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>RustFS console</td>
+<td><code>http://localhost:9001</code></td>
+<td><code>RUSTFS_ROOT_USER</code> and <code>RUSTFS_ROOT_PASSWORD</code> from <code>.env</code></td>
+</tr>
+<tr>
+<td>RustFS S3 API</td>
+<td><code>http://localhost:9000</code></td>
+<td>the workload key, <code>S3_ACCESS_KEY</code> and <code>S3_SECRET_KEY</code></td>
+</tr>
+<tr>
+<td>Spark master UI</td>
+<td><code>http://localhost:8080</code></td>
+<td>none (loopback only)</td>
+</tr>
+<tr>
+<td>Spark History Server</td>
+<td><code>http://localhost:18080</code></td>
+<td>none (loopback only)</td>
+</tr>
+<tr>
+<td>Spark Connect</td>
+<td><code>sc://localhost:15002</code></td>
+<td>none (loopback only)</td>
+</tr>
+</tbody>
+</table>
+<p>PostgreSQL and the Hive Metastore are never published; use <code>just psql</code> for a PostgreSQL shell. To run the smoke tests against the stack, see <a href="../../development/testing/">Testing and CI</a>: <code>just test</code> on an idle stack, or <code>just test -m "not large"</code> on one that is in use.</p>
+<h2 id="stop-and-start-again">Stop and start again<a class="headerlink" href="#stop-and-start-again" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>just<span class="w"> </span>down
+</code></pre></div>
+<p><code>just down</code> removes the containers and networks and keeps every volume and the data directory. <code>just up</code> brings the same tables back. To delete the data too, use <code>just clean --data</code>, which asks you to type the full path of <code>DATA_DIR</code>. A plain <code>just clean</code> asks for confirmation and, like <code>just down</code>, keeps the data.</p>
+<h2 id="notes-per-host">Notes per host<a class="headerlink" href="#notes-per-host" title="Permanent link">&para;</a></h2>
+<h3 id="wsl2">WSL2<a class="headerlink" href="#wsl2" title="Permanent link">&para;</a></h3>
 <ul>
-<li><strong>Python 3.6+</strong>: Required for FlumenData CLI</li>
-<li>Linux/macOS: Usually pre-installed</li>
-<li>Windows: Install via <a href="https://apps.microsoft.com/detail/9nrwmjp3717k">Microsoft Store</a> or <a href="https://www.python.org/downloads/">python.org</a></li>
-<li><strong>Docker</strong>: Version 20.10 or higher</li>
-<li><strong>Docker Compose</strong>: Version 2.0 or higher</li>
-<li><strong>Git</strong>: For cloning the repository</li>
+<li>Clone the repository inside the distro (for example <code>~/FlumenData</code>), never under <code>/mnt/c</code>. <code>DATA_DIR</code> must also stay on the Linux filesystem.</li>
+<li>The memory the stack can use is what the WSL VM has, set in <code>.wslconfig</code> (see <a href="../host-setup/#wsl2">Host setup</a>).</li>
+<li>Docker Desktop's WSL integration must be off for this distro, so the Docker Engine installed by <code>scripts/bootstrap-host.sh</code> is the only one.</li>
+<li>The published ports are on the distro's loopback interface; Windows reaches them as <code>localhost</code>. If a Windows browser cannot open <code>http://localhost:9001</code>, see the WSL notes in <a href="../remote-access/#wsl2">Remote Access</a>.</li>
 </ul>
-<h3 id="hardware-requirements">Hardware Requirements<a class="headerlink" href="#hardware-requirements" title="Permanent link">&para;</a></h3>
-<p><strong>Minimum:</strong>
-- 4 CPU cores
-- 16 GB RAM
-- 20 GB free disk space</p>
-<p><strong>Recommended:</strong>
-- 8+ CPU cores
-- 32 GB RAM
-- 50 GB free disk space (for data storage)</p>
-<h3 id="operating-system">Operating System<a class="headerlink" href="#operating-system" title="Permanent link">&para;</a></h3>
-<p>FlumenData has been tested on:
-- Linux (Ubuntu 20.04+, Debian 11+, RHEL 8+)
-- macOS (11.0+)
-- Windows (via WSL2)</p>
-<h2 id="installation-steps">Installation Steps<a class="headerlink" href="#installation-steps" title="Permanent link">&para;</a></h2>
-<h3 id="1-clone-the-repository">1. Clone the Repository<a class="headerlink" href="#1-clone-the-repository" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/lucianomauda/FlumenData.git
-<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nb">cd</span><span class="w"> </span>FlumenData
-</code></pre></div>
-<h3 id="2-verify-docker-installation">2. Verify Docker Installation<a class="headerlink" href="#2-verify-docker-installation" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="c1"># Check Docker version</span>
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>docker<span class="w"> </span>--version
-<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>
-<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="c1"># Check Docker Compose version</span>
-<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>docker<span class="w"> </span>compose<span class="w"> </span>version
-<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>
-<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="c1"># Test Docker is running</span>
-<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a>docker<span class="w"> </span>ps
-</code></pre></div>
-<h3 id="3-configure-environment-variables">3. Configure Environment Variables<a class="headerlink" href="#3-configure-environment-variables" title="Permanent link">&para;</a></h3>
-<p>FlumenData uses a <code>.env</code> file for configuration. Create it from the template:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="c1"># If .env.example exists</span>
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>cp<span class="w"> </span>.env.example<span class="w"> </span>.env
-<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>
-<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="c1"># Edit with your preferred editor</span>
-<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>nano<span class="w"> </span>.env
-</code></pre></div>
-<p>If no <code>.env.example</code> exists, the Makefile will generate default values. Common variables:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="c1"># PostgreSQL</span>
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="nv">POSTGRES_USER</span><span class="o">=</span>flumen
-<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="nv">POSTGRES_PASSWORD</span><span class="o">=</span>flumen123
-<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="nv">POSTGRES_DB</span><span class="o">=</span>flumendata
-<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="nv">POSTGRES_PORT</span><span class="o">=</span><span class="m">5432</span>
-<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a>
-<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="c1"># MinIO</span>
-<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="nv">MINIO_ROOT_USER</span><span class="o">=</span>minioadmin
-<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="nv">MINIO_ROOT_PASSWORD</span><span class="o">=</span>minioadmin123
-<a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="nv">MINIO_BUCKET</span><span class="o">=</span>lakehouse
-<a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a>
-<a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a><span class="c1"># Hive Metastore</span>
-<a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a><span class="nv">HIVE_METASTORE_URI</span><span class="o">=</span>thrift://hive-metastore:9083
-<a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a>
-<a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a><span class="c1"># Spark</span>
-<a id="__codelineno-3-16" name="__codelineno-3-16" href="#__codelineno-3-16"></a><span class="nv">SPARK_MASTER_HOST</span><span class="o">=</span>spark-master
-<a id="__codelineno-3-17" name="__codelineno-3-17" href="#__codelineno-3-17"></a><span class="nv">SPARK_MASTER_PORT</span><span class="o">=</span><span class="m">7077</span>
-<a id="__codelineno-3-18" name="__codelineno-3-18" href="#__codelineno-3-18"></a>
-<a id="__codelineno-3-19" name="__codelineno-3-19" href="#__codelineno-3-19"></a><span class="c1"># Delta Lake</span>
-<a id="__codelineno-3-20" name="__codelineno-3-20" href="#__codelineno-3-20"></a><span class="nv">DELTA_VERSION</span><span class="o">=</span><span class="m">4</span>.0.0
-<a id="__codelineno-3-21" name="__codelineno-3-21" href="#__codelineno-3-21"></a><span class="nv">SCALA_BINARY_VERSION</span><span class="o">=</span><span class="m">2</span>.13
-</code></pre></div>
-<h3 id="4-initialize-the-environment">4. Initialize the Environment<a class="headerlink" href="#4-initialize-the-environment" title="Permanent link">&para;</a></h3>
-<p>Run the complete initialization process:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>python3<span class="w"> </span>flumen<span class="w"> </span>init
-</code></pre></div>
-<p>This command will:
-1. Generate all configuration files
-2. Build custom Docker images (Hive, Spark)
-3. Start Tier 0 services (PostgreSQL, MinIO)
-4. Initialize MinIO buckets
-5. Start Tier 1 services (Hive Metastore, Spark cluster)
-6. Run health checks
-7. Display environment summary</p>
-<p><strong>Expected Output:</strong>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>[config] Generating all configuration files...
-<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>[tier0] Starting foundation services...
-<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>[tier0] All services healthy
-<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>[minio] Creating lakehouse bucket...
-<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a>[tier1] Starting data platform services...
-<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a>[tier1] All services healthy
-<a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a>[summary] Environment is ready!
-</code></pre></div></p>
-<h3 id="5-verify-installation">5. Verify Installation<a class="headerlink" href="#5-verify-installation" title="Permanent link">&para;</a></h3>
-<p>Check that all services are running:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="c1"># View all containers</span>
-<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>python3<span class="w"> </span>flumen<span class="w"> </span>ps
-<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>
-<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="c1"># Check health status</span>
-<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a>python3<span class="w"> </span>flumen<span class="w"> </span>health
-<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a>
-<a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="c1"># Display environment summary</span>
-<a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a>python3<span class="w"> </span>flumen<span class="w"> </span>summary
-</code></pre></div>
-<h3 id="6-access-web-interfaces">6. Access Web Interfaces<a class="headerlink" href="#6-access-web-interfaces" title="Permanent link">&para;</a></h3>
-<p>Open your browser and visit:</p>
+<h3 id="bare-metal-linux">Bare-metal Linux<a class="headerlink" href="#bare-metal-linux" title="Permanent link">&para;</a></h3>
+<p>Nothing is specific to this host type: open the URLs above in a browser on the same machine.</p>
+<h3 id="headless-server-on-the-lan">Headless server on the LAN<a class="headerlink" href="#headless-server-on-the-lan" title="Permanent link">&para;</a></h3>
+<p>Run every command over SSH on the server. The stack publishes on <code>127.0.0.1</code> by default, so from your computer use an SSH tunnel to reach the UIs and Spark Connect; <a href="../remote-access/">Remote Access</a> has the ready-made command and explains how to publish the RustFS console on the LAN. The next section covers a server without internet access.</p>
+<h2 id="a-server-without-internet-access">A server without internet access<a class="headerlink" href="#a-server-without-internet-access" title="Permanent link">&para;</a></h2>
+<p>The server needs the network only to get its inputs: the base images and files of the build, and the two pulled images. Once the images are on the machine the stack starts offline: option 1 with <code>just up</code> while the images are current, option 2 with <code>just up</code> once the images match the checkout. There are two ways to get there.</p>
+<p><strong>Option 1: prepare the server while it is online.</strong> Run the installation as above (<code>just init</code>, then <code>just up</code>) once, with internet access, and stop the stack. This builds <code>flumendata.local/hive</code> and <code>flumendata.local/spark</code> and pulls the pinned PostgreSQL and RustFS images. After that, <code>just up</code> is served from the local images and needs no network.</p>
+<p>An image is current when it exists, its <code>org.opencontainers.image.revision</code> label is the last commit that changed that image's inputs (the merge commit when a merge brought the change), and that revision is a clean commit. <code>just up</code> builds only the images that are not current. With the images present it needs neither the network nor the build cache, so <code>docker builder prune</code>, <code>docker system prune</code> or BuildKit's own garbage collection do not matter. It needs the network again only when an image has to be rebuilt: after a <code>git pull</code> that changed the inputs of the image, when those inputs have uncommitted changes (the revision ends in <code>-dirty</code>), in a copy without git history (revision <code>unknown</code>), or after the image was removed; a rebuild downloads the inputs again unless the cache still holds them. To check before you start, compare the revisions the checkout expects with the labels of the images, as in the server check of option 2 below; if they differ, <code>just up</code> rebuilds, and without network it stops. The Compose-only start described at the end of option 2 never builds, but it does not check the images against the checkout either, so use it only as a fallback.</p>
+<p><strong>Option 2: copy the images from another machine</strong> that has already built them. It has three prerequisites; if one fails, use option 1:</p>
 <ul>
-<li><strong>Spark Master UI</strong>: http://localhost:8080</li>
-<li><strong>MinIO Console</strong>: http://localhost:9001</li>
-<li>Username: <code>minioadmin</code></li>
-<li>Password: <code>minioadmin123</code></li>
+<li><strong>The containerd image store on both machines.</strong> <code>docker info --format '{{json .DriverStatus}}'</code> must show <code>io.containerd.snapshotter.v1</code>. On the classic <code>overlay2</code> store (kept by an engine upgraded from an older version) an image ID is not the digest of its pin, so the pulled images cannot be matched by their pinned references.</li>
+<li><strong>The same CPU architecture</strong> on both machines.</li>
+<li><strong>The same commit</strong> on both machines, with nothing modified. On both, <code>git rev-parse HEAD</code> must print the same value and <code>git status --porcelain</code> must print nothing. The source machine rebuilds right before <code>docker save</code>, so the images match its checkout, and the revision labels printed there (<code>org.opencontainers.image.revision</code>) must not end in <code>-dirty</code> or be <code>unknown</code> (checked below). Each label is the last commit that changed the inputs of that image, not <code>HEAD</code>: it is usually older than <code>HEAD</code>, and the two labels can differ; when a merge brought the change, that commit is the merge commit. The <code>-dirty</code> check differs from <code>git status --porcelain</code>: it looks only at <code>images/&lt;image&gt;</code>, <code>conf/&lt;image&gt;</code>, <code>docker-bake.hcl</code> and the <code>versions.env</code> values the image uses, and it also counts untracked and ignored files; <code>git status --porcelain --ignored --untracked-files=all -- images/&lt;image&gt; conf/&lt;image&gt; docker-bake.hcl</code> shows what makes an image dirty.</li>
 </ul>
-<h2 id="post-installation">Post-Installation<a class="headerlink" href="#post-installation" title="Permanent link">&para;</a></h2>
-<h3 id="test-the-installation">Test the Installation<a class="headerlink" href="#test-the-installation" title="Permanent link">&para;</a></h3>
-<p>Run integration tests to verify everything works:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="c1"># Test all services</span>
-<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>python3<span class="w"> </span>flumen<span class="w"> </span><span class="nb">test</span>
-<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>
-<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="c1"># Test specific tier</span>
-<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a>python3<span class="w"> </span>flumen<span class="w"> </span><span class="nb">test</span><span class="w"> </span>--tier<span class="w"> </span><span class="m">0</span><span class="w">    </span><span class="c1"># PostgreSQL, MinIO</span>
-<a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a>python3<span class="w"> </span>flumen<span class="w"> </span><span class="nb">test</span><span class="w"> </span>--tier<span class="w"> </span><span class="m">1</span><span class="w">    </span><span class="c1"># Hive Metastore, Spark</span>
+<p>The server needs four images: the two built locally and the two pinned third-party images, all referenced from <code>versions.env</code>. On the machine that has them, from the repository root:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="nv">hive</span><span class="o">=</span><span class="s2">"flumendata.local/hive:</span><span class="k">$(</span>sed<span class="w"> </span>-n<span class="w"> </span><span class="s1">'s/^HIVE_VERSION=//p'</span><span class="w"> </span>versions.env<span class="k">)</span><span class="s2">"</span>
+<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="nv">spark</span><span class="o">=</span><span class="s2">"flumendata.local/spark:</span><span class="k">$(</span>sed<span class="w"> </span>-n<span class="w"> </span><span class="s1">'s/^SPARK_VERSION=//p'</span><span class="w"> </span>versions.env<span class="k">)</span><span class="s2">"</span>
+<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="nv">rustfs</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span>sed<span class="w"> </span>-n<span class="w"> </span><span class="s1">'s/^RUSTFS_IMAGE=//p'</span><span class="w"> </span>versions.env<span class="k">)</span><span class="s2">"</span>
+<a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a><span class="nv">postgres</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span>sed<span class="w"> </span>-n<span class="w"> </span><span class="s1">'s/^POSTGRES_IMAGE=//p'</span><span class="w"> </span>versions.env<span class="k">)</span><span class="s2">"</span>
+<a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a><span class="nv">tests</span><span class="o">=</span><span class="s2">"flumendata.local/tests:</span><span class="k">$(</span>sed<span class="w"> </span>-n<span class="w"> </span><span class="s1">'s/^SPARK_VERSION=//p'</span><span class="w"> </span>versions.env<span class="k">)</span><span class="s2">"</span>
+<a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a>git<span class="w"> </span>rev-parse<span class="w"> </span>HEAD
+<a id="__codelineno-9-7" name="__codelineno-9-7" href="#__codelineno-9-7"></a>git<span class="w"> </span>status<span class="w"> </span>--porcelain
+<a id="__codelineno-9-8" name="__codelineno-9-8" href="#__codelineno-9-8"></a>just<span class="w"> </span>build<span class="w"> </span>stack
+<a id="__codelineno-9-9" name="__codelineno-9-9" href="#__codelineno-9-9"></a><span class="c1"># if you also copy the tests image: just build tests</span>
+<a id="__codelineno-9-10" name="__codelineno-9-10" href="#__codelineno-9-10"></a><span class="c1"># the server must reproduce these revisions: the labels printed below equal the 2nd column here (hive, spark, tests)</span>
+<a id="__codelineno-9-11" name="__codelineno-9-11" href="#__codelineno-9-11"></a><span class="c1"># without the tests image, drop `tests` from the plan command and "$tests" from the inspect command</span>
+<a id="__codelineno-9-12" name="__codelineno-9-12" href="#__codelineno-9-12"></a>scripts/ci/build-plan.sh<span class="w"> </span>plan<span class="w"> </span>stack<span class="w"> </span>tests<span class="w"> </span><span class="p">|</span><span class="w"> </span>cut<span class="w"> </span>-f1,3
+<a id="__codelineno-9-13" name="__codelineno-9-13" href="#__codelineno-9-13"></a>docker<span class="w"> </span>image<span class="w"> </span>inspect<span class="w"> </span>--format<span class="w"> </span><span class="s1">'{{index .Config.Labels "org.opencontainers.image.revision"}}'</span><span class="w"> </span><span class="s2">"</span><span class="nv">$hive</span><span class="s2">"</span><span class="w"> </span><span class="s2">"</span><span class="nv">$spark</span><span class="s2">"</span><span class="w"> </span><span class="s2">"</span><span class="nv">$tests</span><span class="s2">"</span>
+<a id="__codelineno-9-14" name="__codelineno-9-14" href="#__codelineno-9-14"></a>docker<span class="w"> </span>save<span class="w"> </span><span class="s2">"</span><span class="nv">$hive</span><span class="s2">"</span><span class="w"> </span><span class="s2">"</span><span class="nv">$spark</span><span class="s2">"</span><span class="w"> </span><span class="s2">"</span><span class="nv">$rustfs</span><span class="s2">"</span><span class="w"> </span><span class="s2">"</span><span class="nv">$postgres</span><span class="s2">"</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>ssh<span class="w"> </span>&lt;user&gt;@&lt;server&gt;<span class="w"> </span>docker<span class="w"> </span>load
 </code></pre></div>
-<h3 id="create-your-first-database">Create Your First Database<a class="headerlink" href="#create-your-first-database" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="c1"># Open Spark SQL shell</span>
-<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>python3<span class="w"> </span>flumen<span class="w"> </span>shell-spark-sql
-<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>
-<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="c1"># Create a database</span>
-<a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a>CREATE<span class="w"> </span>DATABASE<span class="w"> </span>my_database
-<a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a>LOCATION<span class="w"> </span><span class="s1">&#39;s3a://lakehouse/warehouse/my_database.db&#39;</span><span class="p">;</span>
-<a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a>
-<a id="__codelineno-8-8" name="__codelineno-8-8" href="#__codelineno-8-8"></a><span class="c1"># Verify it was created</span>
-<a id="__codelineno-8-9" name="__codelineno-8-9" href="#__codelineno-8-9"></a>SHOW<span class="w"> </span>DATABASES<span class="p">;</span>
+<p>For the smoke tests and the quickstart client you also need the tests image (it exists on the source machine once <code>just test</code> or <code>just build tests</code> has run there), and for the rclone procedures of the guides, the image <code>S3_CLI_IMAGE</code> (present once a guide has used it). Copy them the same way:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="nv">tests</span><span class="o">=</span><span class="s2">"flumendata.local/tests:</span><span class="k">$(</span>sed<span class="w"> </span>-n<span class="w"> </span><span class="s1">'s/^SPARK_VERSION=//p'</span><span class="w"> </span>versions.env<span class="k">)</span><span class="s2">"</span>
+<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="nv">rclone</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span>sed<span class="w"> </span>-n<span class="w"> </span><span class="s1">'s/^S3_CLI_IMAGE=//p'</span><span class="w"> </span>versions.env<span class="k">)</span><span class="s2">"</span>
+<a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a>docker<span class="w"> </span>save<span class="w"> </span><span class="s2">"</span><span class="nv">$tests</span><span class="s2">"</span><span class="w"> </span><span class="s2">"</span><span class="nv">$rclone</span><span class="s2">"</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>ssh<span class="w"> </span>&lt;user&gt;@&lt;server&gt;<span class="w"> </span>docker<span class="w"> </span>load
 </code></pre></div>
-<h2 id="troubleshooting-installation">Troubleshooting Installation<a class="headerlink" href="#troubleshooting-installation" title="Permanent link">&para;</a></h2>
-<h3 id="docker-permission-denied">Docker permission denied<a class="headerlink" href="#docker-permission-denied" title="Permanent link">&para;</a></h3>
-<p>If you get permission errors:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="c1"># Add your user to docker group (Linux)</span>
-<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>sudo<span class="w"> </span>usermod<span class="w"> </span>-aG<span class="w"> </span>docker<span class="w"> </span><span class="nv">$USER</span>
-<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a>newgrp<span class="w"> </span>docker
-<a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a>
-<a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a><span class="c1"># Verify</span>
-<a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a>docker<span class="w"> </span>ps
+<p>Then, on the server, create the configuration. <code>docker load</code> restores the images you built under their names, but each pulled image arrives with an ID only, which is the digest of its pin in <code>versions.env</code>, so Compose would not find it and would try to pull. Give them their names back, check that this machine is at the same commit as the source and that every image Compose will use arrived (the last command prints an error for each missing image and exits with a non-zero status; it proves the load, not the commit):</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>just<span class="w"> </span>init
+<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a><span class="nv">hive</span><span class="o">=</span><span class="s2">"flumendata.local/hive:</span><span class="k">$(</span>sed<span class="w"> </span>-n<span class="w"> </span><span class="s1">'s/^HIVE_VERSION=//p'</span><span class="w"> </span>versions.env<span class="k">)</span><span class="s2">"</span>
+<a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a><span class="nv">spark</span><span class="o">=</span><span class="s2">"flumendata.local/spark:</span><span class="k">$(</span>sed<span class="w"> </span>-n<span class="w"> </span><span class="s1">'s/^SPARK_VERSION=//p'</span><span class="w"> </span>versions.env<span class="k">)</span><span class="s2">"</span>
+<a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a><span class="nv">rustfs</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span>sed<span class="w"> </span>-n<span class="w"> </span><span class="s1">'s/^RUSTFS_IMAGE=//p'</span><span class="w"> </span>versions.env<span class="k">)</span><span class="s2">"</span>
+<a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a><span class="nv">postgres</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span>sed<span class="w"> </span>-n<span class="w"> </span><span class="s1">'s/^POSTGRES_IMAGE=//p'</span><span class="w"> </span>versions.env<span class="k">)</span><span class="s2">"</span>
+<a id="__codelineno-11-6" name="__codelineno-11-6" href="#__codelineno-11-6"></a><span class="nv">tests</span><span class="o">=</span><span class="s2">"flumendata.local/tests:</span><span class="k">$(</span>sed<span class="w"> </span>-n<span class="w"> </span><span class="s1">'s/^SPARK_VERSION=//p'</span><span class="w"> </span>versions.env<span class="k">)</span><span class="s2">"</span>
+<a id="__codelineno-11-7" name="__codelineno-11-7" href="#__codelineno-11-7"></a><span class="k">for</span><span class="w"> </span>ref<span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="s2">"</span><span class="nv">$rustfs</span><span class="s2">"</span><span class="w"> </span><span class="s2">"</span><span class="nv">$postgres</span><span class="s2">"</span><span class="p">;</span><span class="w"> </span><span class="k">do</span><span class="w"> </span>docker<span class="w"> </span>tag<span class="w"> </span><span class="s2">"</span><span class="si">${</span><span class="nv">ref</span><span class="p">##*@</span><span class="si">}</span><span class="s2">"</span><span class="w"> </span><span class="s2">"</span><span class="si">${</span><span class="nv">ref</span><span class="p">%@*</span><span class="si">}</span><span class="s2">"</span><span class="p">;</span><span class="w"> </span><span class="k">done</span>
+<a id="__codelineno-11-8" name="__codelineno-11-8" href="#__codelineno-11-8"></a><span class="c1"># only if you also copied the rclone image:</span>
+<a id="__codelineno-11-9" name="__codelineno-11-9" href="#__codelineno-11-9"></a><span class="c1"># rclone="$(sed -n 's/^S3_CLI_IMAGE=//p' versions.env)"; docker tag "${rclone##*@}" "${rclone%@*}"</span>
+<a id="__codelineno-11-10" name="__codelineno-11-10" href="#__codelineno-11-10"></a>git<span class="w"> </span>rev-parse<span class="w"> </span>HEAD
+<a id="__codelineno-11-11" name="__codelineno-11-11" href="#__codelineno-11-11"></a>git<span class="w"> </span>status<span class="w"> </span>--porcelain
+<a id="__codelineno-11-12" name="__codelineno-11-12" href="#__codelineno-11-12"></a><span class="c1"># what must match: the HEAD above equals the source's, and the labels below equal the 2nd column here (hive, spark, tests)</span>
+<a id="__codelineno-11-13" name="__codelineno-11-13" href="#__codelineno-11-13"></a><span class="c1"># without the tests image, drop `tests` from the plan command and "$tests" from the inspect command</span>
+<a id="__codelineno-11-14" name="__codelineno-11-14" href="#__codelineno-11-14"></a>scripts/ci/build-plan.sh<span class="w"> </span>plan<span class="w"> </span>stack<span class="w"> </span>tests<span class="w"> </span><span class="p">|</span><span class="w"> </span>cut<span class="w"> </span>-f1,3
+<a id="__codelineno-11-15" name="__codelineno-11-15" href="#__codelineno-11-15"></a>docker<span class="w"> </span>image<span class="w"> </span>inspect<span class="w"> </span>--format<span class="w"> </span><span class="s1">'{{index .Config.Labels "org.opencontainers.image.revision"}}'</span><span class="w"> </span><span class="s2">"</span><span class="nv">$hive</span><span class="s2">"</span><span class="w"> </span><span class="s2">"</span><span class="nv">$spark</span><span class="s2">"</span><span class="w"> </span><span class="s2">"</span><span class="nv">$tests</span><span class="s2">"</span>
+<a id="__codelineno-11-16" name="__codelineno-11-16" href="#__codelineno-11-16"></a>docker<span class="w"> </span>compose<span class="w"> </span>config<span class="w"> </span>--images<span class="w"> </span><span class="p">|</span><span class="w"> </span>xargs<span class="w"> </span>-r<span class="w"> </span>-n1<span class="w"> </span>docker<span class="w"> </span>image<span class="w"> </span>inspect<span class="w"> </span>--format<span class="w"> </span><span class="s1">'{{.Id}}'</span>
 </code></pre></div>
-<h3 id="port-already-in-use">Port already in use<a class="headerlink" href="#port-already-in-use" title="Permanent link">&para;</a></h3>
-<p>If ports are already in use, update the <code>.env</code> file:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="c1"># Example: Change PostgreSQL port</span>
-<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="nv">POSTGRES_PORT</span><span class="o">=</span><span class="m">5433</span>
-<a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a>
-<a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a><span class="c1"># Regenerate configuration</span>
-<a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a>python3<span class="w"> </span>flumen<span class="w"> </span>config
-<a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a>
-<a id="__codelineno-10-7" name="__codelineno-10-7" href="#__codelineno-10-7"></a><span class="c1"># Restart services</span>
-<a id="__codelineno-10-8" name="__codelineno-10-8" href="#__codelineno-10-8"></a>python3<span class="w"> </span>flumen<span class="w"> </span>restart
+<p>The <code>git</code> commands must print the same <code>HEAD</code> as on the source and nothing else, and each revision of <code>plan stack tests</code> must equal the label of the loaded image (neither may end in <code>-dirty</code> or be <code>unknown</code>). When they do, the images are exactly what this checkout builds, and <code>just up</code> is the way to start: it checks each image against the checkout again every time, so it also catches an image left behind by a later <code>git pull</code>, and it builds nothing. <code>just test</code> works the same way for the tests image, which the same check covers (a copied tests image at the same commit is skipped):</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>just<span class="w"> </span>up
+<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>just<span class="w"> </span><span class="nb">test</span><span class="w"> </span>-m<span class="w"> </span><span class="s2">"not large"</span>
 </code></pre></div>
-<h3 id="services-not-starting">Services not starting<a class="headerlink" href="#services-not-starting" title="Permanent link">&para;</a></h3>
-<p>Check Docker resources:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="c1"># View Docker resource usage</span>
-<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>docker<span class="w"> </span>stats
-<a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a>
-<a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a><span class="c1"># View Docker system info</span>
-<a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a>docker<span class="w"> </span>system<span class="w"> </span>info<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-i<span class="w"> </span><span class="s2">&quot;memory\|cpus&quot;</span>
+<p>Use <code>-m "not large"</code> on a stack that is in use, and drop it on an idle one. <code>just down</code> is safe: it builds nothing.</p>
+<p>If a revision does not match (another commit, uncommitted changes in the inputs of an image, a copy without git history), <code>just up</code> would rebuild that image and need the network. The fallback is to start with Compose directly, which never builds:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>scripts/check-pins.sh<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>docker<span class="w"> </span>compose<span class="w"> </span>up<span class="w"> </span>-d<span class="w"> </span>--wait<span class="w"> </span>--wait-timeout<span class="w"> </span><span class="m">300</span><span class="w"> </span>--pull<span class="w"> </span>never
 </code></pre></div>
-<p>Increase Docker Desktop resources if needed:
-- Settings → Resources → Memory: 16 GB minimum
-- Settings → Resources → CPUs: 4 cores minimum</p>
-<h3 id="slow-initialization">Slow initialization<a class="headerlink" href="#slow-initialization" title="Permanent link">&para;</a></h3>
-<p>First-time startup downloads Docker images and JAR dependencies:</p>
-<ul>
-<li><strong>Docker images</strong>: ~2 GB (Spark, Hive, PostgreSQL, MinIO)</li>
-<li><strong>JAR dependencies</strong>: ~500 MB (Delta Lake, Hadoop AWS, etc.)</li>
-</ul>
-<p>Subsequent starts are much faster as everything is cached.</p>
-<h2 id="next-steps">Next Steps<a class="headerlink" href="#next-steps" title="Permanent link">&para;</a></h2>
-<ul>
-<li><a href="../quickstart/">Quick Start Guide</a> - Create your first Delta table</li>
-<li><a href="../architecture/">Architecture Overview</a> - Understand FlumenData components</li>
-<li><a href="../../configuration/environment/">Configuration Guide</a> - Customize your setup</li>
-</ul>
-<h2 id="uninstallation">Uninstallation<a class="headerlink" href="#uninstallation" title="Permanent link">&para;</a></h2>
-<p>To completely remove FlumenData:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="c1"># Stop and remove all containers and volumes</span>
-<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>python3<span class="w"> </span>flumen<span class="w"> </span>clean
-<a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a>
-<a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a><span class="c1"># Remove Docker images</span>
-<a id="__codelineno-12-5" name="__codelineno-12-5" href="#__codelineno-12-5"></a>docker<span class="w"> </span>rmi<span class="w"> </span>flumendata/hive:standalone-metastore-4.1.0
-<a id="__codelineno-12-6" name="__codelineno-12-6" href="#__codelineno-12-6"></a>docker<span class="w"> </span>rmi<span class="w"> </span>flumendata/spark:4.0.1-health
-<a id="__codelineno-12-7" name="__codelineno-12-7" href="#__codelineno-12-7"></a>
-<a id="__codelineno-12-8" name="__codelineno-12-8" href="#__codelineno-12-8"></a><span class="c1"># Remove cloned directory</span>
-<a id="__codelineno-12-9" name="__codelineno-12-9" href="#__codelineno-12-9"></a><span class="nb">cd</span><span class="w"> </span>..
-<a id="__codelineno-12-10" name="__codelineno-12-10" href="#__codelineno-12-10"></a>rm<span class="w"> </span>-rf<span class="w"> </span>FlumenData
+<p>In the same fallback, the smoke tests run through their Compose service. This mirrors the <code>just test</code> recipe (the same environment, the same steps, the Hive Metastore log check at the end); use <code>-m "not large"</code> on a stack that is in use, and drop it on an idle one:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="nv">workers</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span>docker<span class="w"> </span>compose<span class="w"> </span>--profile<span class="w"> </span><span class="s1">'*'</span><span class="w"> </span>ps<span class="w"> </span>--status<span class="w"> </span>running<span class="w"> </span>--services<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-E<span class="w"> </span><span class="s1">'^spark-worker-[0-9]+$'</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>sort<span class="w"> </span><span class="p">|</span><span class="w"> </span>paste<span class="w"> </span>-sd,<span class="w"> </span>-<span class="k">)</span><span class="s2">"</span>
+<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a><span class="nb">echo</span><span class="w"> </span><span class="s2">"Running workers: </span><span class="nv">$workers</span><span class="s2">"</span>
+<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a>scripts/check-pins.sh<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nv">TEST_EXPECTED_WORKERS</span><span class="o">=</span><span class="s2">"</span><span class="nv">$workers</span><span class="s2">"</span><span class="w"> </span>docker<span class="w"> </span>compose<span class="w"> </span>--profile<span class="w"> </span><span class="nb">test</span><span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>--no-deps<span class="w"> </span>tests<span class="w"> </span>pytest<span class="w"> </span>-m<span class="w"> </span><span class="s2">"not large"</span>
+<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a>scripts/ci/check-hms-log.sh
 </code></pre></div>
 <div class="admonition warning">
-<p class="admonition-title">Data Loss</p>
-<p>The <code>python3 flumen clean</code> command permanently deletes all data stored in Docker volumes. Export any important data before running this command.</p>
+<p class="admonition-title">The Compose-only start does not check the images against the checkout</p>
+<p>It starts, and the test recipe above runs, whatever images are on the machine under those names, so after a <code>git pull</code> it can run images that no longer match the code. Use it only when you know the images are the right ones, and run <code>scripts/check-pins.sh</code> after any <code>.env</code> change (the <code>&amp;&amp;</code> does it for you).</p>
 </div>
+<div class="admonition warning">
+<p class="admonition-title">Updating an offline server needs the network when the images change</p>
+<p><code>git pull</code> followed by <code>just up</code> rebuilds only the images whose inputs differ. The inputs of an image are <code>images/&lt;image&gt;</code>, <code>conf/&lt;image&gt;</code> (<code>images/hive</code> and <code>conf/hive</code>, <code>images/spark</code> and <code>conf/spark</code>), <code>docker-bake.hcl</code> and the values of the <code>versions.env</code> keys that image uses; untracked and ignored files under those directories count too. A change to one image, or to a key only another image uses, rebuilds only the image it concerns; an edited comment in <code>versions.env</code> rebuilds nothing; any change to <code>docker-bake.hcl</code>, even a comment, rebuilds every image. The rebuild downloads its inputs, so it needs internet access. A pull that only changes documentation, tests or other files leaves the images untouched. Run the update on a machine with network access, or copy the rebuilt images as in option 2.</p>
+</div>
+<h2 id="next-steps">Next steps<a class="headerlink" href="#next-steps" title="Permanent link">&para;</a></h2>
+<ul>
+<li><a href="../quickstart/">Quick Start</a>: your first Spark Connect session and Delta table.</li>
+<li><a href="../architecture/">Architecture</a>: how the services, networks and volumes fit together.</li>
+<li><a href="../remote-access/">Remote Access</a>: reaching the stack from another machine.</li>
+<li><a href="../../reference/known-limitations/">Known Limitations</a>: what to know before loading data.</li>
+</ul>
 
 
 
@@ -2177,10 +2287,10 @@
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.instant", "navigation.tracking", "navigation.tabs", "navigation.sections", "navigation.expand", "navigation.top", "navigation.selector", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate"], "search": "../../assets/javascripts/workers/search.7a47a382.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tracking", "navigation.tabs", "navigation.sections", "navigation.expand", "navigation.top", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
     
     
-      <script src="../../assets/javascripts/bundle.e71a0d61.min.js"></script>
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
       
     
   </body>
