@@ -113,7 +113,7 @@ Você também pode definir `COMPOSE_PROFILES` no `.env` para subir um conjunto d
 
 A stack roda dois tipos de imagem, e o `compose.yaml` nunca usa uma tag flutuante:
 
-- **Construídas localmente** pelo `docker buildx bake` através do `just build` (e pelo `just up` para as imagens da stack, e pelo `just test` para a imagem de testes): `flumendata.local/hive`, `flumendata.local/spark` e `flumendata.local/tests`. O Compose as executa com `pull_policy: never`, então nunca as procura em um registry. As imagens base são travadas por digest, todo JAR e binário tem o checksum verificado durante a build, e as dependências Python vêm de arquivos `uv.lock` com hashes.
+- **Construídas localmente** pelo `docker buildx bake` através do `just build` (e pelo `just up` para as imagens da stack, e pelo `just test` para a imagem de testes): `flumendata.local/hive`, `flumendata.local/spark` e `flumendata.local/tests`. O Compose as executa com `pull_policy: never`, então nunca as procura em um registry. As imagens base são travadas por digest, todo JAR e binário tem o checksum verificado durante o build, e as dependências Python vêm de arquivos `uv.lock` com hashes.
 - **Baixadas** de um registry por tag e digest, exatamente como escrito no `versions.env`: PostgreSQL e RustFS.
 
 Toda versão, digest e checksum vive apenas no `versions.env`; a [matriz de compatibilidade](../reference/compatibility.md) as lista. Veja o [ADR-005](../adr/0005-compose-include-profiles.md) para a organização do Compose e o [ADR-006](../adr/0006-reproducibility.md) para as regras de fixação.

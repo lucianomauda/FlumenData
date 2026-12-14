@@ -15,9 +15,10 @@ keys=("$@")
 failed=()
 for key in "${keys[@]}"; do
   image="$(ver "$key")"
-  # root, and the unprivileged "nobody" (65534 has a passwd entry in every image; the
-  # script runs `id -un`, which fails for a uid with no name, as uid 1000 is on Debian).
-  for user in 0:0 65534:65534; do
+  # root; the unprivileged "nobody" (65534 has a passwd entry in every image); and uid 4242,
+  # which has none (like uid 1000 on Debian), so `id -un` fails there: the regression test of
+  # the dry run for a user without a name (bootstrap-checks.sh asserts the outcome).
+  for user in 0:0 65534:65534 4242:4242; do
     echo "::group::$key as uid ${user%%:*}"
     if ! docker run --rm --user "$user" -v "$REPO_ROOT:/repo:ro" -w /repo --tmpfs /tmp \
       "$image" bash /repo/scripts/ci/bootstrap-checks.sh; then

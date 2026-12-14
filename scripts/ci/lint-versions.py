@@ -34,6 +34,28 @@ IMAGE_RE = re.compile(
 )
 SHA_RE = re.compile(r"^[0-9a-f]{64}$")
 SNAPSHOT_RE = re.compile(r"^[0-9]{8}T[0-9]{6}Z$")
+# Every key of versions.env is exported into the environment of docker, buildx and git by the
+# build scripts (scripts/ci/build-plan.sh), so a key that changes how those tools or the shell
+# behave must never be declared there. BUILDKIT_IMAGE is the one known, harmless exception.
+DENIED_KEY_RE = re.compile(
+    r"^(PATH|HOME|IFS|ENV|BASH_ENV|SHELLOPTS|BASHOPTS|TMPDIR|GODEBUG|LD_\w*"
+    r"|DOCKER_HOST|DOCKER_CONTEXT|DOCKER_CONFIG|DOCKER_API_VERSION|DOCKER_CERT_PATH|DOCKER_TLS\w*"
+    r"|DOCKER_DEFAULT_PLATFORM|DOCKER_CONTENT_TRUST\w*|BUILDX_\w*|BUILDKIT_\w*|GIT_\w*"
+    r"|HTTP_PROXY|HTTPS_PROXY|ALL_PROXY|NO_PROXY|SSL_CERT_FILE|SSL_CERT_DIR)$",
+    re.IGNORECASE,
+)
+ALLOWED_SENSITIVE_KEYS = {"BUILDKIT_IMAGE"}
+# Fixture of the deny-list self-test (it runs with every lint of versions.env): these keys
+# must be rejected, and the real, harmless keys next to them must not.
+DENIED_FIXTURE = [
+    *("PATH", "HOME", "IFS", "ENV", "BASH_ENV", "SHELLOPTS", "BASHOPTS", "TMPDIR", "GODEBUG"),
+    *("LD_PRELOAD", "LD_LIBRARY_PATH", "DOCKER_HOST", "DOCKER_CONTEXT", "DOCKER_CONFIG"),
+    *("DOCKER_API_VERSION", "DOCKER_CERT_PATH", "DOCKER_TLS_VERIFY", "DOCKER_DEFAULT_PLATFORM"),
+    *("DOCKER_CONTENT_TRUST", "DOCKER_CONTENT_TRUST_SERVER", "BUILDX_BUILDER", "BUILDKIT_HOST"),
+    *("GIT_DIR", "GIT_CONFIG_GLOBAL", "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY"),
+    *("http_proxy", "https_proxy", "all_proxy", "no_proxy", "SSL_CERT_FILE", "SSL_CERT_DIR"),
+]
+ALLOWED_FIXTURE = ["BUILDKIT_IMAGE", "DOCKER_CE_VERSION", "UV_IMAGE", "PYTHON_VERSION", "PROXY_NOTE_IMAGE"]
 
 
 def parse(path: Path, errors: list[str]) -> dict[str, str]:
@@ -73,6 +95,8 @@ def image_tag(values: dict[str, str], key: str) -> str | None:
 
 def check_formats(values: dict[str, str], errors: list[str]) -> None:
     for key, value in values.items():
+        if DENIED_KEY_RE.match(key) and key not in ALLOWED_SENSITIVE_KEYS:
+            errors.append(f"{key}: a key that changes how the shell, docker, buildx or git behave when exported")
         if key.endswith("_IMAGE") and not IMAGE_RE.match(value):
             errors.append(f"{key}: expected <registry>/<repo>:<tag>@sha256:<64 hex>, got {value!r}")
         if "_SHA256" in key and not SHA_RE.match(value):
@@ -81,6 +105,20 @@ def check_formats(values: dict[str, str], errors: list[str]) -> None:
             errors.append(f"{key}: expected YYYYMMDDTHHMMSSZ, got {value!r}")
         if "sha256:" in value and not key.endswith("_IMAGE"):
             errors.append(f"{key}: a digest belongs only in a *_IMAGE entry")
+
+
+def selftest_denylist(errors: list[str]) -> None:
+    """The deny-list rejects the fixture's forbidden keys and accepts its harmless ones."""
+    for key in DENIED_FIXTURE:
+        found: list[str] = []
+        check_formats({key: "x"}, found)
+        if not any("changes how the shell" in e for e in found):
+            errors.append(f"deny-list self-test: {key} is not rejected")
+    for key in ALLOWED_FIXTURE:
+        found = []
+        check_formats({key: "x"}, found)
+        if any("changes how the shell" in e for e in found):
+            errors.append(f"deny-list self-test: {key} is rejected but harmless")
 
 
 def expect(errors: list[str], ok: bool, message: str) -> None:
@@ -263,6 +301,7 @@ def main(argv: list[str]) -> int:
     errors: list[str] = []
     values = parse(path, errors)
     check_formats(values, errors)
+    selftest_denylist(errors)
     check_pairs(values, errors)
     if path.resolve() == (ROOT / "versions.env").resolve():
         check_locks(values, errors)

@@ -2,7 +2,7 @@
 # Function tests of scripts/bootstrap-host.sh. Runs INSIDE a clean distribution
 # container (Ubuntu 24.04/26.04, Debian 12/13) with the repository mounted read-only
 # at /repo; scripts/ci/test-bootstrap-host.sh starts it once per distribution and
-# per user (root, nobody). Nothing is installed: the script is exercised through
+# per user (root, nobody, and a uid with no passwd entry). Nothing is installed: the script is exercised through
 # --dry-run, --help and the versions-file validation, and the tests assert that the
 # dry run changed nothing.
 #
@@ -70,6 +70,14 @@ case "$(uname -m)" in
   *) sha="" ;;
 esac
 if grep -q -- "$sha" <<<"$out" && [ -n "$sha" ]; then pass "dry run verifies the just checksum of this architecture"; else fail "just checksum missing from the dry run"; fi
+
+# A uid with no passwd entry (docker run --user 4242:4242) has no name, so `id -un` fails: the
+# dry run must still get past the notice, and the docker-group step must take the "no sudo
+# user" path instead of adding a user it cannot name.
+if [ "$(id -u)" -ne 0 ] && ! id -un >/dev/null 2>&1; then
+  if grep -Eq "Running as uid $(id -u) in dry-run mode" <<<"$out"; then pass "dry run names a passwd-less uid by number"; else fail "dry run lacks the 'Running as uid N' notice for a passwd-less uid"; fi
+  if grep -q 'No sudo user detected' <<<"$out"; then pass "dry run takes the 'No sudo user detected' path for a passwd-less uid"; else fail "dry run lacks the 'No sudo user detected' path for a passwd-less uid"; fi
+fi
 
 # A dry run changes nothing on the system.
 for path in /etc/apt/sources.list.d/docker.sources /etc/apt/keyrings/docker.gpg /usr/local/bin/just; do

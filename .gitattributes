@@ -22,10 +22,6 @@ justfile text eol=lf
 Dockerfile text eol=lf
 *.Dockerfile text eol=lf
 
-# Makefiles must use LF
-Makefile text eol=lf
-*.mk text eol=lf
-
 # Documentation
 *.md text eol=lf
 *.txt text eol=lf

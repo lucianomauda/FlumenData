@@ -61,7 +61,7 @@ just up
 `just up` runs, in order:
 
 1. the same configuration and permission checks as `just init`;
-2. `just build stack`, which builds the images of the stack, `flumendata.local/hive` and `flumendata.local/spark`, with `docker buildx bake`. Every base image is pinned by digest and every JAR and binary is checksum-verified at build time. The first build downloads these inputs and takes several minutes; later runs reuse the build cache and finish in seconds when nothing that feeds the images has changed;
+2. `scripts/ci/build-plan.sh ensure stack`, which builds the images of the stack, `flumendata.local/hive` and `flumendata.local/spark`, with `docker buildx bake`, but only those whose local image is not current (it prints `build skipped` for the others). Every base image is pinned by digest and every JAR and binary is checksum-verified at build time. The first build downloads these inputs and takes several minutes; later runs skip an image whose inputs have not changed and finish in seconds;
 3. `docker compose up -d --wait`, which starts the services in dependency order and returns when every long-running service is healthy and the one-shot services (`postgres-init`, `storage-init`) have exited with status 0.
 
 The wait is limited to 300 seconds by default. On a slow host, raise it for that command (the limit covers the wait only, not the image build):
@@ -125,17 +125,17 @@ Run every command over SSH on the server. The stack publishes on `127.0.0.1` by 
 
 ## A server without internet access
 
-The server needs the network only to get its inputs: the base images and files of the build, and the two pulled images. Once the images are on the machine the stack starts offline: option 1 with `just up` while the build cache exists, option 2 with Compose directly. There are two ways to get there.
+The server needs the network only to get its inputs: the base images and files of the build, and the two pulled images. Once the images are on the machine the stack starts offline: option 1 with `just up` while the images are current, option 2 with `just up` once the images match the checkout. There are two ways to get there.
 
-**Option 1: prepare the server while it is online.** Run the installation as above (`just init`, then `just up`) once, with internet access, and stop the stack. This builds `flumendata.local/hive` and `flumendata.local/spark`, keeps the build cache and pulls the pinned PostgreSQL and RustFS images. After that, `just up` is served from the local images and cache and needs no network.
+**Option 1: prepare the server while it is online.** Run the installation as above (`just init`, then `just up`) once, with internet access, and stop the stack. This builds `flumendata.local/hive` and `flumendata.local/spark` and pulls the pinned PostgreSQL and RustFS images. After that, `just up` is served from the local images and needs no network.
 
-`just up` always runs `just build stack` first, so it needs the network again if the build cache is gone (`docker builder prune`, `docker system prune` or BuildKit's own garbage collection). The images stay on the machine, so the fallback is to start with Compose only, exactly as in option 2 below (`scripts/check-pins.sh && docker compose up -d --wait --wait-timeout 300 --pull never`).
+An image is current when it exists, its `org.opencontainers.image.revision` label is the last commit that changed that image's inputs (the merge commit when a merge brought the change), and that revision is a clean commit. `just up` builds only the images that are not current. With the images present it needs neither the network nor the build cache, so `docker builder prune`, `docker system prune` or BuildKit's own garbage collection do not matter. It needs the network again only when an image has to be rebuilt: after a `git pull` that changed the inputs of the image, when those inputs have uncommitted changes (the revision ends in `-dirty`), in a copy without git history (revision `unknown`), or after the image was removed; a rebuild downloads the inputs again unless the cache still holds them. To check before you start, compare the revisions the checkout expects with the labels of the images, as in the server check of option 2 below; if they differ, `just up` rebuilds, and without network it stops. The Compose-only start described at the end of option 2 never builds, but it does not check the images against the checkout either, so use it only as a fallback.
 
 **Option 2: copy the images from another machine** that has already built them. It has three prerequisites; if one fails, use option 1:
 
 - **The containerd image store on both machines.** `docker info --format '{{json .DriverStatus}}'` must show `io.containerd.snapshotter.v1`. On the classic `overlay2` store (kept by an engine upgraded from an older version) an image ID is not the digest of its pin, so the pulled images cannot be matched by their pinned references.
 - **The same CPU architecture** on both machines.
-- **The same commit** on both machines, with nothing modified. On both, `git rev-parse HEAD` must print the same value and `git status --porcelain` must print nothing. The source machine rebuilds right before `docker save`, so the images match its checkout, and the revision label printed there (`org.opencontainers.image.revision`) must not end in `-dirty` (checked below).
+- **The same commit** on both machines, with nothing modified. On both, `git rev-parse HEAD` must print the same value and `git status --porcelain` must print nothing. The source machine rebuilds right before `docker save`, so the images match its checkout, and the revision labels printed there (`org.opencontainers.image.revision`) must not end in `-dirty` or be `unknown` (checked below). Each label is the last commit that changed the inputs of that image, not `HEAD`: it is usually older than `HEAD`, and the two labels can differ; when a merge brought the change, that commit is the merge commit. The `-dirty` check differs from `git status --porcelain`: it looks only at `images/<image>`, `conf/<image>`, `docker-bake.hcl` and the `versions.env` values the image uses, and it also counts untracked and ignored files; `git status --porcelain --ignored --untracked-files=all -- images/<image> conf/<image> docker-bake.hcl` shows what makes an image dirty.
 
 The server needs four images: the two built locally and the two pinned third-party images, all referenced from `versions.env`. On the machine that has them, from the repository root:
 
@@ -144,11 +144,15 @@ hive="flumendata.local/hive:$(sed -n 's/^HIVE_VERSION=//p' versions.env)"
 spark="flumendata.local/spark:$(sed -n 's/^SPARK_VERSION=//p' versions.env)"
 rustfs="$(sed -n 's/^RUSTFS_IMAGE=//p' versions.env)"
 postgres="$(sed -n 's/^POSTGRES_IMAGE=//p' versions.env)"
+tests="flumendata.local/tests:$(sed -n 's/^SPARK_VERSION=//p' versions.env)"
 git rev-parse HEAD
 git status --porcelain
 just build stack
 # if you also copy the tests image: just build tests
-docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$hive" "$spark"
+# the server must reproduce these revisions: the labels printed below equal the 2nd column here (hive, spark, tests)
+# without the tests image, drop `tests` from the plan command and "$tests" from the inspect command
+scripts/ci/build-plan.sh plan stack tests | cut -f1,3
+docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$hive" "$spark" "$tests"
 docker save "$hive" "$spark" "$rustfs" "$postgres" | ssh <user>@<server> docker load
 ```
 
@@ -160,7 +164,7 @@ rclone="$(sed -n 's/^S3_CLI_IMAGE=//p' versions.env)"
 docker save "$tests" "$rclone" | ssh <user>@<server> docker load
 ```
 
-Then, on the server, create the configuration. `docker load` restores the images you built under their names, but each pulled image arrives with an ID only, which is the digest of its pin in `versions.env`, so Compose would not find it and would try to pull. Give them their names back and check that this machine is at the same commit as the source (the `git` commands below must print the same `HEAD` and nothing else). Then check that every image Compose will use arrived (the command prints an error for each missing image and exits with a non-zero status; it proves the load, not the commit) and start the stack with Compose directly:
+Then, on the server, create the configuration. `docker load` restores the images you built under their names, but each pulled image arrives with an ID only, which is the digest of its pin in `versions.env`, so Compose would not find it and would try to pull. Give them their names back, check that this machine is at the same commit as the source and that every image Compose will use arrived (the last command prints an error for each missing image and exits with a non-zero status; it proves the load, not the commit):
 
 ```bash
 just init
@@ -168,18 +172,35 @@ hive="flumendata.local/hive:$(sed -n 's/^HIVE_VERSION=//p' versions.env)"
 spark="flumendata.local/spark:$(sed -n 's/^SPARK_VERSION=//p' versions.env)"
 rustfs="$(sed -n 's/^RUSTFS_IMAGE=//p' versions.env)"
 postgres="$(sed -n 's/^POSTGRES_IMAGE=//p' versions.env)"
+tests="flumendata.local/tests:$(sed -n 's/^SPARK_VERSION=//p' versions.env)"
 for ref in "$rustfs" "$postgres"; do docker tag "${ref##*@}" "${ref%@*}"; done
 # only if you also copied the rclone image:
 # rclone="$(sed -n 's/^S3_CLI_IMAGE=//p' versions.env)"; docker tag "${rclone##*@}" "${rclone%@*}"
 git rev-parse HEAD
 git status --porcelain
+# what must match: the HEAD above equals the source's, and the labels below equal the 2nd column here (hive, spark, tests)
+# without the tests image, drop `tests` from the plan command and "$tests" from the inspect command
+scripts/ci/build-plan.sh plan stack tests | cut -f1,3
+docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$hive" "$spark" "$tests"
 docker compose config --images | xargs -r -n1 docker image inspect --format '{{.Id}}'
+```
+
+The `git` commands must print the same `HEAD` as on the source and nothing else, and each revision of `plan stack tests` must equal the label of the loaded image (neither may end in `-dirty` or be `unknown`). When they do, the images are exactly what this checkout builds, and `just up` is the way to start: it checks each image against the checkout again every time, so it also catches an image left behind by a later `git pull`, and it builds nothing. `just test` works the same way for the tests image, which the same check covers (a copied tests image at the same commit is skipped):
+
+```bash
+just up
+just test -m "not large"
+```
+
+Use `-m "not large"` on a stack that is in use, and drop it on an idle one. `just down` is safe: it builds nothing.
+
+If a revision does not match (another commit, uncommitted changes in the inputs of an image, a copy without git history), `just up` would rebuild that image and need the network. The fallback is to start with Compose directly, which never builds:
+
+```bash
 scripts/check-pins.sh && docker compose up -d --wait --wait-timeout 300 --pull never
 ```
 
-A server that received the images by `docker load` has no build cache, so `just up` would try to rebuild them and need the network. Start it, and start it again every time, with the last command above and never with `just up`; run `scripts/check-pins.sh` after any `.env` change (the `&&` does it for you). `just down` is safe: it builds nothing.
-
-`just test` rebuilds the tests image too. The offline equivalent, from the repository root, mirrors the recipe (the same environment, the same steps, the Hive Metastore log check at the end); use `-m "not large"` on a stack that is in use, and drop it on an idle one:
+In the same fallback, the smoke tests run through their Compose service. This mirrors the `just test` recipe (the same environment, the same steps, the Hive Metastore log check at the end); use `-m "not large"` on a stack that is in use, and drop it on an idle one:
 
 ```bash
 workers="$(docker compose --profile '*' ps --status running --services | grep -E '^spark-worker-[0-9]+$' | sort | paste -sd, -)"
@@ -188,8 +209,11 @@ scripts/check-pins.sh && TEST_EXPECTED_WORKERS="$workers" docker compose --profi
 scripts/ci/check-hms-log.sh
 ```
 
+!!! warning "The Compose-only start does not check the images against the checkout"
+    It starts, and the test recipe above runs, whatever images are on the machine under those names, so after a `git pull` it can run images that no longer match the code. Use it only when you know the images are the right ones, and run `scripts/check-pins.sh` after any `.env` change (the `&&` does it for you).
+
 !!! warning "Updating an offline server needs the network when the images change"
-    `git pull` followed by `just up` rebuilds the images when something that feeds them changed: a directory under `images/`, `conf/hive` or `conf/spark`, `versions.env` (even a comment) or `docker-bake.hcl`. Today one build date covers all of these inputs, so a change to any of them rebuilds every image, not only the one it concerns (task 1.10 changes this). The rebuild downloads its inputs, so it needs internet access. A pull that only changes documentation, tests or other files leaves the images and the cache untouched. Run the update on a machine with network access, or copy the rebuilt images as in option 2.
+    `git pull` followed by `just up` rebuilds only the images whose inputs differ. The inputs of an image are `images/<image>`, `conf/<image>` (`images/hive` and `conf/hive`, `images/spark` and `conf/spark`), `docker-bake.hcl` and the values of the `versions.env` keys that image uses; untracked and ignored files under those directories count too. A change to one image, or to a key only another image uses, rebuilds only the image it concerns; an edited comment in `versions.env` rebuilds nothing; any change to `docker-bake.hcl`, even a comment, rebuilds every image. The rebuild downloads its inputs, so it needs internet access. A pull that only changes documentation, tests or other files leaves the images untouched. Run the update on a machine with network access, or copy the rebuilt images as in option 2.
 
 ## Next steps {#next-steps}
 

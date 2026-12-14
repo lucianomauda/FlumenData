@@ -43,7 +43,6 @@ Negativas:
 - O Compose v5 e o `just` são requisitos do host (instalados e travados pelo `scripts/bootstrap-host.sh`).
 - `include` com `env_file` e `extends` amarram o layout ao comportamento atual do Compose; o plugin do Compose está travado em `versions.env`.
 - Os profiles escondem serviços de um `docker compose up` puro. O profile `test` nunca deve ser ativado no `up`; o `just up` o recusa e o `just test` o executa.
-- Até a tarefa 1.10 os arquivos 1.x ainda existem na árvore. Eles não são estendidos e estão sendo substituídos.
 
 ## Implementação
 

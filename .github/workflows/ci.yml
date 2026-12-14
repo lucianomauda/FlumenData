@@ -10,7 +10,8 @@ name: CI
 #
 # Weekly schedule (Monday 03:17 UTC) additionally runs, besides every push job: the
 # download checks of versions.env (checksums of both architectures, image digests and
-# platforms), a --no-cache rebuild whose digests must equal the cached build's, and the
+# platforms), a --no-cache rebuild whose digests must equal the cached build's, the
+# stale-cache test (a cached build at a new epoch equals a clean one), and the
 # second entry of the `stack` job (core + the `scale` profile, see its comment). Manual runs
 # (workflow_dispatch) do the same.
 
@@ -32,14 +33,14 @@ concurrency:
 
 jobs:
   lint:
-    name: Lint (hadolint, shellcheck, yamllint, ruff, actionlint)
+    name: Lint (hadolint, shellcheck, yamllint, ruff, actionlint, dockerfile-epoch)
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: scripts/ci/lint.sh hadolint shellcheck yamllint ruff actionlint
+      - run: scripts/ci/lint.sh hadolint shellcheck yamllint ruff actionlint dockerfile-epoch
 
   versions:
     name: versions.env, Renovate, locks, check-pins tests
@@ -111,9 +112,9 @@ jobs:
     outputs:
       digests: ${{ steps.record.outputs.digests }}
     steps:
-      # Full history: `just build` derives SOURCE_DATE_EPOCH and the revision label
-      # from `git log -- <image inputs>`; a shallow clone would return HEAD for every
-      # path and change the image digests. Pull requests build the head commit, not the
+      # Full history: `just build` derives each image's SOURCE_DATE_EPOCH and revision label
+      # from `git log` of that image's inputs (scripts/ci/build-plan.sh); a shallow clone
+      # would return HEAD for every path and change the image digests. Pull requests build the head commit, not the
       # merge commit, so the digests match a local build of the same commit.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -133,14 +134,18 @@ jobs:
         env:
           CI_STRICT_TOOLS: "1"
       - run: scripts/ci/install-just.sh
+      # The cache key prefix ("buildx-rN-") is bumped whenever the caches saved so far must
+      # never be restored again: r2 drops the caches made before the Dockerfile cache rule
+      # (ARG SOURCE_DATE_EPOCH in every stage, no early COPY --from) was fixed in task 1.10,
+      # which hold layers with the file times of older epochs.
       - name: Build cache key
         id: key
-        run: echo "inputs=${{ hashFiles('images/**', 'conf/hive/**', 'conf/spark/**', 'versions.env', 'docker-bake.hcl') }}" >>"$GITHUB_OUTPUT"
+        run: echo "inputs=${{ hashFiles('images/**', 'conf/**', 'versions.env', 'docker-bake.hcl') }}" >>"$GITHUB_OUTPUT"
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/buildx-cache
-          key: buildx-${{ steps.key.outputs.inputs }}
-          restore-keys: buildx-
+          key: buildx-r2-${{ steps.key.outputs.inputs }}
+          restore-keys: buildx-r2-
       - name: just build
         run: |
           just build \
@@ -165,6 +170,35 @@ jobs:
         run: scripts/ci/repro-check.sh "${DIGESTS}"
         env:
           DIGESTS: ${{ steps.record.outputs.digests }}
+
+  # Weekly and manual only: a cached build at a NEW epoch must equal a clean build at that
+  # epoch (the cache must not keep the file times of an older build). Its own job, in
+  # parallel with `bake`: it builds each image three times (two of them --no-cache) on its
+  # own runner, with the builder's own cache, so it does not slow `bake` down or share its
+  # disk, and a failure of the reproducibility check does not skip it. Timeout: about 11
+  # minutes for all three images on a developer machine with the downloads cached; a hosted
+  # runner is several times slower, so 120 minutes leave a wide margin.
+  stale-cache:
+    name: Stale-cache test (cached build at a new epoch equals a clean build)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      # The test forces its own epoch and revision, so it needs no git history.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: scripts/ci/load-versions.sh BUILDKIT_IMAGE
+      - run: scripts/ci/install-docker.sh
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver-opts: image=${{ env.BUILDKIT_IMAGE }}
+      - run: scripts/ci/check-buildkit.sh
+      - run: scripts/ci/check-tools.sh
+        env:
+          CI_STRICT_TOOLS: "1"
+      - run: scripts/ci/install-just.sh
+      - run: scripts/ci/stale-cache-check.sh
 
   scan:
     name: Trivy scan of the built images
@@ -192,14 +226,14 @@ jobs:
       - name: Build cache key
         id: key
         run: |
-          echo "inputs=${{ hashFiles('images/**', 'conf/hive/**', 'conf/spark/**', 'versions.env', 'docker-bake.hcl') }}" >>"$GITHUB_OUTPUT"
+          echo "inputs=${{ hashFiles('images/**', 'conf/**', 'versions.env', 'docker-bake.hcl') }}" >>"$GITHUB_OUTPUT"
           echo "day=$(date -u +%F)" >>"$GITHUB_OUTPUT"
       # Restore only: the bake job owns the cache, so this rebuild is all cache hits.
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/buildx-cache
-          key: buildx-${{ steps.key.outputs.inputs }}
-          restore-keys: buildx-
+          key: buildx-r2-${{ steps.key.outputs.inputs }}
+          restore-keys: buildx-r2-
       - name: just build (from the cache of the bake job)
         run: |
           just build --metadata-file "${RUNNER_TEMP}/bake-metadata.json" \
@@ -274,13 +308,14 @@ jobs:
       - run: scripts/ci/install-just.sh
       - name: Build cache key
         id: key
-        run: echo "inputs=${{ hashFiles('images/**', 'conf/hive/**', 'conf/spark/**', 'versions.env', 'docker-bake.hcl') }}" >>"$GITHUB_OUTPUT"
+        run: echo "inputs=${{ hashFiles('images/**', 'conf/**', 'versions.env', 'docker-bake.hcl') }}" >>"$GITHUB_OUTPUT"
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/buildx-cache
-          key: buildx-${{ steps.key.outputs.inputs }}
-          restore-keys: buildx-
-      # `just up` and `just test` build through the same recipe; the cache makes it a no-op.
+          key: buildx-r2-${{ steps.key.outputs.inputs }}
+          restore-keys: buildx-r2-
+      # `just up` and `just test` only build an image whose local copy is not at the revision
+      # of its inputs; the images built here are, so they skip the build.
       - name: just build (from the cache of the bake job)
         run: |
           just build --metadata-file "${RUNNER_TEMP}/bake-metadata.json" \

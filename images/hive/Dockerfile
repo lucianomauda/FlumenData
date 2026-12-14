@@ -37,6 +37,12 @@ ARG HIVE_RUNTIME_BASE_IMAGE
 # without it, "Invalid HADOOP_YARN_HOME").
 # ---------------------------------------------------------------------------
 FROM ${HIVE_IMAGE} AS hive-dist
+# Every stage that has a RUN declares SOURCE_DATE_EPOCH, even a stage that does not use it:
+# a declared ARG is part of the cache key of the RUNs below it, so the files they write
+# (their mtimes) are rebuilt for a new epoch instead of coming from a cache made at an older
+# one. Without it the next stage copies those files with the old times and a cached build
+# differs from a clean one. scripts/ci/check-dockerfile-epoch.sh enforces this rule.
+ARG SOURCE_DATE_EPOCH
 ARG HIVE_VERSION
 ARG HIVE_HADOOP_VERSION
 ARG HIVE_HADOOP_AWS_VERSION

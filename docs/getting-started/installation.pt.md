@@ -48,7 +48,7 @@ O `just init` prepara o host para a primeira subida. Pode ser executado de novo 
 4. Executa o `scripts/check-pins.sh`, que recusa uma configuração que sobrescreva uma versão travada, publique fora do loopback um endpoint sem autenticação ou use uma imagem sem digest.
 
 !!! note "Um `.env` anterior à autenticação do Spark"
-    Um `.env` criado por uma build anterior da 2.0 pode não ter `SPARK_AUTH_SECRET` (o segredo compartilhado do RPC do próprio Spark). Rode `just init` de novo: ele acrescenta as chaves que faltam e não altera nenhum valor existente. Configurações removidas desde então (como `SPARK_WORKER_MEMORY`, hoje substituída por `SPARK_EXECUTOR_MEMORY` e `SPARK_WORKER_MEM_LIMIT`) são ignoradas; apague-as do `.env` quando quiser.
+    Um `.env` criado por um build anterior da 2.0 pode não ter `SPARK_AUTH_SECRET` (o segredo compartilhado do RPC do próprio Spark). Rode `just init` de novo: ele acrescenta as chaves que faltam e não altera nenhum valor existente. Configurações removidas desde então (como `SPARK_WORKER_MEMORY`, hoje substituída por `SPARK_EXECUTOR_MEMORY` e `SPARK_WORKER_MEM_LIMIT`) são ignoradas; apague-as do `.env` quando quiser.
 
 Revise o `.env` antes da primeira subida se quiser mudar algo: a memória dos workers do Spark, as portas, o `DATA_DIR`, ou `PUBLIC_HOST` e os endereços de bind para o [Acesso remoto](remote-access.md). Mantenha o `DATA_DIR` no sistema de arquivos do Linux (ext4 ou xfs).
 
@@ -61,10 +61,10 @@ just up
 O `just up` executa, em ordem:
 
 1. as mesmas verificações de configuração e de permissões do `just init`;
-2. `just build stack`, que constrói com `docker buildx bake` as imagens da stack, `flumendata.local/hive` e `flumendata.local/spark`. Toda imagem base é travada por digest e todo JAR e binário tem o checksum verificado na build. A primeira build baixa essas entradas e leva vários minutos; as seguintes reaproveitam o cache e terminam em segundos quando nada do que alimenta as imagens mudou;
+2. `scripts/ci/build-plan.sh ensure stack`, que constrói com `docker buildx bake` as imagens da stack, `flumendata.local/hive` e `flumendata.local/spark`, mas só aquelas cuja imagem local não está atual (para as demais ele imprime `build skipped`). Toda imagem base é travada por digest e todo JAR e binário tem o checksum verificado no build. O primeiro build baixa essas entradas e leva vários minutos; as seguintes pulam a imagem cujas entradas não mudaram e terminam em segundos;
 3. `docker compose up -d --wait`, que sobe os serviços na ordem das dependências e só retorna quando todo serviço de longa duração está healthy e os serviços one-shot (`postgres-init`, `storage-init`) terminaram com status 0.
 
-A espera é limitada a 300 segundos por padrão. Em um host lento, aumente o limite só para esse comando (ele vale para a espera, não para a build das imagens):
+A espera é limitada a 300 segundos por padrão. Em um host lento, aumente o limite só para esse comando (ele vale para a espera, não para o build das imagens):
 
 ```bash
 WAIT_TIMEOUT=600 just up
@@ -125,17 +125,17 @@ Execute todos os comandos por SSH no servidor. A stack publica em `127.0.0.1` po
 
 ## Um servidor sem acesso à internet
 
-O servidor só precisa de rede para obter as entradas: as imagens base e os arquivos da build, e as duas imagens baixadas prontas. Com as imagens na máquina, a stack sobe offline: a opção 1 com o `just up` enquanto o cache de build existir, a opção 2 direto com o Compose. Há dois caminhos até lá.
+O servidor só precisa de rede para obter as entradas: as imagens base e os arquivos do build, e as duas imagens baixadas prontas. Com as imagens na máquina, a stack sobe offline: a opção 1 com o `just up` enquanto as imagens estiverem atuais, a opção 2 com o `just up` quando as imagens conferem com o checkout. Há dois caminhos até lá.
 
-**Opção 1: preparar o servidor enquanto ele está online.** Faça a instalação como acima (`just init` e depois `just up`) uma vez, com acesso à internet, e pare a stack. Isso constrói `flumendata.local/hive` e `flumendata.local/spark`, mantém o cache de build e baixa as imagens travadas do PostgreSQL e do RustFS. Depois disso, o `just up` é atendido pelas imagens e pelo cache locais e não precisa de rede.
+**Opção 1: preparar o servidor enquanto ele está online.** Faça a instalação como acima (`just init` e depois `just up`) uma vez, com acesso à internet, e pare a stack. Isso constrói `flumendata.local/hive` e `flumendata.local/spark` e baixa as imagens travadas do PostgreSQL e do RustFS. Depois disso, o `just up` é atendido pelas imagens locais e não precisa de rede.
 
-O `just up` sempre executa antes o `just build stack`, então precisa de rede de novo se o cache de build tiver sumido (`docker builder prune`, `docker system prune` ou a coleta de lixo do próprio BuildKit). As imagens continuam na máquina, então o plano B é subir só com o Compose, exatamente como na opção 2 abaixo (`scripts/check-pins.sh && docker compose up -d --wait --wait-timeout 300 --pull never`).
+Uma imagem está atual quando existe, o label `org.opencontainers.image.revision` dela é o último commit que mudou as entradas dessa imagem (o commit do merge quando um merge trouxe a mudança), e essa revisão é um commit limpo. O `just up` constrói apenas as imagens que não estão atuais. Com as imagens presentes, ele não precisa de rede nem do cache de build, então `docker builder prune`, `docker system prune` ou a coleta de lixo do próprio BuildKit não importam. Ele só precisa de rede de novo quando uma imagem tem de ser reconstruída: depois de um `git pull` que mudou as entradas dela, quando essas entradas têm alterações não commitadas (a revisão termina em `-dirty`), em uma cópia sem histórico git (revisão `unknown`) ou depois de a imagem ser removida; a reconstrução baixa as entradas de novo, a menos que o cache ainda as tenha. Para conferir antes de subir, compare as revisões que o checkout espera com os labels das imagens, como na verificação do servidor da opção 2 abaixo; se forem diferentes, o `just up` reconstrói e, sem rede, para. A subida só com o Compose, descrita no fim da opção 2, nunca constrói, mas também não confere as imagens com o checkout, então use-a apenas como plano B.
 
 **Opção 2: copiar as imagens de outra máquina** que já as construiu. Ela tem três pré-requisitos; se um falhar, use a opção 1:
 
 - **O image store containerd nas duas máquinas.** O `docker info --format '{{json .DriverStatus}}'` precisa mostrar `io.containerd.snapshotter.v1`. No store clássico `overlay2` (mantido por um engine atualizado de uma versão antiga) o ID de uma imagem não é o digest do pin dela, e as imagens baixadas não podem ser encontradas pelas referências travadas.
 - **A mesma arquitetura de CPU** nas duas máquinas.
-- **O mesmo commit** nas duas máquinas, sem nada modificado. Nas duas, `git rev-parse HEAD` precisa imprimir o mesmo valor e `git status --porcelain` não pode imprimir nada. A máquina de origem reconstrói logo antes do `docker save`, então as imagens correspondem ao checkout dela, e o label de revisão impresso lá (`org.opencontainers.image.revision`) não pode terminar em `-dirty` (a verificação está abaixo).
+- **O mesmo commit** nas duas máquinas, sem nada modificado. Nas duas, `git rev-parse HEAD` precisa imprimir o mesmo valor e `git status --porcelain` não pode imprimir nada. A máquina de origem reconstrói logo antes do `docker save`, então as imagens correspondem ao checkout dela, e os labels de revisão impressos lá (`org.opencontainers.image.revision`) não podem terminar em `-dirty` nem ser `unknown` (a verificação está abaixo). Cada label é o último commit que mudou as entradas daquela imagem, e não o `HEAD`: em geral ele é mais antigo que o `HEAD`, e os dois labels podem ser diferentes; quando um merge trouxe a mudança, esse commit é o commit do merge. A verificação de `-dirty` é diferente do `git status --porcelain`: ela olha só `images/<imagem>`, `conf/<imagem>`, `docker-bake.hcl` e os valores do `versions.env` que a imagem usa, e também conta arquivos não rastreados e ignorados; o `git status --porcelain --ignored --untracked-files=all -- images/<imagem> conf/<imagem> docker-bake.hcl` mostra o que deixa uma imagem suja.
 
 O servidor precisa de quatro imagens: as duas construídas localmente e as duas imagens de terceiros travadas, todas referenciadas no `versions.env`. Na máquina que as tem, a partir da raiz do repositório:
 
@@ -144,11 +144,15 @@ hive="flumendata.local/hive:$(sed -n 's/^HIVE_VERSION=//p' versions.env)"
 spark="flumendata.local/spark:$(sed -n 's/^SPARK_VERSION=//p' versions.env)"
 rustfs="$(sed -n 's/^RUSTFS_IMAGE=//p' versions.env)"
 postgres="$(sed -n 's/^POSTGRES_IMAGE=//p' versions.env)"
+tests="flumendata.local/tests:$(sed -n 's/^SPARK_VERSION=//p' versions.env)"
 git rev-parse HEAD
 git status --porcelain
 just build stack
 # se você também copiar a imagem tests: just build tests
-docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$hive" "$spark"
+# o servidor precisa reproduzir estas revisões: os labels impressos abaixo são iguais à 2ª coluna daqui (hive, spark, tests)
+# sem a imagem tests, tire `tests` do comando plan e "$tests" do comando inspect
+scripts/ci/build-plan.sh plan stack tests | cut -f1,3
+docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$hive" "$spark" "$tests"
 docker save "$hive" "$spark" "$rustfs" "$postgres" | ssh <usuário>@<servidor> docker load
 ```
 
@@ -160,7 +164,7 @@ rclone="$(sed -n 's/^S3_CLI_IMAGE=//p' versions.env)"
 docker save "$tests" "$rclone" | ssh <usuário>@<servidor> docker load
 ```
 
-Depois, no servidor, crie a configuração. O `docker load` restaura as imagens que você construiu com os nomes delas, mas cada imagem baixada chega só com o ID, que é o digest do pin dela em `versions.env`; por isso o Compose não a encontraria e tentaria baixá-la. Devolva os nomes a elas e confira que esta máquina está no mesmo commit da origem (os comandos `git` abaixo precisam imprimir o mesmo `HEAD` e mais nada). Depois confira que toda imagem que o Compose vai usar chegou (o comando imprime um erro para cada imagem que faltar e termina com status diferente de zero; ele prova o carregamento, não o commit) e suba a stack direto com o Compose:
+Depois, no servidor, crie a configuração. O `docker load` restaura as imagens que você construiu com os nomes delas, mas cada imagem baixada chega só com o ID, que é o digest do pin dela em `versions.env`; por isso o Compose não a encontraria e tentaria baixá-la. Devolva os nomes a elas, confira que esta máquina está no mesmo commit da origem e que toda imagem que o Compose vai usar chegou (o último comando imprime um erro para cada imagem que faltar e termina com status diferente de zero; ele prova o carregamento, não o commit):
 
 ```bash
 just init
@@ -168,18 +172,35 @@ hive="flumendata.local/hive:$(sed -n 's/^HIVE_VERSION=//p' versions.env)"
 spark="flumendata.local/spark:$(sed -n 's/^SPARK_VERSION=//p' versions.env)"
 rustfs="$(sed -n 's/^RUSTFS_IMAGE=//p' versions.env)"
 postgres="$(sed -n 's/^POSTGRES_IMAGE=//p' versions.env)"
+tests="flumendata.local/tests:$(sed -n 's/^SPARK_VERSION=//p' versions.env)"
 for ref in "$rustfs" "$postgres"; do docker tag "${ref##*@}" "${ref%@*}"; done
 # só se você também copiou a imagem do rclone:
 # rclone="$(sed -n 's/^S3_CLI_IMAGE=//p' versions.env)"; docker tag "${rclone##*@}" "${rclone%@*}"
 git rev-parse HEAD
 git status --porcelain
+# o que precisa conferir: o HEAD acima é igual ao da origem, e os labels abaixo são iguais à 2ª coluna daqui (hive, spark, tests)
+# sem a imagem tests, tire `tests` do comando plan e "$tests" do comando inspect
+scripts/ci/build-plan.sh plan stack tests | cut -f1,3
+docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$hive" "$spark" "$tests"
 docker compose config --images | xargs -r -n1 docker image inspect --format '{{.Id}}'
+```
+
+Os comandos `git` precisam imprimir o mesmo `HEAD` da origem e mais nada, e cada revisão do `plan stack tests` precisa ser igual ao label da imagem carregada (nenhum dos dois pode terminar em `-dirty` nem ser `unknown`). Quando forem, as imagens são exatamente o que este checkout constrói, e o `just up` é o jeito de subir: ele confere cada imagem com o checkout de novo a cada execução, então também pega uma imagem que sobrou de um `git pull` posterior, e não constrói nada. O `just test` funciona do mesmo modo para a imagem tests, que a mesma verificação cobre (uma imagem tests copiada, no mesmo commit, é pulada):
+
+```bash
+just up
+just test -m "not large"
+```
+
+Use `-m "not large"` em uma stack em uso e tire-o em uma ociosa. O `just down` é seguro: não constrói nada.
+
+Se uma revisão não conferir (outro commit, alterações não commitadas nas entradas de uma imagem, uma cópia sem histórico git), o `just up` reconstruiria essa imagem e precisaria de rede. O plano B é subir direto com o Compose, que nunca constrói:
+
+```bash
 scripts/check-pins.sh && docker compose up -d --wait --wait-timeout 300 --pull never
 ```
 
-Um servidor que recebeu as imagens por `docker load` não tem cache de build, então o `just up` tentaria reconstruí-las e precisaria de rede. Suba-o, e suba-o de novo toda vez, com o último comando acima e nunca com o `just up`; rode o `scripts/check-pins.sh` depois de qualquer mudança no `.env` (o `&&` já faz isso). O `just down` é seguro: não constrói nada.
-
-O `just test` também reconstrói a imagem tests. O equivalente offline, a partir da raiz do repositório, espelha a receita (o mesmo ambiente, os mesmos passos, a verificação do log do Hive Metastore no fim); use `-m "not large"` em uma stack em uso e tire-o em uma ociosa:
+No mesmo plano B, os smoke tests rodam pelo serviço Compose deles. Isto espelha a receita do `just test` (o mesmo ambiente, os mesmos passos, a verificação do log do Hive Metastore no fim); use `-m "not large"` em uma stack em uso e tire-o em uma ociosa:
 
 ```bash
 workers="$(docker compose --profile '*' ps --status running --services | grep -E '^spark-worker-[0-9]+$' | sort | paste -sd, -)"
@@ -188,8 +209,11 @@ scripts/check-pins.sh && TEST_EXPECTED_WORKERS="$workers" docker compose --profi
 scripts/ci/check-hms-log.sh
 ```
 
+!!! warning "A subida só com o Compose não confere as imagens com o checkout"
+    Ela sobe, e a receita de testes acima roda, as imagens que estiverem na máquina com esses nomes, então, depois de um `git pull`, pode rodar imagens que não correspondem mais ao código. Use-a só quando você souber que as imagens são as certas, e rode o `scripts/check-pins.sh` depois de qualquer mudança no `.env` (o `&&` já faz isso).
+
 !!! warning "Atualizar um servidor offline exige rede quando as imagens mudam"
-    Um `git pull` seguido de `just up` reconstrói as imagens quando algo que as alimenta mudou: um diretório em `images/`, `conf/hive` ou `conf/spark`, o `versions.env` (até um comentário) ou o `docker-bake.hcl`. Hoje uma única data de build cobre todas essas entradas, então a mudança em qualquer uma delas reconstrói todas as imagens, e não só a que ela afeta (a tarefa 1.10 muda isso). A reconstrução baixa as entradas, então precisa de acesso à internet. Um pull que só altera documentação, testes ou outros arquivos deixa as imagens e o cache intactos. Faça a atualização em uma máquina com rede, ou copie as imagens reconstruídas como na opção 2.
+    Um `git pull` seguido de `just up` reconstrói apenas as imagens cujas entradas diferem. As entradas de uma imagem são `images/<imagem>`, `conf/<imagem>` (`images/hive` e `conf/hive`, `images/spark` e `conf/spark`), `docker-bake.hcl` e os valores das chaves do `versions.env` que essa imagem usa; arquivos não rastreados e ignorados nesses diretórios também contam. A mudança em uma imagem, ou em uma chave que só outra imagem usa, reconstrói apenas a imagem afetada; um comentário editado no `versions.env` não reconstrói nada; qualquer mudança no `docker-bake.hcl`, até um comentário, reconstrói todas as imagens. A reconstrução baixa as entradas, então precisa de acesso à internet. Um pull que só altera documentação, testes ou outros arquivos deixa as imagens intactas. Faça a atualização em uma máquina com rede, ou copie as imagens reconstruídas como na opção 2.
 
 ## Próximos passos {#next-steps}
 

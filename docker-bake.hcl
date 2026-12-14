@@ -4,11 +4,30 @@
 # checksums are NOT written here: each `variable` below has no default and takes
 # its value from the environment variable of the same name, which is how
 # versions.env reaches bake (CLAUDE.md rule 3). versions.env is parsed, never
-# sourced. `just build` does it (and adds the two build-context values below):
+# sourced. `just build` does it (scripts/ci/build-plan.sh): it passes every key as an
+# environment variable and gives each target its own SOURCE_DATE_EPOCH and revision label
+# with bake overrides (--set <target>.args.SOURCE_DATE_EPOCH=..., --set
+# <target>.labels.org.opencontainers.image.revision=...), derived from the last commit that
+# changed what that target consumes: images/<target>, conf/<target>, this file, and the
+# versions.env keys the target uses (found from this file's args, labels and tags, so no
+# second list exists; bake arg names must equal their versions.env key). Always build
+# through `scripts/ci/build-plan.sh bake` (that is `just build`): a bake run by hand has one
+# epoch and revision for every target and does not describe the inputs of any of them. The
+# two variables below are only the baseline for a target that is not overridden (lock) and
+# for such a run; label it GIT_REVISION=manual so that `just up` never takes it for current:
 #
 #   env $(grep -E '^[A-Z][A-Z0-9_]*=' versions.env | xargs) \
-#       SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)" GIT_REVISION="$(git rev-parse HEAD)" \
-#       docker buildx bake [target...]
+#       SOURCE_DATE_EPOCH=1767225600 GIT_REVISION=manual docker buildx bake [target...]
+#
+# build-plan.sh reads this file in two ways that put limits on it:
+#   - it prints the definition with every versions.env key set to a marker to find the keys
+#     a target uses: a variable validation must accept any non-empty string, and labels,
+#     tags and args must use ${KEY} plainly, with no function applied to a key (that would
+#     hide the marker, and the key would not count);
+#   - it requires, for every target of the "default" group: context ".", no named contexts,
+#     dockerfile images/<target>/Dockerfile, and images/<target>/Dockerfile.dockerignore
+#     that starts with "*" and re-includes only images/<target>/ and conf/<target>/. Every
+#     target of the "stack" group must also be in "default".
 #
 # EVERY variable is validated: unset or empty stops the build before anything
 # runs, instead of building with an empty value.
@@ -16,7 +35,8 @@
 # Reproducibility: SOURCE_DATE_EPOCH (the commit time) is a build argument and
 # the image exporter rewrites file timestamps to it; provenance and SBOM
 # attestations are off because they embed build times. Image tags carry the
-# component version only; the git revision is an OCI label.
+# component version only; the git revision is an OCI label. Every stage of a
+# Dockerfile that has a RUN declares ARG SOURCE_DATE_EPOCH (scripts/ci/check-dockerfile-epoch.sh).
 #
 # Targets are multi-arch ready (amd64 and arm64: the architecture-specific
 # downloads are selected inside the Dockerfiles). Build both with
