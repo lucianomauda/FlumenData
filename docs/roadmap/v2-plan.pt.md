@@ -305,7 +305,7 @@ Agentes **nunca** fazem commit, push ou alteram versões fora do `versions.env`.
 - [x] 1.5 Imagem Spark 4.2.1
 - [x] 1.6 Cluster Spark (Connect, History, scale)
 - [x] 1.7 Smoke tests
-- [ ] 1.8 CI + Renovate
+- [x] 1.8 CI + Renovate
 - [x] 1.9 Docs da fase 1
 - [x] 1.10 Remoção do legado
 - [ ] 2.1 Jupyter enxuto + notebooks
