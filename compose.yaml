@@ -55,6 +55,10 @@ include:
   - path: compose/spark.yaml
     project_directory: .
     env_file: *env-files
+  # JupyterLab (images/jupyter, notebooks/examples): core, client network only.
+  - path: compose/notebooks.yaml
+    project_directory: .
+    env_file: *env-files
   # Spark Declarative Pipelines client: one-shot behind the "pipeline" profile, run by `just pipeline-run`.
   - path: compose/pipelines.yaml
     project_directory: .
@@ -67,7 +71,7 @@ include:
   - path: compose/tests.yaml
     project_directory: .
     env_file: *env-files
-  # Later phases add: notebooks, bi, orchestration, bench, gateway, uc.
+  # Later phases add: bi, orchestration, bench, gateway, uc.
 
 # Networks (segmentation, plan condition H1)
 #

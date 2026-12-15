@@ -8,7 +8,7 @@ Set them in `.env` (never in `versions.env`). `just up` applies a change by recr
 
 | Variable | Default | Controls |
 |---|---|---|
-| `BIND_ADDRESS` | `127.0.0.1` | The address on which services with their own authentication are published: RustFS today; JupyterLab, Superset, Airflow and the gateway in later phases. Set it to the server's LAN address to serve them on the network |
+| `BIND_ADDRESS` | `127.0.0.1` | The address on which services with their own authentication are published: RustFS and JupyterLab today (one variable publishes both together); Superset, Airflow and the gateway in later phases. Set it to the server's LAN address to serve them on the network |
 | `LOCAL_BIND_ADDRESS` | `127.0.0.1` | The address of the endpoints without authentication: the Spark master UI, the Spark History Server and Spark Connect (and Trino in phase 2). It must stay on loopback |
 | `PUBLIC_HOST` | `localhost` | The host name that users type in the browser. It builds the default CORS origin of the RustFS console and, in later phases, redirects. Use the server's DNS name or LAN IP when the stack runs on another machine |
 
@@ -18,6 +18,7 @@ Set them in `.env` (never in `versions.env`). `just up` applies a change by recr
 |---|---|---|---|
 | RustFS S3 API | 9000 (`RUSTFS_API_PORT`) | `BIND_ADDRESS` | S3 access key and secret |
 | RustFS console | 9001 (`RUSTFS_CONSOLE_PORT`) | `BIND_ADDRESS` | User and password (`RUSTFS_ROOT_USER`, `RUSTFS_ROOT_PASSWORD`) |
+| JupyterLab | 8888 (`JUPYTER_PORT`) | `BIND_ADDRESS` | Password (`JUPYTER_PASSWORD` in `.env`) |
 | Spark master UI | 8080 (`SPARK_MASTER_UI_PORT`) | `LOCAL_BIND_ADDRESS` | None |
 | Spark Connect | 15002 (`SPARK_CONNECT_PORT`) | `LOCAL_BIND_ADDRESS` | None |
 | Spark History Server | 18080 (`SPARK_HISTORY_PORT`) | `LOCAL_BIND_ADDRESS` | None |
@@ -40,10 +41,10 @@ PostgreSQL (5432), the Hive Metastore (9083), the Spark master RPC (7077), the m
 Before the gateway, the way in from another computer is an SSH tunnel: it carries the ports you ask for through an encrypted connection and the stack keeps listening on loopback. Run this on your computer, with the default ports:
 
 ```bash
-ssh -N -L 127.0.0.1:15002:127.0.0.1:15002 -L 127.0.0.1:8080:127.0.0.1:8080 -L 127.0.0.1:18080:127.0.0.1:18080 user@server
+ssh -N -L 127.0.0.1:15002:127.0.0.1:15002 -L 127.0.0.1:8080:127.0.0.1:8080 -L 127.0.0.1:18080:127.0.0.1:18080 -L 127.0.0.1:8888:127.0.0.1:8888 user@server
 ```
 
-While it runs, `sc://localhost:15002` reaches Spark Connect (see the [Quick Start](quickstart.md)), `http://localhost:8080` the master UI and `http://localhost:18080` the History Server, as if the stack were local. `-N` opens no shell; stop the tunnel with Ctrl+C. The leading `127.0.0.1:` makes the tunnel listen on your computer's loopback only (without it, SSH may listen on every interface of your computer, and anyone on your network could use the tunnel). If you changed a port variable in the server's `.env`, use that value after the last colon; the number after the first `127.0.0.1:` is the port on your computer and may be anything that is free.
+While it runs, `sc://localhost:15002` reaches Spark Connect (see the [Quick Start](quickstart.md)), `http://localhost:8080` the master UI, `http://localhost:18080` the History Server and `http://localhost:8888` JupyterLab (sign in with `JUPYTER_PASSWORD`), as if the stack were local. `-N` opens no shell; stop the tunnel with Ctrl+C. The leading `127.0.0.1:` makes the tunnel listen on your computer's loopback only (without it, SSH may listen on every interface of your computer, and anyone on your network could use the tunnel). If you changed a port variable in the server's `.env`, use that value after the last colon; the number after the first `127.0.0.1:` is the port on your computer and may be anything that is free.
 
 The RustFS console and S3 API listen on `BIND_ADDRESS`, which is also loopback by default, so they use the same kind of tunnel:
 
@@ -53,16 +54,16 @@ ssh -N -L 127.0.0.1:9001:127.0.0.1:9001 -L 127.0.0.1:9000:127.0.0.1:9000 user@se
 
 Keep the console on port 9001 on your computer. The console only accepts browser requests from the origin in its CORS setting, which defaults to `http://<PUBLIC_HOST>:<RUSTFS_CONSOLE_PORT>`, that is `http://localhost:9001` with the defaults. If you use another local port, set `RUSTFS_CORS_ORIGINS` in the server's `.env` to the origin you really type, for example `RUSTFS_CORS_ORIGINS=http://localhost:19001`, then run `just up`.
 
-## Publishing RustFS on the LAN
+## Publishing RustFS and JupyterLab on the LAN
 
-RustFS has its own authentication, so it is the one service you can serve on the network today. On the server, set the server's own LAN address and name in `.env`:
+RustFS and JupyterLab have their own authentication, so they are the services you can serve on the network today. `BIND_ADDRESS` publishes both together; there is no separate switch for one of them. On the server, set the server's own LAN address and name in `.env`:
 
 ```bash
 BIND_ADDRESS=192.168.1.20
 PUBLIC_HOST=storage.example.lan
 ```
 
-Then run `just up`. The console is at `http://storage.example.lan:9001`, because its CORS origin follows `PUBLIC_HOST`; to allow several names, list them (comma-separated) in `RUSTFS_CORS_ORIGINS`. The traffic is plain HTTP: the RustFS root password crosses the LAN in clear at every console sign-in, and all S3 data is unencrypted. Until TLS arrives (task 5.1), the SSH tunnel above is the recommended default even on a LAN; publish RustFS this way only on a network you fully trust. The Spark endpoints stay on loopback whatever you set here.
+Then run `just up`. The console is at `http://storage.example.lan:9001`, because its CORS origin follows `PUBLIC_HOST`, and JupyterLab at `http://storage.example.lan:8888`; to allow several console names, list them (comma-separated) in `RUSTFS_CORS_ORIGINS`. **The traffic is plain HTTP:** the RustFS root password and the JupyterLab password cross the LAN in clear at every sign-in, the JupyterLab session cookie and everything you type in a notebook or terminal are readable by anyone on the path (a notebook can run any code as the container user), and all S3 data is unencrypted. Until TLS arrives (task 5.1), the SSH tunnel above is the recommended default even on a LAN; publish them this way only on a network you fully trust. The Spark endpoints stay on loopback whatever you set here.
 
 ## Notes per host
 
@@ -78,7 +79,7 @@ Nothing is specific to this host type. Use `localhost` on the machine itself, or
 
 ### Headless server on the LAN
 
-Keep `LOCAL_BIND_ADDRESS` and `BIND_ADDRESS` on loopback and use the SSH tunnels above, or publish only RustFS as described. Commands for the stack run in an SSH session on the server (see [Installation](installation.md)).
+Keep `LOCAL_BIND_ADDRESS` and `BIND_ADDRESS` on loopback and use the SSH tunnels above, or publish RustFS and JupyterLab as described, on a trusted network. Commands for the stack run in an SSH session on the server (see [Installation](installation.md)).
 
 ## Next steps {#next-steps}
 

@@ -322,12 +322,12 @@ variable "UV_LOCK_ARGS" {
 # ---- targets --------------------------------------------------------------------
 # Every image: what CI builds, scans, records and checks for reproducibility.
 group "default" {
-  targets = ["hive", "spark", "tests"]
+  targets = ["hive", "spark", "tests", "jupyter"]
 }
 
 # The images the stack runs (`just up`); the tests image is built by `just test`.
 group "stack" {
-  targets = ["hive", "spark"]
+  targets = ["hive", "spark", "jupyter"]
 }
 
 # Common settings of the images we build.
@@ -438,6 +438,31 @@ target "tests" {
   output     = ["type=docker,rewrite-timestamp=true"]
   labels = {
     "org.opencontainers.image.title"    = "FlumenData smoke tests"
+    "org.opencontainers.image.version"  = SPARK_VERSION
+    "org.opencontainers.image.revision" = GIT_REVISION
+    "io.flumendata.component.spark"     = SPARK_VERSION
+    "io.flumendata.component.python"    = PYTHON_VERSION
+  }
+  args = {
+    SOURCE_DATE_EPOCH = SOURCE_DATE_EPOCH
+    PYTHON_SLIM_IMAGE = PYTHON_SLIM_IMAGE
+    UV_IMAGE          = UV_IMAGE
+    SPARK_VERSION     = SPARK_VERSION
+    PYTHON_VERSION    = PYTHON_VERSION
+    DEBIAN_SNAPSHOT   = DEBIAN_SNAPSHOT
+  }
+}
+
+# JupyterLab (task 2.1): the notebook client. Python libraries only (pyspark-client talks to
+# Spark Connect); no Java, no Spark distribution. The server configuration (conf/jupyter) is
+# mounted by compose, so it is not an input of the image.
+target "jupyter" {
+  inherits   = ["_common"]
+  dockerfile = "images/jupyter/Dockerfile"
+  tags       = ["flumendata.local/jupyter:${SPARK_VERSION}"]
+  output     = ["type=docker,rewrite-timestamp=true"]
+  labels = {
+    "org.opencontainers.image.title"    = "FlumenData JupyterLab"
     "org.opencontainers.image.version"  = SPARK_VERSION
     "org.opencontainers.image.revision" = GIT_REVISION
     "io.flumendata.component.spark"     = SPARK_VERSION

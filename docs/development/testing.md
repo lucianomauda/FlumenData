@@ -14,6 +14,7 @@ The suite lives in `tests/` and runs with pytest inside a container, against the
 | `test_04_catalog.py` | The Hive Metastore through the Hive client shim: databases, partitions, views, statistics, rename, truncate, drop and re-create, with the metadata transformer off; plus three strict `xfail` tests that pin the [explicit-`LOCATION` limitation](../reference/known-limitations.md#explicit-location) |
 | `test_05_cluster.py` | Executors and where they run: tasks run on every active worker, a shuffle across executors, S3 reads from executors, a Parquet overwrite |
 | `test_06_isolation.py` | Network isolation seen from a client: Spark Connect and RustFS are reachable and nothing of the engine network is |
+| `test_07_jupyter.py` | JupyterLab seen from a client: `/login` is public, everything else (the API, and the `/git` and `/nbdime` pages and endpoints) refuses unauthenticated requests (a browser is sent to the login page), a token login does not exist, the wrong password is refused, a websocket from another origin and a POST without the XSRF token are refused, and the full VS Code "existing Jupyter server" flow works (login with the XSRF cookie, kernelspecs, start a kernel, run a Spark Connect query over the websocket, shut the kernel down). It fails, not skips, when `jupyterlab` is unreachable: run `just up` first |
 | `test_08_pipelines.py` | Spark Declarative Pipelines: the medallion tables written by `just pipeline-run` (the three layers, row counts, silver cleaning, gold figures, Delta format, default database location), skipped until that recipe has run; and a small pipeline written by the test and run twice from the tests container into a smoke database: a dry run writes nothing, the second run gives the same rows, the tables are Delta |
 | `test_09_trino.py` | Trino (profile `sql`), skipped as a whole when `trino` is not among the running services (and failing, not skipping, when it is listed but unreachable): exactly the catalogs `delta`, `hive`, `system` and `tpch` (and no runtime `CREATE CATALOG`), Trino reading what Spark wrote (a partitioned table, after update, delete and merge, with deletion vectors, time travel), the `hive` and `delta` catalogs redirecting to each other (a Delta table through `hive`, a Parquet table through `delta`), and Trino writing (insert, create table, CTAS) with Spark reading the result back |
 | `test_90_large_data.py` | Large payloads through the shared Connect driver: a 56 MB upload works, an upload above the limit is rejected cleanly, a 256 MB `toPandas()` and a million-row `collect()` |
@@ -36,7 +37,8 @@ Every object a test creates lives in a database named `fdsmoke_<8 hex>` (at `s3a
 - profile `test` (never started by `just up`, which refuses it), client network only, no published port, so the engine network is unreachable from it by construction;
 - a non-root user (uid 10003), read-only root filesystem, a 256 MB `/tmp`, `cap_drop: ALL`, `no-new-privileges`, a 2 GiB limit;
 - `tests/` mounted read-only, so editing a test needs no rebuild;
-- the workload S3 key, never the root account; the server is `sc://spark-connect:15002` (and `http://trino:8080` when `sql` is up).
+- the workload S3 key, never the root account; the server is `sc://spark-connect:15002` (and `http://trino:8080` when `sql` is up);
+- `JUPYTER_URL` (`http://jupyterlab:8888`) and `JUPYTER_PASSWORD`, for `test_07_jupyter.py` only: the password is passed to this container's environment so the tests can log in, as the user would.
 
 Run the container only through its Compose service `tests`, in one of three ways: `just test`; its Compose equivalent ([installation](../getting-started/installation.md), offline option 2); or the quickstart client exactly as written. Never add `-p`/`--service-ports`, `-v`/`--mount`, `--user`, `--cap-add`, `--privileged` or `--network` to `run`. An interactive session runs only your own code, which must not feed untrusted input to `sqlite3`, `infocmp` or Perl.
 
@@ -128,7 +130,7 @@ The workflow is `.github/workflows/ci.yml`. It runs on a push to `main` or `v2`,
 | `bake` | Installs the pinned Docker, builds all images with `just build`, records their digests; on the weekly and manual runs, also a `--no-cache` rebuild that must give the same digests |
 | `stale-cache` | Weekly and manual runs only, in parallel with `bake`: `stale-cache-check.sh`, a cached build at a new epoch must equal a clean build at that epoch |
 | `scan` | Trivy scan of the images the `bake` job built |
-| `stack` | `just init`, `just up`, `just pipeline-run` twice (the medallion example: the second run checks idempotency, and its tests then run instead of skipping) and `just test` on a runner, with memory measured, and `just down`. Matrix: `core` and `core + sql` (Trino, so that its tests run instead of being skipped; this entry runs `just test` without the `large` module) on every run, each on its own runner in parallel; `core + scale` (two workers, executors shrunk to fit a hosted runner) on the weekly and manual runs only |
+| `stack` | `just init`, `just up`, `just pipeline-run` twice (the medallion example: the second run checks idempotency, and its tests then run instead of skipping), `just test` and `just test-notebooks` (the example notebooks run from scratch) on a runner, with memory measured around both, and `just down`. Matrix: `core` and `core + sql` (Trino, so that its tests run instead of being skipped; this entry runs `just test` without the `large` module and skips `just test-notebooks`, which the `core` entry runs) on every run, each on its own runner in parallel; `core + scale` (two workers, executors shrunk to fit a hosted runner) on the weekly and manual runs only |
 
 The `scan` and `stack` jobs rebuild the images from the bake job's cache and check that their digests equal the recorded ones, so the images scanned and the stack under test are the ones that were built. When a stack job fails, it uploads the logs of every service as an artifact.
 
@@ -151,7 +153,7 @@ It uses the builder's own cache (do not point it at an external one) and needs n
 | `signatures` | `scripts/ci/verify-signatures.sh` |
 | `bake` | `just build` (add `--metadata-file /tmp/bake-metadata.json` to record digests) |
 | `scan` | `just scan` |
-| `stack` | `just init`, `just up`, `just pipeline-run` (twice), `just test`, `just down`; for the `sql` entry, `just up sql` and `just test -m "not large"` |
+| `stack` | `just init`, `just up`, `just pipeline-run` (twice), `just test`, `just test-notebooks`, `just down`; for the `sql` entry, `just up sql` and `just test -m "not large"` |
 
 To run the `sql` entry as CI does, no shrinking is needed: `just up sql`, then `just test -m "not large"` (the `large` module runs in the `core` entry, with `sql` stopped).
 
@@ -161,4 +163,5 @@ To run the `scale` entry as CI does, shrink the executors first. The script edit
 CI_ENV_OVERRIDES="SPARK_EXECUTOR_MEMORY=2g SPARK_WORKER_MEM_LIMIT=3584m" scripts/ci/size-for-ci.sh
 just up scale
 just test
+just test-notebooks
 ```

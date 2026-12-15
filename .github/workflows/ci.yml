@@ -173,8 +173,9 @@ jobs:
   # parallel with `bake`: it builds each image three times (two of them --no-cache) on its
   # own runner, with the builder's own cache, so it does not slow `bake` down or share its
   # disk, and a failure of the reproducibility check does not skip it. Timeout: about 11
-  # minutes for all three images on a developer machine with the downloads cached; a hosted
-  # runner is several times slower, so 120 minutes leave a wide margin.
+  # minutes for hive, spark and tests plus roughly 4 more for jupyter (four images, three
+  # builds each) on a developer machine with the downloads cached; a hosted runner is several
+  # times slower, so 120 minutes still leave a wide margin.
   stale-cache:
     name: Stale-cache test (cached build at a new epoch equals a clean build)
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
@@ -255,21 +256,23 @@ jobs:
           path: scan-reports/
           if-no-files-found: ignore
 
-  # The core stack and the smoke tests (`just init`, `just up`, `just pipeline-run`, `just test`).
+  # The core stack and the smoke tests (`just init`, `just up`, `just pipeline-run`, `just test`,
+  # `just test-notebooks`).
   #
   # The `scale` profile (the second Spark worker) and a hosted runner:
   #   * Hosted runners have 4 vCPU and 16 GB: this holds for PUBLIC repositories only (a private
   #     repository gets 2 vCPU and 7 GB on the standard runner, and the stack does not fit).
   #     Task 1.8 risks, both unproven until the first run on GitHub: that assumption, and
   #     scripts/ci/install-docker.sh, which has never run on a hosted runner.
-  #     The core's container limits add up to 10.5 GiB
+  #     The core's container limits add up to 11.5 GiB, JupyterLab's 1 GiB included
   #     (scripts/ci/size-for-ci.sh); `scale` adds a 4.5 GiB worker, and the tests container
-  #     2 GiB while it runs: 17 GiB of limits, over the runner's RAM before the OS and the
+  #     2 GiB while it runs: 18 GiB of limits, over the runner's RAM before the OS and the
   #     runner agent. Measured use is lower, but a run that thrashes or is OOM-killed tells
   #     nothing, so `scale` is NOT run on push and pull requests.
   #   * It runs on the weekly schedule and on manual runs (workflow_dispatch), as a second
   #     matrix entry that shrinks the executors (SPARK_EXECUTOR_MEMORY=2g with
-  #     SPARK_WORKER_MEM_LIMIT=3584m: 13 GiB of core + scale limits) so both workers fit.
+  #     SPARK_WORKER_MEM_LIMIT=3584m: 14 GiB of core + scale limits, 16 GiB with the tests
+  #     container, which equals the runner's RAM; measured use is far lower) so both workers fit.
   #     The tests are the same; they only check that tasks ran on every worker that is up.
   #   * The `core` entry (core, one worker, full-size limits) is the sizing that ships, and every
   #     push and pull request runs it. It also proves that the suite stays green, with the
@@ -277,10 +280,10 @@ jobs:
   #
   # The `sql` profile (Trino, task 2.3) is a second entry on every push and pull request, on its
   # own runner and in parallel with `core`, so it adds no wall-clock time and the memory of one
-  # entry cannot upset the other. Limits: core 10.5 GiB + trino 3 GiB + the tests container 2 GiB
-  # = 15.5 GiB (16.5 GiB once JupyterLab, 1 GiB, joins the core in task 2.1), against 16 GB of
-  # RAM. Limits are caps: measured use of core + sql under the full `just test` (QA, task 2.3,
-  # `large` included, without JupyterLab) is about 8.8 GiB (the sum of the per-service peaks,
+  # entry cannot upset the other. Limits: core 11.5 GiB (JupyterLab's 1 GiB included) + trino
+  # 3 GiB + the tests container 2 GiB = 16.5 GiB, against 16 GB of RAM. Limits are caps:
+  # measured use of core + sql under the full `just test` (QA, task 2.3, before JupyterLab
+  # joined the core, `large` included) is about 8.8 GiB (the sum of the per-service peaks,
   # 9006 MiB; the whole VM used at most about 9.9 GiB; see plan 4.1), so it fits at full size,
   # with the sizing that ships; this entry's job summary records its own figure. The sql entry
   # skips the `large` module, which the core entry runs: that is the safety margin plan 4.1
@@ -365,6 +368,16 @@ jobs:
         run: scripts/ci/measure-memory.sh run -- just test ${{ matrix.stack == 'sql' && '-m "not large"' || '' }}
         env:
           MEASURE_TITLE: just test (${{ matrix.stack }})
+      # Plan task 2.1 acceptance: the example notebooks run from scratch. They execute top to
+      # bottom in the jupyterlab container through Spark Connect and clean up the tables they
+      # create. In the scale entry, 02_parallelism runs against two workers. The sql entry skips
+      # them: JupyterLab itself is already tested by that entry's `just test` (test_07), and the
+      # notebooks do not use Trino.
+      - name: just test-notebooks
+        if: matrix.stack != 'sql'
+        run: scripts/ci/measure-memory.sh run -- just test-notebooks
+        env:
+          MEASURE_TITLE: just test-notebooks (${{ matrix.stack }})
       - name: Collect logs
         if: failure()
         run: scripts/ci/collect-logs.sh ci-logs

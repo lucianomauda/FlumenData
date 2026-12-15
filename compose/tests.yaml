@@ -49,6 +49,11 @@ services:
       AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:?run "just init" to generate secrets in .env}
       AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?run "just init" to generate secrets in .env}
       AWS_REGION: us-east-1
+      # JupyterLab (tests/test_07_jupyter.py): it logs in the way the VS Code extension does. The
+      # tests container therefore receives the Jupyter login password, like it already receives the
+      # workload S3 key; it never leaves this container, which is a client on the default network.
+      JUPYTER_URL: http://jupyterlab:8888
+      JUPYTER_PASSWORD: ${JUPYTER_PASSWORD:?run "just init" to generate secrets in .env}
       # The Hive client shim the server's Spark was built with (versions.env); test_02 asserts it.
       SPARK_HIVE_METASTORE_SHIM: ${SPARK_HIVE_METASTORE_SHIM:?SPARK_HIVE_METASTORE_SHIM is defined in versions.env}
       # Comma-separated Spark worker hostnames that are running: set by `just test` from

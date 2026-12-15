@@ -16,7 +16,7 @@ Compose loads both files for every `include` in `compose.yaml`, so `just` recipe
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `BIND_ADDRESS` | `127.0.0.1` | Address that services with native authentication publish on: RustFS (API and console) now, JupyterLab, Superset, Airflow and the gateway later. Set a LAN address only on a trusted network: the traffic is plain HTTP, so the RustFS root password crosses the LAN in clear at every console sign-in and all S3 data is unencrypted. An SSH tunnel avoids that ([Remote access](../getting-started/remote-access.md)) |
+| `BIND_ADDRESS` | `127.0.0.1` | Address that services with native authentication publish on: RustFS (API and console) and JupyterLab now (one variable publishes both), Superset, Airflow and the gateway later. Set a LAN address only on a trusted network: the traffic is plain HTTP, so the RustFS root password and the JupyterLab password cross the LAN in clear at every sign-in and all S3 data is unencrypted. An SSH tunnel avoids that ([Remote access](../getting-started/remote-access.md)) |
 | `LOCAL_BIND_ADDRESS` | `127.0.0.1` | Address of the endpoints without authentication: Spark master UI, History Server and Spark Connect (Trino later). It must stay on loopback: `scripts/check-pins.sh` refuses anything else, because whoever reaches Spark Connect can run code. From another machine, use an SSH tunnel |
 | `PUBLIC_HOST` | `localhost` | Host name people type in the browser. It builds the default CORS origin of the RustFS console. Use the server's DNS name or LAN IP when the stack runs on another machine. It must not contain `*` |
 
@@ -26,11 +26,11 @@ The reasoning and the access recipes are in [Remote access](../getting-started/r
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `DATA_DIR` | `./data` | Where RustFS keeps its objects (`$DATA_DIR/rustfs`). Relative paths resolve against the repository root. Keep it on the Linux filesystem (ext4 or xfs), not under `/mnt/c` on WSL2. PostgreSQL does not live here: it uses the named volume `postgres-data`, and each Spark service has its own work-dir volume |
-| `HOST_UID`, `HOST_GID` | your `id -u` and `id -g` | Owner of the RustFS files under `DATA_DIR`. `just init` fills them; `scripts/gen-secrets.sh` refuses to run as root unless `FLUMEN_ALLOW_ROOT=1` is set |
+| `DATA_DIR` | `./data` | Where RustFS keeps its objects (`$DATA_DIR/rustfs`) and where JupyterLab keeps your notebooks (`$DATA_DIR/notebooks`). Relative paths resolve against the repository root. Keep it on the Linux filesystem (ext4 or xfs), not under `/mnt/c` on WSL2. PostgreSQL does not live here: it uses the named volume `postgres-data`, and each Spark service has its own work-dir volume |
+| `HOST_UID`, `HOST_GID` | your `id -u` and `id -g` | Owner of the RustFS files and of the notebooks under `DATA_DIR`, and the user and group that the JupyterLab container runs as. `just init` fills them; `scripts/gen-secrets.sh` refuses to run as root unless `FLUMEN_ALLOW_ROOT=1` is set |
 | `COMPOSE_PROFILES` | empty | Comma-separated profiles that a plain `just up` or `docker compose up` also starts: `scale`, `sql`, `bi`, `orchestration`, `bench`, `gateway`, `uc`. Empty means the core only. Only `scale` exists in phase 1; the others arrive with their phases ([plan](../roadmap/v2-plan.md)). Do not put `test` here |
 
-`just init` creates `$DATA_DIR/rustfs` (mode 700) and a marker file, `$DATA_DIR/.flumendata-data`. `just clean --data` refuses to delete anything in a directory without that marker.
+`just init` creates `$DATA_DIR/rustfs` and `$DATA_DIR/notebooks` (mode 700) and a marker file, `$DATA_DIR/.flumendata-data`. `just clean --data` refuses to delete anything in a directory without that marker; when it runs, it deletes your notebooks along with the objects.
 
 ## Spark sizing
 
@@ -58,7 +58,7 @@ A limit lower than the rule makes the kernel kill the worker (see `restarts` and
 |---|---|---|---|
 | `RUSTFS_API_PORT` | `9000` | RustFS S3 API | `BIND_ADDRESS` |
 | `RUSTFS_CONSOLE_PORT` | `9001` | RustFS console | `BIND_ADDRESS` |
-| `JUPYTER_PORT` | `8888` | JupyterLab (phase 2, not running yet) | `BIND_ADDRESS` |
+| `JUPYTER_PORT` | `8888` | JupyterLab | `BIND_ADDRESS` |
 | `SPARK_MASTER_UI_PORT` | `8080` | Spark master UI | `LOCAL_BIND_ADDRESS` |
 | `SPARK_CONNECT_PORT` | `15002` | Spark Connect | `LOCAL_BIND_ADDRESS` |
 | `SPARK_HISTORY_PORT` | `18080` | Spark History Server | `LOCAL_BIND_ADDRESS` |
@@ -84,9 +84,9 @@ Leave these empty in `.env.example`: `just init` fills every empty one with a ra
 | `METASTORE_DB_PASSWORD` | `postgres-init`, Hive Metastore | Password of the `metastore` role |
 | `SUPERSET_DB_PASSWORD`, `AIRFLOW_DB_PASSWORD` | `postgres-init` | Roles and databases for services of later phases; created now |
 | `RUSTFS_ROOT_PASSWORD` | RustFS, `storage-init` | Root password. Admin only: no workload receives it |
-| `S3_ACCESS_KEY`, `S3_SECRET_KEY` | Spark, Hive Metastore, tests, later services | Least-privilege workload key, limited to `S3_BUCKETS` by `storage-init`. The access key is 20 characters |
+| `S3_ACCESS_KEY`, `S3_SECRET_KEY` | Spark, Hive Metastore, tests, JupyterLab, later services | Least-privilege workload key, limited to `S3_BUCKETS` by `storage-init`. The access key is 20 characters |
 | `SPARK_AUTH_SECRET` | Spark master, workers, Spark Connect | Shared secret of Spark's own RPC (`spark.authenticate`) |
-| `JUPYTER_TOKEN` | JupyterLab (phase 2) | Login token |
+| `JUPYTER_PASSWORD` | JupyterLab, tests | Login password, in plain text in `.env` (mode 600). `just init` generates a random one only when it is empty or absent; choose or change it with `just jupyter-password` (at least 12 characters). The container hashes it at start-up |
 | `SUPERSET_SECRET_KEY`, `SUPERSET_ADMIN_PASSWORD` | Superset (phase 2) | Flask key and initial admin password |
 | `AIRFLOW_ADMIN_PASSWORD`, `AIRFLOW_FERNET_KEY`, `AIRFLOW_API_SECRET_KEY`, `AIRFLOW_JWT_SECRET` | Airflow (phase 3) | Initial admin password, Fernet key and signing secrets |
 
@@ -116,7 +116,8 @@ Empty the value in `.env` (`KEY=`), run `just init` and then `just up`, unless t
 | `RUSTFS_ROOT_USER`, `RUSTFS_ROOT_PASSWORD` | RustFS and `storage-init` are recreated with the new root account | Empty `RUSTFS_ROOT_PASSWORD` only; to change the user name, edit `RUSTFS_ROOT_USER` by hand. Sign in to the console with the new values |
 | `S3_SECRET_KEY` | `storage-init` sets the new secret on the workload user, and every workload is recreated with it | None |
 | `S3_ACCESS_KEY` | `storage-init` creates a new user with the policy and the workloads switch to it; the old user stays in RustFS and keeps working with the workload policy | Delete the old user in the RustFS console. After a leak, rotate `S3_SECRET_KEY` first (the old secret stops working) or delete the old user before you change the key |
-| `JUPYTER_TOKEN`, Superset and Airflow secrets | Not in use yet | Each service's page explains its rotation when the service arrives |
+| `JUPYTER_PASSWORD` | `jupyterlab` is recreated; open sessions and kernels end | Use `just jupyter-password`: it asks for the new password with a hidden prompt, writes it to `.env` and recreates only `jupyterlab` |
+| Superset and Airflow secrets | Not in use yet | Each service's page explains its rotation when the service arrives |
 
 !!! warning "Secrets are visible to `docker inspect`"
-    Compose passes secrets to containers as environment variables, so anyone who can run `docker` on the host (a member of the `docker` group) can read them. The Spark image keeps `SPARK_AUTH_SECRET` out of command lines and out of the daemon JVMs' environment, but `docker inspect` still shows it. `just config` hides the values; `just config --full` prints them.
+    Compose passes secrets to containers as environment variables, so anyone who can run `docker` on the host (a member of the `docker` group) can read them. The Spark image keeps `SPARK_AUTH_SECRET` out of command lines and out of the daemon JVMs' environment, and the JupyterLab image hashes `JUPYTER_PASSWORD` at start-up and removes it from the server's environment, but `docker inspect` still shows both. `just config` hides the values; `just config --full` prints them.

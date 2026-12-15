@@ -24,6 +24,8 @@ dependencies = [
     # Trino client (task 2.3): the SQL smoke tests (tests/test_09_trino.py) talk to the
     # coordinator over HTTP with the DBAPI.
     "trino",
+    # test_07_jupyter.py: the kernel websocket of the VS Code flow (sync client, no other dependency).
+    "websockets",
     "pytest",
     "pytest-timeout",
 ]

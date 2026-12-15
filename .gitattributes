@@ -20,6 +20,7 @@
 *.json text eol=lf
 *.config text eol=lf
 *.csv text eol=lf
+*.ipynb text eol=lf
 justfile text eol=lf
 Dockerfile text eol=lf
 *.Dockerfile text eol=lf

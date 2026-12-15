@@ -1,6 +1,6 @@
 # Commands
 
-The `justfile` in the repository root is the command-line interface of FlumenData. Every recipe is a thin wrapper over `docker compose` or over a script in `scripts/`, and every one runs from the repository root in bash, on WSL2, bare-metal Linux or a LAN server alike. `just` (no arguments) lists the recipes. Two private recipes (`_env`, `_conf_perms`) guard the others: the first stops with a clear message when `.env` is missing, the second when a file under `conf/`, `tests/` or `pipelines/` is not world-readable (see `init`).
+The `justfile` in the repository root is the command-line interface of FlumenData. Every recipe is a thin wrapper over `docker compose` or over a script in `scripts/`, and every one runs from the repository root in bash, on WSL2, bare-metal Linux or a LAN server alike. `just` (no arguments) lists the recipes. Two private recipes (`_env`, `_conf_perms`) guard the others: the first stops with a clear message when `.env` is missing, the second when a file under `conf/`, `tests/`, `notebooks/` or `pipelines/` is not world-readable (see `init`).
 
 | Recipe | What it does |
 |---|---|
@@ -16,6 +16,8 @@ The `justfile` in the repository root is the command-line interface of FlumenDat
 | `just psql [args...]` | Opens `psql` as the PostgreSQL superuser |
 | `just scale-on`, `just scale-off` | Starts or stops Spark worker 2 |
 | `just test [pytest args...]` | Runs the smoke tests against the running stack |
+| `just test-notebooks [name...]` | Runs the example notebooks headless in the `jupyterlab` container |
+| `just jupyter-password` | Chooses or changes the JupyterLab password; recreates only `jupyterlab` |
 | `just clean [--yes] [--data]` | Removes containers and networks, and with `--data` also the data |
 | `just lint [check...]` | Runs the CI lint and consistency checks |
 | `just pins-remote [checksums] [images]` | Checks `versions.env` against the internet |
@@ -32,9 +34,9 @@ The `justfile` in the repository root is the command-line interface of FlumenDat
 just init
 ```
 
-First-time setup, safe to repeat. It checks that `conf/`, `tests/` and `pipelines/` are world-readable (the containers run as other uids; a umask 027 or 077 checkout fails here with the fix `chmod -R a+rX conf tests pipelines`; for the same reason never put a credential in `conf/`, which is world-readable by design: secrets live in `.env`), runs `scripts/gen-secrets.sh`, creates `$DATA_DIR/rustfs` with mode 700 and the marker `$DATA_DIR/.flumendata-data`, prints the resolved data directory and runs `scripts/check-pins.sh`.
+First-time setup, safe to repeat. It checks that `conf/`, `tests/`, `notebooks/` and `pipelines/` are world-readable (the containers run as other uids; a umask 027 or 077 checkout fails here with the fix `chmod -R a+rX conf tests notebooks pipelines`; for the same reason never put a credential in `conf/`, which is world-readable by design: secrets live in `.env`), runs `scripts/gen-secrets.sh`, creates `$DATA_DIR/rustfs` and `$DATA_DIR/notebooks` with mode 700 and the marker `$DATA_DIR/.flumendata-data`, prints the resolved data directory and runs `scripts/check-pins.sh`.
 
-`scripts/gen-secrets.sh` creates `.env` from `.env.example` only when `.env` does not exist, fills every empty secret with a random value, sets `HOST_UID` and `HOST_GID`, and never overwrites a value that is already set. Run it again after an upgrade to add keys a newer version needs (a `.env` from before task 1.6 lacks `SPARK_AUTH_SECRET`). It does not run as root.
+`scripts/gen-secrets.sh` creates `.env` from `.env.example` only when `.env` does not exist, fills every empty secret with a random value, sets `HOST_UID` and `HOST_GID`, and never overwrites a value that is already set (so a `JUPYTER_PASSWORD` you chose stays). `scripts/gen-secrets.sh --set KEY` writes one key from standard input into `.env`, atomically and keeping `.env` a symlink if it is one; `just jupyter-password` uses it. Run it again after an upgrade to add keys a newer version needs (a `.env` from before task 1.6 lacks `SPARK_AUTH_SECRET`). It does not run as root.
 
 ### up
 
@@ -99,6 +101,14 @@ just psql -d metastore -c '\dt'
 
 Opens `psql` inside the PostgreSQL container as the superuser (`POSTGRES_USER`). Arguments go to `psql`. PostgreSQL is never published to the host, so this is the way in. More in [PostgreSQL](../services/postgres.md).
 
+### jupyter-password
+
+```bash
+just jupyter-password
+```
+
+Asks twice, with a hidden prompt, for the JupyterLab password (at least 12 characters, no spaces, no quotes, `$`, `#`, backslash or backtick), writes it to `.env` and recreates only `jupyterlab` if it is running (otherwise the new password applies at the next `just up`). The password is never printed and never appears on a command line. Open sessions and kernels end when the container is recreated.
+
 ## Spark workers
 
 ### scale-on and scale-off
@@ -126,6 +136,15 @@ Runs the smoke tests (`pytest` in the `tests` container, on the client network) 
 
 Run it on an idle stack, or with `-m "not large"`: the `large` module loads the shared Spark Connect driver, which would slow down or interrupt someone else's session ([details](../reference/known-limitations.md#busy-stack-tests)). The exit status is non-zero when pytest or the log check fails. What the suite covers and how it runs are in [Testing and CI](../development/testing.md).
 
+### test-notebooks
+
+```bash
+just test-notebooks
+just test-notebooks 01_quickstart.ipynb
+```
+
+Runs the example notebooks of `notebooks/examples` top to bottom, headless (`jupyter nbconvert --execute`), inside the running `jupyterlab` container, through Spark Connect. With no argument it runs all of them; names pick some. It writes the executed copies under a temporary directory of the container, not into `notebooks/`, and the notebooks remove the tables they create. Run `just up` first. `02_parallelism` adapts to one or two workers.
+
 ## Cleaning
 
 ### clean
@@ -136,7 +155,7 @@ just clean --yes
 just clean --data
 ```
 
-Without flags it asks you to type `yes`, then does what `just down` does. `--yes` skips the question. `--data` is the destructive one: it also removes **every named volume of the project** (PostgreSQL with the metastore, the Spark work directories) and `$DATA_DIR/rustfs` (all RustFS objects). Before deleting anything it checks that `DATA_DIR` is not `/`, your home, the repository or a parent of it, that the directory contains the `.flumendata-data` marker written by `just init`, and then makes you type the full path of `DATA_DIR`. `--data` is never skippable, and `--yes` does not apply to it. Images are kept either way.
+Without flags it asks you to type `yes`, then does what `just down` does. `--yes` skips the question. `--data` is the destructive one: it also removes **every named volume of the project** (PostgreSQL with the metastore, the Spark work directories) `$DATA_DIR/rustfs` (all RustFS objects) and `$DATA_DIR/notebooks` (**your own notebooks**; the examples in `notebooks/examples` are part of the repository and stay). Before deleting anything it checks that `DATA_DIR` is not `/`, your home, the repository or a parent of it, that the directory contains the `.flumendata-data` marker written by `just init`, and then makes you type the full path of `DATA_DIR`. `--data` is never skippable, and `--yes` does not apply to it. Images are kept either way.
 
 ## Images and maintenance
 
@@ -151,7 +170,7 @@ just build spark
 just build --no-cache hive
 ```
 
-Always builds: it runs `docker buildx bake -f docker-bake.hcl` with every pin of `versions.env` passed as a variable, through `scripts/ci/build-plan.sh bake`. Targets: `hive`, `spark`, `tests`; the groups are `stack` (`hive` and `spark`, what `just up` runs) and `default` (all three, what CI builds and scans). Extra arguments go to bake. The targets still build in parallel in one bake run, but each gets its own build date (`SOURCE_DATE_EPOCH`) and `org.opencontainers.image.revision` label: the last commit that changed what that image consumes, which is `images/<image>`, `conf/<image>` (when it exists), `docker-bake.hcl` and the `versions.env` keys the image uses. The keys are read from the bake definition (a build arg has the name of its `versions.env` key), so a change under `images/hive` rebuilds Hive only, a bump of a key only Spark uses leaves Hive alone, and a docs-only commit or an edited comment in `versions.env` changes nothing; a change to `docker-bake.hcl` moves every image. History is followed along the first parent only, so the label identifies one set of inputs: a merge that brings a change to an image's inputs (a task branch, a dependency bump) is itself the commit that changed them, and after it the revision is the merge commit, not the commit on the branch; a merge that brings nothing for an image does not move that image. The label is therefore usually older than `HEAD`. It needs git 2.31 or newer (the script stops with a message on an older one) and ignores your git configuration (colours, `status.showUntrackedFiles`, signatures, external diff, `.gitattributes` and textconv filters). Uncommitted changes to those inputs (untracked and ignored files included) add `-dirty` to the revision, and so does an input marked with `git update-index --assume-unchanged` or `--skip-worktree`, because those flags hide edits from git. Without git history (a tarball) the date is fixed (2026-01-01) and the revision is `unknown`; a shallow clone gives `HEAD` for every path, so it builds images that differ from the ones of a full clone.
+Always builds: it runs `docker buildx bake -f docker-bake.hcl` with every pin of `versions.env` passed as a variable, through `scripts/ci/build-plan.sh bake`. Targets: `hive`, `spark`, `tests`, `jupyter`; the groups are `stack` (`hive`, `spark` and `jupyter`, what `just up` runs) and `default` (all four, what CI builds and scans). Extra arguments go to bake. The targets still build in parallel in one bake run, but each gets its own build date (`SOURCE_DATE_EPOCH`) and `org.opencontainers.image.revision` label: the last commit that changed what that image consumes, which is `images/<image>`, `conf/<image>` (when it exists), `docker-bake.hcl` and the `versions.env` keys the image uses. The keys are read from the bake definition (a build arg has the name of its `versions.env` key), so a change under `images/hive` rebuilds Hive only, a bump of a key only Spark uses leaves Hive alone, and a docs-only commit or an edited comment in `versions.env` changes nothing; a change to `docker-bake.hcl` moves every image. History is followed along the first parent only, so the label identifies one set of inputs: a merge that brings a change to an image's inputs (a task branch, a dependency bump) is itself the commit that changed them, and after it the revision is the merge commit, not the commit on the branch; a merge that brings nothing for an image does not move that image. The label is therefore usually older than `HEAD`. It needs git 2.31 or newer (the script stops with a message on an older one) and ignores your git configuration (colours, `status.showUntrackedFiles`, signatures, external diff, `.gitattributes` and textconv filters). Uncommitted changes to those inputs (untracked and ignored files included) add `-dirty` to the revision, and so does an input marked with `git update-index --assume-unchanged` or `--skip-worktree`, because those flags hide edits from git. Without git history (a tarball) the date is fixed (2026-01-01) and the revision is `unknown`; a shallow clone gives `HEAD` for every path, so it builds images that differ from the ones of a full clone.
 
 `just up` and `just test` call `build-plan.sh ensure` instead: it skips an image whose local copy carries exactly the computed revision, provided that revision is a clean commit (a full commit hash, 40 hexadecimal characters or 64 in a SHA-256 repository: never `-dirty` or `unknown`), and builds the others. It refuses to run when `FD_SOURCE_DATE_EPOCH` or `FD_GIT_REVISION` is set (they force one value on every target and exist only for the stale-cache test).
 

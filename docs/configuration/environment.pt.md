@@ -16,7 +16,7 @@ O `.env` é só `CHAVE=VALOR`, uma por linha: sem aspas, sem espaços em volta d
 
 | Variável | Padrão | Significado |
 |---|---|---|
-| `BIND_ADDRESS` | `127.0.0.1` | Endereço em que publicam os serviços com autenticação nativa: o RustFS (API e console) hoje; JupyterLab, Superset, Airflow e o gateway depois. Use um endereço da LAN só em rede confiável: o tráfego é HTTP puro, então a senha root do RustFS atravessa a LAN em claro a cada login no console e todos os dados S3 ficam sem criptografia. Um túnel SSH evita isso ([Acesso remoto](../getting-started/remote-access.md)) |
+| `BIND_ADDRESS` | `127.0.0.1` | Endereço em que publicam os serviços com autenticação nativa: o RustFS (API e console) e o JupyterLab hoje (uma só variável publica os dois), Superset, Airflow e o gateway depois. Use um endereço da LAN só em rede confiável: o tráfego é HTTP puro, então a senha root do RustFS e a senha do JupyterLab atravessam a LAN em claro a cada login e todos os dados S3 ficam sem criptografia. Um túnel SSH evita isso ([Acesso remoto](../getting-started/remote-access.md)) |
 | `LOCAL_BIND_ADDRESS` | `127.0.0.1` | Endereço dos endpoints sem autenticação: UI do Spark master, History Server e Spark Connect (Trino depois). Deve continuar em loopback: o `scripts/check-pins.sh` recusa qualquer outro, porque quem alcança o Spark Connect executa código. De outra máquina, use um túnel SSH |
 | `PUBLIC_HOST` | `localhost` | Nome de host que as pessoas digitam no navegador. Compõe a origem CORS padrão do console do RustFS. Use o nome DNS ou o IP da LAN do servidor quando a stack roda em outra máquina. Não pode conter `*` |
 
@@ -26,11 +26,11 @@ A justificativa e as receitas de acesso estão em [Acesso remoto](../getting-sta
 
 | Variável | Padrão | Significado |
 |---|---|---|
-| `DATA_DIR` | `./data` | Onde o RustFS guarda os objetos (`$DATA_DIR/rustfs`). Caminhos relativos partem da raiz do repositório. Mantenha no sistema de arquivos do Linux (ext4 ou xfs), não em `/mnt/c` no WSL2. O PostgreSQL não fica aqui: usa o volume nomeado `postgres-data`, e cada serviço do Spark tem seu próprio volume de work-dir |
-| `HOST_UID`, `HOST_GID` | seu `id -u` e `id -g` | Dono dos arquivos do RustFS em `DATA_DIR`. O `just init` preenche; o `scripts/gen-secrets.sh` se recusa a rodar como root, a menos que `FLUMEN_ALLOW_ROOT=1` esteja definido |
+| `DATA_DIR` | `./data` | Onde o RustFS guarda os objetos (`$DATA_DIR/rustfs`) e onde o JupyterLab guarda os seus notebooks (`$DATA_DIR/notebooks`). Caminhos relativos partem da raiz do repositório. Mantenha no sistema de arquivos do Linux (ext4 ou xfs), não em `/mnt/c` no WSL2. O PostgreSQL não fica aqui: usa o volume nomeado `postgres-data`, e cada serviço do Spark tem seu próprio volume de work-dir |
+| `HOST_UID`, `HOST_GID` | seu `id -u` e `id -g` | Dono dos arquivos do RustFS e dos notebooks em `DATA_DIR`, e o usuário e grupo com que o container do JupyterLab roda. O `just init` preenche; o `scripts/gen-secrets.sh` se recusa a rodar como root, a menos que `FLUMEN_ALLOW_ROOT=1` esteja definido |
 | `COMPOSE_PROFILES` | vazio | Profiles, separados por vírgula, que um `just up` ou `docker compose up` simples também sobe: `scale`, `sql`, `bi`, `orchestration`, `bench`, `gateway`, `uc`. Vazio significa só o core. Na fase 1 só existe o `scale`; os demais chegam com suas fases ([plano](../roadmap/v2-plan.md)). Não coloque `test` aqui |
 
-O `just init` cria `$DATA_DIR/rustfs` (modo 700) e um arquivo marcador, `$DATA_DIR/.flumendata-data`. O `just clean --data` se recusa a apagar qualquer coisa num diretório sem esse marcador.
+O `just init` cria `$DATA_DIR/rustfs` e `$DATA_DIR/notebooks` (modo 700) e um arquivo marcador, `$DATA_DIR/.flumendata-data`. O `just clean --data` se recusa a apagar qualquer coisa num diretório sem esse marcador; quando roda, apaga os seus notebooks junto com os objetos.
 
 ## Dimensionamento do Spark
 
@@ -58,7 +58,7 @@ Um limite abaixo da regra faz o kernel matar o worker (veja `restarts` e `oom` n
 |---|---|---|---|
 | `RUSTFS_API_PORT` | `9000` | API S3 do RustFS | `BIND_ADDRESS` |
 | `RUSTFS_CONSOLE_PORT` | `9001` | Console do RustFS | `BIND_ADDRESS` |
-| `JUPYTER_PORT` | `8888` | JupyterLab (fase 2, ainda não roda) | `BIND_ADDRESS` |
+| `JUPYTER_PORT` | `8888` | JupyterLab | `BIND_ADDRESS` |
 | `SPARK_MASTER_UI_PORT` | `8080` | UI do Spark master | `LOCAL_BIND_ADDRESS` |
 | `SPARK_CONNECT_PORT` | `15002` | Spark Connect | `LOCAL_BIND_ADDRESS` |
 | `SPARK_HISTORY_PORT` | `18080` | Spark History Server | `LOCAL_BIND_ADDRESS` |
@@ -84,9 +84,9 @@ Deixe-os vazios no `.env.example`: o `just init` preenche cada um que estiver va
 | `METASTORE_DB_PASSWORD` | `postgres-init`, Hive Metastore | Senha do role `metastore` |
 | `SUPERSET_DB_PASSWORD`, `AIRFLOW_DB_PASSWORD` | `postgres-init` | Roles e bancos de serviços de fases futuras; já são criados agora |
 | `RUSTFS_ROOT_PASSWORD` | RustFS, `storage-init` | Senha root. Só para administração: nenhum workload a recebe |
-| `S3_ACCESS_KEY`, `S3_SECRET_KEY` | Spark, Hive Metastore, testes, serviços futuros | Chave de workload com privilégio mínimo, limitada aos `S3_BUCKETS` pelo `storage-init`. A access key tem 20 caracteres |
+| `S3_ACCESS_KEY`, `S3_SECRET_KEY` | Spark, Hive Metastore, testes, JupyterLab, serviços futuros | Chave de workload com privilégio mínimo, limitada aos `S3_BUCKETS` pelo `storage-init`. A access key tem 20 caracteres |
 | `SPARK_AUTH_SECRET` | Spark master, workers, Spark Connect | Segredo compartilhado do RPC do próprio Spark (`spark.authenticate`) |
-| `JUPYTER_TOKEN` | JupyterLab (fase 2) | Token de login |
+| `JUPYTER_PASSWORD` | JupyterLab, testes | Senha de login, em texto puro no `.env` (modo 600). O `just init` gera uma aleatória só quando ela está vazia ou ausente; escolha ou troque com `just jupyter-password` (no mínimo 12 caracteres). O container faz o hash dela na partida |
 | `SUPERSET_SECRET_KEY`, `SUPERSET_ADMIN_PASSWORD` | Superset (fase 2) | Chave do Flask e senha inicial do admin |
 | `AIRFLOW_ADMIN_PASSWORD`, `AIRFLOW_FERNET_KEY`, `AIRFLOW_API_SECRET_KEY`, `AIRFLOW_JWT_SECRET` | Airflow (fase 3) | Senha inicial do admin, chave Fernet e segredos de assinatura |
 
@@ -116,7 +116,8 @@ Esvazie o valor no `.env` (`KEY=`), rode `just init` e depois `just up`, a não 
 | `RUSTFS_ROOT_USER`, `RUSTFS_ROOT_PASSWORD` | O RustFS e o `storage-init` são recriados com a nova conta root | Esvazie só o `RUSTFS_ROOT_PASSWORD`; para mudar o nome de usuário, edite o `RUSTFS_ROOT_USER` à mão. Entre no console com os valores novos |
 | `S3_SECRET_KEY` | O `storage-init` grava o novo segredo no usuário de workload, e todos os workloads são recriados com ele | Nenhum |
 | `S3_ACCESS_KEY` | O `storage-init` cria um usuário novo com a policy e os workloads passam a usá-lo; o usuário antigo continua no RustFS e continua funcionando com a policy de workload | Apague o usuário antigo no console do RustFS. Depois de um vazamento, rotacione antes o `S3_SECRET_KEY` (o segredo antigo para de valer) ou apague o usuário antigo antes de trocar a chave |
-| `JUPYTER_TOKEN`, segredos do Superset e do Airflow | Ainda não estão em uso | A página de cada serviço explica a rotação quando ele chegar |
+| `JUPYTER_PASSWORD` | O `jupyterlab` é recriado; sessões e kernels abertos terminam | Use `just jupyter-password`: ele pede a nova senha num prompt oculto, grava no `.env` e recria só o `jupyterlab` |
+| Segredos do Superset e do Airflow | Ainda não estão em uso | A página de cada serviço explica a rotação quando ele chegar |
 
 !!! warning "Os segredos aparecem no `docker inspect`"
-    O Compose entrega os segredos aos containers como variáveis de ambiente, então quem consegue rodar `docker` no host (membro do grupo `docker`) consegue lê-los. A imagem do Spark mantém o `SPARK_AUTH_SECRET` fora das linhas de comando e fora do ambiente das JVMs dos daemons, mas o `docker inspect` ainda o mostra. O `just config` esconde os valores; o `just config --full` os imprime.
+    O Compose entrega os segredos aos containers como variáveis de ambiente, então quem consegue rodar `docker` no host (membro do grupo `docker`) consegue lê-los. A imagem do Spark mantém o `SPARK_AUTH_SECRET` fora das linhas de comando e fora do ambiente das JVMs dos daemons, e a imagem do JupyterLab faz o hash do `JUPYTER_PASSWORD` na partida e o remove do ambiente do servidor, mas o `docker inspect` ainda mostra os dois. O `just config` esconde os valores; o `just config --full` os imprime.

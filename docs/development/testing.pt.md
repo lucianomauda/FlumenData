@@ -14,6 +14,7 @@ A suíte fica em `tests/` e roda com pytest dentro de um container, contra a sta
 | `test_04_catalog.py` | O Hive Metastore pelo shim do cliente Hive: bancos, partições, views, estatísticas, rename, truncate, drop e recriação, com o transformador de metadados desligado; mais três testes `xfail` estritos que registram a [limitação do `LOCATION` explícito](../reference/known-limitations.md#explicit-location) |
 | `test_05_cluster.py` | Executores e onde rodam: tarefas em todos os workers ativos, um shuffle entre executores, leituras S3 a partir dos executores, um overwrite de Parquet |
 | `test_06_isolation.py` | Isolamento de rede visto de um cliente: o Spark Connect e o RustFS são alcançáveis e nada da rede do motor é |
+| `test_07_jupyter.py` | O JupyterLab visto de um cliente: `/login` é público, todo o resto (a API e as páginas e endpoints de `/git` e `/nbdime`) recusa requisições sem autenticação (um navegador é enviado à página de login), não existe login por token, a senha errada é recusada, um websocket de outra origem e um POST sem o token XSRF são recusados, e o fluxo completo do VS Code ("existing Jupyter server") funciona (login com o cookie XSRF, kernelspecs, iniciar um kernel, rodar uma consulta Spark Connect pelo websocket, encerrar o kernel). Ele falha, não é pulado, quando o `jupyterlab` está inalcançável: rode `just up` antes |
 | `test_08_pipelines.py` | Spark Declarative Pipelines: as tabelas medallion escritas pelo `just pipeline-run` (as três camadas, contagens de linhas, limpeza da camada silver, números da camada gold, formato Delta, localização padrão dos bancos), puladas até essa receita rodar; e um pipeline pequeno escrito pelo teste e executado duas vezes a partir do container de testes num banco de smoke: um dry run não escreve nada, a segunda execução dá as mesmas linhas, as tabelas são Delta |
 | `test_09_trino.py` | Trino (profile `sql`), pulado por inteiro quando o `trino` não está entre os serviços em execução (e falhando, não pulando, quando está na lista mas inacessível): exatamente os catálogos `delta`, `hive`, `system` e `tpch` (e nenhum `CREATE CATALOG` em tempo de execução), o Trino lendo o que o Spark escreveu (uma tabela particionada, após update, delete e merge, com deletion vectors, time travel), os catálogos `hive` e `delta` redirecionando um para o outro (uma tabela Delta pelo `hive`, uma tabela Parquet pelo `delta`), e o Trino escrevendo (insert, create table, CTAS) com o Spark lendo o resultado de volta |
 | `test_90_large_data.py` | Cargas grandes pelo driver compartilhado do Connect: um envio de 56 MB funciona, um envio acima do limite é rejeitado de forma limpa, um `toPandas()` de 256 MB e um `collect()` de um milhão de linhas |
@@ -36,7 +37,8 @@ O `just test` constrói a imagem `flumendata.local/tests:<SPARK_VERSION>` quando
 - profile `test` (nunca iniciado pelo `just up`, que o recusa), só rede de clientes, nenhuma porta publicada, então a rede do motor é inalcançável a partir dele por construção;
 - usuário não-root (uid 10003), sistema de arquivos raiz somente leitura, `/tmp` de 256 MB, `cap_drop: ALL`, `no-new-privileges`, limite de 2 GiB;
 - `tests/` montado somente leitura, então editar um teste não exige rebuild;
-- a chave S3 de workload, nunca a conta root; o servidor é `sc://spark-connect:15002` (e `http://trino:8080` quando o `sql` está no ar).
+- a chave S3 de workload, nunca a conta root; o servidor é `sc://spark-connect:15002` (e `http://trino:8080` quando o `sql` está no ar);
+- `JUPYTER_URL` (`http://jupyterlab:8888`) e `JUPYTER_PASSWORD`, só para o `test_07_jupyter.py`: a senha é passada ao ambiente deste container para que os testes façam login, como o usuário faria.
 
 Rode o container só pelo serviço Compose `tests`, de uma de três formas: `just test`; seu equivalente em Compose ([instalação](../getting-started/installation.md), opção offline 2); ou o cliente do quickstart exatamente como escrito. Nunca acrescente `-p`/`--service-ports`, `-v`/`--mount`, `--user`, `--cap-add`, `--privileged` ou `--network` ao `run`. Uma sessão interativa executa só o seu próprio código, que não pode passar entrada não confiável ao `sqlite3`, ao `infocmp` ou ao Perl.
 
@@ -128,7 +130,7 @@ O workflow é o `.github/workflows/ci.yml`. Ele roda num push para `main` ou `v2
 | `bake` | Instala o Docker travado, constrói todas as imagens com `just build` e registra os digests; nas execuções semanal e manual, também uma reconstrução com `--no-cache` que precisa dar os mesmos digests |
 | `stale-cache` | Só nas execuções semanal e manual, em paralelo com o `bake`: o `stale-cache-check.sh`, a verificação de cache obsoleto (stale-cache check); um build em cache em um epoch novo precisa ser igual a um build limpo nesse epoch |
 | `scan` | Scan com o Trivy das imagens que o job `bake` construiu |
-| `stack` | `just init`, `just up`, `just pipeline-run` duas vezes (o exemplo medallion: a segunda execução verifica a idempotência, e os testes dele então rodam em vez de serem pulados) e `just test` num runner, com a memória medida, e `just down`. Matriz: `core` e `core + sql` (Trino, para que os testes dele rodem em vez de serem pulados; essa entrada roda o `just test` sem o módulo `large`) em toda execução, cada um em seu próprio runner, em paralelo; `core + scale` (dois workers, executores reduzidos para caber num runner hospedado) só nas execuções semanal e manual |
+| `stack` | `just init`, `just up`, `just pipeline-run` duas vezes (o exemplo medallion: a segunda execução verifica a idempotência, e os testes dele então rodam em vez de serem pulados), `just test` e `just test-notebooks` (os notebooks de exemplo rodam do zero) num runner, com a memória medida em ambos, e `just down`. Matriz: `core` e `core + sql` (Trino, para que os testes dele rodem em vez de serem pulados; essa entrada roda o `just test` sem o módulo `large` e pula o `just test-notebooks`, que a entrada `core` roda) em toda execução, cada um em seu próprio runner, em paralelo; `core + scale` (dois workers, executores reduzidos para caber num runner hospedado) só nas execuções semanal e manual |
 
 Os jobs `scan` e `stack` reconstroem as imagens a partir do cache do job `bake` e conferem que os digests são iguais aos registrados, então as imagens escaneadas e a stack testada são as que foram construídas. Quando um job de stack falha, ele envia os logs de cada serviço como artefato.
 
@@ -151,7 +153,7 @@ Ela usa o cache do próprio builder (não aponte para um cache externo) e não p
 | `signatures` | `scripts/ci/verify-signatures.sh` |
 | `bake` | `just build` (acrescente `--metadata-file /tmp/bake-metadata.json` para registrar os digests) |
 | `scan` | `just scan` |
-| `stack` | `just init`, `just up`, `just pipeline-run` (duas vezes), `just test`, `just down`; para a entrada `sql`, `just up sql` e `just test -m "not large"` |
+| `stack` | `just init`, `just up`, `just pipeline-run` (duas vezes), `just test`, `just test-notebooks`, `just down`; para a entrada `sql`, `just up sql` e `just test -m "not large"` |
 
 Para rodar a entrada `sql` como o CI faz, não é preciso reduzir nada: `just up sql`, depois `just test -m "not large"` (o módulo `large` roda na entrada `core`, com o `sql` parado).
 
@@ -161,4 +163,5 @@ Para rodar a entrada `scale` como o CI faz, reduza antes os executores. O script
 CI_ENV_OVERRIDES="SPARK_EXECUTOR_MEMORY=2g SPARK_WORKER_MEM_LIMIT=3584m" scripts/ci/size-for-ci.sh
 just up scale
 just test
+just test-notebooks
 ```
