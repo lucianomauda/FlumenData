@@ -27,7 +27,7 @@ The stack has to show Spark parallelism, which needs at least two workers, and a
 
 ### What the measurements showed
 
-- The phase 1 core's limits add up to about 10.5 GiB (11.5 GiB with JupyterLab from task 2.1). Measured use is about 2.2 to 2.5 GiB idle and about 7.1 GiB of per-service peaks during `just test`.
+- The phase 1 core's limits add up to about 10.5 GiB (11.5 GiB with JupyterLab from task 2.1, and 12 GiB since the RustFS limit went from 512 MiB to 1 GiB on 2026-12-15). Measured use is about 2.2 to 2.5 GiB idle and about 7.1 GiB of per-service peaks during `just test`.
 - A worker peaks at about 54 to 70% of its limit under the tests; with `scale`, the two workers share the tasks.
 - `spark-connect` is the tightest (about 77 to 81% of its 2.75 GiB limit). Its anonymous memory grew from one test run to the next because glibc creates eight malloc arenas per CPU core; `MALLOC_ARENA_MAX=2` on every JVM role (one shared `jvm` template) keeps it flat. The limit was raised only to match the measured peak.
 - The master and the worker daemons run with capped metaspace, code cache and direct memory, `ExitOnOutOfMemoryError` and `-XX:ActiveProcessorCount=2`, so their footprint no longer grows with the host's CPU count.
@@ -55,7 +55,7 @@ Negative:
 - Dynamic allocation starts from zero executors, so the first query after idle waits for one to start.
 - The sizing rule is empirical. A different Spark or workload may need a different margin, and the figures were measured on one host (WSL2, 24 GiB, 32 CPUs).
 - `just test` adds a 2 GB container. On a 16 GB host, stop optional profiles before running it.
-- On a 16 GB host only the core plus one of `orchestration` or `sql` fits comfortably; `sql` and `bi` together leave too little headroom.
+- On a 16 GB host only the core plus one of `orchestration` or `sql` fits comfortably; `sql` and `bi` together leave no headroom.
 
 ## Implementation
 

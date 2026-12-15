@@ -18,7 +18,11 @@ services:
       file: compose/_common.yaml
       service: hardened
     image: ${RUSTFS_IMAGE:?RUSTFS_IMAGE is defined in versions.env}
-    mem_limit: 512m
+    # RustFS buffers the reads in flight in memory. With too little of it RustFS swaps and
+    # takes every CPU of the host, and the reads stall for minutes before the kernel kills
+    # it. 512m did that with 6 cores per Spark worker; use 2g above 4 cores per worker
+    # (docs/configuration/environment.md).
+    mem_limit: ${RUSTFS_MEM_LIMIT:-1g}
     # Runs as the host user that owns DATA_DIR. The image's own user (10001)
     # could not write to a bind mount created by an unprivileged host user, and
     # fixing the owner would need root on the host. `just init` writes

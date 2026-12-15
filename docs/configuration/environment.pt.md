@@ -27,6 +27,7 @@ A justificativa e as receitas de acesso estão em [Acesso remoto](../getting-sta
 | Variável | Padrão | Significado |
 |---|---|---|
 | `DATA_DIR` | `./data` | Onde o RustFS guarda os objetos (`$DATA_DIR/rustfs`) e onde o JupyterLab guarda os seus notebooks (`$DATA_DIR/notebooks`). Caminhos relativos partem da raiz do repositório. Mantenha no sistema de arquivos do Linux (ext4 ou xfs), não em `/mnt/c` no WSL2. O PostgreSQL não fica aqui: usa o volume nomeado `postgres-data`, e cada serviço do Spark tem seu próprio volume de work-dir |
+| `RUSTFS_MEM_LIMIT` | `1g` | Limite de memória do container do RustFS. Aumente quando um worker passar de 4 cores: veja [Memória para o armazenamento](#storage-memory) |
 | `HOST_UID`, `HOST_GID` | seu `id -u` e `id -g` | Dono dos arquivos do RustFS e dos notebooks em `DATA_DIR`, e o usuário e grupo com que o container do JupyterLab roda. O `just init` preenche; o `scripts/gen-secrets.sh` se recusa a rodar como root, a menos que `FLUMEN_ALLOW_ROOT=1` esteja definido |
 | `COMPOSE_PROFILES` | vazio | Profiles, separados por vírgula, que um `just up` ou `docker compose up` simples também sobe: `scale`, `sql`, `bi`, `orchestration`, `bench`, `gateway`, `uc`. Vazio significa só o core. Na fase 1 só existe o `scale`; os demais chegam com suas fases ([plano](../roadmap/v2-plan.md)). Não coloque `test` aqui |
 
@@ -38,7 +39,7 @@ Estas três configurações valem para cada worker do Spark. O desenho padrão t
 
 | Variável | Padrão | Significado |
 |---|---|---|
-| `SPARK_WORKER_CORES` | `2` | Cores que cada worker oferece, e cores de cada executor. Use de 2 a 4 |
+| `SPARK_WORKER_CORES` | `2` | Cores que cada worker oferece, e cores de cada executor. Use de 2 a 4; com mais, aumente também o `RUSTFS_MEM_LIMIT` ([Memória para o armazenamento](#storage-memory)) |
 | `SPARK_EXECUTOR_MEMORY` | `3g` | Heap do único executor que cada worker roda. É também exatamente a memória que o worker oferece, então o worker sempre consegue alocar seu executor. (`SPARK_WORKER_MEMORY` não existe mais: apague de um `.env` antigo, onde agora é ignorada) |
 | `SPARK_WORKER_MEM_LIMIT` | `4608m` | Limite de memória do container de um worker |
 
@@ -51,6 +52,30 @@ Estas três configurações valem para cada worker do Spark. O desenho padrão t
 | `6g` | `7680m` | Hosts maiores, para consultas mais pesadas |
 
 Um limite abaixo da regra faz o kernel matar o worker (veja `restarts` e `oom` no `scripts/ci/measure-memory.sh`, em [Testes e CI](../development/testing.md)). O Spark Connect lê os mesmos dois valores como `spark.executor.memory` e `spark.executor.cores`, então os executores que ele pede sempre cabem nos workers. O `just up` aplica a mudança recriando os serviços afetados. O dimensionamento do host inteiro está no [orçamento de memória](../roadmap/v2-plan.md).
+
+### Memória para o armazenamento {#storage-memory}
+
+O RustFS guarda em memória os buffers das leituras em andamento. O que o `RUSTFS_MEM_LIMIT` precisa comportar cresce com o número de cores do Spark que leem ao mesmo tempo (`SPARK_WORKER_CORES` × workers) e com o tamanho dos dados.
+
+| Workers | `RUSTFS_MEM_LIMIT` |
+|---|---|
+| Até 4 cores cada (a faixa recomendada) | `1g`, o padrão |
+| Mais de 4 cores cada, ou consultas pesadas em tabelas de vários gigabytes | `2g` (uma margem, não medida) |
+
+O padrão vem do notebook de estresse na escala 1, executado uma vez por linha em 2026-12-15:
+
+| Cores do Spark no total | `RUSTFS_MEM_LIMIT` | `OPTIMIZE ZORDER` | Resultado |
+|---|---|---|---|
+| 2 | `512m` | 77 s | Conclui |
+| 4 (2 workers) | `512m` | 54 s | Conclui |
+| 6 | `512m` | 291 s | Trava, e depois o kernel mata o RustFS |
+| 12 (2 workers) | `512m` | 1218 s | Trava, e depois o kernel mata o RustFS |
+| 12 (2 workers) | `1g` | 34 s | Conclui; a memória do próprio RustFS chegou a cerca de 740 MiB, com o swap |
+| 12 (2 workers) | `4g` | 30 s | Conclui |
+
+A medição cobre só o Spark, com tabelas de até cerca de 1,5 GB. O Trino lê o mesmo armazenamento e não fez parte dela.
+
+Quando o limite é baixo demais, o RustFS primeiro enche a memória e o swap dele e ocupa todas as CPUs do host: a consulta para de avançar enquanto as tasks do Spark esperam, por vários minutos. As tasks que falham informam `Timeout while fetching result for range[...]` (`just logs spark-connect`), e o `docker stats` mostra o RustFS usando quase todas as CPUs (a coluna de memória dele chega ao limite também em execuções normais, por causa do page cache). Depois, o kernel pode matar o RustFS; o Docker o reinicia, as leituras em andamento falham com `Connection refused`, e o Spark refaz as tasks. Num host sem swap, espere que ele seja morto mais cedo. O `scripts/ci/measure-memory.sh` mostra o reinício na coluna `restarts` ([Testes e CI](../development/testing.md)), mas a coluna `oom` volta a 0 quando o container reinicia. O log do kernel guarda o registro: `journalctl -k | grep 'Killed process'` (com `sudo` se o seu usuário não puder lê-lo).
 
 ## Portas
 

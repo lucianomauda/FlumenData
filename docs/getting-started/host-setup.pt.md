@@ -18,18 +18,18 @@ O script mede a memória disponível para o Linux e mostra a classe dela. No WSL
 
 | Classe de memória | O que rodar |
 |---|---|
-| Abaixo de 16 GB | Não recomendado: só o core já tem limites de cerca de 11,5 GiB, e a máquina usou cerca de 8,9 GiB durante os smoke tests antes de o JupyterLab entrar no core (cerca de 10,5 GiB com `scale`) |
-| 16 GB | O core mais `orchestration`, ou o core mais `sql`; mantenha `bi` e `scale` desligados (o core mais `sql` e `bi` deixa folga pequena demais; veja a nota abaixo da tabela). Em 16 GB, `just test -m "not large"` cabe com o `sql` ligado (medido com a suíte completa, que é mais pesada); por margem de segurança, rode o módulo `large` com o `sql` parado |
+| Abaixo de 16 GB | Não recomendado: só o core já tem limites de cerca de 12 GiB, e a máquina usou cerca de 8,9 GiB durante os smoke tests antes de o JupyterLab entrar no core (cerca de 10,5 GiB com `scale`) |
+| 16 GB | O core mais `orchestration`, ou o core mais `sql`; mantenha `bi` e `scale` desligados (o core mais `sql` e `bi` não deixa folga; veja a nota abaixo da tabela). Em 16 GB, `just test -m "not large"` cabe com o `sql` ligado (medido com a suíte completa, que é mais pesada); por margem de segurança, rode o módulo `large` com o `sql` parado |
 | 24 GB ou mais | Tudo, incluindo `bi` e `scale` (worker 2 do Spark) |
 
-O core mais `sql` e `bi` soma cerca de 15,5 GiB de limites (11776 + 3072 + 1024 MiB), ou cerca de 15,6 GiB com o `caddy`. Essa soma usa o core em 11,5 GiB, com o JupyterLab incluído. O `just test` soma 2 GiB do container de testes, então core + `sql` + testes dá 16,5 GiB de limites.
+O core mais `sql` e `bi` soma cerca de 16 GiB de limites (12288 + 3072 + 1024 MiB), ou cerca de 16,1 GiB com o `caddy`. Essa soma usa o core em 12 GiB, com o JupyterLab incluído. O `just test` soma 2 GiB do container de testes, então core + `sql` + testes dá 17 GiB de limites.
 
 O kernel reserva parte da RAM para si, então um host de 16 GB informa cerca de 15,5 GiB; o script leva isso em conta ao escolher a classe. Os limites vêm do plano; o uso real foi medido pela tarefa 1.7 no WSL2 (`scripts/ci/measure-memory.sh`), antes de o JupyterLab entrar no core (ele soma cerca de 0,25 GiB durante o `just test` e cerca de 0,8 GiB enquanto os notebooks de exemplo rodam):
 
 | Stack | Em repouso (o working set da stack) | Durante o `just test` (a VM do WSL inteira) | Soma dos limites |
 |---|---|---|---|
-| Core (um worker Spark) | cerca de 2,2–2,5 GiB | cerca de 8,9 GiB usados pela VM do WSL: a stack cerca de 7,2 GiB mais cerca de 1,7 GiB de base da VM | 11,5 GiB (+ 2 GiB do container de testes enquanto ele roda) |
-| Core + `scale` (dois workers) | cerca de 2,5 GiB | cerca de 10,5 GiB usados pela VM do WSL: a stack cerca de 8,7 GiB mais cerca de 1,8 GiB de base da VM | 16 GiB (+ 2 GiB do container de testes) |
+| Core (um worker Spark) | cerca de 2,2–2,5 GiB | cerca de 8,9 GiB usados pela VM do WSL: a stack cerca de 7,2 GiB mais cerca de 1,7 GiB de base da VM | 12 GiB (+ 2 GiB do container de testes enquanto ele roda) |
+| Core + `scale` (dois workers) | cerca de 2,5 GiB | cerca de 10,5 GiB usados pela VM do WSL: a stack cerca de 8,7 GiB mais cerca de 1,8 GiB de base da VM | 16,5 GiB (+ 2 GiB do container de testes) |
 
 Os limites são tetos, não reservas. O Spark Connect (limite de 2,75 GiB) cresce até cerca de 80% do limite sob carga e mantém essa memória. Um worker do Spark chega a cerca de 55–70% do limite enquanto os executores rodam e volta a descer quando a alocação dinâmica os libera. Dimensione o host pela coluna "Durante o `just test`", não pelo repouso; em outro host, some o uso do próprio sistema operacional ao valor da stack. Números por serviço: [orçamento de memória](../roadmap/v2-plan.md#41-servicos-profiles-e-orcamento-de-memoria).
 

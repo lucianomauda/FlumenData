@@ -34,7 +34,7 @@ Three rules shape how RustFS is used:
 
 Positive:
 
-- The S3 endpoint is a single container of about 112 MiB idle, well inside the 512 MB limit.
+- The S3 endpoint is a single container of about 112 MiB idle. Under load its memory grows with the Spark cores that read at once and with the size of the data: the first limit, 512 MB, was not enough for workers of 6 cores, so since 2026-12-15 it is 1 GB and configurable (`RUSTFS_MEM_LIMIT`).
 - Credentials are separated: a leaked workload key cannot administer the store.
 - The data lives in `DATA_DIR`, outside Docker volumes.
 

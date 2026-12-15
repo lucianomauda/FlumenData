@@ -62,7 +62,7 @@ The console and the API allow one origin, `http://<PUBLIC_HOST>:<RUSTFS_CONSOLE_
 
 ## Health and sizing
 
-The healthcheck calls `/health/ready` on the container itself, which reports readiness of storage and IAM, not only that the process is up. The container has a 512 MiB limit; the whole budget is in the [plan](../roadmap/v2-plan.md).
+The healthcheck calls `/health/ready` on the container itself, which reports readiness of storage and IAM, not only that the process is up. The container has a 1 GiB limit (`RUSTFS_MEM_LIMIT`); raise it when a Spark worker gets more than 4 cores, because a RustFS short of memory stalls the reads for minutes before the kernel kills it ([Memory for the storage](../configuration/environment.md#storage-memory)). The whole budget is in the [plan](../roadmap/v2-plan.md).
 
 ## After changing the image
 
