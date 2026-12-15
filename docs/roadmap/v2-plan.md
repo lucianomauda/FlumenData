@@ -113,8 +113,8 @@ graph TB
 | spark-worker-1 | core | 4 GB + 512 MB | ≈ 316 | 3153 | limit `SPARK_WORKER_MEM_LIMIT`; one executor, heap 3 GB (`SPARK_EXECUTOR_MEMORY`, also what the worker offers) + capped off-heap + Python workers + daemon; 2–4 cores (`SPARK_WORKER_CORES`) |
 | spark-connect | core | 2.75 GB | ≈ 611 | 2176 | session driver (heap 1.25 GB + capped off-heap; `MALLOC_ARENA_MAX=2`, see below); dynamic allocation from 0 executors releases idle ones |
 | spark-history | core | 768 MB | ≈ 601 | 642 | event logs in `s3a://spark-events/`, rolled every 10 MB, deleted after 14 days; at most 10 applications in memory |
-| jupyterlab | core | 1 GB | — | — | no local Java/Spark |
-| **Core subtotal** | | **≈ 11.5 GiB** (10.5 GiB without jupyterlab) | ≈ 2.2–2.5 GiB (without jupyterlab) | ≈ 7.1 GiB (sum of the per-service maxima, 7276 MiB, without tests) | limits are caps; the measured use fits a 16 GB host |
+| jupyterlab | core | 1 GB | ≈ 74–92 | 132 | no local Java/Spark; client network only. The container's (cgroup) `memory.peak` is 229–272 MiB during `just test` and 702–787 MiB (69–77% of the limit) while `just test-notebooks` runs the three example notebooks (the quickstart's 70 MB pandas frame) |
+| **Core subtotal** | | **≈ 11.5 GiB** (10.5 GiB without jupyterlab) | ≈ 2.2–2.5 GiB (without jupyterlab) | ≈ 7.1 GiB (sum of the per-service maxima, 7276 MiB, without jupyterlab and tests) | limits are caps; the measured use fits a 16 GB host |
 | tests (one-shot) | `test` | 2 GB | — | 1138 | pytest of `just test` (the kernel's `memory.peak`, 1134–1138 MiB, 55% of the limit; sampling sees 692–1134); client network only; exists only while the tests run |
 | spark-worker-2 | `scale` | 4 GB + 512 MB | ≈ 323 | 2679 | same as worker 1; enable when more memory is available |
 | trino | `sql` | 3 GB | — | — | |
@@ -200,11 +200,11 @@ To be removed: `flumen`, `Makefile`, `scripts/flumendata/`, `scripts/render_conf
 
 | ID | Task | Executor | Reviewers | Acceptance criteria |
 |---|---|---|---|---|
-| 2.1 | Lean Jupyter image (uv, JupyterLab 4, `pyspark-client` 4.2.1, polars, duckdb, pandas, deltalake, jupyterlab-git), token/password authentication; notebooks: quickstart, **parallelism demo with 1 and 2 workers**, Delta time travel; Delta from Python via SQL (MERGE, DESCRIBE HISTORY, RESTORE, OPTIMIZE, VACUUM, VERSION AS OF) — Delta Connect was not adopted in 1.5 (backlog); per-target derivation of `SOURCE_DATE_EPOCH` and the revision is done in 1.10 | AE | RR, SR, DR | Notebooks run from scratch; no Java in the image; the quickstart shows `LOCAL_RELATION_SIZE_LIMIT_EXCEEDED` and the S3/Parquet way around it; notebooks never create schemas with an explicit `LOCATION` |
+| 2.1 | Lean Jupyter image (uv, JupyterLab 4, `pyspark-client` 4.2.1, polars, duckdb, pandas, deltalake, jupyterlab-git); authentication with a password the user chooses and can change (`just jupyter-password`; `just init` generates a random one only when none is set; no token to copy and no unauthenticated mode); VS Code can use the server as an existing Jupyter server (its kernels, with the same password); notebooks: quickstart, **parallelism demo with 1 and 2 workers**, Delta time travel; Delta from Python via SQL (MERGE, DESCRIBE HISTORY, RESTORE, OPTIMIZE, VACUUM, VERSION AS OF) — Delta Connect was not adopted in 1.5 (backlog); per-target derivation of `SOURCE_DATE_EPOCH` and the revision is done in 1.10 | AE | RR, SR, DR | Notebooks run from scratch; no Java in the image; the quickstart shows `LOCAL_RELATION_SIZE_LIMIT_EXCEEDED` and the S3/Parquet way around it; notebooks never create schemas with an explicit `LOCATION`; VS Code's Jupyter extension connects to the server with the password and runs a notebook on its kernel |
 | 2.2 | Spark Declarative Pipelines: medallion example (bronze/silver/gold) in `pipelines/`, `just pipeline-run` | SE | AR | Pipeline creates the 3 layers idempotently; pipelines never create schemas with an explicit `LOCATION` |
 | 2.3 | Trino 484 (`sql`): `delta` and `hive` catalogs with native S3, secrets via `${ENV:...}`, sized JVM | AE | RR, SR | Trino reads and writes the Delta tables created by Spark |
 | 2.4 | Superset 6.1 (`bi`): image with pinned drivers (`trino[sqlalchemy]`, psycopg), one-shot `superset-init`, provisioned Trino connection | AE | RR, SR | Login works; sample dataset can be queried |
-| 2.5 | Phase 2 EN/PT docs | DW | DR | 100% parity |
+| 2.5 | Phase 2 EN/PT docs, including using VS Code with the JupyterLab server | DW | DR | 100% parity |
 
 ### Phase 3 — Orchestration (Airflow 3.4)
 
@@ -241,6 +241,8 @@ To be removed: `flumen`, `Makefile`, `scripts/flumendata/`, `scripts/render_conf
 - Optional checksum-pinned drop-ins for Spark-bundled jars flagged by Trivy (Jackson 2.21.7, snappy-java 1.1.10.9, lz4-java 1.11.4), each kept only if the 1.7 smoke tests pass (see "Accepted Trivy findings" in the compatibility page).
 - A larger Spark Connect driver heap when memory allows (it would raise the 64 MiB upload guard).
 - dbt (Spark adapter).
+- VS Code beyond the JupyterLab server (2.1): a locked local Spark Connect client environment (the Databricks Connect way of working) and a devcontainer on the Jupyter image.
+- JupyterLab hardening (2.1 reviews): DuckDB extensions baked into the image (httpfs, delta) with checksums from `versions.env`, or extension auto-install turned off; a notebook-scoped S3 key (reads the lakehouse, writes only `storage/` scratch) instead of the workload key; an optional bind address for JupyterLab separate from `BIND_ADDRESS`.
 - Spark 4.3 once Delta 4.5 is GA and the UC connector supports it.
 - Migrate the documentation to Zensical once it has native i18n.
 - Local image cache (pull-through registry) to avoid depending on external registries.

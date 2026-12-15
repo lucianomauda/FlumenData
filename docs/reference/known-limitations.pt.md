@@ -9,6 +9,7 @@ Comportamentos da stack da fase 1 que podem surpreender, com o motivo e o que fa
 | [Tabelas criadas antes da tarefa 1.7](#pre-1-7-tables) | Rename e `TRUNCATE` | Copie a tabela, ou aceite que ela não pode ser renomeada nem truncada |
 | [`just test` numa stack ocupada](#busy-stack-tests) | Sessões Spark de outras pessoas | Rode numa stack ociosa, ou com `-m "not large"` |
 | [Achados na imagem de testes](#tests-image-findings) | Scan de vulnerabilidades | Aceitos, com condições |
+| [Achados na imagem do JupyterLab](#jupyterlab-image-findings) | Scan de vulnerabilidades | Aceitos, com condições; não clone repositórios não confiáveis |
 
 ## Dados locais pelo Spark Connect {#local-data}
 
@@ -88,3 +89,14 @@ A suíte cria objetos só sob o prefixo `fdsmoke/` e em bancos chamados `fdsmoke
 ## Achados aceitos na imagem de testes {#tests-image-findings}
 
 O scan de vulnerabilidades da imagem `tests` aponta pacotes do Debian que ainda não têm correção (`mount` e `nsenter` do util-linux, `infocmp` do ncurses, SQLite, bibliotecas do systemd, Perl e outros). Eles são aceitos sob a condição rígida **H7**: a imagem roda só sob demanda e só pelo serviço Compose `tests` (`just test`, seu equivalente documentado em Compose, ou o cliente do quickstart exatamente como escrito, nunca com flags extras no `run`, como `-p`, `-v`, `--user`, `--cap-add`, `--privileged` ou `--network`), com sessões interativas executando só o código do próprio operador, como usuário não-root, apenas na rede de clientes, sem porta publicada, com sistema de arquivos raiz somente leitura, sem capabilities e com `no-new-privileges`, e não executa nenhuma das ferramentas afetadas. As exceções valem só para essa imagem. Publicar uma porta, montar o socket do Docker, adicionar uma capability ou rodá-la como root as reabre. A tabela de riscos aceitos, com os identificadores e a data de reavaliação, está na [página de compatibilidade](compatibility.md).
+
+## Achados aceitos na imagem do JupyterLab {#jupyterlab-image-findings}
+
+O scan de vulnerabilidades da imagem `jupyter` aponta pacotes do Debian que ainda não têm correção: os mesmos da imagem de testes (util-linux, ncurses, SQLite, bibliotecas do systemd, Perl, acl) mais `git`, `libcurl` e `libexpat`, que a imagem instala para o jupyterlab-git e o terminal. Eles são aceitos sob a condição rígida **H8**: a porta é publicada só porque toda requisição exige a senha; o container roda como o usuário do host (nunca root) apenas na rede de clientes, com sistema de arquivos raiz somente leitura, sem capabilities e com `no-new-privileges`; e a imagem não tem nenhum arquivo setuid. As exceções valem só para essa imagem. Adicionar uma capability, montar o socket do Docker ou rodar como root as reabre.
+
+O que isso pede de você, porque o código dos notebooks e do terminal roda com as permissões do container:
+
+- **Não clone repositórios não confiáveis no JupyterLab, e não faça merge, pull nem `git fast-import` de conteúdo em que você não confia.** Os achados do `git` só são alcançáveis assim: `git clone --recurse-submodules` de um servidor de um atacante (CVE-2026-111760), merge ou pull de conteúdo do atacante (CVE-2026-105437), `git fast-import` de dados do atacante (CVE-2026-114466).
+- Não entregue entrada não confiável (bancos de dados, arquivos compactados) ao `sqlite3`, ao Perl nem ao `infocmp`, e não processe XML não confiável (os módulos `xml` do Python usam a cópia própria do expat do CPython, que tem as mesmas CVEs).
+
+O pior resultado realista é o mesmo de um usuário de notebook autenticado: código rodando no container (limite de memória de 1 GiB) com a chave S3 de workload (leitura e escrita no lakehouse) e a capacidade de executar jobs no cluster pelo Spark Connect. A tabela de riscos aceitos está na [página de compatibilidade](compatibility.md).

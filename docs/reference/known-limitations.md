@@ -9,6 +9,7 @@ Behaviours of the phase 1 stack that can surprise you, with the reason and what 
 | [Tables created before task 1.7](#pre-1-7-tables) | Rename and `TRUNCATE` | Copy the table, or accept that it can be neither renamed nor truncated |
 | [`just test` on a busy stack](#busy-stack-tests) | Other people's Spark sessions | Run on an idle stack, or with `-m "not large"` |
 | [Findings in the tests image](#tests-image-findings) | Vulnerability scan | Accepted, with conditions |
+| [Findings in the JupyterLab image](#jupyterlab-image-findings) | Vulnerability scan | Accepted, with conditions; do not clone untrusted repositories |
 
 ## Local data through Spark Connect {#local-data}
 
@@ -88,3 +89,14 @@ The suite creates objects only under the `fdsmoke/` prefix and in databases name
 ## Accepted findings in the tests image {#tests-image-findings}
 
 The vulnerability scan of the `tests` image reports Debian packages that have no fix yet (`mount` and `nsenter` from util-linux, `infocmp` from ncurses, SQLite, systemd libraries, Perl, and others). They are accepted under hard condition **H7**: the image runs only on demand and only through its Compose service `tests` (`just test`, its documented Compose equivalent, or the quickstart client exactly as written, never with extra `run` flags such as `-p`, `-v`, `--user`, `--cap-add`, `--privileged` or `--network`), with interactive sessions running only the operator's own code, as a non-root user, on the client network only, with no published port, a read-only root filesystem, no capabilities and `no-new-privileges`, and it starts none of the affected tools. The exceptions are scoped to that image. Publishing a port, mounting the Docker socket, adding a capability or running it as root reopens them. The accepted-risk table, with the identifiers and the recheck date, is on the [compatibility page](compatibility.md).
+
+## Accepted findings in the JupyterLab image {#jupyterlab-image-findings}
+
+The vulnerability scan of the `jupyter` image reports Debian packages that have no fix yet: the same ones as the tests image (util-linux, ncurses, SQLite, systemd libraries, Perl, acl) plus `git`, `libcurl` and `libexpat`, which the image installs for jupyterlab-git and the terminal. They are accepted under hard condition **H8**: the port is published only because every request needs the password; the container runs as the host user (never root) on the client network only, with a read-only root filesystem, no capabilities and `no-new-privileges`; and the image has no setuid file. The exceptions are scoped to that image. Adding a capability, mounting the Docker socket or running as root reopens them.
+
+What this asks of you, because notebook and terminal code runs with the permissions of the container:
+
+- **Do not clone untrusted repositories into JupyterLab, and do not merge, pull or `git fast-import` content you do not trust.** The `git` findings are reachable only that way: `git clone --recurse-submodules` from an attacker's server (CVE-2026-111760), merging or pulling attacker content (CVE-2026-105437), `git fast-import` of attacker data (CVE-2026-114466).
+- Do not feed untrusted input (databases, archives) to `sqlite3`, Perl or `infocmp`, and do not parse untrusted XML (Python's `xml` modules use CPython's own copy of expat, which has the same CVEs).
+
+The worst realistic outcome is the same as for a logged-in notebook user: code running in the container (1 GiB memory limit) with the workload S3 key (read-write on the lakehouse) and the ability to run jobs on the cluster through Spark Connect. The accepted-risk table is on the [compatibility page](compatibility.md).

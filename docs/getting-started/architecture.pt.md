@@ -1,6 +1,6 @@
 # Arquitetura
 
-O FlumenData é um único projeto Docker Compose, o `flumendata`. O `compose.yaml` inclui os fragmentos de `compose/` (banco de dados, armazenamento, catálogo, Spark e smoke tests), as configurações compartilhadas ficam em `compose/_common.yaml` e os arquivos de configuração ficam em `conf/`. Esta página descreve o que a fase 1 executa e como as partes se conectam. O plano completo, com os serviços das fases seguintes, está no [plano FlumenData 2.0](../roadmap/v2-plan.md).
+O FlumenData é um único projeto Docker Compose, o `flumendata`. O `compose.yaml` inclui os fragmentos de `compose/` (banco de dados, armazenamento, catálogo, Spark, JupyterLab e smoke tests), as configurações compartilhadas ficam em `compose/_common.yaml` e os arquivos de configuração ficam em `conf/`. Esta página descreve o que a fase 1 executa e como as partes se conectam. O plano completo, com os serviços das fases seguintes, está no [plano FlumenData 2.0](../roadmap/v2-plan.md).
 
 ## Visão geral
 
@@ -22,8 +22,13 @@ graph TB
         HMS[hive-metastore :9083]
     end
 
+    JL[jupyterlab :8888 - rede de clientes]
+
     U -->|Spark Connect| SC
     U -->|API S3| S3
+    U -->|navegador ou VS Code, senha| JL
+    JL -->|Spark Connect| SC
+    JL -->|API S3| S3
     SC --> SM
     SM --> W1
     SM --> W2
@@ -52,6 +57,7 @@ graph TB
 | `spark-worker-2` | Um segundo worker, profile `scale`; inativo por padrão | construída localmente |
 | `spark-connect` | O servidor Spark Connect: a porta de entrada única dos clientes e o único driver que escreve nas tabelas Delta compartilhadas | construída localmente |
 | `spark-history` | O History Server, lendo os logs de eventos de `s3a://spark-events/` | construída localmente |
+| `jupyterlab` | JupyterLab com o cliente PySpark (sem Java, sem distribuição do Spark): os notebooks rodam nos kernels dele e falam com o Spark Connect. Login por senha, porta em `BIND_ADDRESS`; os exemplos são montados somente leitura e os seus notebooks ficam em `DATA_DIR/notebooks` | construída localmente |
 | `tests` | Os smoke tests, profile `test`, executados sob demanda só pelo `just test`, pelo seu equivalente em Compose ou pelo cliente do [início rápido](quickstart.md), exatamente como escritos (condição rígida H7) | construída localmente |
 
 O Spark Connect é o único escritor das tabelas compartilhadas de propósito: o protocolo de commit do Delta no S3 é serializado dentro de uma única JVM, então passar todos os clientes por um driver evita commits conflitantes ([ADR-003](../adr/0003-spark-delta-connect.md)). O custo é que a memória dele é dividida entre todas as sessões; veja as [Limitações conhecidas](../reference/known-limitations.md#local-data). A versão travada de cada componente está na [matriz de compatibilidade](../reference/compatibility.md).
@@ -62,7 +68,7 @@ A stack tem duas redes bridge. A divisão é uma fronteira de segmentação: um 
 
 | Rede | Nome no Compose | Quem participa | O que trafega |
 |---|---|---|---|
-| `default` | `flumendata_net` | `spark-connect`, `rustfs`, `postgres`, os one-shots e todo container cliente (como o `tests`) | Spark Connect (15002), a API S3 (9000) e logins no PostgreSQL |
+| `default` | `flumendata_net` | `spark-connect`, `rustfs`, `postgres`, os one-shots e todo container cliente (o `jupyterlab` e o `tests` quando roda) | Spark Connect (15002), a API S3 (9000) e logins no PostgreSQL |
 | `cluster` | `flumendata_cluster` | `hive-metastore`, todos os papéis do Spark, `rustfs` e `postgres` | Thrift do Hive Metastore (9083), RPC do Spark (master 7077, workers, executors, o driver em 7078 e o block manager dele em 7079) e as UIs do Spark |
 
 - O `spark-connect` é o único papel do Spark nas duas redes. Os clientes o alcançam na `default`; os executors alcançam o driver na `cluster` pelo alias `spark-driver`, ao qual as portas de RPC e de block manager do driver estão vinculadas, então essas portas não ficam acessíveis pelo lado dos clientes.
@@ -90,12 +96,13 @@ O `--wait` retorna quando todo serviço de longa duração está healthy e todo 
 | O quê | Onde | Observações |
 |---|---|---|
 | Dados dos objetos: tabelas, logs de eventos, todos os buckets | `DATA_DIR/rustfs` no host (bind mount) | Pertence a `HOST_UID` e `HOST_GID`; modo 700; criado pelo `just init` |
+| Os seus notebooks (e o estado do próprio JupyterLab em `.jupyter-state/`) | `DATA_DIR/notebooks` no host (bind mount) | Pertence a `HOST_UID` e `HOST_GID`; modo 700; criado pelo `just init`. Os exemplos ficam no repositório (`notebooks/examples`), montados somente leitura |
 | Cluster do PostgreSQL | Volume nomeado `postgres-data` (`flumendata_postgres-data`) | Pertence ao usuário PostgreSQL da imagem, por isso é um volume e não um caminho em `DATA_DIR` |
 | Logs do Spark, diretórios dos workers, shuffle e spill (`spark.local.dir`), buffers de upload do S3A, staging de uploads do Spark Connect | Um volume nomeado por serviço Spark em `/opt/spark/work-dir`: `spark-master-work`, `spark-worker-1-work`, `spark-worker-2-work`, `spark-connect-work` e `spark-history-work` | Em disco, nunca em tmpfs; o diretório de staging do Spark Connect é limpo a cada partida |
 | Espaço temporário de cada container | Um `tmpfs` com tamanho limitado em `/tmp` | Some quando o container para |
 | Hive Metastore | Nada em disco | Sem estado; o schema dele fica no PostgreSQL |
 
-O `just down` mantém tudo isso. O `just clean --data` apaga o volume do PostgreSQL e o `DATA_DIR/rustfs`, depois que você digita o caminho. Os volumes de diretório de trabalho do Spark também são removidos pelo `just clean --data`; eles só guardam arquivos regeneráveis.
+O `just down` mantém tudo isso. O `just clean --data` apaga o volume do PostgreSQL, o `DATA_DIR/rustfs` e **os seus notebooks** em `DATA_DIR/notebooks`, depois que você digita o caminho. Os volumes de diretório de trabalho do Spark também são removidos pelo `just clean --data`; eles só guardam arquivos regeneráveis.
 
 ## Profiles
 
@@ -113,13 +120,13 @@ Você também pode definir `COMPOSE_PROFILES` no `.env` para subir um conjunto d
 
 A stack roda dois tipos de imagem, e o `compose.yaml` nunca usa uma tag flutuante:
 
-- **Construídas localmente** pelo `docker buildx bake` através do `just build` (e pelo `just up` para as imagens da stack, e pelo `just test` para a imagem de testes): `flumendata.local/hive`, `flumendata.local/spark` e `flumendata.local/tests`. O Compose as executa com `pull_policy: never`, então nunca as procura em um registry. As imagens base são travadas por digest, todo JAR e binário tem o checksum verificado durante o build, e as dependências Python vêm de arquivos `uv.lock` com hashes.
+- **Construídas localmente** pelo `docker buildx bake` através do `just build` (e pelo `just up` para as imagens da stack, e pelo `just test` para a imagem de testes): `flumendata.local/hive`, `flumendata.local/spark`, `flumendata.local/jupyter` e `flumendata.local/tests`. O Compose as executa com `pull_policy: never`, então nunca as procura em um registry. As imagens base são travadas por digest, todo JAR e binário tem o checksum verificado durante o build, e as dependências Python vêm de arquivos `uv.lock` com hashes.
 - **Baixadas** de um registry por tag e digest, exatamente como escrito no `versions.env`: PostgreSQL e RustFS.
 
 Toda versão, digest e checksum vive apenas no `versions.env`; a [matriz de compatibilidade](../reference/compatibility.md) as lista. Veja o [ADR-005](../adr/0005-compose-include-profiles.md) para a organização do Compose e o [ADR-006](../adr/0006-reproducibility.md) para as regras de fixação.
 
 ## Configuração e memória
 
-Os arquivos de configuração em `conf/` (`conf/hive`, `conf/spark`, `conf/postgres`) são montados somente leitura nos containers, então uma edição vale quando o serviço reinicia (`docker compose restart <serviço>`), sem rebuild. Os arquivos precisam ser legíveis por todos; o `just init` e o `just up` verificam isso. As configurações que dependem do host (portas, memória, endereços de bind) vêm do `.env`; os segredos chegam a cada serviço apenas como variáveis de ambiente desse serviço.
+Os arquivos de configuração em `conf/` (`conf/hive`, `conf/spark`, `conf/postgres`, `conf/jupyter`) são montados somente leitura nos containers, então uma edição vale quando o serviço reinicia (`docker compose restart <serviço>`), sem rebuild. Os arquivos precisam ser legíveis por todos; o `just init` e o `just up` verificam isso. As configurações que dependem do host (portas, memória, endereços de bind) vêm do `.env`; os segredos chegam a cada serviço apenas como variáveis de ambiente desse serviço.
 
 Todo serviço tem um limite de memória, e o conjunto de profiles padrão cabe em um host de 16 GB. Os limites, o uso medido e as combinações recomendadas estão na [Preparação do host](host-setup.md#memory-and-profiles); a regra de dimensionamento dos workers do Spark está em [Variáveis de Ambiente](../configuration/environment.md) e no [ADR-007](../adr/0007-spark-workers.md).

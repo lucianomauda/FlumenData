@@ -15,7 +15,7 @@ git --version
 openssl version
 ```
 
-O `openssl` é usado pelo `just init` para gerar os segredos. As portas `9000`, `9001`, `8080`, `15002` e `18080` precisam estar livres no host; as variáveis do `.env` permitem trocá-las (veja [Variáveis de Ambiente](../configuration/environment.md)).
+O `openssl` é usado pelo `just init` para gerar os segredos. As portas `9000`, `9001`, `8080`, `8888`, `15002` e `18080` precisam estar livres no host; as variáveis do `.env` permitem trocá-las (veja [Variáveis de Ambiente](../configuration/environment.md)).
 
 ## Baixe o código
 
@@ -35,20 +35,20 @@ just init
 
 O `just init` prepara o host para a primeira subida. Pode ser executado de novo a qualquer momento sem risco:
 
-1. Verifica se todos os arquivos em `conf/` e `tests/` são legíveis por outros usuários. Os containers rodam como usuários sem privilégio e leem esses diretórios por montagens somente leitura; um checkout feito com `umask 027` ou `077` faria os serviços falharem na partida. Se a verificação falhar, a receita lista os arquivos e a correção:
+1. Verifica se todos os arquivos em `conf/`, `tests/` e `notebooks/` são legíveis por outros usuários. Os containers rodam como usuários sem privilégio e leem esses diretórios por montagens somente leitura; um checkout feito com `umask 027` ou `077` faria os serviços falharem na partida. Se a verificação falhar, a receita lista os arquivos e a correção:
 
     ```bash
-    chmod -R a+rX conf tests
+    chmod -R a+rX conf tests notebooks
     ```
 
     O `conf/` é legível por todos por projeto, então nunca coloque uma credencial nele: os segredos ficam no `.env`.
 
-2. Executa o `scripts/gen-secrets.sh`, que cria o `.env` a partir do `.env.example` quando o `.env` não existe e preenche cada segredo vazio com um valor aleatório (senhas do PostgreSQL e do RustFS, a chave S3 das cargas de trabalho, o segredo de RPC do Spark e os tokens que as fases seguintes usam). Valores já definidos nunca são sobrescritos, e o `.env` é criado com modo 600. Ele também grava `HOST_UID` e `HOST_GID`, o dono dos arquivos de objetos em disco. O `.env` é ignorado pelo git; nunca o versione.
-3. Cria o diretório de dados: `DATA_DIR` (padrão `./data`, ajustável no `.env`) com um subdiretório `rustfs` (modo 700) e um arquivo marcador `.flumendata-data`, que o `just clean --data` exige antes de apagar qualquer coisa.
+2. Executa o `scripts/gen-secrets.sh`, que cria o `.env` a partir do `.env.example` quando o `.env` não existe e preenche cada segredo vazio com um valor aleatório (senhas do PostgreSQL e do RustFS, a chave S3 das cargas de trabalho, o segredo de RPC do Spark, a senha do JupyterLab `JUPYTER_PASSWORD` e os segredos que as fases seguintes usam). Valores já definidos nunca são sobrescritos, então uma senha que você escolheu permanece, e o `.env` é criado com modo 600. Ele também grava `HOST_UID` e `HOST_GID`, o dono dos arquivos de objetos e de notebooks em disco e o usuário com que o JupyterLab roda. O `.env` é ignorado pelo git; nunca o versione.
+3. Cria o diretório de dados: `DATA_DIR` (padrão `./data`, ajustável no `.env`) com um subdiretório `rustfs` e um subdiretório `notebooks` para os seus notebooks (ambos modo 700) e um arquivo marcador `.flumendata-data`, que o `just clean --data` exige antes de apagar qualquer coisa.
 4. Executa o `scripts/check-pins.sh`, que recusa uma configuração que sobrescreva uma versão travada, publique fora do loopback um endpoint sem autenticação ou use uma imagem sem digest.
 
-!!! note "Um `.env` anterior à autenticação do Spark"
-    Um `.env` criado por um build anterior da 2.0 pode não ter `SPARK_AUTH_SECRET` (o segredo compartilhado do RPC do próprio Spark). Rode `just init` de novo: ele acrescenta as chaves que faltam e não altera nenhum valor existente. Configurações removidas desde então (como `SPARK_WORKER_MEMORY`, hoje substituída por `SPARK_EXECUTOR_MEMORY` e `SPARK_WORKER_MEM_LIMIT`) são ignoradas; apague-as do `.env` quando quiser.
+!!! note "Um `.env` de um build anterior da 2.0"
+    Um `.env` criado por um build anterior da 2.0 pode não ter `SPARK_AUTH_SECRET` (o segredo compartilhado do RPC do próprio Spark) e, a partir da tarefa 2.1, `JUPYTER_PASSWORD`; o `DATA_DIR/notebooks` também pode não existir. Rode `just init` de novo **antes** do `just up`: ele acrescenta as chaves que faltam, cria o diretório de notebooks e não altera nenhum valor existente. Configurações removidas desde então (como `SPARK_WORKER_MEMORY`, hoje substituída por `SPARK_EXECUTOR_MEMORY` e `SPARK_WORKER_MEM_LIMIT`) são ignoradas; apague-as do `.env` quando quiser.
 
 Revise o `.env` antes da primeira subida se quiser mudar algo: a memória dos workers do Spark, as portas, o `DATA_DIR`, ou `PUBLIC_HOST` e os endereços de bind para o [Acesso remoto](remote-access.md). Mantenha o `DATA_DIR` no sistema de arquivos do Linux (ext4 ou xfs).
 
@@ -61,7 +61,7 @@ just up
 O `just up` executa, em ordem:
 
 1. as mesmas verificações de configuração e de permissões do `just init`;
-2. `scripts/ci/build-plan.sh ensure stack`, que constrói com `docker buildx bake` as imagens da stack, `flumendata.local/hive` e `flumendata.local/spark`, mas só aquelas cuja imagem local não está atual (para as demais ele imprime `build skipped`). Toda imagem base é travada por digest e todo JAR e binário tem o checksum verificado no build. O primeiro build baixa essas entradas e leva vários minutos; as seguintes pulam a imagem cujas entradas não mudaram e terminam em segundos;
+2. `scripts/ci/build-plan.sh ensure stack`, que constrói com `docker buildx bake` as imagens da stack, `flumendata.local/hive`, `flumendata.local/spark` e `flumendata.local/jupyter`, mas só aquelas cuja imagem local não está atual (para as demais ele imprime `build skipped`). Toda imagem base é travada por digest e todo JAR e binário tem o checksum verificado no build. O primeiro build baixa essas entradas e leva vários minutos; as seguintes pulam a imagem cujas entradas não mudaram e terminam em segundos;
 3. `docker compose up -d --wait`, que sobe os serviços na ordem das dependências e só retorna quando todo serviço de longa duração está healthy e os serviços one-shot (`postgres-init`, `storage-init`) terminaram com status 0.
 
 A espera é limitada a 300 segundos por padrão. Em um host lento, aumente o limite só para esse comando (ele vale para a espera, não para o build das imagens):
@@ -86,12 +86,13 @@ just health
 just ps
 ```
 
-O `just health` mostra uma linha por serviço com o estado e a saúde. Uma stack saudável tem `postgres`, `rustfs`, `hive-metastore`, `spark-master`, `spark-worker-1`, `spark-connect` e `spark-history` em `running` e `healthy`; `postgres-init` e `storage-init` aparecem como `exited` com código 0, que é o estado final normal deles. O `just ps` mostra os mesmos containers com as portas. Os endpoints publicados são:
+O `just health` mostra uma linha por serviço com o estado e a saúde. Uma stack saudável tem `postgres`, `rustfs`, `hive-metastore`, `spark-master`, `spark-worker-1`, `spark-connect`, `spark-history` e `jupyterlab` em `running` e `healthy`; `postgres-init` e `storage-init` aparecem como `exited` com código 0, que é o estado final normal deles. O `just ps` mostra os mesmos containers com as portas. Os endpoints publicados são:
 
 | Endpoint | URL | Credenciais |
 |---|---|---|
 | Console do RustFS | `http://localhost:9001` | `RUSTFS_ROOT_USER` e `RUSTFS_ROOT_PASSWORD` do `.env` |
 | API S3 do RustFS | `http://localhost:9000` | a chave das cargas de trabalho, `S3_ACCESS_KEY` e `S3_SECRET_KEY` |
+| JupyterLab | `http://localhost:8888` | `JUPYTER_PASSWORD` do `.env`; troque com `just jupyter-password` |
 | UI do Spark master | `http://localhost:8080` | nenhuma (somente loopback) |
 | Spark History Server | `http://localhost:18080` | nenhuma (somente loopback) |
 | Spark Connect | `sc://localhost:15002` | nenhuma (somente loopback) |
@@ -104,7 +105,7 @@ O PostgreSQL e o Hive Metastore nunca são publicados; use `just psql` para um s
 just down
 ```
 
-O `just down` remove os containers e as redes e mantém todos os volumes e o diretório de dados. O `just up` traz as mesmas tabelas de volta. Para apagar os dados também, use `just clean --data`, que pede que você digite o caminho completo do `DATA_DIR`. Um `just clean` simples pede confirmação e, como o `just down`, mantém os dados.
+O `just down` remove os containers e as redes e mantém todos os volumes e o diretório de dados. O `just up` traz as mesmas tabelas de volta. Para apagar os dados também, use `just clean --data`, que pede que você digite o caminho completo do `DATA_DIR`; ele apaga os objetos do RustFS e **os seus notebooks** em `DATA_DIR/notebooks`. Um `just clean` simples pede confirmação e, como o `just down`, mantém os dados.
 
 ## Notas por tipo de host
 
@@ -121,13 +122,13 @@ Nada é específico deste tipo de host: abra as URLs acima em um navegador na me
 
 ### Servidor headless na rede local
 
-Execute todos os comandos por SSH no servidor. A stack publica em `127.0.0.1` por padrão, então, a partir do seu computador, use um túnel SSH para chegar às interfaces e ao Spark Connect; o [Acesso remoto](remote-access.md) traz o comando pronto e explica como publicar o console do RustFS na rede local. A próxima seção trata de um servidor sem acesso à internet.
+Execute todos os comandos por SSH no servidor. A stack publica em `127.0.0.1` por padrão, então, a partir do seu computador, use um túnel SSH para chegar às interfaces e ao Spark Connect; o [Acesso remoto](remote-access.md) traz o comando pronto e explica como publicar o RustFS e o JupyterLab na rede local. A próxima seção trata de um servidor sem acesso à internet.
 
 ## Um servidor sem acesso à internet
 
 O servidor só precisa de rede para obter as entradas: as imagens base e os arquivos do build, e as duas imagens baixadas prontas. Com as imagens na máquina, a stack sobe offline: a opção 1 com o `just up` enquanto as imagens estiverem atuais, a opção 2 com o `just up` quando as imagens conferem com o checkout. Há dois caminhos até lá.
 
-**Opção 1: preparar o servidor enquanto ele está online.** Faça a instalação como acima (`just init` e depois `just up`) uma vez, com acesso à internet, e pare a stack. Isso constrói `flumendata.local/hive` e `flumendata.local/spark` e baixa as imagens travadas do PostgreSQL e do RustFS. Depois disso, o `just up` é atendido pelas imagens locais e não precisa de rede.
+**Opção 1: preparar o servidor enquanto ele está online.** Faça a instalação como acima (`just init` e depois `just up`) uma vez, com acesso à internet, e pare a stack. Isso constrói `flumendata.local/hive`, `flumendata.local/spark` e `flumendata.local/jupyter` e baixa as imagens travadas do PostgreSQL e do RustFS. Depois disso, o `just up` é atendido pelas imagens locais e não precisa de rede.
 
 Uma imagem está atual quando existe, o label `org.opencontainers.image.revision` dela é o último commit que mudou as entradas dessa imagem (o commit do merge quando um merge trouxe a mudança), e essa revisão é um commit limpo. O `just up` constrói apenas as imagens que não estão atuais. Com as imagens presentes, ele não precisa de rede nem do cache de build, então `docker builder prune`, `docker system prune` ou a coleta de lixo do próprio BuildKit não importam. Ele só precisa de rede de novo quando uma imagem tem de ser reconstruída: depois de um `git pull` que mudou as entradas dela, quando essas entradas têm alterações não commitadas (a revisão termina em `-dirty`), em uma cópia sem histórico git (revisão `unknown`) ou depois de a imagem ser removida; a reconstrução baixa as entradas de novo, a menos que o cache ainda as tenha. Para conferir antes de subir, compare as revisões que o checkout espera com os labels das imagens, como na verificação do servidor da opção 2 abaixo; se forem diferentes, o `just up` reconstrói e, sem rede, para. A subida só com o Compose, descrita no fim da opção 2, nunca constrói, mas também não confere as imagens com o checkout, então use-a apenas como plano B.
 
@@ -137,11 +138,12 @@ Uma imagem está atual quando existe, o label `org.opencontainers.image.revision
 - **A mesma arquitetura de CPU** nas duas máquinas.
 - **O mesmo commit** nas duas máquinas, sem nada modificado. Nas duas, `git rev-parse HEAD` precisa imprimir o mesmo valor e `git status --porcelain` não pode imprimir nada. A máquina de origem reconstrói logo antes do `docker save`, então as imagens correspondem ao checkout dela, e os labels de revisão impressos lá (`org.opencontainers.image.revision`) não podem terminar em `-dirty` nem ser `unknown` (a verificação está abaixo). Cada label é o último commit que mudou as entradas daquela imagem, e não o `HEAD`: em geral ele é mais antigo que o `HEAD`, e os dois labels podem ser diferentes; quando um merge trouxe a mudança, esse commit é o commit do merge. A verificação de `-dirty` é diferente do `git status --porcelain`: ela olha só `images/<imagem>`, `conf/<imagem>`, `docker-bake.hcl` e os valores do `versions.env` que a imagem usa, e também conta arquivos não rastreados e ignorados; o `git status --porcelain --ignored --untracked-files=all -- images/<imagem> conf/<imagem> docker-bake.hcl` mostra o que deixa uma imagem suja.
 
-O servidor precisa de quatro imagens: as duas construídas localmente e as duas imagens de terceiros travadas, todas referenciadas no `versions.env`. Na máquina que as tem, a partir da raiz do repositório:
+O servidor precisa de cinco imagens: as três construídas localmente (hive, spark, jupyter) e as duas imagens de terceiros travadas, todas referenciadas no `versions.env`. Na máquina que as tem, a partir da raiz do repositório:
 
 ```bash
 hive="flumendata.local/hive:$(sed -n 's/^HIVE_VERSION=//p' versions.env)"
 spark="flumendata.local/spark:$(sed -n 's/^SPARK_VERSION=//p' versions.env)"
+jupyter="flumendata.local/jupyter:$(sed -n 's/^SPARK_VERSION=//p' versions.env)"
 rustfs="$(sed -n 's/^RUSTFS_IMAGE=//p' versions.env)"
 postgres="$(sed -n 's/^POSTGRES_IMAGE=//p' versions.env)"
 tests="flumendata.local/tests:$(sed -n 's/^SPARK_VERSION=//p' versions.env)"
@@ -149,11 +151,11 @@ git rev-parse HEAD
 git status --porcelain
 just build stack
 # se você também copiar a imagem tests: just build tests
-# o servidor precisa reproduzir estas revisões: os labels impressos abaixo são iguais à 2ª coluna daqui (hive, spark, tests)
+# o servidor precisa reproduzir estas revisões: os labels impressos abaixo são iguais à 2ª coluna daqui (hive, jupyter, spark, tests: o plan lista as imagens em ordem alfabética)
 # sem a imagem tests, tire `tests` do comando plan e "$tests" do comando inspect
 scripts/ci/build-plan.sh plan stack tests | cut -f1,3
-docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$hive" "$spark" "$tests"
-docker save "$hive" "$spark" "$rustfs" "$postgres" | ssh <usuário>@<servidor> docker load
+docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$hive" "$jupyter" "$spark" "$tests"
+docker save "$hive" "$spark" "$jupyter" "$rustfs" "$postgres" | ssh <usuário>@<servidor> docker load
 ```
 
 Para os smoke tests e o cliente do início rápido você também precisa da imagem tests (ela existe na máquina de origem depois que o `just test` ou o `just build tests` rodou lá) e, para os procedimentos com rclone dos guias, da imagem `S3_CLI_IMAGE` (presente depois que um guia a usou). Copie-as do mesmo jeito:
@@ -170,6 +172,7 @@ Depois, no servidor, crie a configuração. O `docker load` restaura as imagens 
 just init
 hive="flumendata.local/hive:$(sed -n 's/^HIVE_VERSION=//p' versions.env)"
 spark="flumendata.local/spark:$(sed -n 's/^SPARK_VERSION=//p' versions.env)"
+jupyter="flumendata.local/jupyter:$(sed -n 's/^SPARK_VERSION=//p' versions.env)"
 rustfs="$(sed -n 's/^RUSTFS_IMAGE=//p' versions.env)"
 postgres="$(sed -n 's/^POSTGRES_IMAGE=//p' versions.env)"
 tests="flumendata.local/tests:$(sed -n 's/^SPARK_VERSION=//p' versions.env)"
@@ -178,10 +181,10 @@ for ref in "$rustfs" "$postgres"; do docker tag "${ref##*@}" "${ref%@*}"; done
 # rclone="$(sed -n 's/^S3_CLI_IMAGE=//p' versions.env)"; docker tag "${rclone##*@}" "${rclone%@*}"
 git rev-parse HEAD
 git status --porcelain
-# o que precisa conferir: o HEAD acima é igual ao da origem, e os labels abaixo são iguais à 2ª coluna daqui (hive, spark, tests)
+# o que precisa conferir: o HEAD acima é igual ao da origem, e os labels abaixo são iguais à 2ª coluna daqui (hive, jupyter, spark, tests)
 # sem a imagem tests, tire `tests` do comando plan e "$tests" do comando inspect
 scripts/ci/build-plan.sh plan stack tests | cut -f1,3
-docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$hive" "$spark" "$tests"
+docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$hive" "$jupyter" "$spark" "$tests"
 docker compose config --images | xargs -r -n1 docker image inspect --format '{{.Id}}'
 ```
 
@@ -213,7 +216,7 @@ scripts/ci/check-hms-log.sh
     Ela sobe, e a receita de testes acima roda, as imagens que estiverem na máquina com esses nomes, então, depois de um `git pull`, pode rodar imagens que não correspondem mais ao código. Use-a só quando você souber que as imagens são as certas, e rode o `scripts/check-pins.sh` depois de qualquer mudança no `.env` (o `&&` já faz isso).
 
 !!! warning "Atualizar um servidor offline exige rede quando as imagens mudam"
-    Um `git pull` seguido de `just up` reconstrói apenas as imagens cujas entradas diferem. As entradas de uma imagem são `images/<imagem>`, `conf/<imagem>` (`images/hive` e `conf/hive`, `images/spark` e `conf/spark`), `docker-bake.hcl` e os valores das chaves do `versions.env` que essa imagem usa; arquivos não rastreados e ignorados nesses diretórios também contam. A mudança em uma imagem, ou em uma chave que só outra imagem usa, reconstrói apenas a imagem afetada; um comentário editado no `versions.env` não reconstrói nada; qualquer mudança no `docker-bake.hcl`, até um comentário, reconstrói todas as imagens. A reconstrução baixa as entradas, então precisa de acesso à internet. Um pull que só altera documentação, testes ou outros arquivos deixa as imagens intactas. Faça a atualização em uma máquina com rede, ou copie as imagens reconstruídas como na opção 2.
+    Um `git pull` seguido de `just up` reconstrói apenas as imagens cujas entradas diferem. As entradas de uma imagem são `images/<imagem>`, `conf/<imagem>` (`images/hive` e `conf/hive`, `images/spark` e `conf/spark`, `images/jupyter` e `conf/jupyter`), `docker-bake.hcl` e os valores das chaves do `versions.env` que essa imagem usa; arquivos não rastreados e ignorados nesses diretórios também contam. A mudança em uma imagem, ou em uma chave que só outra imagem usa, reconstrói apenas a imagem afetada; um comentário editado no `versions.env` não reconstrói nada; qualquer mudança no `docker-bake.hcl`, até um comentário, reconstrói todas as imagens. A reconstrução baixa as entradas, então precisa de acesso à internet. Um pull que só altera documentação, testes ou outros arquivos deixa as imagens intactas. Faça a atualização em uma máquina com rede, ou copie as imagens reconstruídas como na opção 2.
 
 ## Próximos passos {#next-steps}
 

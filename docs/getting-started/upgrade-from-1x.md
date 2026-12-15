@@ -70,6 +70,8 @@ just build stack
 
 `just init` writes a new `.env` with random secrets. `just build stack` builds the images of the stack, so that the first `just up` does not have to. If port 9000 or 9001 is used by something else on this host, change `RUSTFS_API_PORT` and `RUSTFS_CONSOLE_PORT` in `.env` (see [Environment variables](../configuration/environment.md)).
 
+If 2.0 uses the same data directory as 1.x and `just init` fails at `chmod 700` on its `notebooks` directory, 1.x left that directory owned by root: run the `chown` block of [Retire 1.x](#retire-1x) first, then `just init` again.
+
 ## 4. Restore the metastore {#restore-metastore}
 
 Start only PostgreSQL, let the one-shot `postgres-init` create the `metastore` role and database, and restore the 1.x dump into that empty database before the Hive Metastore has ever started:
@@ -237,7 +239,7 @@ cd ~/FlumenData-1x
 make up
 ```
 
-`just down` removes the 2.0 containers and keeps its data. `make up` (or `python3 flumen up`) starts 1.x as before. 2.0 keeps its own data (`$DATA_DIR/rustfs` and the `postgres-data` volume), so you can try again later: `just clean --data` deletes it when you want a clean start.
+`just down` removes the 2.0 containers and keeps its data. `make up` (or `python3 flumen up`) starts 1.x as before. 2.0 keeps its own data (`$DATA_DIR/rustfs` and the `postgres-data` volume), so you can try again later: `just clean --data` deletes it when you want a clean start, **including your notebooks** in `$DATA_DIR/notebooks`.
 
 ## 10. Retire 1.x {#retire-1x}
 
@@ -263,7 +265,18 @@ docker volume rm flumen_postgres_data
 
 `docker volume rm` fails while a container still uses the volume, which is the safe outcome. The MinIO files are owned by root, so removing them needs `sudo`; the guard skips the `rm` when the path is empty or missing.
 
-Step 10 leaves some things on purpose. Keep `$OLD_DATA/notebooks`: JupyterLab returns in phase 2 and your 1.x notebooks live there (`DATA_DIR/notebooks`). The 1.x volumes `flumen_spark_conf`, `flumen_spark_ivy`, `flumen_spark_work`, `flumen_spark_logs` and `flumen_superset_home`, and the 1.x images (`flumendata/hive`, `flumendata/spark`, `flumendata/jupyterlab`, `flumendata/superset`, `trinodb/trino`, `postgres`), hold caches, logs and configuration that 2.0 does not use, and the Superset data is in the backup from [step 2](#back-up). `docker volume ls --filter name=flumen_` and `docker image ls` show them; remove them by name with `docker volume rm` and `docker image rm` when you want the disk space back.
+Step 10 leaves some things on purpose. Keep `$OLD_DATA/notebooks`: your 1.x notebooks live there, and 2.0 JupyterLab reads `DATA_DIR/notebooks`. If the 2.0 `DATA_DIR` is the same directory, they are already in place; otherwise copy them into the 2.0 `DATA_DIR/notebooks`. JupyterLab runs as `HOST_UID`, so files written by 1.x as another user (for example root) must be handed over to you first: see the block below, which resolves the path the way this step does. If the 2.0 `DATA_DIR` is the same directory as the 1.x one and 1.x left `notebooks` owned by root, `just init` (step 3) fails at `chmod 700`: run the block below **before** `just init` in that case. `just clean --data` deletes that directory, so copy anything you want to keep elsewhere before you use it. The 1.x volumes `flumen_spark_conf`, `flumen_spark_ivy`, `flumen_spark_work`, `flumen_spark_logs` and `flumen_superset_home`, and the 1.x images (`flumendata/hive`, `flumendata/spark`, `flumendata/jupyterlab`, `flumendata/superset`, `trinodb/trino`, `postgres`), hold caches, logs and configuration that 2.0 does not use, and the Superset data is in the backup from [step 2](#back-up). `docker volume ls --filter name=flumen_` and `docker image ls` show them; remove them by name with `docker volume rm` and `docker image rm` when you want the disk space back.
+
+```bash
+cd ~/FlumenData-1x
+d="$(sed -n 's/^DATA_DIR=//p' .env | head -n 1)"
+d="${d/#\~/$HOME}"
+NB="$(realpath -m -- "$d")/notebooks"
+ls -ld "$NB"
+[ -d "$NB" ] && sudo chown -R "$(id -u):$(id -g)" "$NB"
+```
+
+Read the `ls` line first: it must be the notebooks directory you mean to keep. If 2.0 uses another `DATA_DIR`, copy the files into its `notebooks` directory and run the same `chown` on that path.
 
 Then delete the backups when you no longer need them (`superset.dump` holds secrets, so do not keep it longer than the Superset data it protects) and, last, the 1.x checkout together with its `.env`. **If `DATA_DIR` in the 1.x `.env` points inside the checkout** (for example `./data`), move `notebooks` and anything else you want to keep out of it first: `rm -rf ~/FlumenData-1x` deletes everything under it.
 
