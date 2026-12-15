@@ -15,7 +15,8 @@
 #       digest, or is not exactly one of the *_IMAGE values in versions.env.
 #       The only exceptions are the images this repository builds, with the
 #       exact tags flumendata.local/hive:<HIVE_VERSION> and
-#       flumendata.local/spark:<SPARK_VERSION> and flumendata.local/tests:<SPARK_VERSION>
+#       flumendata.local/spark:<SPARK_VERSION>, flumendata.local/tests:<SPARK_VERSION> and
+#       flumendata.local/jupyter:<SPARK_VERSION>
 #       (values from versions.env);
 #   (c) LOCAL_BIND_ADDRESS is not a loopback address (it publishes endpoints
 #       that have no authentication), or RUSTFS_CORS_ORIGINS / PUBLIC_HOST
@@ -237,7 +238,7 @@ if [ -f .env ]; then
   while IFS= read -r img; do
     [ -n "$img" ] || continue
     if [ "$img" = "flumendata.local/hive:$hive_v" ] || [ "$img" = "flumendata.local/spark:$spark_v" ] \
-      || [ "$img" = "flumendata.local/tests:$spark_v" ]; then
+      || [ "$img" = "flumendata.local/tests:$spark_v" ] || [ "$img" = "flumendata.local/jupyter:$spark_v" ]; then
       continue
     fi
     case "$img" in

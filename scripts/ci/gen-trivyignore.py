@@ -128,7 +128,7 @@ def render(table_rows: list[dict], until: dt.date, inputs: dict[str, str]) -> st
         "# (90 days from its date), after which the findings fail the scan again.",
         "# The versions.env inputs the table was written against follow; when one changes the",
         "# check fails: review the table (the 'next Spark or Hive bump' recheck trigger, which also",
-        "# covers a PYTHON_SLIM_IMAGE or DEBIAN_SNAPSHOT bump: the tests image), then",
+        "# covers a PYTHON_SLIM_IMAGE or DEBIAN_SNAPSHOT bump: the tests and jupyter images), then",
         "# regenerate with scripts/ci/gen-trivyignore.sh.",
     ]
     lines += [f"# input {k}={v}" for k, v in sorted(inputs.items())]

@@ -6,7 +6,8 @@
 # Refuses to run as root (the generated HOST_UID/HOST_GID would be 0 and RustFS
 # would write root-owned files); set FLUMEN_ALLOW_ROOT=1 to override.
 #
-# Usage: scripts/gen-secrets.sh        (from anywhere)
+# Usage: scripts/gen-secrets.sh                (from anywhere)
+#        scripts/gen-secrets.sh --set KEY      (the value is read from stdin)
 set -euo pipefail
 
 if [ "$(id -u)" -eq 0 ] && [ "${FLUMEN_ALLOW_ROOT:-}" != "1" ]; then
@@ -26,6 +27,41 @@ umask 077
 tmp=""
 trap '[ -z "$tmp" ] || rm -f "$tmp"' EXIT
 
+# THE writer of .env (every change goes through it, including `just jupyter-password`).
+# Set KEY=VALUE: replace the first "KEY=" line and drop any later duplicates (Compose uses the
+# last definition), or append if the key is absent. The temporary file is created in the
+# directory of the REAL .env (readlink -f), gets mode 600 and is renamed over it: atomic, so an
+# interruption never leaves a truncated .env, and a symlinked .env stays a symlink. Values are
+# passed through the environment so no shell or sed escaping applies.
+set_value() {
+  local key="$1" value="$2" real
+  real="$(readlink -f -- "$env_file")"
+  tmp="$(mktemp "$(dirname -- "$real")/.env.XXXXXX")"
+  K="$key" V="$value" awk '
+    BEGIN { k = ENVIRON["K"]; v = ENVIRON["V"]; done = 0 }
+    index($0, k "=") == 1 { if (!done) print k "=" v; done = 1; next }
+    { print }
+    END { if (!done) print k "=" v }
+  ' "$real" > "$tmp"
+  chmod 600 "$tmp"
+  mv -- "$tmp" "$real"
+  tmp=""
+}
+
+# --set KEY: read ONE line from stdin and store it as the value of KEY in the existing .env
+# (never on a command line). Used by `just jupyter-password`. Refuses an empty value.
+if [ "${1:-}" = "--set" ]; then
+  key="${2:-}"
+  [[ "$key" =~ ^[A-Z][A-Z0-9_]*$ ]] || { echo "usage: $0 --set KEY   (the value is read from stdin)" >&2; exit 2; }
+  [ -f "$env_file" ] || { echo "error: no .env yet: run 'just init' first" >&2; exit 1; }
+  IFS= read -r value || true
+  [ -n "$value" ] || { echo "error: an empty value is refused" >&2; exit 1; }
+  set_value "$key" "$value"
+  echo "$key updated in .env"
+  exit 0
+fi
+[ "$#" -eq 0 ] || { echo "usage: $0 [--set KEY]" >&2; exit 2; }
+
 created=0
 if [ ! -f "$env_file" ]; then
   cp "$example" "$env_file"
@@ -44,7 +80,7 @@ secrets=(
   "RUSTFS_ROOT_PASSWORD:hex"
   "S3_ACCESS_KEY:key"
   "S3_SECRET_KEY:hex"
-  "JUPYTER_TOKEN:hex"
+  "JUPYTER_PASSWORD:hex"
   "SUPERSET_SECRET_KEY:b64"
   "SUPERSET_ADMIN_PASSWORD:hex"
   "AIRFLOW_ADMIN_PASSWORD:hex"
@@ -72,24 +108,9 @@ generate() {
   printf '%s' "$value"
 }
 
-# Current value of KEY in .env (empty when absent or unset).
-get() { sed -n "s/^$1=//p" "$env_file" | head -n 1; }
-
-# Set KEY=VALUE: replace the existing "KEY=" line, or append if the key is absent.
-# Values are passed through the environment so no shell or sed escaping applies.
-set_value() {
-  local key="$1" value="$2"
-  tmp="$(mktemp "$env_file.XXXXXX")"
-  K="$key" V="$value" awk '
-    BEGIN { k = ENVIRON["K"]; v = ENVIRON["V"]; done = 0 }
-    index($0, k "=") == 1 && !done { print k "=" v; done = 1; next }
-    { print }
-    END { if (!done) print k "=" v }
-  ' "$env_file" > "$tmp"
-  chmod 600 "$tmp"
-  mv "$tmp" "$env_file"
-  tmp=""
-}
+# Current value of KEY in .env (empty when absent or unset). The LAST definition counts, as in
+# Compose, and as set_value (which drops later duplicates) assumes.
+get() { sed -n "s/^$1=//p" "$env_file" | tail -n 1; }
 
 filled=()
 for entry in "${secrets[@]}"; do
@@ -122,7 +143,7 @@ Credentials are stored in:  $env_file   (never committed, mode 600)
   Workload S3 key:          S3_ACCESS_KEY / S3_SECRET_KEY  (limited to S3_BUCKETS)
   PostgreSQL superuser:     POSTGRES_USER / POSTGRES_PASSWORD  (shell: just psql)
   Spark RPC shared secret:  SPARK_AUTH_SECRET  (spark.authenticate; never on a command line)
-  JupyterLab token:         JUPYTER_TOKEN
+  JupyterLab password:      JUPYTER_PASSWORD  (random until you choose yours: just jupyter-password)
   Superset / Airflow admin: SUPERSET_ADMIN_PASSWORD / AIRFLOW_ADMIN_PASSWORD
 Service database passwords are applied to PostgreSQL by the postgres-init
 one-shot on every \`just up\`.

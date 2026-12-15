@@ -54,11 +54,15 @@ include:
   - path: compose/spark.yaml
     project_directory: .
     env_file: *env-files
+  # JupyterLab (images/jupyter, notebooks/examples): core, client network only.
+  - path: compose/notebooks.yaml
+    project_directory: .
+    env_file: *env-files
   # Smoke tests (images/tests, tests/): one-shot behind the "test" profile, run by `just test`.
   - path: compose/tests.yaml
     project_directory: .
     env_file: *env-files
-  # Later phases add: notebooks, sql, bi, orchestration, bench, gateway, uc.
+  # Later phases add: sql, bi, orchestration, bench, gateway, uc.
 
 # Networks (segmentation, plan condition H1)
 #

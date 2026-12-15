@@ -217,6 +217,11 @@ else
     && real_case "tests image with an unpinned tag" fail
   reset_real; mutate_compose tests.yaml 's|^    image: flumendata.local/tests:.*|    image: docker.io/library/python:3.13|' '    image: flumendata.local/tests:' \
     && real_case "tests service running a registry image without a digest" fail
+  # The JupyterLab image follows the same rule.
+  reset_real; mutate_compose notebooks.yaml 's|^    image: flumendata.local/jupyter:.*|    image: flumendata.local/jupyter:latest|' '    image: flumendata.local/jupyter:' \
+    && real_case "jupyter image with an unpinned tag" fail
+  reset_real; mutate_compose notebooks.yaml 's|^    image: flumendata.local/jupyter:.*|    image: docker.io/library/python:3.13|' '    image: flumendata.local/jupyter:' \
+    && real_case "jupyterlab service running a registry image without a digest" fail
   # H7: the smoke-test container publishes no port and keeps its hardening.
   reset_real; mutate_compose tests.yaml 's|^    restart: "no"|    restart: "no"\n    ports: ["127.0.0.1:18080:8080"]|' '    restart: "no"' \
     && real_case "tests container publishing a port" fail

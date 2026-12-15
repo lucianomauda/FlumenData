@@ -4,7 +4,7 @@
 # (90 days from its date), after which the findings fail the scan again.
 # The versions.env inputs the table was written against follow; when one changes the
 # check fails: review the table (the 'next Spark or Hive bump' recheck trigger, which also
-# covers a PYTHON_SLIM_IMAGE or DEBIAN_SNAPSHOT bump: the tests image), then
+# covers a PYTHON_SLIM_IMAGE or DEBIAN_SNAPSHOT bump: the tests and jupyter images), then
 # regenerate with scripts/ci/gen-trivyignore.sh.
 # input ANALYTICS_ACCELERATOR_S3_SHA256=4959a9747cbb479c73c3ffbcd479bee5b014f8b2880994585a8693fb9d24675e
 # input ANALYTICS_ACCELERATOR_S3_VERSION=1.3.1
@@ -85,8 +85,9 @@ vulnerabilities:
     expired_at: 2027-03-11
   - id: CVE-2025-69720
     paths:
+      - "**/flumendata.local_jupyter_*.tar (debian 13.*)"
       - "**/flumendata.local_tests_*.tar (debian 13.*)"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 19; conditions H7): ncurses 6.5+20250216 (libncursesw6, libtinfo6, ncurses-base, ncurse..."
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 19; conditions H7, H8): ncurses 6.5+20250216 (libncursesw6, libtinfo6, ncurses-base, ncurse..."
     expired_at: 2027-03-11
   - id: CVE-2026-10050
     paths:
@@ -106,6 +107,11 @@ vulnerabilities:
       - "opt/spark/jars/spark-network-common_*.jar"
     statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 10; conditions H1): guava 22.0 / 27.0-jre / 32.0.1 (shaded) / 33.4.8 / 33.6.0 (all copies)"
     expired_at: 2027-03-11
+  - id: CVE-2026-105437
+    paths:
+      - "**/flumendata.local_jupyter_*.tar (debian 13.*)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 23; conditions H8): git 2.47.3 (git, git-man) in the jupyter image"
+    expired_at: 2027-03-11
   - id: CVE-2026-106451
     paths:
       - "opt/spark/jars/lz4-java-*.jar"
@@ -117,25 +123,69 @@ vulnerabilities:
       - "opt/spark/jars/snappy-java-*.jar"
     statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 7; conditions H1): snappy-java 1.1.10.8 (Spark) and 1.1.10.4 (Hadoop libraries in Hive)"
     expired_at: 2027-03-11
+  - id: CVE-2026-111760
+    paths:
+      - "**/flumendata.local_jupyter_*.tar (debian 13.*)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 23; conditions H8): git 2.47.3 (git, git-man) in the jupyter image"
+    expired_at: 2027-03-11
+  - id: CVE-2026-113351
+    paths:
+      - "**/flumendata.local_jupyter_*.tar (debian 13.*)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 25; conditions H8): expat 2.9.0 (libexpat1) in the jupyter image"
+    expired_at: 2027-03-11
+  - id: CVE-2026-114466
+    paths:
+      - "**/flumendata.local_jupyter_*.tar (debian 13.*)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 23; conditions H8): git 2.47.3 (git, git-man) in the jupyter image"
+    expired_at: 2027-03-11
+  - id: CVE-2026-115506
+    paths:
+      - "**/flumendata.local_jupyter_*.tar (debian 13.*)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 25; conditions H8): expat 2.9.0 (libexpat1) in the jupyter image"
+    expired_at: 2027-03-11
+  - id: CVE-2026-117610
+    paths:
+      - "**/flumendata.local_jupyter_*.tar (debian 13.*)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 25; conditions H8): expat 2.9.0 (libexpat1) in the jupyter image"
+    expired_at: 2027-03-11
+  - id: CVE-2026-118370
+    paths:
+      - "**/flumendata.local_jupyter_*.tar (debian 13.*)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 25; conditions H8): expat 2.9.0 (libexpat1) in the jupyter image"
+    expired_at: 2027-03-11
   - id: CVE-2026-119373
     paths:
+      - "**/flumendata.local_jupyter_*.tar (debian 13.*)"
       - "**/flumendata.local_tests_*.tar (debian 13.*)"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 20; conditions H7): SQLite 3.46.1 (libsqlite3-0) in the tests image"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 20; conditions H7, H8): SQLite 3.46.1 (libsqlite3-0) in the tests and jupyter images"
     expired_at: 2027-03-11
   - id: CVE-2026-119374
     paths:
+      - "**/flumendata.local_jupyter_*.tar (debian 13.*)"
       - "**/flumendata.local_tests_*.tar (debian 13.*)"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 20; conditions H7): SQLite 3.46.1 (libsqlite3-0) in the tests image"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 20; conditions H7, H8): SQLite 3.46.1 (libsqlite3-0) in the tests and jupyter images"
     expired_at: 2027-03-11
   - id: CVE-2026-119379
     paths:
+      - "**/flumendata.local_jupyter_*.tar (debian 13.*)"
       - "**/flumendata.local_tests_*.tar (debian 13.*)"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 20; conditions H7): SQLite 3.46.1 (libsqlite3-0) in the tests image"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 20; conditions H7, H8): SQLite 3.46.1 (libsqlite3-0) in the tests and jupyter images"
+    expired_at: 2027-03-11
+  - id: CVE-2026-12064
+    paths:
+      - "**/flumendata.local_jupyter_*.tar (debian 13.*)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 24; conditions H8): curl 8.14.1 (libcurl3t64-gnutls) in the jupyter image"
+    expired_at: 2027-03-11
+  - id: CVE-2026-137992
+    paths:
+      - "**/flumendata.local_jupyter_*.tar (debian 13.*)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 25; conditions H8): expat 2.9.0 (libexpat1) in the jupyter image"
     expired_at: 2027-03-11
   - id: CVE-2026-16742
     paths:
+      - "**/flumendata.local_jupyter_*.tar (debian 13.*)"
       - "**/flumendata.local_tests_*.tar (debian 13.*)"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 21; conditions H7): systemd 257.13 (libsystemd0, libudev1) in the tests image"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 21; conditions H7, H8): systemd 257.13 (libsystemd0, libudev1) in the tests and jupyter images"
     expired_at: 2027-03-11
   - id: CVE-2026-2332
     paths:
@@ -228,8 +278,9 @@ vulnerabilities:
     expired_at: 2027-03-11
   - id: CVE-2026-54369
     paths:
+      - "**/flumendata.local_jupyter_*.tar (debian 13.*)"
       - "**/flumendata.local_tests_*.tar (debian 13.*)"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 22; conditions H7): acl 2.3.2 (libacl1) and Perl 5.40.1 (perl-base) in the tests image"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 22; conditions H7, H8): acl 2.3.2 (libacl1) and Perl 5.40.1 (tests image: perl-base; jupyte..."
     expired_at: 2027-03-11
   - id: CVE-2026-54399
     paths:
@@ -345,8 +396,9 @@ vulnerabilities:
     expired_at: 2027-03-11
   - id: CVE-2026-76642
     paths:
+      - "**/flumendata.local_jupyter_*.tar (debian 13.*)"
       - "**/flumendata.local_tests_*.tar (debian 13.*)"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 18; conditions H7): util-linux 2.41.5 (util-linux, bsdutils, mount, login, libblkid1, l..."
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 18; conditions H7, H8): util-linux 2.41.5 (util-linux, bsdutils, mount, login, libblkid1, l..."
     expired_at: 2027-03-11
   - id: CVE-2026-77422
     paths:
@@ -364,18 +416,26 @@ vulnerabilities:
     expired_at: 2027-03-11
   - id: CVE-2026-78408
     paths:
+      - "**/flumendata.local_jupyter_*.tar (debian 13.*)"
       - "**/flumendata.local_tests_*.tar (debian 13.*)"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 18; conditions H7): util-linux 2.41.5 (util-linux, bsdutils, mount, login, libblkid1, l..."
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 18; conditions H7, H8): util-linux 2.41.5 (util-linux, bsdutils, mount, login, libblkid1, l..."
     expired_at: 2027-03-11
   - id: CVE-2026-78409
     paths:
+      - "**/flumendata.local_jupyter_*.tar (debian 13.*)"
       - "**/flumendata.local_tests_*.tar (debian 13.*)"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 18; conditions H7): util-linux 2.41.5 (util-linux, bsdutils, mount, login, libblkid1, l..."
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 18; conditions H7, H8): util-linux 2.41.5 (util-linux, bsdutils, mount, login, libblkid1, l..."
     expired_at: 2027-03-11
   - id: CVE-2026-78410
     paths:
+      - "**/flumendata.local_jupyter_*.tar (debian 13.*)"
       - "**/flumendata.local_tests_*.tar (debian 13.*)"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 18; conditions H7): util-linux 2.41.5 (util-linux, bsdutils, mount, login, libblkid1, l..."
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 18; conditions H7, H8): util-linux 2.41.5 (util-linux, bsdutils, mount, login, libblkid1, l..."
+    expired_at: 2027-03-11
+  - id: CVE-2026-8458
+    paths:
+      - "**/flumendata.local_jupyter_*.tar (debian 13.*)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 24; conditions H8): curl 8.14.1 (libcurl3t64-gnutls) in the jupyter image"
     expired_at: 2027-03-11
   - id: CVE-2026-89407
     paths:
@@ -429,8 +489,9 @@ vulnerabilities:
     expired_at: 2027-03-11
   - id: CVE-2026-9538
     paths:
+      - "**/flumendata.local_jupyter_*.tar (debian 13.*)"
       - "**/flumendata.local_tests_*.tar (debian 13.*)"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 22; conditions H7): acl 2.3.2 (libacl1) and Perl 5.40.1 (perl-base) in the tests image"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 22; conditions H7, H8): acl 2.3.2 (libacl1) and Perl 5.40.1 (tests image: perl-base; jupyte..."
     expired_at: 2027-03-11
   - id: GHSA-2fvj-hgj9-j2gr
     paths:

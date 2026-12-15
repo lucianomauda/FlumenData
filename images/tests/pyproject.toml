@@ -21,6 +21,8 @@ dependencies = [
     "pyarrow",
     "numpy",
     "boto3",
+    # test_07_jupyter.py: the kernel websocket of the VS Code flow (sync client, no other dependency).
+    "websockets",
     "pytest",
     "pytest-timeout",
 ]

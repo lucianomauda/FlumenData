@@ -173,8 +173,9 @@ jobs:
   # parallel with `bake`: it builds each image three times (two of them --no-cache) on its
   # own runner, with the builder's own cache, so it does not slow `bake` down or share its
   # disk, and a failure of the reproducibility check does not skip it. Timeout: about 11
-  # minutes for all three images on a developer machine with the downloads cached; a hosted
-  # runner is several times slower, so 120 minutes leave a wide margin.
+  # minutes for hive, spark and tests plus roughly 4 more for jupyter (four images, three
+  # builds each) on a developer machine with the downloads cached; a hosted runner is several
+  # times slower, so 120 minutes still leave a wide margin.
   stale-cache:
     name: Stale-cache test (cached build at a new epoch equals a clean build)
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
@@ -262,14 +263,15 @@ jobs:
   #     repository gets 2 vCPU and 7 GB on the standard runner, and the stack does not fit).
   #     Task 1.8 risks, both unproven until the first run on GitHub: that assumption, and
   #     scripts/ci/install-docker.sh, which has never run on a hosted runner.
-  #     The core's container limits add up to 10.5 GiB
+  #     The core's container limits add up to 11.5 GiB, JupyterLab's 1 GiB included
   #     (scripts/ci/size-for-ci.sh); `scale` adds a 4.5 GiB worker, and the tests container
-  #     2 GiB while it runs: 17 GiB of limits, over the runner's RAM before the OS and the
+  #     2 GiB while it runs: 18 GiB of limits, over the runner's RAM before the OS and the
   #     runner agent. Measured use is lower, but a run that thrashes or is OOM-killed tells
   #     nothing, so `scale` is NOT run on push and pull requests.
   #   * It runs on the weekly schedule and on manual runs (workflow_dispatch), as a second
   #     matrix entry that shrinks the executors (SPARK_EXECUTOR_MEMORY=2g with
-  #     SPARK_WORKER_MEM_LIMIT=3584m: 13 GiB of core + scale limits) so both workers fit.
+  #     SPARK_WORKER_MEM_LIMIT=3584m: 14 GiB of core + scale limits, 16 GiB with the tests
+  #     container, which equals the runner's RAM; measured use is far lower) so both workers fit.
   #     The tests are the same; they only check that tasks ran on every worker that is up.
   #   * The default entry (core, one worker, full-size limits) is what every push and pull
   #     request runs: the sizing that ships.
@@ -343,6 +345,13 @@ jobs:
         run: scripts/ci/measure-memory.sh run -- just test
         env:
           MEASURE_TITLE: just test (scale ${{ matrix.scale }})
+      # Plan task 2.1 acceptance: the example notebooks run from scratch. They execute top to
+      # bottom in the jupyterlab container through Spark Connect and clean up the tables they
+      # create. In the scale entry, 02_parallelism runs against two workers.
+      - name: just test-notebooks
+        run: scripts/ci/measure-memory.sh run -- just test-notebooks
+        env:
+          MEASURE_TITLE: just test-notebooks (scale ${{ matrix.scale }})
       - name: Collect logs
         if: failure()
         run: scripts/ci/collect-logs.sh ci-logs
