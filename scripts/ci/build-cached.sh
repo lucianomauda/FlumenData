@@ -8,6 +8,11 @@
 # grant fails the build. A path that does not exist yet makes bake ask for its parent (all of
 # RUNNER_TEMP in CI), so every directory is created first and each grant names exactly one.
 # The --metadata-file is written by the client and needs no grant.
+# Retries: a download that BuildKit makes itself (ADD, base images) and that a server refuses for
+# now (HTTP 429 or 5xx, for example Maven Central limiting the addresses that hosted runners
+# share) is tried again after a pause, up to 5 attempts; the steps that finished stay in the
+# builder. Any other failure (a checksum, a RUN step and its own downloads) ends at once.
+# Environment: BUILD_RETRY_PAUSE: first pause in seconds, doubled each time (default 30).
 # Safety: `write` deletes the old cache, so the script only uses a directory that it made
 # (it carries the marker file below) or an empty or missing one; any other CACHE_DIR is refused.
 #
@@ -64,14 +69,27 @@ make_cache "$dir"
 args=(--allow "fs.read=$dir")
 for t in "${targets[@]}"; do args+=(--set "$t.cache-from=type=local,src=$dir/$t"); done
 if [ "$mode" = write ]; then
-  rm -rf "$new"
-  make_cache "$new"
   args+=(--allow "fs.write=$new")
   for t in "${targets[@]}"; do args+=(--set "$t.cache-to=type=local,dest=$new/$t,mode=max"); done
 fi
 
 cd "$REPO_ROOT"
-just build "${args[@]}" "$@"
+log="$(mktemp)"
+trap 'rm -f "$log"' EXIT
+attempts=5 pause="${BUILD_RETRY_PAUSE:-30}"
+for ((n = 1; ; n++)); do
+  # Every attempt exports into an empty cache: a failed one may have left part of it.
+  if [ "$mode" = write ]; then rm -rf "$new"; make_cache "$new"; fi
+  rc=0
+  just build "${args[@]}" "$@" 2>&1 | tee "$log" || rc=$?
+  [ "$rc" -ne 0 ] || break
+  if [ "$n" -ge "$attempts" ] || ! grep -Eq '^ERROR: .*(invalid|unexpected) (response )?status.* (429|5[0-9][0-9])' "$log"; then
+    exit "$rc"
+  fi
+  echo "build-cached: a server refused a download for now (attempt $n of $attempts), next attempt in ${pause} s"
+  sleep "$pause"
+  pause=$((pause * 2))
+done
 
 if [ "$mode" = write ]; then
   rm -rf "$dir"
