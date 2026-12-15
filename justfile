@@ -218,7 +218,11 @@ jupyter-password: _env
 
 # Runs the notebooks top to bottom in the jupyterlab container as nbconvert would in CI; the executed
 # copies go to /tmp there and are discarded. Needs `just up` (and `just scale-on` to see two workers
-# in 02_parallelism). Arguments: notebook file names to run only those.
+# in 02_parallelism). Arguments: notebook file names to run only those. 04_stress_test is a benchmark
+# at full size by default; here it runs as a smoke test: STRESS_SCALE (default 0.02) sets its size,
+# in its own database (fd_stress_check) with the results kept in /tmp, so the tables and saved results of
+# a real run are untouched. Do not run it during a real run (both share the cores) and keep the scale
+# small: each cell may take at most 900 s. Use JupyterLab for a real measurement.
 # Run the example notebooks (notebooks/examples) headless in the jupyterlab container.
 test-notebooks *names: _env
     #!/usr/bin/env bash
@@ -227,7 +231,8 @@ test-notebooks *names: _env
     [ "${#names[@]}" -gt 0 ] || mapfile -t names < <(cd notebooks/examples && ls ./*.ipynb | sed 's|^\./||' | sort)
     for nb in "${names[@]}"; do
       echo "== $nb"
-      docker compose exec -T jupyterlab jupyter nbconvert --to notebook --execute \
+      docker compose exec -T -e "STRESS_SCALE=${STRESS_SCALE:-0.02}" -e STRESS_DATABASE=fd_stress_check \
+        -e STRESS_RESULTS_DIR=/tmp/stress-results jupyterlab jupyter nbconvert --to notebook --execute \
         --ExecutePreprocessor.timeout=900 --output-dir /tmp/nbout "/home/jupyter/examples/$nb"
     done
     echo "test-notebooks: ${#names[@]} notebook(s) ran from top to bottom"
