@@ -206,7 +206,7 @@ Será removido: `flumen`, `Makefile`, `scripts/flumendata/`, `scripts/render_con
 | 2.2 | Spark Declarative Pipelines: exemplo medallion (bronze/silver/gold) em `pipelines/`, `just pipeline-run` | SE | AR | Pipeline cria as 3 camadas de forma idempotente; os pipelines nunca criam schemas com `LOCATION` explícito |
 | 2.3 | Trino 484 (`sql`): catálogos `delta` e `hive` com S3 nativo, segredos via `${ENV:...}`, JVM dimensionada | AE | RR, SR | Trino lê e escreve as tabelas Delta criadas pelo Spark |
 | 2.4 | Superset 6.1 (`bi`): imagem com drivers travados (`trino[sqlalchemy]`, psycopg), `superset-init` *one-shot*, conexão Trino provisionada | AE | RR, SR | Login funciona; dataset de exemplo consultável |
-| 2.5 | Docs EN/PT da fase 2, incluindo o uso do VS Code com o servidor JupyterLab | DW | DR | Paridade 100% |
+| 2.5 | Docs EN/PT da fase 2, incluindo o uso do VS Code com o servidor JupyterLab e o benchmark do notebook de teste de estresse em quatro tamanhos de cluster | DW | DR | Paridade 100% |
 
 ### Fase 3 — Orquestração (Airflow 3.4)
 
@@ -312,7 +312,7 @@ Agentes **nunca** fazem commit, push ou alteram versões fora do `versions.env`.
 - [x] 1.8 CI + Renovate
 - [x] 1.9 Docs da fase 1
 - [x] 1.10 Remoção do legado
-- [ ] 2.1 Jupyter enxuto + notebooks
+- [x] 2.1 Jupyter enxuto + notebooks
 - [x] 2.2 Declarative Pipelines
 - [x] 2.3 Trino 484
 - [ ] 2.4 Superset 6.1

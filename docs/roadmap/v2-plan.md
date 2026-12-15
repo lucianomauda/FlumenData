@@ -206,7 +206,7 @@ To be removed: `flumen`, `Makefile`, `scripts/flumendata/`, `scripts/render_conf
 | 2.2 | Spark Declarative Pipelines: medallion example (bronze/silver/gold) in `pipelines/`, `just pipeline-run` | SE | AR | Pipeline creates the 3 layers idempotently; pipelines never create schemas with an explicit `LOCATION` |
 | 2.3 | Trino 484 (`sql`): `delta` and `hive` catalogs with native S3, secrets via `${ENV:...}`, sized JVM | AE | RR, SR | Trino reads and writes the Delta tables created by Spark |
 | 2.4 | Superset 6.1 (`bi`): image with pinned drivers (`trino[sqlalchemy]`, psycopg), one-shot `superset-init`, provisioned Trino connection | AE | RR, SR | Login works; sample dataset can be queried |
-| 2.5 | Phase 2 EN/PT docs, including using VS Code with the JupyterLab server | DW | DR | 100% parity |
+| 2.5 | Phase 2 EN/PT docs, including using VS Code with the JupyterLab server and the benchmark of the stress-test notebook at four cluster sizes | DW | DR | 100% parity |
 
 ### Phase 3 — Orchestration (Airflow 3.4)
 
@@ -312,7 +312,7 @@ Agents **never** commit, push or change versions outside `versions.env`.
 - [x] 1.8 CI + Renovate
 - [x] 1.9 Phase 1 docs
 - [x] 1.10 Legacy removal
-- [ ] 2.1 Lean Jupyter + notebooks
+- [x] 2.1 Lean Jupyter + notebooks
 - [x] 2.2 Declarative Pipelines
 - [x] 2.3 Trino 484
 - [ ] 2.4 Superset 6.1
