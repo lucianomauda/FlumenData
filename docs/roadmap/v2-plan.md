@@ -317,7 +317,7 @@ Agents **never** commit, push or change versions outside `versions.env`.
 - [x] 2.3 Trino 484
 - [ ] 2.4 Superset 6.1
 - [ ] 2.5 Phase 2 docs
-- [ ] 2.6 Spark 4.3.0 + Delta 4.5.0
+- [x] 2.6 Spark 4.3.0 + Delta 4.5.0
 - [ ] 3.1 Airflow 3.4 image
 - [ ] 3.2 Example DAGs
 - [ ] 3.3 Phase 3 docs
