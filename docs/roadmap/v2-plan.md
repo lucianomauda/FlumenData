@@ -33,8 +33,8 @@
 | ID | Decision | Alternatives considered | Rationale |
 |---|---|---|---|
 | ADR-001 | **RustFS 1.0.x** replaces MinIO | SeaweedFS (fallback), Garage | MinIO Community archived and its images removed from Docker Hub (Sep/2026). RustFS is the closest thing to a drop-in: S3 API, web console, Apache-2.0, GA on Sep 16, 2026. S3A/Delta validation right in task 1.2; if it fails, SeaweedFS |
-| ADR-002 | **Hive Metastore 4.2.1** in phases 1–4; **Unity Catalog OSS 0.7** as a proof of concept in phase 5 | Unity Catalog from phase 1; Iceberg + Lakekeeper/Polaris | HMS keeps Trino 100% functional (Delta read and write). Open-source Trino removed the UC integration in version 473; UC is evaluated in isolation before becoming the default |
-| ADR-003 | **Spark 4.2.1 + Delta 4.4.1**, with **Spark Connect** as the entry point; shared Delta tables are written by **one driver only — the Spark Connect server** (notebooks, pipelines, Airflow jobs and benchmark result writes go through `sc://spark-connect:15002`); any other writer — a second Spark driver, Trino, a benchmark engine — may write a shared table only when nothing else writes that table at the same time | Spark 4.3.0 | Delta 4.5 (which supports Spark 4.3) is still an RC. Migrating to 4.3 stays in the backlog. Delta's S3 log store only serializes commits inside one driver JVM; concurrent drivers writing the same table can lose data |
+| ADR-002 | **Hive Metastore 4.2.1** in phases 1–4; **Unity Catalog OSS 0.8** as a proof of concept in phase 5 | Unity Catalog from phase 1; Iceberg + Lakekeeper/Polaris | HMS keeps Trino 100% functional (Delta read and write). Open-source Trino removed the UC integration in version 473; UC is evaluated in isolation before becoming the default |
+| ADR-003 | **Spark 4.3.0 + Delta 4.5.0** (task 2.6, 2026-12-15; the first version of this decision was Spark 4.2.1 + Delta 4.4.1), with **Spark Connect** as the entry point (notebooks, pipelines, Airflow jobs and benchmark result writes go through `sc://spark-connect:15002`); Delta commits to S3 with `io.delta.storage.S3LogStore`, set explicitly: a conditional create that RustFS enforces, so a second Spark driver that writes anyway collides and retries instead of losing a commit; Spark Connect stays the one writer of shared tables (only concurrent appends were tested). Trino 484 also commits with conditional writes, but a Spark and Trino race is untested, so Trino writes a shared table only when nothing else writes that table (a hard rule for any engine without conditional writes) | Spark 4.2.1 + Delta 4.4.1 (one minor behind, one driver as the only writer); the automatic log store choice | Delta 4.5 supports Spark 4.3. Its S3 log store creates each commit with `If-None-Match: *`, and RustFS 1.0.7 answers 412 to the second writer (tested), where the 4.4 store serialized commits only inside one driver JVM. Explicit, because the automatic choice falls back to the single-driver store with only a warning |
 | ADR-004 | **Airflow 3.4** (LocalExecutor, profile `orchestration`) | Dagster, Prefect, Kestra | User preference, market adoption and the analogy with Databricks Jobs. Runs in a single container (`airflow standalone`) to fit in memory; splitting the components is a documented option. Dagster is documented as a lightweight alternative |
 | ADR-005 | **One `compose.yaml` with `include` + `profiles`**, static configs, credentials via environment variables, one-shot init jobs, `just` as the CLI | Keep the Python CLI + 4 compose files | Compose v5 already handles ordering, healthchecks and initialization. The Python CLI and template rendering are no longer needed |
 | ADR-006 | **Reproducibility**: `versions.env` + digests + `docker buildx bake` + `ADD --checksum` + `uv.lock` + Renovate + CI | Pin tags only | Tags can be republished or removed (lesson learned from MinIO); digests and checksums don't change |
@@ -75,7 +75,7 @@ graph TB
         SS[Superset 6.1 · bi]
         AF[Airflow 3.4 · orchestration]
         BR[Bench runner · bench]
-        UC[Unity Catalog 0.7 · uc]
+        UC[Unity Catalog 0.8 · uc]
     end
 
     U --> CADDY
@@ -112,7 +112,7 @@ graph TB
 | spark-master | core | 512 MB | ≈ 274 | 284 | UI with reverse proxy enabled; the non-heap is bounded and the JVM sees 2 processors, like the History Server (`x-spark-daemon` in `compose/spark.yaml`) |
 | spark-worker-1 | core | 4 GB + 512 MB | ≈ 316 | 3153 | limit `SPARK_WORKER_MEM_LIMIT`; one executor, heap 3 GB (`SPARK_EXECUTOR_MEMORY`, also what the worker offers) + capped off-heap + Python workers + daemon; 2–4 cores (`SPARK_WORKER_CORES`) |
 | spark-connect | core | 2.75 GB | ≈ 611 | 2176 | session driver (heap 1.25 GB + capped off-heap; `MALLOC_ARENA_MAX=2`, see below); dynamic allocation from 0 executors releases idle ones |
-| spark-history | core | 768 MB | ≈ 601 | 642 | event logs in `s3a://spark-events/`, rolled every 10 MB, deleted after 14 days; at most 10 applications in memory |
+| spark-history | core | 768 MB | ≈ 601 | 642 | event logs in `s3a://spark-events/`, rolled every 10 MB, deleted after 14 days; at most 10 applications in memory. With Spark 4.3 and more event logs stored (task 2.6): 673 idle, 681 at most, cgroup peak 686 (89% of the limit), no restart |
 | jupyterlab | core | 1 GB | ≈ 74–92 | 132 | no local Java/Spark; client network only. The container's (cgroup) `memory.peak` is 229–272 MiB during `just test`. During `just test-notebooks` (the four example notebooks, `04_stress_test` at scale 0.02; the quickstart's 70 MB pandas frame) `scripts/ci/measure-memory.sh` on a fresh stack reads usage (without inactive page cache) 80 MiB idle and 502 MiB at most (49% of the limit), cgroup `memory.peak` 905 MiB (88%: it counts page cache and the whole life of the container; after several notebook runs in a row it reached 1 GiB, the limit, probably page cache; not measured in that session), swap 0, no OOM kill, no restart, no NEAR LIMIT flag |
 | **Core subtotal** | | **≈ 11.5 GiB** (10.5 GiB without jupyterlab) | ≈ 2.2–2.5 GiB (without jupyterlab) | ≈ 7.1 GiB (sum of the per-service maxima, 7276 MiB, without jupyterlab and tests) | limits are caps; the measured use fits a 16 GB host |
 | tests (one-shot) | `test` | 2 GB | — | 1138 | pytest of `just test` (the kernel's `memory.peak`, 1134–1138 MiB, 55% of the limit; sampling sees 692–1134); client network only; exists only while the tests run |
@@ -207,6 +207,7 @@ To be removed: `flumen`, `Makefile`, `scripts/flumendata/`, `scripts/render_conf
 | 2.3 | Trino 484 (`sql`): `delta` and `hive` catalogs with native S3, secrets via `${ENV:...}`, sized JVM | AE | RR, SR | Trino reads and writes the Delta tables created by Spark |
 | 2.4 | Superset 6.1 (`bi`): image with pinned drivers (`trino[sqlalchemy]`, psycopg), one-shot `superset-init`, provisioned Trino connection | AE | RR, SR | Login works; sample dataset can be queried |
 | 2.5 | Phase 2 EN/PT docs, including using VS Code with the JupyterLab server and the benchmark of the stress-test notebook at four cluster sizes | DW | DR | 100% parity |
+| 2.6 | Spark 4.3.0 + Delta 4.5.0 (approved by the owner on 2026-12-15): new pins and `pyspark-client` 4.3.0 in the Spark, Jupyter and tests images; `spark.delta.logStore.s3a.impl=io.delta.storage.S3LogStore` set explicitly; tests for the conditional write against the object store, for the log store and for `REORG TABLE ... APPLY (PURGE)`; ADR-003 amended (decision 5 superseded; decision 2 kept, its reason changed), known limitation SPARK-62332 | SE | RR, SR, AR, DR | RustFS answers 412 to the second conditional create (also after a restart); two Spark drivers appending to one table lose no commit; `just test` (core, and with `sql`), `just test-notebooks` and `just pipeline-run` (twice) pass; tables written by 4.4.1 are read and written by 4.5.0, tables of 4.5.0 are read by Trino and by 4.4.1; no HIGH/CRITICAL finding outside the accepted ones in the scan |
 
 ### Phase 3 — Orchestration (Airflow 3.4)
 
@@ -232,7 +233,7 @@ To be removed: `flumen`, `Makefile`, `scripts/flumendata/`, `scripts/render_conf
 |---|---|---|---|---|
 | 5.1 | Caddy gateway (`gateway`): single entry point, routing by path or hostname, basic auth on the UIs without authentication, TLS (required for Trino password auth), gRPC (h2c) proxying of Spark Connect with token authentication | PE | SR, AR | Access from another computer on the LAN with everything authenticated |
 | 5.2 | Full security review (secrets, ports, images, permissions, Docker socket) | SR | — | No open blocking findings |
-| 5.3 | Unity Catalog 0.7 proof of concept (`uc`): Spark with a 3-level catalog, managed tables, impact on Trino and Superset; go/no-go ADR | SE | AR, RR | ADR published in EN/PT with a recommendation |
+| 5.3 | Unity Catalog 0.8 proof of concept (`uc`): Spark with a 3-level catalog, managed tables, impact on Trino and Superset; go/no-go ADR | SE | AR, RR | ADR published in EN/PT with a recommendation |
 | 5.4 | Release 2.0.0: EN/PT CHANGELOG, tag, PR `v2` → `main` | orchestrator | all | Green CI; checklist complete |
 
 ### Backlog (after 2.0)
@@ -245,7 +246,6 @@ To be removed: `flumen`, `Makefile`, `scripts/flumendata/`, `scripts/render_conf
 - dbt (Spark adapter).
 - VS Code beyond the JupyterLab server (2.1): a locked local Spark Connect client environment (the Databricks Connect way of working) and a devcontainer on the Jupyter image.
 - JupyterLab hardening (2.1 reviews): DuckDB extensions baked into the image (httpfs, delta) with checksums from `versions.env`, or extension auto-install turned off; a notebook-scoped S3 key (reads the lakehouse, writes only `storage/` scratch) instead of the workload key; an optional bind address for JupyterLab separate from `BIND_ADDRESS`.
-- Spark 4.3 once Delta 4.5 is GA and the UC connector supports it.
 - Migrate the documentation to Zensical once it has native i18n.
 - Local image cache (pull-through registry) to avoid depending on external registries.
 
@@ -317,6 +317,7 @@ Agents **never** commit, push or change versions outside `versions.env`.
 - [x] 2.3 Trino 484
 - [ ] 2.4 Superset 6.1
 - [ ] 2.5 Phase 2 docs
+- [ ] 2.6 Spark 4.3.0 + Delta 4.5.0
 - [ ] 3.1 Airflow 3.4 image
 - [ ] 3.2 Example DAGs
 - [ ] 3.3 Phase 3 docs

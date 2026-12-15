@@ -481,7 +481,7 @@
       "enabled": false
     },
     {
-      "description": "pandas 3 is not supported by PySpark 4.2 (pyproject.toml caps pandas<3): never propose a new major",
+      "description": "PySpark 4.3 documents pandas >=2.2.0,<3.0.0 (pyproject.toml caps pandas<3): never propose a new major",
       "matchManagers": [
         "pep621"
       ],

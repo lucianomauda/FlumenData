@@ -25,7 +25,7 @@ FlumenData is a lakehouse homelab: the building blocks of a managed data platfor
 | PostgreSQL | Backend of the Hive Metastore (one database and one role per service) |
 | Hive Metastore | The catalog: databases and tables, `database.table` namespace |
 | Spark master and worker | The Spark standalone cluster; a second worker is available behind the `scale` profile |
-| Spark Connect | The single entry point for clients (`sc://localhost:15002`) and the one driver that writes shared Delta tables |
+| Spark Connect | The single entry point for clients (`sc://localhost:15002`) and the driver through which clients write shared Delta tables |
 | Spark History Server | Web UI for finished and rolling applications |
 | Smoke tests | A pytest suite, run with `just test`, that exercises storage, Delta, the catalog and the cluster |
 | CI | Lint, image builds, the full stack with its smoke tests, bilingual documentation checks and image scans |

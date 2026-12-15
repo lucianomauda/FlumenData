@@ -55,12 +55,12 @@ graph TB
 | `spark-master` | O master standalone do Spark e sua UI | construída localmente |
 | `spark-worker-1` | Um worker que oferece a memória de um executor; executa os executors | construída localmente |
 | `spark-worker-2` | Um segundo worker, profile `scale`; inativo por padrão | construída localmente |
-| `spark-connect` | O servidor Spark Connect: a porta de entrada única dos clientes e o único driver que escreve nas tabelas Delta compartilhadas | construída localmente |
+| `spark-connect` | O servidor Spark Connect: a porta de entrada única dos clientes e o driver por onde os clientes escrevem nas tabelas Delta compartilhadas | construída localmente |
 | `spark-history` | O History Server, lendo os logs de eventos de `s3a://spark-events/` | construída localmente |
 | `jupyterlab` | JupyterLab com o cliente PySpark (sem Java, sem distribuição do Spark): os notebooks rodam nos kernels dele e falam com o Spark Connect. Login por senha, porta em `BIND_ADDRESS`; os exemplos são montados somente leitura e os seus notebooks ficam em `DATA_DIR/notebooks` | construída localmente |
 | `tests` | Os smoke tests, profile `test`, executados sob demanda só pelo `just test`, pelo seu equivalente em Compose ou pelo cliente do [início rápido](quickstart.md), exatamente como escritos (condição rígida H7) | construída localmente |
 
-O Spark Connect é o único escritor das tabelas compartilhadas de propósito: o protocolo de commit do Delta no S3 é serializado dentro de uma única JVM, então passar todos os clientes por um driver evita commits conflitantes ([ADR-003](../adr/0003-spark-delta-connect.md)). O custo é que a memória dele é dividida entre todas as sessões; veja as [Limitações conhecidas](../reference/known-limitations.md#local-data). A versão travada de cada componente está na [matriz de compatibilidade](../reference/compatibility.md).
+O Spark Connect é por onde todos os clientes escrevem nas tabelas compartilhadas. O Delta 4.5 grava os commits no S3 com uma criação condicional que o RustFS faz valer, então, se um segundo driver Spark escrever uma tabela mesmo assim, o commit que colide é recusado e repetido em vez de perdido. O Spark Connect continua sendo o único escritor por regra. Só appends concorrentes foram testados. O Trino só escreve numa tabela compartilhada quando nada mais a escreve, por precaução (uma disputa com o Spark não foi testada aqui; para uma engine sem escrita condicional é uma regra rígida) ([ADR-003](../adr/0003-spark-delta-connect.md)). O custo da porta de entrada única é que a memória dela é dividida entre todas as sessões; veja as [Limitações conhecidas](../reference/known-limitations.md#local-data). A versão travada de cada componente está na [matriz de compatibilidade](../reference/compatibility.md).
 
 ## Redes
 

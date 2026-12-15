@@ -110,7 +110,8 @@
 #                          direct <= 64m + threads/symbols (~50m); it replays event
 #                          logs in memory, at most 10 applications are kept.
 #                          Task 1.7 (heap 384m, `just test` applications loaded):
-#                          642 MiB sampled, 700 MiB cgroup peak of 768 MiB.
+#                          642 MiB sampled, 700 MiB cgroup peak of 768 MiB; task 2.6
+#                          (Spark 4.3, more logs stored): 681 and 686 MiB.
 #
 # `just scale-on` runs: docker compose --profile scale up -d --wait spark-worker-2
 

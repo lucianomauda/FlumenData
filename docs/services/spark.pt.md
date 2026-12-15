@@ -24,6 +24,31 @@ O `up --wait` sobe os serviços na ordem das dependências: PostgreSQL, RustFS e
 
 O Spark Connect começa sem executores. A alocação dinâmica com shuffle tracking (`minExecutors=0`) os inicia sob demanda e os libera depois de 60 segundos ociosos (120 segundos quando guardam estado Delta em cache ou dados de shuffle ativos). **A primeira consulta depois de um período ocioso, portanto, espera alguns segundos até um executor subir**; isso é esperado, não é falha. Cada worker oferece exatamente um executor de `SPARK_EXECUTOR_MEMORY` e `SPARK_WORKER_CORES` cores; veja [Variáveis de ambiente](../configuration/environment.md) para a regra de dimensionamento e pares de exemplo. Com o `just scale-on` há um segundo worker, e uma consulta grande o bastante ganha um segundo executor.
 
+## Commits do Delta no S3
+
+Uma tabela Delta é uma pasta de arquivos Parquet mais um log, o `_delta_log`, com um arquivo numerado por mudança (um commit). Quando dois programas escrevem a mesma tabela ao mesmo tempo, os dois tentam criar o próximo número. Até o Delta 4.4, o segundo podia sobrescrever o arquivo do primeiro sem aviso, e essa mudança se perdia. Agora o armazenamento de objetos recusa o segundo, e o Delta tenta de novo com o número seguinte.
+
+O Spark 4.3.0 roda o Delta 4.5.0, que grava os commits em `s3a://` com o `io.delta.storage.S3LogStore`, definido explicitamente em `conf/spark/spark-defaults.conf` (`spark.delta.logStore.s3a.impl`). Cada arquivo de commit é criado com um PUT condicional (`If-None-Match: *`) e o RustFS recusa o segundo escritor da mesma versão com HTTP 412. Um segundo driver Spark que escreva a mesma tabela mesmo assim, portanto, colide, é recusado e tenta de novo, em vez de perder um commit. O Spark Connect continua sendo o único escritor das tabelas compartilhadas (a regra operacional) e a porta de entrada; nada muda na forma de se conectar. Só appends concorrentes foram testados. Um `UPDATE`, `DELETE` ou `MERGE` em conflito ainda pode terminar com um erro de concorrência, e deve ser executado de novo.
+
+### Duas regras a seguir
+
+- **O Trino só escreve numa tabela compartilhada quando nada mais a escreve.** Ele também faz commit com escritas condicionais, e a documentação dele descreve esse modo como compatível com outras engines, mas uma disputa entre Spark e Trino não foi testada aqui, então a regra fica como precaução (nunca desligue `delta.s3.transaction-log-conditional-writes.enabled` no Trino). Para uma engine sem escrita condicional, é uma regra rígida.
+- **O Delta 4.5 nunca deve escrever ao lado de escritores antigos de driver único na mesma tabela**, então não aponte um checkout antigo do FlumenData para o mesmo `DATA_DIR`. Antes de um upgrade ou de um rollback entre o Delta 4.4 e o 4.5, pare todos os escritores. Os motivos, as verificações e os resultados do rollback estão na [emenda do ADR-003](../adr/0003-spark-delta-connect.md#emenda-2026-12-15).
+
+### Verificações e modos de falha
+
+O armazenamento precisa mesmo fazer valer a condição: o Delta confere que o cliente S3A sabe fazer a criação condicional, não que o armazenamento a faz valer, e um que ignorasse o cabeçalho perderia commits em silêncio. Só o `tests/test_01_storage.py` detecta isso, então rode-o depois de qualquer troca de armazenamento de objetos ou de `RUSTFS_IMAGE`. `just test -k conditional` roda os três testes que cobrem isso (dois contra o armazenamento de objetos, um que verifica que um commit real foi escrito pelo log store condicional).
+
+**"Unknown outcome of conditional S3 write"** é um tipo novo de erro. Significa que o commit pode ter dado certo, porque o armazenamento não respondeu com clareza. Olhe o `DESCRIBE HISTORY` da tabela antes de executar a escrita de novo, ou você pode escrevê-la duas vezes.
+
+O `REORG TABLE ... APPLY (PURGE)` funciona desde o Delta 4.5.0 (falhava no cluster com a 4.4.1). Ele reescreve os arquivos que carregam deletion vectors; rode `VACUUM` depois para apagar os arquivos antigos. O Delta 4.5 também mudou alguns comportamentos (veja a [emenda do ADR-003](../adr/0003-spark-delta-connect.md#emenda-2026-12-15)): constraints `CHECK` inválidas agora falham, `CREATE TABLE` sobre um caminho existente falha se a ordem das colunas for diferente, e `CREATE OR REPLACE TABLE` mantém os comentários.
+
+## Comportamentos do Spark 4.3 que você pode notar
+
+- As páginas do master, do worker, da aplicação e do History Server são servidas com Content-Security-Policy, e as ações na UI exigem um POST com token CSRF. As páginas respondem 200 com o cabeçalho (verificado com `curl`, não em um navegador); os botões de kill já estavam desativados.
+- Os erros de uma sessão do Spark Connect trazem o SQLSTATE `08003` (eram `HY000`). Um cliente que compara o estado, e não a mensagem, precisa aceitar os dois.
+- Os outros padrões que mudaram no 4.3 foram avaliados e mantidos; a lista está em `conf/spark/spark-defaults.conf`.
+
 ## Logs de eventos e o History Server
 
 O Spark Connect grava os logs de eventos em `s3a://spark-events/`, em arquivos rotacionados de no máximo 10 MB. O S3 só publica um objeto quando o stream fecha, então o History Server só mostra a aplicação do Spark Connect depois do **primeiro roll de 10 MB** (algumas consultas pesadas), e não quando a aplicação começa; aplicações curtas ou já terminadas aparecem antes. Ele guarda no máximo 10 aplicações em memória e apaga logs de eventos com mais de 14 dias.

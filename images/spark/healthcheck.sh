@@ -39,7 +39,7 @@ PY
     #                        spark_version {} }
     # A fixed session id keeps the server from accumulating sessions.
     # COUPLED TO SPARK_VERSION: the field numbers are those of spark.connect
-    # AnalyzePlanRequest in Spark 4.2.1 (session_id = 1, user_context = 2,
+    # AnalyzePlanRequest in Spark 4.3.0 (session_id = 1, user_context = 2,
     # spark_version = 10); re-check them in connect/base.proto when SPARK_VERSION
     # changes. A wrong number makes the server answer with a gRPC error and the
     # service never turns healthy (it fails loudly, not silently).

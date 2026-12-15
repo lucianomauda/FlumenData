@@ -4,7 +4,7 @@ An Architecture Decision Record (ADR) is a short document that captures one deci
 
 Every ADR has the same layout: a table with the status, the date and the plan tasks that implement it, followed by the sections Context, Decision, Alternatives considered, Consequences (positive and negative), Implementation (where the decision lives in the repository) and References (first-party sources).
 
-An ADR is not rewritten when the stack changes. A new decision that replaces an old one gets its own ADR and the old one is marked as superseded. The summary table of decisions is in section 3 of the [2.0 plan](../roadmap/v2-plan.md); the files below are the full write-ups. The ADRs for phases 0 and 1 are written in task 1.9. The others are written together with the task that implements them.
+An ADR is not rewritten when the stack changes. A new decision that replaces an old one gets its own ADR and the old one is marked as superseded. When only some decisions of an ADR change and the rest stands, as with ADR-003, the ADR keeps its original text and gets a dated amendment section. The summary table of decisions is in section 3 of the [2.0 plan](../roadmap/v2-plan.md); the files below are the full write-ups. The ADRs for phases 0 and 1 are written in task 1.9. The others are written together with the task that implements them.
 
 ## All decisions
 
@@ -12,7 +12,7 @@ An ADR is not rewritten when the stack changes. A new decision that replaces an 
 |---|---|---|
 | [ADR-001](0001-rustfs-object-storage.md) | RustFS replaces MinIO as the S3-compatible storage | Accepted |
 | [ADR-002](0002-hive-metastore-catalog.md) | Hive Metastore is the catalog in phases 1 to 4; Unity Catalog is a phase 5 proof of concept | Accepted |
-| [ADR-003](0003-spark-delta-connect.md) | Spark and Delta Lake with Spark Connect as the single writer of shared tables | Accepted |
+| [ADR-003](0003-spark-delta-connect.md) | Spark and Delta Lake with Spark Connect as the entry point; since 2026-12-15 Spark 4.3.0 and Delta 4.5.0 with conditional-write commits | Accepted, amended 2026-12-15 (decision 5 superseded; decision 2 kept, its reason changed) |
 | ADR-004 | Apache Airflow for orchestration | Proposed — written with task 3.1 ([plan](../roadmap/v2-plan.md)) |
 | [ADR-005](0005-compose-include-profiles.md) | One `compose.yaml` with `include` and profiles, `just` as the command line | Accepted |
 | [ADR-006](0006-reproducibility.md) | Reproducibility: one version file, digests, checksums, lockfiles | Accepted |

@@ -8,9 +8,9 @@ The suite lives in `tests/` and runs with pytest inside a container, against the
 
 | Module | What it covers |
 |---|---|
-| `test_01_storage.py` | The S3 API with the workload key: put, get, ranges, listing and pagination, multipart upload and abort, copy; the key is least-privilege; the stack's buckets exist |
+| `test_01_storage.py` | The S3 API with the workload key: put, get, ranges, listing and pagination, multipart upload and abort, copy; the key is least-privilege; the stack's buckets exist; conditional writes (`If-None-Match: *`) on an existing key get 412 and keep the first object, for `PUT` and for `CompleteMultipartUpload`, and 8 writers racing for the same new key over 25 rounds give exactly one winner per round (what Delta 4.5 commits rely on, [ADR-003](../adr/0003-spark-delta-connect.md#amendment-2026-12-15)) |
 | `test_02_connect.py` | The Spark Connect session: client and server versions agree, the server runs the configuration the design depends on, Python workers match the client interpreter, DataFrame round trips, a clean error for invalid SQL |
-| `test_03_delta.py` | Delta Lake: create, insert, update, delete, merge, time travel by version and timestamp, restore, schema enforcement and evolution, path-based tables, `OPTIMIZE`, `VACUUM`, properties and CTAS |
+| `test_03_delta.py` | Delta Lake: create, insert, update, delete, merge, time travel by version and timestamp, restore, schema enforcement and evolution, path-based tables, `OPTIMIZE`, `VACUUM`, `REORG TABLE ... APPLY (PURGE)` on a table with deletion vectors, properties and CTAS; and a real commit was written by the conditional log store (`io.delta.storage.S3LogStore`) |
 | `test_04_catalog.py` | The Hive Metastore through the Hive client shim: databases, partitions, views, statistics, rename, truncate, drop and re-create, with the metadata transformer off; plus three strict `xfail` tests that pin the [explicit-`LOCATION` limitation](../reference/known-limitations.md#explicit-location) |
 | `test_05_cluster.py` | Executors and where they run: tasks run on every active worker, a shuffle across executors, S3 reads from executors, a Parquet overwrite |
 | `test_06_isolation.py` | Network isolation seen from a client: Spark Connect and RustFS are reachable and nothing of the engine network is |
@@ -56,6 +56,14 @@ just test test_03_delta.py
 ```
 
 Arguments go to pytest. `just test` reads which Spark workers are running and tells the suite to expect tasks on each; with `just up scale` it expects two. It also passes the names of every running service as `TEST_RUNNING_SERVICES` (next to `TEST_EXPECTED_WORKERS`, in `compose/tests.yaml`): `just up sql` makes it run the Trino module, and a Trino that is listed but unreachable fails the run instead of skipping. A plain `pytest` run, without the variable, expects nothing optional. After pytest it runs `scripts/ci/check-hms-log.sh`, even when a test failed, because the log often explains the failure.
+
+### Sizing the conditional-write race
+
+`test_01_storage.py` runs a race of 8 writers over 25 rounds. `TEST_RACE_WRITERS` and `TEST_RACE_ROUNDS` (passed through `compose/tests.yaml`, defaults 8 and 25) change its size from the shell, for a heavier run:
+
+```bash
+TEST_RACE_WRITERS=32 TEST_RACE_ROUNDS=400 just test -k race
+```
 
 ### The metastore log check
 

@@ -24,6 +24,31 @@ Clients connect to `sc://localhost:15002` from the host and to `sc://spark-conne
 
 Spark Connect starts with no executors. Dynamic allocation with shuffle tracking (`minExecutors=0`) starts them on demand and releases them after 60 seconds idle (120 seconds when they hold cached Delta state or live shuffle data). **The first query after an idle period therefore waits a few seconds for an executor to start**; that is expected, not a fault. Each worker offers exactly one executor of `SPARK_EXECUTOR_MEMORY` and `SPARK_WORKER_CORES` cores; see [Environment variables](../configuration/environment.md) for the sizing rule and example pairs. With `just scale-on`, a second worker is available and a large enough query gets a second executor.
 
+## Delta commits on S3
+
+A Delta table is a folder of Parquet files plus a log, `_delta_log`, with one numbered file per change (a commit). When two programs write the same table at the same time, both try to create the next number. Up to Delta 4.4 the second one could silently overwrite the first one's file, and that change was lost. Now the object store refuses the second one, and Delta tries again with the next number.
+
+Spark 4.3.0 runs Delta 4.5.0, which commits to `s3a://` with `io.delta.storage.S3LogStore`, set explicitly in `conf/spark/spark-defaults.conf` (`spark.delta.logStore.s3a.impl`). Each commit file is created with a conditional PUT (`If-None-Match: *`) and RustFS refuses the second writer of the same version with HTTP 412. A second Spark driver that writes the same table anyway therefore collides, is refused and retries, instead of losing a commit. Spark Connect stays the one writer of shared tables (the operating rule) and the entry point; nothing about how you connect changes. Only concurrent appends were tested. A conflicting `UPDATE`, `DELETE` or `MERGE` can still end with a concurrency error, and must be run again.
+
+### Two rules to keep
+
+- **Trino writes a shared table only when nothing else writes it.** It also commits with conditional writes, and its documentation describes that mode as compatible with other engines, but a Spark and Trino race has not been tested here, so the rule stays as a precaution (never turn off `delta.s3.transaction-log-conditional-writes.enabled` in Trino). For an engine without conditional writes it is a hard rule.
+- **Delta 4.5 must never write next to older single-driver writers on the same table**, so do not point an older FlumenData checkout at the same `DATA_DIR`. Before an upgrade or a rollback between Delta 4.4 and 4.5, stop every writer. The reasons, the checks and the rollback results are in the [ADR-003 amendment](../adr/0003-spark-delta-connect.md#amendment-2026-12-15).
+
+### Checks and failure modes
+
+The store must really enforce the condition: Delta checks that the S3A client can do the conditional create, not that the store enforces it, and a store that ignores the header would lose commits silently. Only `tests/test_01_storage.py` detects that, so run it after any change of object store or of `RUSTFS_IMAGE`. `just test -k conditional` runs the three tests that cover it (two against the object store, one that checks that a real commit was written by the conditional log store).
+
+**"Unknown outcome of conditional S3 write"** is a new kind of error. It means the commit may have succeeded, because the store did not answer clearly. Look at `DESCRIBE HISTORY` of the table before you run the write again, or you may write it twice.
+
+`REORG TABLE ... APPLY (PURGE)` works since Delta 4.5.0 (it failed on the cluster with 4.4.1). It rewrites the files that carry deletion vectors; run `VACUUM` afterwards to delete the old files. Delta 4.5 also changed some behaviour (see the [ADR-003 amendment](../adr/0003-spark-delta-connect.md#amendment-2026-12-15)): invalid `CHECK` constraints now fail, `CREATE TABLE` over an existing path fails if the column order differs, and `CREATE OR REPLACE TABLE` keeps comments.
+
+## Spark 4.3 behaviour you may notice
+
+- The master, worker, application and History Server pages are served with a Content-Security-Policy, and actions in the UI need a POST with a CSRF token. The pages answer 200 with the header (checked with `curl`, not in a browser); the kill buttons were already disabled.
+- Errors of a Spark Connect session carry SQLSTATE `08003` (they were `HY000`). A client that matches on the state, not on the message, must accept both.
+- The other defaults that changed in 4.3 were checked and kept; the list is in `conf/spark/spark-defaults.conf`.
+
 ## Event logs and the History Server
 
 Spark Connect writes event logs to `s3a://spark-events/`, rolled in files of at most 10 MB. S3 publishes an object only when its stream closes, so the History Server shows the Spark Connect application only after the **first 10 MB roll** (a few busy queries), not when the application starts; finished or short-lived applications appear sooner. It keeps at most 10 applications in memory and deletes event logs older than 14 days.

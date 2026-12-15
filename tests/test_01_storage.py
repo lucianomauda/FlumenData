@@ -8,9 +8,12 @@ from __future__ import annotations
 import contextlib
 import hashlib
 import os
+import threading
 
+import boto3
 import pytest
 from boto3.s3.transfer import TransferConfig
+from botocore.config import Config
 from botocore.exceptions import ClientError
 from conftest import delete_prefix
 
@@ -121,6 +124,82 @@ def test_workload_identity_is_least_privilege(s3, run_id):
     with pytest.raises(ClientError) as err:
         s3.list_objects_v2(Bucket="not-a-workload-bucket")
     assert err.value.response["Error"]["Code"] in ("AccessDenied", "403", "NoSuchBucket")
+
+
+def _conditional_client():
+    return boto3.client(
+        "s3",
+        endpoint_url=os.environ["AWS_ENDPOINT_URL"],
+        region_name=os.environ.get("AWS_REGION", "us-east-1"),
+        config=Config(
+            s3={"addressing_style": "path"},
+            request_checksum_calculation="when_required",
+            response_checksum_validation="when_required",
+            retries={"total_max_attempts": 1},
+            read_timeout=60,
+        ),
+    )
+
+
+def _http_status(call) -> int:
+    try:
+        call()
+        return 200
+    except ClientError as err:
+        return err.response["ResponseMetadata"]["HTTPStatusCode"]
+
+
+def test_conditional_put_on_an_existing_key_is_refused(s3, bucket, prefix):
+    """Delta 4.5 commits with `If-None-Match: *` (io.delta.storage.S3LogStore, see
+    conf/spark/spark-defaults.conf): the store must refuse the second create with 412 and keep the
+    first object, for a plain PUT and for CompleteMultipartUpload. If it accepted the header and
+    ignored it, two drivers could overwrite each other's commit without an error."""
+    key = prefix + "conditional/single.json"
+    s3.put_object(Bucket=bucket, Key=key, Body=b"first", IfNoneMatch="*")
+    assert _http_status(lambda: s3.put_object(Bucket=bucket, Key=key, Body=b"second", IfNoneMatch="*")) == 412
+    assert s3.get_object(Bucket=bucket, Key=key)["Body"].read() == b"first"
+
+    upload = s3.create_multipart_upload(Bucket=bucket, Key=key)["UploadId"]
+    etag = s3.upload_part(Bucket=bucket, Key=key, UploadId=upload, PartNumber=1, Body=b"m" * (5 * 1024 * 1024))["ETag"]
+    parts = {"Parts": [{"PartNumber": 1, "ETag": etag}]}
+    complete = {"Bucket": bucket, "Key": key, "UploadId": upload, "MultipartUpload": parts, "IfNoneMatch": "*"}
+    status = _http_status(lambda: s3.complete_multipart_upload(**complete))
+    if status != 200:  # a refused completion leaves the upload open
+        s3.abort_multipart_upload(Bucket=bucket, Key=key, UploadId=upload)
+    assert status == 412
+    assert s3.get_object(Bucket=bucket, Key=key)["Body"].read() == b"first"
+
+
+def test_conditional_create_race_has_exactly_one_winner(bucket, prefix):
+    """Several clients create the same new key at the same moment, round after round: exactly one
+    succeeds, the others are refused (412, or 409 for a concurrent conditional write: Delta treats both
+    alike), and the stored content is the winner's (the same race that two Spark drivers run when they
+    commit the same Delta version). Small on purpose so that `just test` stays fast: 8 writers and 25
+    rounds. For a heavier run set RACE_WRITERS and RACE_ROUNDS in the tests container; with `just test`
+    set TEST_RACE_WRITERS and TEST_RACE_ROUNDS in the shell (compose/tests.yaml passes them through),
+    e.g. `TEST_RACE_WRITERS=32 TEST_RACE_ROUNDS=400 just test -k race`."""
+    writers, rounds = int(os.environ.get("RACE_WRITERS", "8")), int(os.environ.get("RACE_ROUNDS", "25"))
+    clients = [_conditional_client() for _ in range(writers)]
+    barrier = threading.Barrier(writers)
+    for r in range(rounds):
+        key = f"{prefix}conditional/race/{r:04d}.json"
+        results: list[int] = [0] * writers
+
+        def attempt(i, key=key, results=results):
+            body = f"writer={i};".encode() + b"x" * 2000
+            barrier.wait(timeout=30)
+            results[i] = _http_status(lambda: clients[i].put_object(Bucket=bucket, Key=key, Body=body, IfNoneMatch="*"))
+
+        threads = [threading.Thread(target=attempt, args=(i,)) for i in range(writers)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        winners = [i for i, status in enumerate(results) if status == 200]
+        assert len(winners) == 1, f"round {r}: {len(winners)} writers succeeded: {results}"
+        assert set(results) <= {200, 409, 412}, f"round {r}: unexpected statuses {results}"
+        stored = clients[0].get_object(Bucket=bucket, Key=key)["Body"].read()
+        assert stored.startswith(f"writer={winners[0]};".encode()), f"round {r}: the stored object is not the winner's"
 
 
 def test_buckets_of_the_stack_are_there(s3):
