@@ -143,7 +143,7 @@ just test-notebooks
 just test-notebooks 01_quickstart.ipynb
 ```
 
-Runs the example notebooks of `notebooks/examples` top to bottom, headless (`jupyter nbconvert --execute`), inside the running `jupyterlab` container, through Spark Connect. With no argument it runs all of them; names pick some. It writes the executed copies under a temporary directory of the container, not into `notebooks/`, and the notebooks remove the tables they create. Run `just up` first. `02_parallelism` adapts to one or two workers.
+Runs the example notebooks of `notebooks/examples` top to bottom, headless (`jupyter nbconvert --execute`), inside the running `jupyterlab` container, through Spark Connect. With no argument it runs all of them; names pick some. It writes the executed copies under a temporary directory of the container, not into `notebooks/`, and the notebooks remove the tables they create. Run `just up` first. `02_parallelism` adapts to one or two workers. `04_stress_test` is a benchmark that processes 50 million rows at its default size, so here it runs as a smoke test: at scale `0.02` (override with `STRESS_SCALE=0.1 just test-notebooks 04_stress_test.ipynb`), in its own database `fd_stress_check` and with its results in `/tmp`, so the tables and saved results of a real run are untouched. Do not run it during a real run: both share the cores, and the timings change. Each cell may take at most 900 seconds, so keep the scale small here and use JupyterLab for a real measurement.
 
 ## Cleaning
 

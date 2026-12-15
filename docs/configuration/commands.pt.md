@@ -143,7 +143,7 @@ just test-notebooks
 just test-notebooks 01_quickstart.ipynb
 ```
 
-Roda os notebooks de exemplo de `notebooks/examples` de cima a baixo, sem interface (`jupyter nbconvert --execute`), dentro do container `jupyterlab` no ar, pelo Spark Connect. Sem argumento roda todos; os nomes escolhem alguns. As cópias executadas vão para um diretório temporário do container, não para `notebooks/`, e os notebooks removem as tabelas que criam. Rode `just up` antes. O `02_parallelism` se adapta a um ou dois workers.
+Roda os notebooks de exemplo de `notebooks/examples` de cima a baixo, sem interface (`jupyter nbconvert --execute`), dentro do container `jupyterlab` no ar, pelo Spark Connect. Sem argumento roda todos; os nomes escolhem alguns. As cópias executadas vão para um diretório temporário do container, não para `notebooks/`, e os notebooks removem as tabelas que criam. Rode `just up` antes. O `02_parallelism` se adapta a um ou dois workers. O `04_stress_test` é um benchmark que processa 50 milhões de linhas no tamanho padrão, então aqui ele roda como teste de fumaça: na escala `0.02` (mude com `STRESS_SCALE=0.1 just test-notebooks 04_stress_test.ipynb`), no seu próprio banco `fd_stress_check` e com os resultados em `/tmp`, de modo que as tabelas e os resultados salvos de uma execução real ficam intactos. Não o rode durante uma execução real: as duas dividem os cores, e os tempos mudam. Cada célula pode levar no máximo 900 segundos, então use uma escala pequena aqui e o JupyterLab para uma medição de verdade.
 
 ## Limpeza
 
