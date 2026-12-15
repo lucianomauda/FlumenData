@@ -264,15 +264,15 @@ jobs:
   #     repository gets 2 vCPU and 7 GB on the standard runner, and the stack does not fit).
   #     Task 1.8 risks, both unproven until the first run on GitHub: that assumption, and
   #     scripts/ci/install-docker.sh, which has never run on a hosted runner.
-  #     The core's container limits add up to 11.5 GiB, JupyterLab's 1 GiB included
+  #     The core's container limits add up to 12 GiB, JupyterLab's 1 GiB included
   #     (scripts/ci/size-for-ci.sh); `scale` adds a 4.5 GiB worker, and the tests container
-  #     2 GiB while it runs: 18 GiB of limits, over the runner's RAM before the OS and the
+  #     2 GiB while it runs: 18.5 GiB of limits, over the runner's RAM before the OS and the
   #     runner agent. Measured use is lower, but a run that thrashes or is OOM-killed tells
   #     nothing, so `scale` is NOT run on push and pull requests.
   #   * It runs on the weekly schedule and on manual runs (workflow_dispatch), as a second
   #     matrix entry that shrinks the executors (SPARK_EXECUTOR_MEMORY=2g with
-  #     SPARK_WORKER_MEM_LIMIT=3584m: 14 GiB of core + scale limits, 16 GiB with the tests
-  #     container, which equals the runner's RAM; measured use is far lower) so both workers fit.
+  #     SPARK_WORKER_MEM_LIMIT=3584m: 14.5 GiB of core + scale limits, 16.5 GiB with the tests
+  #     container, just above the runner's RAM; measured use is far lower) so both workers fit.
   #     The tests are the same; they only check that tasks ran on every worker that is up.
   #   * The `core` entry (core, one worker, full-size limits) is the sizing that ships, and every
   #     push and pull request runs it. It also proves that the suite stays green, with the
@@ -280,8 +280,8 @@ jobs:
   #
   # The `sql` profile (Trino, task 2.3) is a second entry on every push and pull request, on its
   # own runner and in parallel with `core`, so it adds no wall-clock time and the memory of one
-  # entry cannot upset the other. Limits: core 11.5 GiB (JupyterLab's 1 GiB included) + trino
-  # 3 GiB + the tests container 2 GiB = 16.5 GiB, against 16 GB of RAM. Limits are caps:
+  # entry cannot upset the other. Limits: core 12 GiB (JupyterLab's 1 GiB included) + trino
+  # 3 GiB + the tests container 2 GiB = 17 GiB, against 16 GB of RAM. Limits are caps:
   # measured use of core + sql under the full `just test` (QA, task 2.3, before JupyterLab
   # joined the core, `large` included) is about 8.8 GiB (the sum of the per-service peaks,
   # 9006 MiB; the whole VM used at most about 9.9 GiB; see plan 4.1), so it fits at full size,

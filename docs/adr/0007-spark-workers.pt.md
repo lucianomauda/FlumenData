@@ -27,7 +27,7 @@ A stack precisa mostrar paralelismo no Spark, o que exige pelo menos dois worker
 
 ### O que as medições mostraram
 
-- Os limites do core da fase 1 somam cerca de 10,5 GiB (11,5 GiB com o JupyterLab, a partir da tarefa 2.1). O uso medido é de cerca de 2,2 a 2,5 GiB em repouso e de cerca de 7,1 GiB de picos por serviço durante o `just test`.
+- Os limites do core da fase 1 somam cerca de 10,5 GiB (11,5 GiB com o JupyterLab, a partir da tarefa 2.1, e 12 GiB desde que o limite do RustFS passou de 512 MiB para 1 GiB, em 2026-12-15). O uso medido é de cerca de 2,2 a 2,5 GiB em repouso e de cerca de 7,1 GiB de picos por serviço durante o `just test`.
 - Um worker chega a cerca de 54 a 70% do seu limite nos testes; com `scale`, os dois workers dividem as tarefas.
 - O `spark-connect` é o mais apertado (cerca de 77 a 81% do limite de 2,75 GiB). Sua memória anônima crescia de uma execução de testes para a seguinte porque a glibc cria oito arenas de malloc por core de CPU; o `MALLOC_ARENA_MAX=2` em todo papel JVM (um template `jvm` compartilhado) a mantém estável. O limite foi aumentado apenas para acompanhar o pico medido.
 - O master e os daemons dos workers rodam com metaspace, code cache e memória direct limitados, `ExitOnOutOfMemoryError` e `-XX:ActiveProcessorCount=2`, então seu consumo deixou de crescer com a quantidade de CPUs do host.
@@ -55,7 +55,7 @@ Negativas:
 - A alocação dinâmica começa com zero executors, então a primeira consulta depois de ociosidade espera um subir.
 - A regra de dimensionamento é empírica. Outro Spark ou outra carga pode pedir outra margem, e os números foram medidos em um host (WSL2, 24 GiB, 32 CPUs).
 - O `just test` acrescenta um container de 2 GB. Num host de 16 GB, pare os profiles opcionais antes de rodá-lo.
-- Num host de 16 GB só cabem com folga o core mais um entre `orchestration` ou `sql`; `sql` e `bi` juntos deixam pouca margem.
+- Num host de 16 GB só cabem com folga o core mais um entre `orchestration` ou `sql`; `sql` e `bi` juntos não deixam folga.
 
 ## Implementação
 

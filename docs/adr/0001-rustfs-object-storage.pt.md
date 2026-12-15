@@ -34,7 +34,7 @@ Três regras definem como o RustFS é usado:
 
 Positivas:
 
-- O endpoint S3 é um único container com cerca de 112 MiB em repouso, bem abaixo do limite de 512 MB.
+- O endpoint S3 é um único container com cerca de 112 MiB em repouso. Sob carga, a memória cresce com os cores do Spark que leem ao mesmo tempo e com o tamanho dos dados: o primeiro limite, 512 MB, não bastou para workers de 6 cores, então desde 2026-12-15 ele é de 1 GB e configurável (`RUSTFS_MEM_LIMIT`).
 - As credenciais são separadas: uma chave de workload vazada não administra o armazenamento.
 - Os dados ficam em `DATA_DIR`, fora de volumes do Docker.
 
