@@ -142,6 +142,56 @@ def test_vacuum_with_safe_retention(spark, table):
         spark.sql(f"VACUUM {table} RETAIN 0 HOURS").collect()
 
 
+def test_reorg_purge_rewrites_files_with_deletion_vectors(spark, table):
+    """REORG TABLE ... APPLY (PURGE) rewrites the data file that carries a deletion vector without the
+    deleted rows, and keeps the file that has none. (The old file stays in the object store until
+    VACUUM; the table no longer references it.)"""
+    spark.sql(f"CREATE TABLE {table} (id INT) USING delta TBLPROPERTIES ('delta.enableDeletionVectors' = 'true')")
+    spark.sql(f"INSERT INTO {table} SELECT /*+ COALESCE(1) */ id FROM range(0, 50)")  # data file 1
+    spark.sql(f"INSERT INTO {table} SELECT /*+ COALESCE(1) */ id FROM range(50, 100)")  # data file 2
+    assert spark.sql(f"DESCRIBE DETAIL {table}").collect()[0]["numFiles"] == 2
+    spark.sql(f"DELETE FROM {table} WHERE id < 10")  # a deletion vector on file 1, no file rewrite
+
+    def file_of(predicate):
+        query = f"SELECT DISTINCT _metadata.file_path FROM {table} WHERE {predicate}"
+        return {r[0] for r in spark.sql(query).collect()}
+
+    file1_before, file2_before = file_of("id BETWEEN 10 AND 49"), file_of("id >= 50")
+    assert len(file1_before) == 1 and len(file2_before) == 1 and file1_before != file2_before
+    spark.sql(f"REORG TABLE {table} APPLY (PURGE)").collect()
+    assert file_of("id BETWEEN 10 AND 49").isdisjoint(file1_before), "the file with a deletion vector was not replaced"
+    assert file_of("id >= 50") == file2_before, "the file without a deletion vector was rewritten"
+    assert tuple(spark.sql(f"SELECT count(*), min(id) FROM {table}").collect()[0]) == (90, 10)
+    assert spark.sql(f"DESCRIBE DETAIL {table}").collect()[0]["numFiles"] == 2
+    assert "REORG" in [r["operation"] for r in spark.sql(f"DESCRIBE HISTORY {table}").collect()]
+
+
+def test_connect_driver_commits_with_the_conditional_write_log_store(spark, s3, bucket, table):
+    """Delta commits to s3a:// with io.delta.storage.S3LogStore (conf/spark/spark-defaults.conf), which
+    relies on the object store refusing a second create (test_01_storage.py). The effect is visible on the
+    commit object: S3ConditionalWrite (delta-storage 4.5.0) stamps every commit it writes with the user
+    metadata `delta-log-store-write-id` (S3 returns it as x-amz-meta-delta-log-store-write-id, which
+    boto3 shows in Metadata); the single-driver store writes no such key and would be silent about two
+    drivers writing the same table."""
+    assert spark.conf.get("spark.delta.logStore.s3a.impl") == "io.delta.storage.S3LogStore"
+    spark.sql(f"CREATE TABLE {table} (id INT) USING delta")
+    spark.sql(f"INSERT INTO {table} VALUES (1)")
+    location = spark.sql(f"DESCRIBE DETAIL {table}").collect()[0]["location"]
+    root = f"s3a://{bucket}/"
+    assert location.startswith(root), location
+    log_prefix = location.removeprefix(root).rstrip("/") + "/_delta_log/"
+    keys = [
+        o["Key"]
+        for page in s3.get_paginator("list_objects_v2").paginate(Bucket=bucket, Prefix=log_prefix)
+        for o in page.get("Contents", [])
+        if re.fullmatch(r"\d{20}\.json", o["Key"].removeprefix(log_prefix))
+    ]
+    assert len(keys) >= 2, keys
+    newest = max(keys)
+    metadata = s3.head_object(Bucket=bucket, Key=newest)["Metadata"]
+    assert metadata.get("delta-log-store-write-id"), f"{newest} has no delta-log-store-write-id (metadata: {metadata})"
+
+
 def test_analyze_is_not_supported_on_delta_tables(spark, table):
     """Statistics for Delta come from its own log, not from ANALYZE TABLE (a v2 table)."""
     spark.sql(f"CREATE TABLE {table} (id INT) USING delta")

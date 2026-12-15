@@ -18,7 +18,7 @@ version = "0.0.0"
 description = "Python dependencies of the FlumenData Spark image"
 requires-python = "==3.13.*"
 dependencies = [
-    "pyspark-client==4.2.1",
+    "pyspark-client==4.3.0",
     # PySpark does not yet fully support the next major version of pandas.
     "pandas<3",
     "pyarrow",

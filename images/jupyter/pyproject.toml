@@ -20,7 +20,7 @@ dependencies = [
     "ipykernel",
     "ipywidgets",
     "jupyterlab-git",
-    "pyspark-client==4.2.1",
+    "pyspark-client==4.3.0",
     # PySpark does not yet fully support the next major version of pandas.
     "pandas<3",
     "pyarrow",
