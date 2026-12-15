@@ -64,6 +64,10 @@ O console e a API aceitam uma origem, `http://<PUBLIC_HOST>:<RUSTFS_CONSOLE_PORT
 
 O healthcheck chama `/health/ready` no próprio container, o que informa a prontidão do armazenamento e do IAM, não apenas que o processo está de pé. O container tem limite de 512 MiB; o orçamento completo está no [plano](../roadmap/v2-plan.md).
 
+## Depois de trocar a imagem
+
+O Delta 4.5 depende de o RustFS recusar uma segunda criação condicional (`If-None-Match: *`) da mesma chave. Depois de qualquer mudança em `RUSTFS_IMAGE`, rode `just test -k conditional` antes de confiar escritas à stack; veja a [emenda do ADR-003](../adr/0003-spark-delta-connect.md#emenda-2026-12-15).
+
 ## Notas para clientes S3
 
 Use endereçamento path-style e qualquer região (`us-east-1` funciona). Um cliente que tenta criar o bucket na primeira escrita (o rclone, por exemplo) precisa ser instruído a não fazê-lo, porque a chave de workload não cria buckets: no rclone, `no_check_bucket=true`.

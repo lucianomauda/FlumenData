@@ -1,6 +1,6 @@
 # Limitações conhecidas
 
-Comportamentos da stack da fase 1 que podem surpreender, com o motivo e o que fazer em cada caso. Nada aqui perde dados em silêncio; as duas primeiras podem interromper o trabalho ou deixar arquivos para trás.
+Comportamentos da stack da fase 1 que podem surpreender, com o motivo e o que fazer em cada caso. Os dois primeiros itens podem interromper o trabalho ou deixar arquivos para trás, e o item dos pipelines pode deixar uma tabela desatualizada ou vazia sem erro.
 
 | Limitação | Afeta | Resposta curta |
 |---|---|---|
@@ -8,6 +8,7 @@ Comportamentos da stack da fase 1 que podem surpreender, com o motivo e o que fa
 | [Bancos com `LOCATION` explícito](#explicit-location) | Drop, rename e recriação de tabelas gerenciadas | Crie bancos sem `LOCATION`, ou use tabelas externas |
 | [Tabelas criadas antes da tarefa 1.7](#pre-1-7-tables) | Rename e `TRUNCATE` | Copie a tabela, ou aceite que ela não pode ser renomeada nem truncada |
 | [`just test` numa stack ocupada](#busy-stack-tests) | Sessões Spark de outras pessoas | Rode numa stack ociosa, ou com `-m "not large"` |
+| [Pipelines que transformam um dataset de origem (SPARK-62332)](#pipelines-dependency) | Reexecuções do Declarative Pipelines no Spark 4.2.x e 4.3.0 | Use `select` no lugar de `withColumn`, e mantenha `withColumnRenamed`, `na.*`, `to`, `withWatermark` e chamadas parecidas fora de fluxos que leem outro dataset do pipeline |
 | [Achados na imagem de testes](#tests-image-findings) | Scan de vulnerabilidades | Aceitos, com condições |
 | [Achados na imagem do JupyterLab](#jupyterlab-image-findings) | Scan de vulnerabilidades | Aceitos, com condições; não clone repositórios não confiáveis |
 
@@ -85,6 +86,12 @@ just test -m "not large"
 ```
 
 A suíte cria objetos só sob o prefixo `fdsmoke/` e em bancos chamados `fdsmoke_*`, e os remove, então não mexe nos seus dados. Veja [Testes e CI](../development/testing.md).
+
+## Pipelines que transformam um dataset de origem (SPARK-62332) {#pipelines-dependency}
+
+No Spark Declarative Pipelines (o exemplo do `just pipeline-run`), um fluxo que lê outro dataset do mesmo pipeline e depois aplica chamadas como `withColumn`, `withColumnRenamed`, qualquer método `na.*`, `to` ou `withWatermark` (entre outras) perde a dependência desse dataset quando o pipeline roda de novo. A tabela de destino pode então ficar desatualizada ou vazia, **e nenhum erro é emitido**; um dry run não mostra isso. O problema é o [SPARK-62332](https://issues.apache.org/jira/browse/SPARK-62332), aberto em 2026-12-15, e afeta o Spark 4.2.x e 4.3.0.
+
+O exemplo medallion em `pipelines/` chama `withColumn` (`pipelines/medallion/transformations/bronze.py`), mas só em dados locais criados com `createDataFrame`, nunca em outro dataset do pipeline, então não é afetado. Se você escrever seu próprio pipeline, use `select` no lugar de `withColumn` (o contorno indicado na issue) e mantenha as outras chamadas fora dos fluxos que leem outro dataset do pipeline até o problema ser corrigido. Se não puder evitar uma delas, confira a tabela de destino depois de uma reexecução.
 
 ## Achados aceitos na imagem de testes {#tests-image-findings}
 

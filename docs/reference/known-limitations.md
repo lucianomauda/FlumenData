@@ -1,6 +1,6 @@
 # Known limitations
 
-Behaviours of the phase 1 stack that can surprise you, with the reason and what to do about each. Nothing here loses data silently; the first two can interrupt work or leave files behind.
+Behaviours of the phase 1 stack that can surprise you, with the reason and what to do about each. The first two items can interrupt work or leave files behind, and the pipelines item can leave a table stale or empty without an error.
 
 | Limitation | Affects | Short answer |
 |---|---|---|
@@ -8,6 +8,7 @@ Behaviours of the phase 1 stack that can surprise you, with the reason and what 
 | [Databases with an explicit `LOCATION`](#explicit-location) | Drop, rename and re-create of managed tables | Create databases without `LOCATION`, or use external tables |
 | [Tables created before task 1.7](#pre-1-7-tables) | Rename and `TRUNCATE` | Copy the table, or accept that it can be neither renamed nor truncated |
 | [`just test` on a busy stack](#busy-stack-tests) | Other people's Spark sessions | Run on an idle stack, or with `-m "not large"` |
+| [Pipelines that transform an upstream dataset (SPARK-62332)](#pipelines-dependency) | Declarative Pipelines reruns on Spark 4.2.x and 4.3.0 | Use `select` instead of `withColumn`, and keep `withColumnRenamed`, `na.*`, `to`, `withWatermark` and similar calls out of flows that read another dataset of the pipeline |
 | [Findings in the tests image](#tests-image-findings) | Vulnerability scan | Accepted, with conditions |
 | [Findings in the JupyterLab image](#jupyterlab-image-findings) | Vulnerability scan | Accepted, with conditions; do not clone untrusted repositories |
 
@@ -85,6 +86,12 @@ just test -m "not large"
 ```
 
 The suite creates objects only under the `fdsmoke/` prefix and in databases named `fdsmoke_*`, and removes them, so it does not touch your data. See [Testing and CI](../development/testing.md).
+
+## Pipelines that transform an upstream dataset (SPARK-62332) {#pipelines-dependency}
+
+In Spark Declarative Pipelines (the `just pipeline-run` example), a flow that reads another dataset of the same pipeline and then applies calls such as `withColumn`, `withColumnRenamed`, any `na.*` method, `to` or `withWatermark` (among others) loses its dependency on that dataset when the pipeline runs again. The downstream table can then end up stale or empty, **and no error is raised**; a dry run does not show it. The issue is [SPARK-62332](https://issues.apache.org/jira/browse/SPARK-62332), open on 2026-12-15, and it affects Spark 4.2.x and 4.3.0.
+
+The medallion example in `pipelines/` does call `withColumn` (`pipelines/medallion/transformations/bronze.py`), but only on local data built with `createDataFrame`, never on another dataset of the pipeline, so it is not affected. If you write your own pipeline, use `select` instead of `withColumn` (the workaround given in the issue) and keep the other calls out of flows that read from another dataset of the pipeline until the issue is fixed. If you cannot avoid one, check the downstream table after a rerun.
 
 ## Accepted findings in the tests image {#tests-image-findings}
 

@@ -25,7 +25,7 @@ O FlumenData é um homelab de lakehouse: os blocos de uma plataforma de dados ge
 | PostgreSQL | Backend do Hive Metastore (um banco e uma role por serviço) |
 | Hive Metastore | O catálogo: bancos e tabelas, no formato `banco.tabela` |
 | Spark master e worker | O cluster Spark standalone; um segundo worker fica disponível no profile `scale` |
-| Spark Connect | A porta de entrada única para os clientes (`sc://localhost:15002`) e o único driver que escreve nas tabelas Delta compartilhadas |
+| Spark Connect | A porta de entrada única para os clientes (`sc://localhost:15002`) e o driver por onde os clientes escrevem nas tabelas Delta compartilhadas |
 | Spark History Server | Interface web das aplicações encerradas e em andamento |
 | Smoke tests | Uma suíte pytest, executada com `just test`, que exercita o armazenamento, o Delta, o catálogo e o cluster |
 | CI | Lint, build das imagens, a stack completa com seus smoke tests, verificação de paridade bilíngue da documentação e varredura das imagens |

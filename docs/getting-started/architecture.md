@@ -55,12 +55,12 @@ graph TB
 | `spark-master` | The Spark standalone master and its UI | built locally |
 | `spark-worker-1` | A worker that offers one executor's memory; runs the executors | built locally |
 | `spark-worker-2` | A second worker, profile `scale`; inactive by default | built locally |
-| `spark-connect` | The Spark Connect server: the single entry point for clients and the one driver that writes shared Delta tables | built locally |
+| `spark-connect` | The Spark Connect server: the single entry point for clients and the driver through which clients write shared Delta tables | built locally |
 | `spark-history` | The History Server, reading the event logs from `s3a://spark-events/` | built locally |
 | `jupyterlab` | JupyterLab with the PySpark client (no Java, no Spark distribution): notebooks run in its kernels and talk to Spark Connect. Password login, port on `BIND_ADDRESS`; the examples are mounted read-only and your own notebooks live in `DATA_DIR/notebooks` | built locally |
 | `tests` | The smoke tests, profile `test`, run on demand only by `just test`, its Compose equivalent or the [quickstart](quickstart.md) client, exactly as written (hard condition H7) | built locally |
 
-Spark Connect is the only writer of shared tables on purpose: Delta's commit protocol on S3 is serialized inside one JVM, so funneling every client through one driver avoids conflicting commits ([ADR-003](../adr/0003-spark-delta-connect.md)). The cost is that its memory is shared by every session; see [Known Limitations](../reference/known-limitations.md#local-data). The pinned version of every component is in the [compatibility matrix](../reference/compatibility.md).
+Spark Connect is where every client writes shared tables. Delta 4.5 commits to S3 with a conditional create that RustFS enforces, so if a second Spark driver writes a table anyway, its colliding commit is refused and retried instead of lost. Spark Connect stays the one writer by rule. Only concurrent appends were tested. Trino writes a shared table only when nothing else writes it, as a precaution (a race with Spark has not been tested here; for an engine without conditional writes it is a hard rule) ([ADR-003](../adr/0003-spark-delta-connect.md)). The cost of the single entry point is that its memory is shared by every session; see [Known Limitations](../reference/known-limitations.md#local-data). The pinned version of every component is in the [compatibility matrix](../reference/compatibility.md).
 
 ## Networks
 
