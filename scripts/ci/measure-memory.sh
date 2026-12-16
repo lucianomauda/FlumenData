@@ -15,8 +15,9 @@
 # the figure the OOM killer works with. The cgroup high-water mark (memory.peak) also counts page
 # cache, so it is an upper bound, and it covers the container's whole life including its start-up.
 # Sampling can miss a spike shorter than the interval; the cgroup mark cannot. A service whose
-# usage sits at its limit with swap in use is under memory pressure (it would be OOM-killed
-# on a host without swap), even though nothing was killed.
+# usage sits at its limit with swap in use may be under memory pressure, even though nothing was
+# killed. The usage still counts the active page cache, so compare "anon" and "file" in the cgroup's
+# memory.stat before raising a limit.
 #
 # The last columns make a kill observable: "restarts" (Docker's RestartCount), "oom" (1 when
 # Docker marks the container OOMKilled, plus the kernel's oom_kill count from the cgroup's
