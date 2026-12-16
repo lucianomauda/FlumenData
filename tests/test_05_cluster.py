@@ -58,6 +58,36 @@ def test_second_worker_takes_part_when_scale_is_on(spark):
     assert "spark-worker-2" in seen, f"no task ran on spark-worker-2 (seen: {sorted(seen)})"
 
 
+CACHE_CHUNK = "262144"  # conf/spark/spark-defaults.conf: spark.storage.unrollMemoryThreshold
+
+
+def test_executors_get_the_small_cache_chunk(spark):
+    """Executors take their settings from the driver, which reads spark-defaults.conf."""
+    assert spark.conf.get("spark.storage.unrollMemoryThreshold") == CACHE_CHUNK
+
+
+@udf(StringType())
+def rolling_size_on_executor(_):
+    """Runs on an executor (in the worker container): the rolling-log size the worker was configured with."""
+    import os
+    import re
+
+    path = os.path.join(os.environ.get("SPARK_CONF_DIR", "/opt/spark/conf"), "spark-defaults.conf")
+    with open(path) as conf:  # only this one value is returned: the file also holds the RPC secret
+        found = re.search(r"^spark\.executor\.logs\.rolling\.maxSize\s+(\S+)\s*$", conf.read(), re.MULTILINE)
+    return found.group(1) if found else ""
+
+
+def test_executor_log_rolling_size_is_in_bytes(spark):
+    """A size such as 10m is refused by the worker ("Illegal size [10m] for rolling executor logs") and the
+    logs then never roll: the value must be a plain number of bytes. The worker's log is not visible from
+    here, so this reads the value from the configuration the executor's container runs with."""
+    values = {r.v for r in spark.range(2, numPartitions=2).select(rolling_size_on_executor("id").alias("v")).collect()}
+    assert len(values) == 1, values
+    (value,) = values
+    assert value.isdigit() and int(value) >= 1024, f"spark.executor.logs.rolling.maxSize is {value!r}, not bytes"
+
+
 def test_shuffle_across_executors_and_s3_read_from_executors(spark, base_path):
     """Write Parquet to S3 from the executors, read it back and aggregate with a shuffle."""
     path = f"{base_path}/cluster_parquet"

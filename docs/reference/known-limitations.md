@@ -77,7 +77,7 @@ Before the metadata transformer was switched off (task 1.7), the metastore store
 
 ## Running the tests on a busy stack {#busy-stack-tests}
 
-`just test` runs against the stack that is up. Its `large` module (`tests/test_90_large_data.py`) moves tens to hundreds of MB through the shared Spark Connect driver, uploads a payload close to the limit and lets the driver reach most of its heap. On a stack that people are using, that can slow their queries down or, in the worst case, restart the driver and end their sessions.
+`just test` runs against the stack that is up. Its `large` module (`tests/test_90_large_data.py`) moves tens to hundreds of MB through the shared Spark Connect driver, uploads a payload close to the limit and lets the driver reach most of its heap; it also caches about 2.9 GB, which fills the storage memory of the executor that every session shares. On a stack that people are using, that can slow their queries down or, in the worst case, restart the driver and end their sessions.
 
 Run `just test` on an idle stack. If the stack is in use, skip the module:
 

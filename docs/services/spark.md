@@ -71,6 +71,29 @@ Standalone mode does not account for off-heap memory, so the configuration bound
 
 When a JVM runs out of heap it exits and Docker restarts the container. That is the safe failure, and for Spark Connect it ends every session (see the first item of [Known limitations](../reference/known-limitations.md#local-data)).
 
+## Caching {#caching}
+
+**What to do:** use `df.cache()`. For a table much larger than memory, try `persist(StorageLevel.DISK_ONLY)`, which was the fastest to read in the runs below. Nothing needs to be configured.
+
+`cache()` and the `*_AND_DISK` levels write what does not fit in an executor's storage memory to its local disk, so a cached table larger than memory works, only slower (`MEMORY_ONLY` does not: it recomputes what does not fit). For this to hold on the default 3 GB executor, `conf/spark/spark-defaults.conf` sets `spark.storage.unrollMemoryThreshold` to 262144 (256 KiB; Spark's default is 1 MiB). An executor reads this setting once, when it starts, from the Spark Connect driver's configuration, so a session cannot change it for executors that are running, and an edit of the file needs `docker compose restart spark-connect`.
+
+**The symptom, if you override it or run an older checkout.** Caching a large table with a serialized storage level on an executor of 4 GB or less keeps killing executors: each one exits with code 3 about every 30 seconds and the master starts a new one at once. The job then either goes on without end or aborts with `Task N failed 4 times ... Command exited with code 3`, depending on which tasks happen to be running when each executor dies (both were recorded: a 1 GB executor aborted after 128 s, a 3 GB executor with 120 million rows after 44.5 s, and 150 million rows kept going until a time limit). `just logs` shows only the exit code 3. The line `java.lang.OutOfMemoryError: Java heap space` is in the executor's `stdout` (not `stderr`; checked in the logs of earlier crashed executors): in the master UI, open the worker, then the executor's `stdout` link. In PySpark and Spark Connect, `StorageLevel.MEMORY_AND_DISK` (and `MEMORY_ONLY`, ...) is the **serialized** level; `df.cache()` and `StorageLevel.MEMORY_AND_DISK_DESER` are not, and are not affected.
+
+**Why.** A serialized block is written in chunks of `spark.storage.unrollMemoryThreshold`. A 1 MiB chunk plus its 16-byte header is more than half of a G1 region (1 MiB regions up to a 2 GB heap, 2 MiB at 3-4 GB, 4 MiB from 5 GB), so the JVM treats it as a *humongous* object and gives it a whole region: at 3 GB each chunk costs 2 MiB of heap while Spark counts 1 MiB. The heap is full when Spark believes it holds about 1.4 GiB of its 1.62 GiB storage limit, so Spark never evicts or spills, and the executor dies. With 256 KiB chunks a chunk is never humongous at any heap size.
+
+**Why Spark does not stop by itself.** The tasks that finished on a dead executor are run again without counting as failures (their shuffle output died with it and there is no external shuffle service), so a task reaches `spark.task.maxFailures` only if it happens to be among the two running at four deaths: luck. The master removes an application only after 10 failed executors in a row, but every replacement registers before the counter gets there and resets it. Nothing standard ends the loop; section 12 of the stress-test notebook (`04_stress_test`) keeps a time limit for that reason. If you change the setting, keep it at or below 256 KiB unless every executor has 5 GB or more.
+
+**Measured** (one run each, so differences of a few seconds are within the noise of a single run; Spark 4.3.0, one executor of 3 GB with 2 cores, 150 million rows, the notebook's query; seconds from Delta / filling the cache / from the cache):
+
+| Case | Result |
+|---|---|
+| serialized, Spark's default 1 MiB | fails: 5 executors lost in 4 minutes, stopped at the 240 s limit |
+| serialized, 256 KiB (this default) | 46.7 / 38.2 / 37.7 |
+| `cache()` (deserialized) | 49.6 / 38.4 / 34.5, 1.96 GiB spilled to disk, no executor lost |
+| `DISK_ONLY` | 50.1 / 38.3 / 28.4, the lowest heap use (peak 1.3 GiB) |
+
+On a 1 GB executor (45 million rows) the 256 KiB setting kept 404 MiB in memory and spilled 202 MiB without losing an executor.
+
 ## Local data through Spark Connect
 
 A local relation (`spark.createDataFrame(...)` from pandas or a list, or SQL with `VALUES` built on the client) travels to the Spark Connect driver and is held in its heap. `spark.sql.session.localRelationSizeLimit` is set to 64 MiB, and a larger upload is rejected with `LOCAL_RELATION_SIZE_LIMIT_EXCEEDED`. Load bigger data through S3 and Parquet. Details, and the narrow-rows case that still exhausts the heap, are in [Known limitations](../reference/known-limitations.md#local-data).
