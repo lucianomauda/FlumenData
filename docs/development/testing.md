@@ -110,8 +110,9 @@ scripts/ci/measure-memory.sh run -- just test
 | `bake-images.py`, `image-list.sh` | List the images of the default bake group |
 | `image-record.py`, `record-images.sh` | Record and compare the digests of the images built from a commit |
 | `build-plan.sh` | The build itself: the epoch and revision of each image from the commits that changed its inputs, the `versions.env` keys it uses (`plan`, `keys`), the bake run (`bake`) and the skip-if-current logic of `just up` and `just test` (`ensure`) |
-| `build-cached.sh` | `just build` with one local cache directory per image (`read` imports it; `write` also exports a new one that replaces it) and the exact buildx filesystem grants (`--allow`) for those directories; it tries again after a pause (up to 5 attempts) when a server refuses for now a download that BuildKit makes itself (`ADD`, base images; HTTP 429 or 5xx, for example from Maven Central), and fails at once on anything else, a failed `RUN` step included; used by the `bake`, `scan` and `stack` jobs |
-| `check-dockerfile-epoch.sh` | The static check behind `just lint dockerfile-epoch` |
+| `build-cached.sh` | `just build` with one local cache directory per image (`read` imports it; `write` also exports a new one that replaces it) and the exact buildx filesystem grants (`--allow`) for those directories; it tries again after a pause (up to 5 attempts) when a server refuses for now a download that BuildKit makes itself (`ADD`, base images; HTTP 429 or 5xx, for example from Maven Central), takes the jars from a mirror of Maven Central on every second attempt (same checksums, same image), and fails at once on anything else, a failed `RUN` step included; used by the `bake`, `scan` and `stack` jobs |
+| `check-dockerfile-epoch.sh` | The static check behind `just lint dockerfile-epoch`; it also rejects an `ADD --checksum` after a `RUN` of its stage (downloads belong in a `FROM scratch` stage, so a new epoch does not fetch them again), an `ADD` of a URL without a checksum, and a `COPY --from` of a download stage in the last stage (it would keep the server's file time) |
+| `check-dockerfile-apt.sh` | The static check behind `just lint dockerfile-apt`: every `apt-get update` in a Dockerfile carries `-o APT::Update::Error-Mode=any` |
 | `repro-check.sh` | Rebuilds with `--no-cache` and requires the same digests as the cached build |
 | `stale-cache-check.sh` | Builds each image with the cache at a new epoch and without cache at the same epoch, proves with a cache-only probe that the cache is present, requires the same digests and writes tars instead of loading images |
 | `check-buildkit.sh` | Asserts that the buildx builder uses the pinned BuildKit |
@@ -133,7 +134,7 @@ The workflow is `.github/workflows/ci.yml`. It runs on a push to `main` or `v2`,
 
 | Job | What it runs |
 |---|---|
-| `lint` | `hadolint`, `shellcheck`, `yamllint`, `ruff`, `actionlint`, `dockerfile-epoch` |
+| `lint` | `hadolint`, `shellcheck`, `yamllint`, `ruff`, `actionlint`, `dockerfile-epoch`, `dockerfile-apt` |
 | `versions` | `versions`, `trivyignore`, `renovate`, `pins`, `conf` and `relock` checks |
 | `pins-remote` | `check-pins-remote.sh`, only when `versions.env` or a Dockerfile changed, and on the weekly and manual runs (it downloads hundreds of MB) |
 | `docs` | `docs-versions`, `bilingual` and `mkdocs` |

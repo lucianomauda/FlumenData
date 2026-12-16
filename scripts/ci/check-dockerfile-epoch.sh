@@ -18,7 +18,16 @@
 #   4. `RUN --mount=type=cache` is rejected (state that is in no cache key);
 #   5. a `# syntax=` directive is rejected (it pulls a frontend image by a floating tag at
 #      build time);
-#   6. a heredoc that is not terminated before the end of the file is rejected.
+#   6. a heredoc that is not terminated before the end of the file is rejected;
+#   7. `ADD --checksum` (a download) after a RUN in its stage, or in a stage built from one that
+#      has a RUN, is rejected: its cache key includes the RUN before it, which is keyed on the
+#      epoch, so a new epoch would download the file again (Maven Central answers HTTP 429 to CI
+#      runners that share addresses). A download belongs in a `FROM scratch` stage without a RUN
+#      (it is then keyed on its file name and checksum alone);
+#   8. the last stage does not `COPY --from` a stage of downloads: COPY keeps the Last-Modified
+#      time that the server sent, which differs between a site and its mirror, when it is older
+#      than the epoch. It installs them with `install` from a bind mount of that stage;
+#   9. an `ADD` of a URL without `--checksum=sha256:` is rejected.
 # Continued lines are joined (also with a `# escape=` directive), comments and heredoc
 # bodies are skipped (a heredoc starts only at a word that begins with `<<`). This check is a
 # cheap guard that points at the line and cannot see everything (a base image, an ADD of a
@@ -85,16 +94,31 @@ function tainted(s,   r, n, parts, i) {
   memo[s] = r
   return r
 }
+# Does a base of stage s hold a file written by a RUN?
+function base_tainted(s,   n, parts, i) {
+  n = split(bases[s], parts, " ")
+  for (i = 1; i <= n; i++) if (tainted(parts[i] + 0)) return 1
+  return 0
+}
+# Does stage s hold a file as a server sent it: its own ADD --checksum, or one of its bases? A base
+# that is only a variable (FROM ${SPARK_IMAGE}) is an image, not one of the local stages.
+function downloads(s,   n, parts, i) {
+  if (s in has_dl) return 1
+  if (base_ref[s] ~ /^\$(\{[^}]*\}|[A-Za-z0-9_]+)$/) return 0
+  n = split(bases[s], parts, " ")
+  for (i = 1; i <= n; i++) if (downloads(parts[i] + 0)) return 1
+  return 0
+}
 function instr(text, line,   n, tok, op, i, from, link, img, name, srcs, ns, sl, k, rest, w, strip, bad_src) {
   n = split(text, tok, /[ \t]+/)
   op = toupper(tok[1])
   if (op == "FROM") {
-    stage++; has_arg = 0; keyed = 0; has_run[stage] = 0; deps[stage] = ""; bases[stage] = ""
+    stage++; has_arg = 0; keyed = 0; seen_run = 0; has_run[stage] = 0; deps[stage] = ""; bases[stage] = ""
     i = 2
     while (i <= n && tok[i] ~ /^--/) i++
     img = tok[i]; name = ""
     if (toupper(tok[i + 1]) == "AS") name = tolower(tok[i + 2])
-    bases[stage] = resolve(img)
+    bases[stage] = resolve(img); base_ref[stage] = img
     if (name != "") names[name] = stage
   } else if (op == "ARG") {
     if (tok[2] ~ /^SOURCE_DATE_EPOCH(=|$)/) has_arg = 1
@@ -103,15 +127,24 @@ function instr(text, line,   n, tok, op, i, from, link, img, name, srcs, ns, sl,
       for (i = 2; i <= n && tok[i] ~ /^--/; i++)
         if (tok[i] ~ /^--mount=/ && tok[i] ~ /type=cache/) fail(line, "RUN --mount=type=cache is not allowed (state that is in no cache key)")
       if (!has_arg) fail(line, "RUN in stage " stage " without ARG SOURCE_DATE_EPOCH above it (a cached layer would keep the file times of an older epoch)")
-      has_run[stage] = 1
+      has_run[stage] = 1; seen_run = 1
       if (has_arg) keyed = 1
     }
   } else if (op == "COPY" || op == "ADD") {
-    from = ""; link = 0
+    from = ""; link = 0; sum = 0
     for (i = 2; i <= n && tok[i] ~ /^--/; i++) {
+      if (tok[i] ~ /^--checksum=["\047]?sha256:/) sum = 1
       if (tok[i] ~ /^--from=/) from = substr(tok[i], 8)
       if (tok[i] ~ /^--link$/ || tok[i] ~ /^--link=true$/) link = 1
     }
+    if (op == "ADD" && sum && stage > 0) {
+      has_dl[stage] = 1
+      if (seen_run || base_tainted(stage))
+        fail(line, "ADD --checksum after a RUN in stage " stage " (its own or of its base): its cache key includes that RUN, so a new epoch downloads the file again; fetch it in a FROM scratch stage without a RUN and install it from a bind mount of that stage")
+    }
+    # A source that starts with $ is not resolved: it fails closed.
+    if (op == "ADD" && !sum)
+      for (; i < n; i++) if (tok[i] ~ /^["\047]?(\$|[A-Za-z]+:\/\/|git@)/) { fail(line, "ADD of a URL without --checksum=sha256:"); break }
     if (from != "" && stage > 0) {
       if (link) fail(line, op " --link --from is not allowed (a linked layer is cached whatever precedes it)")
       srcs = resolve(from)
@@ -121,6 +154,7 @@ function instr(text, line,   n, tok, op, i, from, link, img, name, srcs, ns, sl,
         if (sl[k] + 0 > 0 && sl[k] + 0 < stage) {
           deps[stage] = deps[stage] " " sl[k]
           if (!keyed && tainted(sl[k] + 0)) bad_src = 1
+          if (downloads(sl[k] + 0)) { dl_stage = stage; dl_line = line; dl_from = from }
         }
       }
       if (bad_src) fail(line, "COPY --from=" from " before the first RUN keyed on SOURCE_DATE_EPOCH of stage " stage " (it would come from the cache with the file times of an older epoch" (index(from, "$") > 0 ? "; a $ reference is checked against every local stage it could match" : "") ")")
@@ -167,6 +201,8 @@ BEGIN { esc = "\\" }
 }
 END {
   if (stage == 0) fail(NR, "no FROM instruction")
+  if (dl_stage == stage && stage > 0)
+    fail(dl_line, "COPY --from=" dl_from " in the last stage takes a download with the time that its server sent; install it from a bind mount of that stage (RUN --mount=type=bind,from=...)")
   if (inhd) fail(hd_line, "heredoc is not terminated before the end of the file")
   exit bad
 }
