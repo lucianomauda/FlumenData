@@ -14,8 +14,9 @@
 #    locked or installed pyspark-client differs from SPARK_VERSION, if Java or a full
 #    PySpark is present, or if the runtime user is privileged, a setuid binary exists or
 #    anything outside /tmp is writable for it.
-#  - git (for jupyterlab-git) and the packages with a published fix (glibc, OpenSSL, zstd) come
-#    from DEBIAN_SNAPSHOT (over https); the build fails if the base is not Debian trixie.
+#  - git (for jupyterlab-git) and the packages with a published fix (glibc, OpenSSL, zstd,
+#    shadow-utils) come from DEBIAN_SNAPSHOT (over https); the build fails if the base is not
+#    Debian trixie.
 #  - No downloads at run time, pip is removed (apt-get and dpkg remain, as in the base image;
 #    their lists and caches are deleted) and no caches are left in the image.
 #  - The server configuration is not here: conf/jupyter is mounted read-only by compose.
@@ -97,7 +98,8 @@ RUN set -eux; \
       > /etc/apt/sources.list.d/debian.sources; \
     apt-get -o Acquire::Check-Valid-Until=false -o APT::Update::Error-Mode=any update; \
     apt-get install -y --no-install-recommends --only-upgrade \
-        libc6 libc-bin libssl3t64 openssl openssl-provider-legacy libzstd1; \
+        libc6 libc-bin libssl3t64 openssl openssl-provider-legacy libzstd1 \
+        passwd login.defs; \
     apt-get install -y --no-install-recommends git; \
     rm -rf /var/lib/apt/lists/* /var/cache/apt /var/log/apt /var/log/dpkg.log /var/log/alternatives.log \
            /var/cache/ldconfig/aux-cache /var/cache/debconf/*-old

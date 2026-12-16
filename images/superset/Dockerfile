@@ -101,7 +101,8 @@ RUN set -eux; \
     apt-get install -y --no-install-recommends --only-upgrade \
         libc6 libc-bin libssl3 openssl libzstd1 zlib1g libbrotli1 perl-base \
         bsdutils util-linux util-linux-extra mount libblkid1 libmount1 libsmartcols1 libuuid1 \
-        libpam0g libpam-modules libpam-modules-bin libpam-runtime libpcre2-8-0 apt libapt-pkg6.0; \
+        libpam0g libpam-modules libpam-modules-bin libpam-runtime libpcre2-8-0 apt libapt-pkg6.0 \
+        passwd login; \
     # 3. No setuid/setgid file: nothing in this image needs one (it runs as a normal user, never
     #    calls su, mount or passwd), and verify-build.sh fails the build if one is left.
     find / -xdev -perm /6000 -type f -exec chmod a-s {} +; \
