@@ -34,6 +34,65 @@ O FlumenData é um homelab de lakehouse: os blocos de uma plataforma de dados ge
 | Smoke tests | Uma suíte pytest, executada com `just test`, que exercita o armazenamento, o Delta, o catálogo, o cluster, o JupyterLab, os pipelines, o Trino e o Superset |
 | CI | Lint, build das imagens, a stack completa com seus smoke tests, verificação de paridade bilíngue da documentação e varredura das imagens |
 
+## Como os serviços se conectam
+
+```mermaid
+graph TB
+    subgraph tools["Notebooks, pipelines e BI"]
+        PIPE["Declarative Pipelines<br/>just pipeline-run"]
+        JUPYTER["JupyterLab<br/>notebooks"]
+        SUPERSET["Superset<br/>dashboards · profile bi"]
+    end
+
+    subgraph engines["Engines"]
+        subgraph spark["Spark"]
+            CONNECT["Spark Connect<br/>ponto de entrada e driver"]
+            MASTER["Spark master"]
+            WORKERS["Spark workers<br/>1, ou 2 com o profile scale"]
+            HISTORY["History Server"]
+        end
+        TRINO["Trino<br/>profiles sql e bi"]
+    end
+
+    subgraph foundation["Catálogo e armazenamento"]
+        HIVE["Hive Metastore<br/>catálogo"]
+        RUSTFS[("RustFS · S3<br/>tabelas Delta, logs de eventos")]
+        POSTGRES[("PostgreSQL<br/>metadados")]
+    end
+
+    PIPE -->|Spark Connect| CONNECT
+    JUPYTER -->|Spark Connect| CONNECT
+    JUPYTER -->|S3| RUSTFS
+    SUPERSET -->|SQL, somente leitura| TRINO
+    SUPERSET --> POSTGRES
+    CONNECT -->|pede executores| MASTER
+    MASTER --> WORKERS
+    CONNECT <-->|tarefas, resultados| WORKERS
+    CONNECT -->|tabelas| HIVE
+    CONNECT -->|S3| RUSTFS
+    WORKERS -->|S3| RUSTFS
+    HISTORY -->|S3| RUSTFS
+    TRINO -->|tabelas| HIVE
+    TRINO -->|S3| RUSTFS
+    HIVE -->|S3| RUSTFS
+    HIVE --> POSTGRES
+    WORKERS ~~~ HIVE
+    MASTER ~~~ HISTORY
+
+    classDef core fill:#15798340,stroke:#157983,stroke-width:2px
+    classDef optional fill:#0082C840,stroke:#0082C8,stroke-width:2px
+    classDef store fill:#9CA3AF66,stroke:#6B7280,stroke-width:2px
+    classDef layer fill:#9CA3AF14,stroke:#9CA3AF
+    classDef group fill:#15798314,stroke:#157983
+    class JUPYTER,CONNECT,MASTER,WORKERS,HISTORY,HIVE core
+    class PIPE,SUPERSET,TRINO optional
+    class POSTGRES,RUSTFS store
+    class tools,engines,foundation layer
+    class spark group
+```
+
+Os serviços em verde-azulado são o núcleo e os cinza guardam os dados; o `just up` sempre sobe os dois grupos. Os azuis são opcionais. A seta vai do serviço que faz o pedido para o que o atende; o Spark Connect e os workers conversam nos dois sentidos. A página de [Arquitetura](getting-started/architecture.md) tem as redes, as portas e a ordem de inicialização.
+
 ## O que vem a seguir
 
 | Fase | Acrescenta |
@@ -41,6 +100,70 @@ O FlumenData é um homelab de lakehouse: os blocos de uma plataforma de dados ge
 | 3 | Apache Airflow para orquestração |
 | 4 | O laboratório de benchmark de engines (a mesma carga em Spark, Polars, DuckDB e outras) |
 | 5 | Um gateway com autenticação para o acesso remoto, e uma prova de conceito do Unity Catalog |
+
+Com todas as fases prontas, os serviços vão se conectar assim:
+
+```mermaid
+graph TB
+    USERS["Navegador na rede local"]
+    GATEWAY["Gateway Caddy<br/>login, TLS, roteamento<br/>fase 5"]
+
+    subgraph tools["Notebooks, pipelines, BI e orquestração"]
+        PIPE["Declarative Pipelines"]
+        JUPYTER["JupyterLab"]
+        AIRFLOW["Airflow<br/>jobs agendados<br/>fase 3"]
+        SUPERSET["Superset"]
+    end
+
+    subgraph engines["Engines"]
+        SPARK["Spark<br/>Connect, master, workers,<br/>History Server"]
+        BENCH["Laboratório de benchmark<br/>Polars, DuckDB e outros<br/>fase 4"]
+        TRINO["Trino"]
+    end
+
+    subgraph foundation["Catálogo e armazenamento"]
+        UNITY["Unity Catalog<br/>prova de conceito<br/>fase 5"]
+        HIVE["Hive Metastore"]
+        RUSTFS[("RustFS · S3")]
+        POSTGRES[("PostgreSQL")]
+    end
+
+    USERS --> GATEWAY
+    GATEWAY --> JUPYTER
+    GATEWAY --> AIRFLOW
+    GATEWAY --> SUPERSET
+    PIPE --> SPARK
+    JUPYTER --> SPARK
+    JUPYTER --> RUSTFS
+    AIRFLOW -->|Spark Connect| SPARK
+    AIRFLOW -->|socket proxy| BENCH
+    SUPERSET --> TRINO
+    BENCH -->|compara| SPARK
+    BENCH -->|compara| TRINO
+    SPARK -.-> UNITY
+    SPARK --> HIVE
+    TRINO --> HIVE
+    SPARK --> RUSTFS
+    BENCH --> RUSTFS
+    TRINO --> RUSTFS
+    HIVE --> RUSTFS
+    HIVE --> POSTGRES
+    AIRFLOW --> POSTGRES
+    SUPERSET --> POSTGRES
+
+    classDef core fill:#15798340,stroke:#157983,stroke-width:2px
+    classDef optional fill:#0082C840,stroke:#0082C8,stroke-width:2px
+    classDef store fill:#9CA3AF66,stroke:#6B7280,stroke-width:2px
+    classDef planned fill:#FDA93140,stroke:#D97F00,stroke-width:2px,stroke-dasharray:5 3
+    classDef layer fill:#9CA3AF14,stroke:#9CA3AF
+    class JUPYTER,SPARK,HIVE core
+    class PIPE,SUPERSET,TRINO optional
+    class POSTGRES,RUSTFS store
+    class GATEWAY,AIRFLOW,BENCH,UNITY planned
+    class tools,engines,foundation layer
+```
+
+As cores são as do diagrama da situação atual. As caixas laranja com borda tracejada ainda não existem; cada uma mostra a fase que a traz, e elas também serão opcionais. O gateway também ficará na frente das UIs do Spark, do Spark Connect, do Trino e do RustFS. O Unity Catalog é uma prova de conceito que termina numa decisão: até lá, o catálogo continua sendo o Hive Metastore.
 
 As tarefas, as decisões e os critérios de aceite de cada fase estão no [plano FlumenData 2.0](roadmap/v2-plan.md).
 

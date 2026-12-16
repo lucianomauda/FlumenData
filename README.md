@@ -21,6 +21,133 @@ FlumenData runs the building blocks of a managed data platform on one machine yo
 
 **FlumenData 2.0 is in progress** on the `v2` branch. Phase 1, the reproducible core, delivers RustFS, PostgreSQL, the Hive Metastore, Spark 4.3.0 with Delta Lake 4.5.0 (master, workers, Spark Connect, History Server), smoke tests and CI. Phase 2 adds JupyterLab with example notebooks (also usable from VS Code), Spark Declarative Pipelines, Trino (`just up sql`) and Superset (`just up bi`). Airflow, the benchmark lab and the authenticated gateway arrive in later phases; see the [plan](docs/roadmap/v2-plan.md). Coming from 1.x? Read [Upgrading from 1.x](docs/getting-started/upgrade-from-1x.md).
 
+## Architecture
+
+How the services connect to each other, today and when 2.0 is complete.
+
+### Today
+
+```mermaid
+graph TB
+    subgraph tools["Notebooks, pipelines and BI"]
+        PIPE["Declarative Pipelines<br/>just pipeline-run"]
+        JUPYTER["JupyterLab<br/>notebooks"]
+        SUPERSET["Superset<br/>dashboards · profile bi"]
+    end
+
+    subgraph engines["Engines"]
+        subgraph spark["Spark"]
+            CONNECT["Spark Connect<br/>entry point and driver"]
+            MASTER["Spark master"]
+            WORKERS["Spark workers<br/>1, or 2 with profile scale"]
+            HISTORY["History Server"]
+        end
+        TRINO["Trino<br/>profiles sql and bi"]
+    end
+
+    subgraph foundation["Catalog and storage"]
+        HIVE["Hive Metastore<br/>catalog"]
+        RUSTFS[("RustFS · S3<br/>Delta tables, event logs")]
+        POSTGRES[("PostgreSQL<br/>metadata")]
+    end
+
+    PIPE -->|Spark Connect| CONNECT
+    JUPYTER -->|Spark Connect| CONNECT
+    JUPYTER -->|S3| RUSTFS
+    SUPERSET -->|SQL, read only| TRINO
+    SUPERSET --> POSTGRES
+    CONNECT -->|asks for executors| MASTER
+    MASTER --> WORKERS
+    CONNECT <-->|tasks, results| WORKERS
+    CONNECT -->|tables| HIVE
+    CONNECT -->|S3| RUSTFS
+    WORKERS -->|S3| RUSTFS
+    HISTORY -->|S3| RUSTFS
+    TRINO -->|tables| HIVE
+    TRINO -->|S3| RUSTFS
+    HIVE -->|S3| RUSTFS
+    HIVE --> POSTGRES
+    WORKERS ~~~ HIVE
+    MASTER ~~~ HISTORY
+
+    classDef core fill:#15798340,stroke:#157983,stroke-width:2px
+    classDef optional fill:#0082C840,stroke:#0082C8,stroke-width:2px
+    classDef store fill:#9CA3AF66,stroke:#6B7280,stroke-width:2px
+    classDef layer fill:#9CA3AF14,stroke:#9CA3AF
+    classDef group fill:#15798314,stroke:#157983
+    class JUPYTER,CONNECT,MASTER,WORKERS,HISTORY,HIVE core
+    class PIPE,SUPERSET,TRINO optional
+    class POSTGRES,RUSTFS store
+    class tools,engines,foundation layer
+    class spark group
+```
+
+Green-blue services are the core and grey ones store the data; `just up` always starts both. Blue ones are optional. An arrow goes from the service that makes a request to the one that serves it; Spark Connect and the workers talk in both directions. Networks, ports and start-up order are on the [Architecture](docs/getting-started/architecture.md) page.
+
+### Target: 2.0 complete
+
+```mermaid
+graph TB
+    USERS["Browser on the LAN"]
+    GATEWAY["Caddy gateway<br/>login, TLS, routing<br/>phase 5"]
+
+    subgraph tools["Notebooks, pipelines, BI and orchestration"]
+        PIPE["Declarative Pipelines"]
+        JUPYTER["JupyterLab"]
+        AIRFLOW["Airflow<br/>scheduled jobs<br/>phase 3"]
+        SUPERSET["Superset"]
+    end
+
+    subgraph engines["Engines"]
+        SPARK["Spark<br/>Connect, master, workers,<br/>History Server"]
+        BENCH["Benchmark lab<br/>Polars, DuckDB and others<br/>phase 4"]
+        TRINO["Trino"]
+    end
+
+    subgraph foundation["Catalog and storage"]
+        UNITY["Unity Catalog<br/>proof of concept<br/>phase 5"]
+        HIVE["Hive Metastore"]
+        RUSTFS[("RustFS · S3")]
+        POSTGRES[("PostgreSQL")]
+    end
+
+    USERS --> GATEWAY
+    GATEWAY --> JUPYTER
+    GATEWAY --> AIRFLOW
+    GATEWAY --> SUPERSET
+    PIPE --> SPARK
+    JUPYTER --> SPARK
+    JUPYTER --> RUSTFS
+    AIRFLOW -->|Spark Connect| SPARK
+    AIRFLOW -->|socket proxy| BENCH
+    SUPERSET --> TRINO
+    BENCH -->|compares| SPARK
+    BENCH -->|compares| TRINO
+    SPARK -.-> UNITY
+    SPARK --> HIVE
+    TRINO --> HIVE
+    SPARK --> RUSTFS
+    BENCH --> RUSTFS
+    TRINO --> RUSTFS
+    HIVE --> RUSTFS
+    HIVE --> POSTGRES
+    AIRFLOW --> POSTGRES
+    SUPERSET --> POSTGRES
+
+    classDef core fill:#15798340,stroke:#157983,stroke-width:2px
+    classDef optional fill:#0082C840,stroke:#0082C8,stroke-width:2px
+    classDef store fill:#9CA3AF66,stroke:#6B7280,stroke-width:2px
+    classDef planned fill:#FDA93140,stroke:#D97F00,stroke-width:2px,stroke-dasharray:5 3
+    classDef layer fill:#9CA3AF14,stroke:#9CA3AF
+    class JUPYTER,SPARK,HIVE core
+    class PIPE,SUPERSET,TRINO optional
+    class POSTGRES,RUSTFS store
+    class GATEWAY,AIRFLOW,BENCH,UNITY planned
+    class tools,engines,foundation layer
+```
+
+The colours are those of the diagram of today. Orange boxes with a dashed border do not exist yet; each one shows the phase that brings it, and they will be optional too. The gateway will also front the Spark UIs, Spark Connect, Trino and RustFS. Unity Catalog is a proof of concept that ends in a decision: the Hive Metastore stays the catalog until then.
+
 ## Requirements
 
 - A Linux host: WSL2, bare-metal Linux or a headless server (Ubuntu 24.04 or 26.04, Debian 12 or 13).

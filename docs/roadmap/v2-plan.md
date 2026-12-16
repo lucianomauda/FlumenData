@@ -220,7 +220,7 @@ To be removed: `flumen`, `Makefile`, `scripts/flumendata/`, `scripts/render_conf
 |---|---|---|---|---|
 | 3.1 | Airflow 3.4.0 image with the official constraints + `uv.lock`, pinned providers, `pyspark-client`; profile `orchestration`, LocalExecutor, `airflow` database | OE | RR, SR | Authenticated UI; `airflow dags list` without errors |
 | 3.2 | Example DAGs: medallion pipeline (SDP), PySpark job via Spark Connect, Delta maintenance (OPTIMIZE/VACUUM), benchmark trigger via DockerOperator + `docker-socket-proxy` | OE | AR, SR | The first 3 DAGs run successfully; the benchmark one is completed in phase 4; a DAG that writes Delta tables repeats only Delta conflict errors, a limited number of times (a task-level retry could write an `INSERT` twice), and the maintenance DAG runs `VACUUM` only while nothing else writes the table (ADR-003) |
-| 3.3 | EN/PT docs + ADR for the lightweight alternative (Dagster) | DW | DR | 100% parity |
+| 3.3 | EN/PT docs + ADR for the lightweight alternative (Dagster) | DW | DR | 100% parity; in the README, the home page and the architecture page, Airflow is added to the diagram of today and is no longer orange in the target diagram |
 
 ### Phase 4 — Engine lab
 
@@ -230,7 +230,7 @@ To be removed: `flumen`, `Makefile`, `scripts/flumendata/`, `scripts/render_conf
 | 4.2 | `bench/` harness (Python, uv): `Engine` interface and adapters for **Spark cluster (Connect)**, **Spark local**, **Polars**, **pandas**, **DuckDB**, **DataFusion**, **Daft**, **Sail** (Spark Connect compatible, runs the same PySpark code), **Trino**; 22 TPC-H queries in SQL + DataFrame implementations for Polars and pandas | BE | AR, RR | All engines answer the 22 queries on SF1 with results validated against the reference |
 | 4.3 | Isolated runner: `bench` image with identical CPU and memory limits ("1 worker" scenario = 4 CPU/4 GB; "2 workers" = 8 CPU/8 GB); collects time, CPU and peak memory (cgroup `memory.peak`); N repetitions, cold/warm runs; records versions and hardware; results → Delta table `bench.results` + CSV | BE | AR, RR | Full round reproducible via `just bench` and via the Airflow DAG |
 | 4.4 | Analysis: comparison notebook + Superset dashboard | AE | DR | Charts by query, engine and scale |
-| 4.5 | EN/PT methodology: fairness rules, limitations (pandas only on SF1, Spark overhead on small data), how to add an engine | DW + BE | DR, AR | 100% parity |
+| 4.5 | EN/PT methodology: fairness rules, limitations (pandas only on SF1, Spark overhead on small data), how to add an engine | DW + BE | DR, AR | 100% parity; the benchmark lab is added to the diagram of today and is no longer orange in the target diagram, as in 3.3 |
 
 ### Phase 5 — Remote access, security and Unity Catalog
 
@@ -239,7 +239,7 @@ To be removed: `flumen`, `Makefile`, `scripts/flumendata/`, `scripts/render_conf
 | 5.1 | Caddy gateway (`gateway`): single entry point, routing by path or hostname, basic auth on the UIs without authentication, TLS (required for Trino password auth), gRPC (h2c) proxying of Spark Connect with token authentication; Superset behind the gateway: `ProxyFix` (`ENABLE_PROXY_FIX`: the client address for the login throttle, the scheme and the host) is switched on only when the gateway is the only way to reach Superset (port 8088 not published), and the gateway must send a `Host` equal to `PUBLIC_HOST` (the Host guard of `conf/superset/superset_config.py` answers 400 to any other name). | PE | SR, AR | Access from another computer on the LAN with everything authenticated |
 | 5.2 | Full security review (secrets, ports, images, permissions, Docker socket) | SR | — | No open blocking findings; the Spark image upgrades `libsqlite3-0` too (USN-9511-1), and the Hive and Spark images have the Ubuntu fix for CVE-2026-150246 if it is out |
 | 5.3 | Unity Catalog 0.8 proof of concept (`uc`): Spark with a 3-level catalog, managed tables, impact on Trino and Superset; go/no-go ADR | SE | AR, RR | ADR published in EN/PT with a recommendation |
-| 5.4 | Release 2.0.0: EN/PT CHANGELOG, tag, PR `v2` → `main` | orchestrator | all | Green CI; checklist complete; before the PR, `stale-cache-check.sh` and `repro-check.sh` take the jars from the Maven mirror as `build-cached.sh` does (the weekly jobs start to run when the workflow reaches `main`, and Maven Central refuses hosted runners) |
+| 5.4 | Release 2.0.0: EN/PT CHANGELOG, tag, PR `v2` → `main` | orchestrator | all | Green CI; checklist complete; one architecture diagram is left, because the target is what runs (Unity Catalog stays in it only if the ADR of 5.3 recommends it); before the PR, `stale-cache-check.sh` and `repro-check.sh` take the jars from the Maven mirror as `build-cached.sh` does (the weekly jobs start to run when the workflow reaches `main`, and Maven Central refuses hosted runners) |
 
 ### Backlog (after 2.0)
 

@@ -220,7 +220,7 @@ Será removido: `flumen`, `Makefile`, `scripts/flumendata/`, `scripts/render_con
 |---|---|---|---|---|
 | 3.1 | Imagem Airflow 3.4.0 com *constraints* oficiais + `uv.lock`, providers travados, `pyspark-client`; profile `orchestration`, LocalExecutor, banco `airflow` | OE | RR, SR | UI autenticada; `airflow dags list` sem erros |
 | 3.2 | DAGs de exemplo: pipeline medallion (SDP), job PySpark via Spark Connect, manutenção Delta (OPTIMIZE/VACUUM), gatilho de benchmark via DockerOperator + `docker-socket-proxy` | OE | AR, SR | As 3 primeiras DAGs executam com sucesso; a de benchmark é concluída na fase 4; uma DAG que escreve tabelas Delta repete somente erros de conflito do Delta, um número limitado de vezes (uma nova tentativa no nível da tarefa poderia gravar um `INSERT` duas vezes), e a DAG de manutenção roda `VACUUM` só enquanto nada mais escreve a tabela (ADR-003) |
-| 3.3 | Docs EN/PT + ADR da alternativa leve (Dagster) | DW | DR | Paridade 100% |
+| 3.3 | Docs EN/PT + ADR da alternativa leve (Dagster) | DW | DR | Paridade 100%; no README, na página inicial e na de arquitetura, o Airflow entra no diagrama da situação atual e deixa de ser laranja no da proposta |
 
 ### Fase 4 — Laboratório de engines
 
@@ -230,7 +230,7 @@ Será removido: `flumen`, `Makefile`, `scripts/flumendata/`, `scripts/render_con
 | 4.2 | Harness `bench/` (Python, uv): interface `Engine` e adapters **Spark cluster (Connect)**, **Spark local**, **Polars**, **pandas**, **DuckDB**, **DataFusion**, **Daft**, **Sail** (compatível com Spark Connect, roda o mesmo código PySpark), **Trino**; 22 queries TPC-H em SQL + implementações DataFrame para Polars e pandas | BE | AR, RR | Todas as engines respondem às 22 queries no SF1 com resultados validados contra a referência |
 | 4.3 | Runner isolado: imagem `bench` com limites idênticos de CPU e memória (cenário "1 worker" = 4 CPU/4 GB; "2 workers" = 8 CPU/8 GB); coleta tempo, CPU e pico de memória (cgroup `memory.peak`); N repetições, execução fria/quente; registra versões e hardware; resultados → tabela Delta `bench.results` + CSV | BE | AR, RR | Rodada completa reproduzível via `just bench` e via DAG do Airflow |
 | 4.4 | Análise: notebook comparativo + dashboard no Superset | AE | DR | Gráficos por query, engine e escala |
-| 4.5 | Metodologia EN/PT: regras de justiça, limitações (pandas só no SF1, overhead do Spark em dados pequenos), como adicionar uma engine | DW + BE | DR, AR | Paridade 100% |
+| 4.5 | Metodologia EN/PT: regras de justiça, limitações (pandas só no SF1, overhead do Spark em dados pequenos), como adicionar uma engine | DW + BE | DR, AR | Paridade 100%; o laboratório de benchmark entra no diagrama da situação atual e deixa de ser laranja no da proposta, como na 3.3 |
 
 ### Fase 5 — Acesso remoto, segurança e Unity Catalog
 
@@ -239,7 +239,7 @@ Será removido: `flumen`, `Makefile`, `scripts/flumendata/`, `scripts/render_con
 | 5.1 | Gateway Caddy (`gateway`): um ponto de entrada, roteamento por caminho ou hostname, *basic auth* nas UIs sem autenticação, TLS (exigido pela autenticação por senha do Trino), proxy gRPC (h2c) do Spark Connect com autenticação por token; Superset atrás do gateway: o `ProxyFix` (`ENABLE_PROXY_FIX`: o endereço do cliente para o limite de tentativas de login, o esquema e o host) só é ligado quando o gateway é o único caminho até o Superset (porta 8088 não publicada), e o gateway precisa enviar um `Host` igual a `PUBLIC_HOST` (a proteção de Host do `conf/superset/superset_config.py` responde 400 a qualquer outro nome). | PE | SR, AR | Acesso de outro computador da LAN com tudo autenticado |
 | 5.2 | Revisão de segurança completa (segredos, portas, imagens, permissões, socket do Docker) | SR | — | Nenhum achado bloqueante aberto; a imagem do Spark também atualiza o `libsqlite3-0` (USN-9511-1), e as imagens do Hive e do Spark têm a correção do Ubuntu para o CVE-2026-150246, se ela já existir |
 | 5.3 | Prova de conceito Unity Catalog 0.8 (`uc`): Spark com catálogo de 3 níveis, managed tables, impacto em Trino e Superset; ADR de go/no-go | SE | AR, RR | ADR publicado em EN/PT com recomendação |
-| 5.4 | Release 2.0.0: CHANGELOG EN/PT, tag, PR `v2` → `main` | orquestrador | todos | CI verde; checklist completo; antes do PR, o `stale-cache-check.sh` e o `repro-check.sh` pegam os jars do espelho do Maven como o `build-cached.sh` (os jobs semanais começam a rodar quando o workflow chega ao `main`, e o Maven Central recusa runners hospedados) |
+| 5.4 | Release 2.0.0: CHANGELOG EN/PT, tag, PR `v2` → `main` | orquestrador | todos | CI verde; checklist completo; sobra um só diagrama de arquitetura, porque a proposta passa a ser o que roda (o Unity Catalog só fica nele se o ADR da 5.3 o recomendar); antes do PR, o `stale-cache-check.sh` e o `repro-check.sh` pegam os jars do espelho do Maven como o `build-cached.sh` (os jobs semanais começam a rodar quando o workflow chega ao `main`, e o Maven Central recusa runners hospedados) |
 
 ### Backlog (após a 2.0)
 
