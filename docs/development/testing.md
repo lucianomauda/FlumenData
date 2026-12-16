@@ -82,7 +82,7 @@ scripts/ci/measure-memory.sh snapshot
 scripts/ci/measure-memory.sh run -- just test
 ```
 
-`snapshot` is one reading (idle, once the stack settled). `run` samples every 2 seconds while the command runs and prints, for each service: idle, peak, the kernel's high-water mark (`cgroup`), swap, the limit, container restarts and OOM kills. A service whose peak is at or above 90% of its limit is flagged `NEAR LIMIT`, and restarts and OOM kills are listed under the table as `ATTENTION`. A last line, `HOST`, has the highest memory and swap in use on the whole machine while the command ran. In GitHub Actions the `HOST` and `ATTENTION` lines are annotations of the job too, which can be read without a login. The exit status is the command's. The memory figures in the [plan](../roadmap/v2-plan.md) and in [Host setup](../getting-started/host-setup.md) come from it.
+`snapshot` is one reading (idle, once the stack settled). `run` samples every 2 seconds while the command runs and prints, for each service: idle, peak, the kernel's high-water mark (`cgroup`), swap, the limit, container restarts and OOM kills. A service whose peak is at or above 90% of its limit is flagged `NEAR LIMIT`, and restarts and OOM kills are listed under the table as `ATTENTION`. A last line, `HOST`, has the highest sampled memory and swap in use on the whole machine while the command ran. In GitHub Actions the `HOST` and `ATTENTION` lines are annotations of the job too, which can be read without a login. The exit status is the command's. The memory figures in the [plan](../roadmap/v2-plan.md) and in [Host setup](../getting-started/host-setup.md) come from it.
 
 ## Static checks
 

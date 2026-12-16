@@ -24,7 +24,7 @@
 # sampled usage is at least 90% of the limit. Anything flagged, restarted or killed is also listed
 # under the table (ATTENTION lines); the exit status is not changed by it.
 #
-# `run` also samples the host: the HOST line has the highest memory in use (MemTotal minus
+# `run` also samples the host: the HOST line has the highest sampled memory in use (MemTotal minus
 # MemAvailable: everything on the machine, without the cache it can give back) and the highest swap
 # in use. In GitHub Actions that line and the ATTENTION lines are annotations too, because a job
 # summary needs a login to read and an annotation does not.
@@ -127,7 +127,7 @@ print_host() {
   awk '
     NR == 1 { u0 = $2; s0 = $3 }
     { if ($2 > u) u = $2; if ($3 > s) s = $3; t = $1 }
-    END { printf "HOST: at most %d of %d MiB in use (%d before), swap at most %d MiB (%d before)\n", u / 1024, t / 1024, u0 / 1024, s / 1024, s0 / 1024 }' "$1"
+    END { printf "HOST: highest sampled use %d of %d MiB (%d before), highest sampled swap %d MiB (%d before)\n", u / 1024, t / 1024, u0 / 1024, s / 1024, s0 / 1024 }' "$1"
 }
 
 # $1 title, $2 table file
@@ -170,6 +170,7 @@ case "${1:-}" in
     kill "$sampler" 2>/dev/null || true
     wait "$sampler" 2>/dev/null || true
     reading >>"$tmp/peak"
+    host_reading >>"$tmp/host"
     { print_table "$tmp/idle" "$tmp/peak"; print_host "$tmp/host"; } | tee "$tmp/table"
     annotate "${MEASURE_TITLE:-$*}" "$tmp/table"
     if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
