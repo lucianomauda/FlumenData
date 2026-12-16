@@ -239,7 +239,7 @@ Será removido: `flumen`, `Makefile`, `scripts/flumendata/`, `scripts/render_con
 | 5.1 | Gateway Caddy (`gateway`): um ponto de entrada, roteamento por caminho ou hostname, *basic auth* nas UIs sem autenticação, TLS (exigido pela autenticação por senha do Trino), proxy gRPC (h2c) do Spark Connect com autenticação por token; Superset atrás do gateway: o `ProxyFix` (`ENABLE_PROXY_FIX`: o endereço do cliente para o limite de tentativas de login, o esquema e o host) só é ligado quando o gateway é o único caminho até o Superset (porta 8088 não publicada), e o gateway precisa enviar um `Host` igual a `PUBLIC_HOST` (a proteção de Host do `conf/superset/superset_config.py` responde 400 a qualquer outro nome). | PE | SR, AR | Acesso de outro computador da LAN com tudo autenticado |
 | 5.2 | Revisão de segurança completa (segredos, portas, imagens, permissões, socket do Docker) | SR | — | Nenhum achado bloqueante aberto |
 | 5.3 | Prova de conceito Unity Catalog 0.8 (`uc`): Spark com catálogo de 3 níveis, managed tables, impacto em Trino e Superset; ADR de go/no-go | SE | AR, RR | ADR publicado em EN/PT com recomendação |
-| 5.4 | Release 2.0.0: CHANGELOG EN/PT, tag, PR `v2` → `main` | orquestrador | todos | CI verde; checklist completo |
+| 5.4 | Release 2.0.0: CHANGELOG EN/PT, tag, PR `v2` → `main` | orquestrador | todos | CI verde; checklist completo; antes do PR, o `stale-cache-check.sh` e o `repro-check.sh` pegam os jars do espelho do Maven como o `build-cached.sh` (os jobs semanais começam a rodar quando o workflow chega ao `main`, e o Maven Central recusa runners hospedados) |
 
 ### Backlog (após a 2.0)
 

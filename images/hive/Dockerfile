@@ -106,8 +106,8 @@ RUN --mount=type=bind,source=conf/hive/metastore-site.xml,target=/tmp/metastore-
 # versions.env or docker-bake.hcl moves it) does not download the jars again (Maven Central
 # answers HTTP 429 to CI runners that share addresses). The runtime stage installs them from a
 # bind mount of this stage. MAVEN_REPO can be any mirror of Maven Central: the checksums decide
-# what is accepted, and the image comes out the same (scripts/ci/build-cached.sh uses one when
-# Central refuses).
+# what is accepted, and the image comes out the same (CI uses one first:
+# scripts/ci/build-cached.sh).
 # ---------------------------------------------------------------------------
 FROM scratch AS hive-jars
 ARG MAVEN_REPO=https://repo1.maven.org/maven2

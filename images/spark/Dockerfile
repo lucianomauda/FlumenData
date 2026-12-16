@@ -88,7 +88,7 @@ FROM python-${TARGETARCH} AS python-dist
 # stage installs them from a bind mount of this stage.
 # scripts/ci/check-dockerfile-epoch.sh rejects an ADD --checksum that comes after a RUN in its
 # stage. MAVEN_REPO can be any mirror of Maven Central: the checksums decide what is accepted,
-# and the image comes out the same (scripts/ci/build-cached.sh uses one when Central refuses).
+# and the image comes out the same (CI uses one first: scripts/ci/build-cached.sh).
 # ---------------------------------------------------------------------------
 FROM scratch AS spark-jars
 ARG MAVEN_REPO=https://repo1.maven.org/maven2
