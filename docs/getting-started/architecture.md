@@ -1,6 +1,6 @@
 # Architecture
 
-FlumenData is one Docker Compose project, `flumendata`. `compose.yaml` includes the fragments in `compose/` (database, storage, catalog, Spark, JupyterLab and the smoke tests), shared settings live in `compose/_common.yaml`, and configuration files live in `conf/`. This page describes what phase 1 runs and how the parts connect. The full plan, including the services that arrive in later phases, is in the [FlumenData 2.0 plan](../roadmap/v2-plan.md).
+FlumenData is one Docker Compose project, `flumendata`. `compose.yaml` includes the fragments in `compose/` (database, storage, catalog, Spark, JupyterLab, pipelines, Trino, Superset and the smoke tests), shared settings live in `compose/_common.yaml`, and configuration files live in `conf/`. This page describes what runs today and how the parts connect. The full plan, including the services that arrive in later phases, is in the [FlumenData 2.0 plan](../roadmap/v2-plan.md).
 
 ## Overview
 
@@ -12,6 +12,7 @@ graph TB
         SC[spark-connect :15002]
         S3[(rustfs :9000 :9001)]
         PG[(postgres :5432)]
+        TR[trino :8080 - profiles sql and bi]
     end
 
     subgraph cluster["cluster network - the engine"]
@@ -23,12 +24,19 @@ graph TB
     end
 
     JL[jupyterlab :8888 - client network]
+    SS[superset :8088 - client network, profile bi]
 
     U -->|Spark Connect| SC
     U -->|S3 API| S3
     U -->|browser or VS Code, password| JL
+    U -->|browser, password| SS
+    U -->|SQL client, no password| TR
     JL -->|Spark Connect| SC
     JL -->|S3 API| S3
+    SS -->|SQL, read only| TR
+    SS --> PG
+    TR --> HMS
+    TR --> S3
     SC --> SM
     SM --> W1
     SM --> W2
@@ -47,7 +55,7 @@ graph TB
 
 | Service | What it does | Image |
 |---|---|---|
-| `postgres` | The relational store; today it holds the Hive Metastore database. One database and one role per service | pulled, pinned by digest |
+| `postgres` | The relational store; it holds the Hive Metastore database and, with `bi`, Superset's. One database and one role per service | pulled, pinned by digest |
 | `postgres-init` | One-shot: creates the missing roles and databases and sets the role passwords from `.env`, on every `just up` | the PostgreSQL image |
 | `rustfs` | S3-compatible object storage: Delta tables, Spark event logs and the buckets `lakehouse`, `storage`, `spark-events` and `bench` | pulled, pinned by digest |
 | `storage-init` | One-shot: creates the buckets and the least-privilege workload user that every other service uses instead of the RustFS root account | the RustFS image |
@@ -58,9 +66,12 @@ graph TB
 | `spark-connect` | The Spark Connect server: the single entry point for clients and the driver through which clients write shared Delta tables | built locally |
 | `spark-history` | The History Server, reading the event logs from `s3a://spark-events/` | built locally |
 | `jupyterlab` | JupyterLab with the PySpark client (no Java, no Spark distribution): notebooks run in its kernels and talk to Spark Connect. Password login, port on `BIND_ADDRESS`; the examples are mounted read-only and your own notebooks live in `DATA_DIR/notebooks` | built locally |
-| `tests` | The smoke tests, profile `test`, run on demand only by `just test`, its Compose equivalent or the [quickstart](quickstart.md) client, exactly as written (hard condition H7) | built locally |
+| `pipeline` | One-shot, profile `pipeline`, run only by `just pipeline-run` and `just pipeline-dry-run`: the Spark Declarative Pipelines client, which talks to Spark Connect | built locally (the Spark image) |
+| `trino` | Profiles `sql` and `bi`: the SQL engine over the same Delta tables, through the metastore and RustFS; on both networks, published on `LOCAL_BIND_ADDRESS` ([Trino](../services/trino.md)) | pulled, pinned by digest |
+| `superset-init`, `superset` | Profile `bi`: the one-shot that prepares Superset's database and provisions the connection, and the BI server, which reads only through Trino's read-only catalogs; port on `BIND_ADDRESS` ([Superset](../services/superset.md)) | built locally |
+| `tests` | The smoke tests, profile `test`, run on demand only by `just test`, its Compose equivalent or the [quickstart](quickstart.md) client, exactly as written | built locally |
 
-Spark Connect is where every client writes shared tables. Delta 4.5 commits to S3 with a conditional create that RustFS enforces, so if a second Spark driver writes a table anyway, its colliding commit is refused and retried instead of lost. Spark Connect stays the one writer by rule. Only concurrent appends were tested. Trino writes a shared table only when nothing else writes it, as a precaution (a race with Spark has not been tested here; for an engine without conditional writes it is a hard rule) ([ADR-003](../adr/0003-spark-delta-connect.md)). The cost of the single entry point is that its memory is shared by every session; see [Known Limitations](../reference/known-limitations.md#local-data). The pinned version of every component is in the [compatibility matrix](../reference/compatibility.md).
+Spark Connect is where every client writes shared tables, and it stays the main writer. Delta 4.5 commits to S3 with a conditional create that RustFS enforces, so a colliding commit is refused and retried instead of lost, whether the other writer is a second Spark driver or Trino. A table written by Spark and Trino at the same time was tested and lost no commit; `UPDATE`, `DELETE` and `MERGE` can fail with a conflict error that you run again ([Apache Spark](../services/spark.md#two-rules), [ADR-003](../adr/0003-spark-delta-connect.md#amendment-2026-12-15)). Every writer other than Spark Connect and Trino, a second Spark driver included, writes a shared table only when nothing else writes it. The cost of the single entry point is that its memory is shared by every session; see [Known Limitations](../reference/known-limitations.md#local-data). The pinned version of every component is in the [compatibility matrix](../reference/compatibility.md).
 
 ## Networks
 
@@ -68,8 +79,8 @@ The stack has two bridge networks. The split is a segmentation boundary: a clien
 
 | Network | Compose name | Who is on it | What travels on it |
 |---|---|---|---|
-| `default` | `flumendata_net` | `spark-connect`, `rustfs`, `postgres`, the one-shots, and every client container (`jupyterlab`, and `tests` when it runs) | Spark Connect (15002), the S3 API (9000) and PostgreSQL logins |
-| `cluster` | `flumendata_cluster` | `hive-metastore`, every Spark role, `rustfs` and `postgres` | Hive Metastore Thrift (9083), Spark RPC (master 7077, workers, executors, the driver on 7078 and its block manager on 7079) and the Spark UIs |
+| `default` | `flumendata_net` | `spark-connect`, `rustfs`, `postgres`, `trino`, the one-shots, and every client container (`jupyterlab`, `superset`, and `tests` and `pipeline` when they run) | Spark Connect (15002), the S3 API (9000), SQL to Trino (8080) and PostgreSQL logins |
+| `cluster` | `flumendata_cluster` | `hive-metastore`, every Spark role, `trino`, `rustfs` and `postgres` | Hive Metastore Thrift (9083), Spark RPC (master 7077, workers, executors, the driver on 7078 and its block manager on 7079) and the Spark UIs |
 
 - `spark-connect` is the only Spark role on both networks. Clients reach it on `default`; the executors reach its driver on `cluster` through the alias `spark-driver`, to which the driver's RPC and block-manager ports are bound, so those ports are not reachable from the client side.
 - `rustfs` and `postgres` are on both networks because both sides use them (clients read S3 and log in to PostgreSQL; the metastore and Spark use them as backends).
@@ -88,6 +99,8 @@ The stack has two bridge networks. The split is a segmentation boundary: a clien
 3. `hive-metastore` starts after both one-shots. Its entrypoint runs `schematool -initOrUpgradeSchema` on every start, which creates the schema, upgrades it or does nothing, so a restart never recreates it; then it serves.
 4. `spark-master` becomes healthy, then `spark-worker-1`.
 5. `spark-connect` starts after the master, the worker, the metastore and `storage-init` are healthy or finished. `spark-history` needs `storage-init`.
+6. With `sql` or `bi`, `trino` starts once the metastore is healthy and `storage-init` has finished.
+7. With `bi`, `superset-init` runs after `postgres-init`, a healthy `postgres` and a healthy `trino`, and `superset` starts after it exits 0.
 
 `--wait` returns when every long-running service is healthy and every one-shot has exited with status 0, and fails otherwise (see `WAIT_TIMEOUT` in [Installation](installation.md)). Running `just up` again on a running stack re-runs the one-shots, which are idempotent. A Spark Connect session that exists while the master restarts loses its executors: after the master restarts for any reason, restart the driver too with `docker compose restart spark-connect`.
 
@@ -111,7 +124,8 @@ A plain `just up` starts the core. Optional components are Compose profiles, lis
 | Profile | Meaning |
 |---|---|
 | `scale` | `spark-worker-2`, the second worker (`just up scale`, or `just scale-on` and `just scale-off` on a running stack) |
-| `test` | The smoke-test container. Never enabled for `up`: `just test`, its Compose equivalent or the quickstart client runs it on demand, exactly as written, with no extra `run` flags (hard condition H7) |
+| `pipeline` | The pipeline client, run by `just pipeline-run`. Never enabled for `up`: the recipe refuses it |
+| `test` | The smoke-test container. Never enabled for `up`: `just test`, its Compose equivalent or the quickstart client runs it on demand, exactly as written, with no extra `run` flags |
 | `sql`, `bi` | `sql`: Trino. `bi`: Superset (`superset-init`, `superset`), and it brings Trino by itself, the one service that lists two profiles (`just up bi`) |
 | `orchestration`, `bench`, `gateway`, `uc` | Reserved for later phases; no service uses them yet |
 

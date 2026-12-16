@@ -2,12 +2,12 @@
 
 | | |
 |---|---|
-| Status | Accepted; decision 5 superseded, decision 2 kept as the operating rule with a changed reason (see the [amendment of 2026-12-15](#amendment-2026-12-15)) |
+| Status | Accepted; decision 5 superseded, decision 2 kept as the operating rule with a changed reason and, for Trino, relaxed after a race test (see the [amendment of 2026-12-15](#amendment-2026-12-15) and its [note](#note-spark-trino)) |
 | Date | 2026-12-11 (amended 2026-12-15) |
-| Tasks | 1.5 (image), 1.6 (cluster), 1.7 (smoke tests, local-data guard), 2.1 (notebooks), 2.6 (Spark 4.3.0 and Delta 4.5.0) |
+| Tasks | 1.5 (image), 1.6 (cluster), 1.7 (smoke tests, local-data guard), 2.1 (notebooks), 2.6 (Spark 4.3.0 and Delta 4.5.0), 2.5 (Spark and Trino race test) |
 
 !!! note "Read the amendment first"
-    The text below is the decision as it was taken on 2026-12-11, for Spark 4.2.1 and Delta 4.4.1. Decision 5 no longer applies; decision 2 stays as the operating rule, but its reason changed. What holds today is in the [amendment](#amendment-2026-12-15).
+    The text below is the decision as it was taken on 2026-12-11, for Spark 4.2.1 and Delta 4.4.1. Decision 5 no longer applies; decision 2 stays as the operating rule, but its reason changed and Trino is now an exception. What holds today is in the [amendment](#amendment-2026-12-15).
 
 ## Context
 
@@ -20,7 +20,7 @@ The stack has to offer a Databricks-like workflow: notebooks, pipelines, SQL and
 ## Decision
 
 1. **Spark with Delta Lake, clients on Spark Connect.** Clients use the thin `pyspark-client` package and talk to `sc://spark-connect:15002`. The Spark cluster is a standalone master with workers; the Spark Connect server is the session driver, running with dynamic allocation (shuffle tracking, `minExecutors=0`) so idle executors are released and the first query waits for new ones.
-2. **Shared Delta tables have one writer: the Spark Connect server.** *(Still the operating rule; its reason changed on 2026-12-15, see the amendment.)* Notebooks, pipelines, Airflow jobs and benchmark result writes go through Spark Connect. Any other writer (a second Spark driver, Trino, a benchmark engine) may write a shared table only when nothing else writes that table at the same time.
+2. **Shared Delta tables have one writer: the Spark Connect server.** *(Still the operating rule; its reason changed on 2026-12-15, and for Trino it was relaxed the same day after a race test, see the amendment.)* Notebooks, pipelines, Airflow jobs and benchmark result writes go through Spark Connect. Any other writer (a second Spark driver, Trino, a benchmark engine) may write a shared table only when nothing else writes that table at the same time.
 3. **The server refuses uploads above 64 MiB.** `spark.sql.session.localRelationSizeLimit` makes the server reject a local relation (`createDataFrame` from pandas or a list, `VALUES` with client data) larger than 64 MiB with `LOCAL_RELATION_SIZE_LIMIT_EXCEEDED`, before anything is loaded.
 4. **Python clients use SQL for Delta.** Delta Connect (the `DeltaTable` Python API over Spark Connect) is not adopted. `MERGE INTO`, `DESCRIBE HISTORY`, `RESTORE`, `OPTIMIZE`, `VACUUM` and `VERSION AS OF` are SQL. The reason is dependency resolution: `delta-spark` on PyPI requires the full `pyspark` distribution, which installs the same import package as `pyspark-client`, so the two cannot be locked together. The `DeltaTable` API is in the backlog.
 5. **Spark stays one minor version behind the newest.** *(Superseded on 2026-12-15: the stack runs Spark 4.3.0.)* The newest Spark minor is released, but Delta has no stable release for it yet (only a release candidate) and the Unity Catalog connector needs that Delta release. The move is in the backlog.
@@ -56,8 +56,8 @@ Negative:
 ### What changes for you
 
 - The stack runs **Spark 4.3.0 and Delta 4.5.0** (it ran 4.2.1 and 4.4.1). The versions are in `versions.env`.
-- **Spark Connect stays the one writer of shared tables; that is the operating rule.** What changes is the protection when a second Spark driver writes anyway: its commit collides, the object store refuses it, and Delta retries it, instead of losing a commit. Only concurrent appends were tested here, not concurrent `UPDATE`, `MERGE` or `OPTIMIZE`.
-- **Trino writes a shared table only when nothing else writes it, as before; for any engine without conditional writes this is a hard rule.** Trino 484 also commits with S3 conditional writes (`delta.s3.transaction-log-conditional-writes.enabled`, true by default), and its documentation calls that compatible with other engines that do the same. But nobody has tested a race between Spark and Trino on one table in FlumenData, so the rule stays as a precaution until that test exists. Never turn that Trino property off: without it, a collision with another engine is not detected (`delta.enable-non-concurrent-writes=true` in the `delta` catalog only allows writes in that mode).
+- **Among Spark drivers, Spark Connect stays the one writer of shared tables; that is the operating rule.** What changes is the protection when a second Spark driver writes anyway: its commit collides, the object store refuses it, and Delta retries it, instead of losing a commit. Between two Spark drivers only concurrent appends were tested, not concurrent `UPDATE`, `MERGE` or `OPTIMIZE`.
+- **Trino may write a shared table that Spark also writes (see the note of 2026-12-15 below). It is the only exception: every other writer (a second Spark driver, deltalake, polars, DuckDB and the other benchmark engines, any engine without conditional writes) writes a shared table only when nothing else writes it.** Trino 484 also commits with S3 conditional writes (`delta.s3.transaction-log-conditional-writes.enabled`, true by default), and its documentation calls that compatible with other engines that do the same. This amendment first kept the rule as a precaution because no race between Spark and Trino had been tested; the test has since been done. Never turn that Trino property off: without it, a collision with another engine is not detected. The `delta` catalog sets it explicitly and leaves `delta.enable-non-concurrent-writes` at its default (false), so turning it off makes Trino refuse to write.
 - **Never let Delta 4.5 and an older Delta writer that uses the single-driver store write the same table.** Delta's 4.5 release notes forbid running clients that commit with the conditional write next to older single-driver writers. In this stack that means: do not run a second stack, or an older FlumenData image, against the same `DATA_DIR`. **Before an upgrade or a rollback between Delta 4.4 and 4.5, stop every writer** (`just down`, and any other client that writes), so that a 4.5 writer and an older single-driver writer never write the same table.
 - Existing tables keep working. Delta 4.5.0 enables no new table feature by default (checks below).
 - **Delta 4.5 behaviour changes to know** (from its [release notes](https://github.com/delta-io/delta/releases/tag/v4.5.0); read them for the exact wording): invalid `CHECK` constraints now fail; `CREATE TABLE` over an existing path fails if the column order differs; `CREATE OR REPLACE TABLE` keeps the existing comments.
@@ -78,9 +78,23 @@ Delta 4.5.0 supports Spark 4.3, and its Unity Catalog client is 0.8.0, so the re
 ### What still holds
 
 - Decisions 1, 3 and 4 are unchanged.
-- **Decision 2 is still the operating rule: Spark Connect is the one writer of shared tables.** Notebooks, pipelines, Airflow jobs and benchmark result writes go through it. The conditional commits are the protection if a second Spark driver writes anyway, not a license to do it.
+- **Decision 2 is still the operating rule: Spark Connect is the main writer of shared tables.** Notebooks, pipelines, Airflow jobs and benchmark result writes go through it. The conditional commits are the protection if a second Spark driver writes anyway, not a license to do it.
 - Spark Connect remains a single point of failure with a shared heap (consequences above).
-- The rule of decision 2 for Trino and for any engine without conditional writes, as described above.
+- The rule of decision 2 stays for every writer other than Spark Connect and Trino, because only that pair was tested. For Trino it changed on the same day: see the note below.
+
+### Note 2026-12-15: Spark and Trino writing one table {#note-spark-trino}
+
+The precaution above (Trino writes a shared table only while nothing else writes it) was kept until the race was tested. It was tested the same day, with Spark 4.3.0, Delta 4.5.0, Trino 484 and RustFS 1.0.7, and **the rule for Trino is relaxed**: Spark Connect stays the main writer of shared tables (decision 2 is kept), and Trino may write a table that Spark also writes. The text of the rule, for readers, is in [Apache Spark](../services/spark.md#two-rules).
+
+Evidence:
+
+- **Method.** Several Spark Connect sessions (of the one Connect driver) and several Trino connections wrote the same tables at once, in rounds that start together and in free-running floods of 90 to 150 seconds, with up to ten writers. Each table was checked three ways: Spark, Trino and a direct read of the Parquet files by replaying every commit of the log from version 0. The checks were ids of successful writes missing or duplicated, ids of failed writes present, row counts, gaps in the log and the engine of each commit.
+- **Appends.** About 6,000 append commits on the verified tables, none lost, none duplicated, no gap in the log. All of them were plain `INSERT ... VALUES`; an `INSERT` that reads the table it writes was not tested. On these tables RustFS refused at least 234 commit files with HTTP 412 (about 330 in all the tests), and every refused commit was retried and landed at a later version. With exactly one Spark and one Trino writer per table, the 44 refusals could only be Spark against Trino. There were no "Unknown outcome" errors.
+- **`UPDATE`, `DELETE` and `MERGE`.** They can fail with a conflict error when they collide, and nothing fails silently: the final state always matched the statements that succeeded. Conflicts are per file, so changing different rows of the same files does not avoid them. In each test with rounds that start together, 15 or 16 of 90 Spark statements succeeded. In the free-running case none of 36 did, although three Spark writers kept trying for 90 seconds against three Trino writers. Retrying is not enough next to Trino writers that do not pause: pause them.
+- **Maintenance.** `OPTIMIZE` from either engine every round while four sessions appended, and checkpoints written alternately by Spark and Trino, left every reader in agreement.
+- **Table features.** Deletion vectors, column mapping and the change data feed worked from both engines, one engine at a time; concurrent writes to such tables were not tested. Trino refuses to write a table with row tracking (nothing is written), and Trino never changed a table's protocol.
+
+How sure this is: strong for concurrent appends, logical conflicts, `OPTIMIZE` and checkpoints between Spark Connect sessions and Trino on one RustFS node. Not covered: a second Spark driver next to Trino, network faults or restarts during a commit (so the "Unknown outcome" path was not exercised), partitioned or large tables, concurrent writes to tables with deletion vectors, column mapping or the change data feed, `VACUUM`, `RESTORE`, `REORG` and `ALTER` during writes, a soak test, and any other object store. Most configurations ran once. **Outside what was tested, keep one writer at a time:** run `VACUUM`, `RESTORE`, `REORG` and `ALTER` (schema or property changes, not Trino's `ALTER TABLE ... EXECUTE optimize`, which was tested) only while nothing else writes the table, and let every writer other than Spark Connect and Trino write a table only when nothing else writes it. Repeat the test when Spark, Delta, Trino or RustFS changes. It ran on 2026-12-15, in four stack sessions of task 2.5, and is not part of `just test`; bringing it into the repository is in the backlog.
 
 ### Checks behind the change
 

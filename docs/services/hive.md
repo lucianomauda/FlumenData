@@ -14,7 +14,7 @@ The Hive Metastore (HMS) is the table catalog of the lakehouse: it stores the da
 | Healthcheck | TCP connection to 9083, which opens only after the schema step finished and the server is up |
 | Memory | 1 GiB limit, heap 512 MB (`HADOOP_HEAPSIZE`) |
 
-Only Spark talks to it (Trino will, in phase 2). To look at what it stores, query its database: `just psql -d metastore -c 'SELECT "NAME", "DB_LOCATION_URI" FROM "DBS"'`.
+Only the query engines talk to it: Spark, and Trino when the `sql` or `bi` profile is up (through its `delta` and `hive` catalogs, see [Trino](trino.md#catalogs)); both are on the `cluster` network for that. To look at what it stores, query its database: `just psql -d metastore -c 'SELECT "NAME", "DB_LOCATION_URI" FROM "DBS"'`.
 
 ## How Spark connects
 

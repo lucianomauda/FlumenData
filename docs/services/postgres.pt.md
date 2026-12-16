@@ -1,6 +1,6 @@
 # PostgreSQL
 
-O PostgreSQL é o banco relacional da plataforma. Um único servidor abriga um banco e um role por serviço: o Hive Metastore hoje, Superset e Airflow nas fases seguintes. A imagem é travada como `POSTGRES_IMAGE` no `versions.env` (versão na [página de compatibilidade](../reference/compatibility.md)).
+O PostgreSQL é o banco relacional da plataforma. Um único servidor abriga um banco e um role por serviço: o Hive Metastore, o Superset (profile `bi`) e, em uma fase posterior, o Airflow. A imagem é travada como `POSTGRES_IMAGE` no `versions.env` (versão na [página de compatibilidade](../reference/compatibility.md)).
 
 ## Acesso
 
@@ -19,10 +19,10 @@ O `just psql` roda o `psql` dentro do container como o superusuário `POSTGRES_U
 | Banco | Role dono | Variável da senha | Usado por |
 |---|---|---|---|
 | `metastore` | `metastore` | `METASTORE_DB_PASSWORD` | Hive Metastore |
-| `superset` | `superset` | `SUPERSET_DB_PASSWORD` | Superset (fase 2) |
+| `superset` | `superset` | `SUPERSET_DB_PASSWORD` | [Superset](superset.md) (profile `bi`) |
 | `airflow` | `airflow` | `AIRFLOW_DB_PASSWORD` | Airflow (fase 3) |
 
-O one-shot `postgres-init` os cria e os mantém alinhados com o `.env`. Ele roda a **cada** `just up`, como superusuário, com o script `conf/postgres/init-databases.sql`, e é idempotente. Cria os roles e bancos que faltam, redefine a senha de cada role para o valor do `.env`, faz cada role dono do próprio banco e revoga o acesso dos demais a ele. Trocar uma senha no `.env` exige, portanto, só o `just up` (para a senha do superusuário, que é diferente, veja [Variáveis de ambiente](../configuration/environment.md)). As senhas dos serviços só são visíveis ao `postgres-init`, nunca ao container `postgres`. Os serviços que precisam de um banco esperam o one-shot com `condition: service_completed_successfully`.
+O one-shot `postgres-init` os cria e os mantém alinhados com o `.env`. Ele roda a **cada** `just up`, como superusuário, com o script `conf/postgres/init-databases.sql`, e é idempotente. Cria os roles e bancos que faltam, redefine a senha de cada role para o valor do `.env`, faz cada role dono do próprio banco e revoga o acesso dos demais a ele. Trocar uma senha no `.env` exige, portanto, só o `just up` (`just up bi` para a `SUPERSET_DB_PASSWORD`, porque um `just up` simples não recria o Superset; para a senha do superusuário, que é diferente, veja [Variáveis de ambiente](../configuration/environment.md)). As senhas dos serviços só são visíveis ao `postgres-init`, nunca ao container `postgres`. Os serviços que precisam de um banco esperam o one-shot com `condition: service_completed_successfully`.
 
 ## Armazenamento
 
@@ -30,7 +30,7 @@ Os dados ficam no volume nomeado `postgres-data`, montado em `/var/lib/postgresq
 
 O container tem limite de 512 MiB e o servidor está ajustado a ele (`shared_buffers=128MB`, `max_connections=100`). O sistema de arquivos raiz é somente leitura. O healthcheck conecta por TCP de propósito: durante a inicialização do primeiro start, o entrypoint roda um servidor temporário que escuta só no socket, e isso não pode contar como saudável.
 
-## Backup e restauração
+## Backup e restauração {#backup}
 
 O banco `metastore` guarda a definição de todas as tabelas, então é ele que se deve copiar. Um dump em formato custom, com a stack no ar:
 
@@ -50,3 +50,22 @@ just up
 Isso restaura um dump feito na mesma versão do FlumenData, cuja versão de schema é a do metastore em execução. Não funciona para o dump de um schema de metastore mais antigo: o `--clean` não remove as tabelas que o schema mais novo acrescentou, e o metastore então se recusa a iniciar. Um metastore da 1.x precisa ser restaurado num banco `metastore` vazio antes do primeiro start do metastore, como descreve [Atualizando da 1.x](../getting-started/upgrade-from-1x.md).
 
 Faça backup dos dados dos objetos (`$DATA_DIR/rustfs`) junto com o dump: uma tabela precisa dos dois.
+
+Se você usa o Superset, o banco `superset` guarda seus usuários, conexões, datasets, gráficos e dashboards, e um dashboard não se reconstrói a partir das tabelas. Faça o dump do mesmo jeito, com `superset` no lugar de `metastore`:
+
+```bash
+(umask 077; mkdir -p ~/flumendata-backup
+ docker compose exec -T postgres sh -c 'exec pg_dump -U "$POSTGRES_USER" -Fc superset' > ~/flumendata-backup/superset.dump)
+```
+
+O dump guarda hashes de senha e as senhas das conexões de banco que você adicionou, criptografadas com a `SUPERSET_SECRET_KEY`, então mantenha-o tão privado quanto o `.env`. O `superset db upgrade` roda a cada `just up bi` e não tem volta: faça este dump antes de passar para uma versão mais nova do FlumenData.
+
+Para restaurá-lo, pare o Superset, o único serviço que usa este banco, carregue o dump como o role dono e suba de novo:
+
+```bash
+docker compose --profile bi stop superset
+docker compose exec -T postgres sh -c 'exec pg_restore -U superset -d superset --clean --if-exists --no-owner --exit-on-error' < ~/flumendata-backup/superset.dump
+just up bi
+```
+
+O `--clean` substitui todas as tabelas do banco, então o que você mudou no Superset depois do dump se perde. Use um dump feito na mesma versão do FlumenData, pelo motivo dado acima para o metastore.

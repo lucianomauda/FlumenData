@@ -1,6 +1,6 @@
 # Arquitetura
 
-O FlumenData é um único projeto Docker Compose, o `flumendata`. O `compose.yaml` inclui os fragmentos de `compose/` (banco de dados, armazenamento, catálogo, Spark, JupyterLab e smoke tests), as configurações compartilhadas ficam em `compose/_common.yaml` e os arquivos de configuração ficam em `conf/`. Esta página descreve o que a fase 1 executa e como as partes se conectam. O plano completo, com os serviços das fases seguintes, está no [plano FlumenData 2.0](../roadmap/v2-plan.md).
+O FlumenData é um único projeto Docker Compose, o `flumendata`. O `compose.yaml` inclui os fragmentos de `compose/` (banco de dados, armazenamento, catálogo, Spark, JupyterLab, pipelines, Trino, Superset e smoke tests), as configurações compartilhadas ficam em `compose/_common.yaml` e os arquivos de configuração ficam em `conf/`. Esta página descreve o que roda hoje e como as partes se conectam. O plano completo, com os serviços das fases seguintes, está no [plano FlumenData 2.0](../roadmap/v2-plan.md).
 
 ## Visão geral
 
@@ -12,6 +12,7 @@ graph TB
         SC[spark-connect :15002]
         S3[(rustfs :9000 :9001)]
         PG[(postgres :5432)]
+        TR[trino :8080 - profiles sql e bi]
     end
 
     subgraph cluster["rede cluster - o motor"]
@@ -23,12 +24,19 @@ graph TB
     end
 
     JL[jupyterlab :8888 - rede de clientes]
+    SS[superset :8088 - rede de clientes, profile bi]
 
     U -->|Spark Connect| SC
     U -->|API S3| S3
     U -->|navegador ou VS Code, senha| JL
+    U -->|navegador, senha| SS
+    U -->|cliente SQL, sem senha| TR
     JL -->|Spark Connect| SC
     JL -->|API S3| S3
+    SS -->|SQL, somente leitura| TR
+    SS --> PG
+    TR --> HMS
+    TR --> S3
     SC --> SM
     SM --> W1
     SM --> W2
@@ -47,7 +55,7 @@ graph TB
 
 | Serviço | O que faz | Imagem |
 |---|---|---|
-| `postgres` | O armazenamento relacional; hoje guarda o banco do Hive Metastore. Um banco e uma role por serviço | baixada, travada por digest |
+| `postgres` | O armazenamento relacional; guarda o banco do Hive Metastore e, com o `bi`, o do Superset. Um banco e uma role por serviço | baixada, travada por digest |
 | `postgres-init` | One-shot: cria as roles e os bancos que faltam e define as senhas das roles a partir do `.env`, a cada `just up` | a imagem do PostgreSQL |
 | `rustfs` | Armazenamento de objetos compatível com S3: tabelas Delta, logs de eventos do Spark e os buckets `lakehouse`, `storage`, `spark-events` e `bench` | baixada, travada por digest |
 | `storage-init` | One-shot: cria os buckets e o usuário de carga de trabalho com privilégio mínimo que todos os outros serviços usam no lugar da conta root do RustFS | a imagem do RustFS |
@@ -58,9 +66,12 @@ graph TB
 | `spark-connect` | O servidor Spark Connect: a porta de entrada única dos clientes e o driver por onde os clientes escrevem nas tabelas Delta compartilhadas | construída localmente |
 | `spark-history` | O History Server, lendo os logs de eventos de `s3a://spark-events/` | construída localmente |
 | `jupyterlab` | JupyterLab com o cliente PySpark (sem Java, sem distribuição do Spark): os notebooks rodam nos kernels dele e falam com o Spark Connect. Login por senha, porta em `BIND_ADDRESS`; os exemplos são montados somente leitura e os seus notebooks ficam em `DATA_DIR/notebooks` | construída localmente |
-| `tests` | Os smoke tests, profile `test`, executados sob demanda só pelo `just test`, pelo seu equivalente em Compose ou pelo cliente do [início rápido](quickstart.md), exatamente como escritos (condição rígida H7) | construída localmente |
+| `pipeline` | One-shot, profile `pipeline`, executado só pelo `just pipeline-run` e pelo `just pipeline-dry-run`: o cliente do Spark Declarative Pipelines, que fala com o Spark Connect | construída localmente (a imagem do Spark) |
+| `trino` | Profiles `sql` e `bi`: o motor SQL sobre as mesmas tabelas Delta, pelo metastore e pelo RustFS; nas duas redes, publicado em `LOCAL_BIND_ADDRESS` ([Trino](../services/trino.md)) | baixada, travada por digest |
+| `superset-init`, `superset` | Profile `bi`: o one-shot que prepara o banco do Superset e provisiona a conexão, e o servidor de BI, que lê só pelos catálogos somente leitura do Trino; porta em `BIND_ADDRESS` ([Superset](../services/superset.md)) | construída localmente |
+| `tests` | Os smoke tests, profile `test`, executados sob demanda só pelo `just test`, pelo seu equivalente em Compose ou pelo cliente do [início rápido](quickstart.md), exatamente como escritos | construída localmente |
 
-O Spark Connect é por onde todos os clientes escrevem nas tabelas compartilhadas. O Delta 4.5 grava os commits no S3 com uma criação condicional que o RustFS faz valer, então, se um segundo driver Spark escrever uma tabela mesmo assim, o commit que colide é recusado e repetido em vez de perdido. O Spark Connect continua sendo o único escritor por regra. Só appends concorrentes foram testados. O Trino só escreve numa tabela compartilhada quando nada mais a escreve, por precaução (uma disputa com o Spark não foi testada aqui; para uma engine sem escrita condicional é uma regra rígida) ([ADR-003](../adr/0003-spark-delta-connect.md)). O custo da porta de entrada única é que a memória dela é dividida entre todas as sessões; veja as [Limitações conhecidas](../reference/known-limitations.md#local-data). A versão travada de cada componente está na [matriz de compatibilidade](../reference/compatibility.md).
+O Spark Connect é por onde todos os clientes escrevem nas tabelas compartilhadas, e continua sendo o escritor principal. O Delta 4.5 grava os commits no S3 com uma criação condicional que o RustFS faz valer, então um commit que colide é recusado e repetido em vez de perdido, seja o outro escritor um segundo driver Spark ou o Trino. Uma tabela escrita pelo Spark e pelo Trino ao mesmo tempo foi testada e não perdeu nenhum commit; `UPDATE`, `DELETE` e `MERGE` podem falhar com um erro de conflito que você executa de novo ([Apache Spark](../services/spark.md#two-rules), [ADR-003](../adr/0003-spark-delta-connect.md#emenda-2026-12-15)). Qualquer escritor que não seja o Spark Connect ou o Trino, inclusive um segundo driver Spark, só escreve numa tabela compartilhada quando nada mais a escreve. O custo da porta de entrada única é que a memória dela é dividida entre todas as sessões; veja as [Limitações conhecidas](../reference/known-limitations.md#local-data). A versão travada de cada componente está na [matriz de compatibilidade](../reference/compatibility.md).
 
 ## Redes
 
@@ -68,8 +79,8 @@ A stack tem duas redes bridge. A divisão é uma fronteira de segmentação: um 
 
 | Rede | Nome no Compose | Quem participa | O que trafega |
 |---|---|---|---|
-| `default` | `flumendata_net` | `spark-connect`, `rustfs`, `postgres`, os one-shots e todo container cliente (o `jupyterlab` e o `tests` quando roda) | Spark Connect (15002), a API S3 (9000) e logins no PostgreSQL |
-| `cluster` | `flumendata_cluster` | `hive-metastore`, todos os papéis do Spark, `rustfs` e `postgres` | Thrift do Hive Metastore (9083), RPC do Spark (master 7077, workers, executors, o driver em 7078 e o block manager dele em 7079) e as UIs do Spark |
+| `default` | `flumendata_net` | `spark-connect`, `rustfs`, `postgres`, `trino`, os one-shots e todo container cliente (o `jupyterlab`, o `superset`, e o `tests` e o `pipeline` quando rodam) | Spark Connect (15002), a API S3 (9000), SQL para o Trino (8080) e logins no PostgreSQL |
+| `cluster` | `flumendata_cluster` | `hive-metastore`, todos os papéis do Spark, `trino`, `rustfs` e `postgres` | Thrift do Hive Metastore (9083), RPC do Spark (master 7077, workers, executors, o driver em 7078 e o block manager dele em 7079) e as UIs do Spark |
 
 - O `spark-connect` é o único papel do Spark nas duas redes. Os clientes o alcançam na `default`; os executors alcançam o driver na `cluster` pelo alias `spark-driver`, ao qual as portas de RPC e de block manager do driver estão vinculadas, então essas portas não ficam acessíveis pelo lado dos clientes.
 - `rustfs` e `postgres` estão nas duas redes porque os dois lados os usam (os clientes leem do S3 e fazem login no PostgreSQL; o metastore e o Spark os usam como backend).
@@ -88,6 +99,8 @@ O `just up` termina com `docker compose up -d --wait`. O Compose só consegue es
 3. O `hive-metastore` sobe depois dos dois one-shots. O entrypoint dele executa `schematool -initOrUpgradeSchema` a cada partida, o que cria o schema, o atualiza ou não faz nada, então um restart nunca o recria; depois passa a servir.
 4. O `spark-master` fica healthy, depois o `spark-worker-1`.
 5. O `spark-connect` sobe depois que o master, o worker, o metastore e o `storage-init` estão healthy ou concluídos. O `spark-history` precisa do `storage-init`.
+6. Com `sql` ou `bi`, o `trino` sobe quando o metastore está healthy e o `storage-init` terminou.
+7. Com `bi`, o `superset-init` roda depois do `postgres-init`, de um `postgres` healthy e de um `trino` healthy, e o `superset` sobe depois que ele sai com 0.
 
 O `--wait` retorna quando todo serviço de longa duração está healthy e todo one-shot terminou com status 0, e falha caso contrário (veja `WAIT_TIMEOUT` na [Instalação](installation.md)). Rodar `just up` de novo em uma stack em execução executa os one-shots outra vez, e eles são idempotentes. Uma sessão do Spark Connect que existe enquanto o master reinicia perde os executors: depois que o master reiniciar, por qualquer motivo, reinicie o driver também com `docker compose restart spark-connect`.
 
@@ -111,7 +124,8 @@ Um `just up` simples sobe o núcleo. Os componentes opcionais são profiles do C
 | Profile | Significado |
 |---|---|
 | `scale` | `spark-worker-2`, o segundo worker (`just up scale`, ou `just scale-on` e `just scale-off` em uma stack em execução) |
-| `test` | O container de smoke tests. Nunca habilitado no `up`: o `just test`, seu equivalente em Compose ou o cliente do início rápido o executam sob demanda, exatamente como escritos, sem flags extras no `run` (condição rígida H7) |
+| `pipeline` | O cliente de pipelines, executado pelo `just pipeline-run`. Nunca habilitado no `up`: a receita o recusa |
+| `test` | O container de smoke tests. Nunca habilitado no `up`: o `just test`, seu equivalente em Compose ou o cliente do início rápido o executam sob demanda, exatamente como escritos, sem flags extras no `run` |
 | `sql`, `bi` | `sql`: Trino. `bi`: Superset (`superset-init`, `superset`), e ele traz o Trino sozinho, o único serviço que lista dois profiles (`just up bi`) |
 | `orchestration`, `bench`, `gateway`, `uc` | Reservados para as próximas fases; nenhum serviço os usa ainda |
 

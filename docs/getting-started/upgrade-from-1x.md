@@ -13,6 +13,7 @@ FlumenData 2.0 replaces the whole stack of 1.x: MinIO becomes RustFS, the metast
 | Object storage | MinIO on 9000 (API) and 9001 (console) | RustFS on 9000 (API) and 9001 (console) |
 | MinIO data | `$DATA_DIR/minio/<bucket>` | RustFS: `$DATA_DIR/rustfs` |
 | PostgreSQL | published on 5432; one database `POSTGRES_DB` (default `flumendata`) holds the metastore, plus `superset` | not published; databases and roles `metastore`, `superset`, `airflow` |
+| Notebooks, SQL, BI | JupyterLab, Trino and Superset in the higher tiers | JupyterLab starts with the core ([JupyterLab](../services/jupyterlab.md)); Trino with `just up sql` ([Trino](../services/trino.md)); Superset with `just up bi` ([Superset](../services/superset.md)) |
 | Credentials | fixed defaults in `.env.example` | random secrets generated into `.env` by `just init` |
 | Buckets | `lakehouse` (tables) and `storage` (staging) | `lakehouse`, `storage`, `spark-events`, `bench` |
 | Warehouse | `s3a://lakehouse/warehouse` | `s3a://lakehouse/warehouse` (the same) |
@@ -56,7 +57,7 @@ The dump is made by the 1.x container itself, so its `pg_dump` matches the 1.x s
 
 Two details protect the 1.x database while it is up. 1.x publishes PostgreSQL on every interface with the public default credentials, so `POSTGRES_PORT=127.0.0.1:5432` publishes it on the loopback of this host only (any local account can still reach it, and its container is removed again at the end; the volume stays). `--pull never` makes Compose use the image 1.x already pulled instead of downloading a tag again. The `umask 077` keeps the dumps readable by your user only.
 
-The `superset` database holds Superset's dashboards and users. Superset comes back in phase 2 of the [plan](../roadmap/v2-plan.md); it will not read this dump automatically, so keep the file until then. `superset.dump` contains password hashes and the connection passwords of your data sources, encrypted with the 1.x default Superset key, which is public: treat it as a secret, and delete it or move it to protected storage once the migration is done (see [Retire 1.x](#retire-1x)). Any other database you created by hand in the 1.x PostgreSQL is not part of 2.0: dump it the same way (`pg_dump -Fc <name>`) and keep it.
+The `superset` database holds Superset's dashboards and users. Superset is back in 2.0 (`just up bi`, see [Superset](../services/superset.md)), but it starts with its own new, empty `superset` database and does not read this dump: your 1.x dashboards are not carried over, and this guide has no procedure for it. Keep the file only if you want to look at your old dashboards. `superset.dump` contains password hashes and the connection passwords of your data sources, encrypted with the 1.x default Superset key, which is public: treat it as a secret, and delete it or move it to protected storage once the migration is done (see [Retire 1.x](#retire-1x)). Any other database you created by hand in the 1.x PostgreSQL is not part of 2.0: dump it the same way (`pg_dump -Fc <name>`) and keep it.
 
 ## 3. Install 2.0 {#install}
 
@@ -203,7 +204,7 @@ The metastore reads the new locations from its database on the next start. Delta
 
 Reading, inserting, updating, time travel and `OPTIMIZE` work as before. Two limitations from the 2.0 metastore apply to what 1.x created; both are described in [Known limitations](../reference/known-limitations.md):
 
-- **Managed tables of 1.x cannot be renamed or truncated.** The 1.x metastore stored the tables that Spark created as `EXTERNAL`. They keep that type, so `ALTER TABLE ... RENAME TO` is refused with `New location ... already exists` and nothing changes, and `TRUNCATE TABLE` is refused. See [Tables created before task 1.7](../reference/known-limitations.md#pre-1-7-tables). To rename or convert a table, copy it with `CREATE TABLE new USING DELTA AS SELECT * FROM old` into a database without `LOCATION` and drop the old one.
+- **Managed tables of 1.x cannot be renamed or truncated.** The 1.x metastore stored the tables that Spark created as `EXTERNAL`. They keep that type, so `ALTER TABLE ... RENAME TO` is refused with `New location ... already exists` and nothing changes, and `TRUNCATE TABLE` is refused. See [Known limitations](../reference/known-limitations.md#pre-1-7-tables). To rename or convert a table, copy it with `CREATE TABLE new USING DELTA AS SELECT * FROM old` into a database without `LOCATION` and drop the old one.
 - **Databases created with an explicit `LOCATION`** (the 1.x documentation did this: `CREATE DATABASE x LOCATION 's3a://lakehouse/warehouse/x.db'`) keep the behaviour described in [Databases with an explicit LOCATION](../reference/known-limitations.md#explicit-location): `DROP` of a managed table leaves its files, a rename reads empty, and creating a dropped name again is blocked until you delete the leftover files. Reading and writing work. Create new databases without `LOCATION`.
 
 ## 8. Verify {#verify}
@@ -291,5 +292,6 @@ If you used another path for the backups or the checkout, use yours.
 ## Next steps {#next-steps}
 
 - [Quick start](quickstart.md): a first session on 2.0.
+- [JupyterLab](../services/jupyterlab.md), [Trino](../services/trino.md) and [Superset](../services/superset.md): the notebook, SQL and BI tools of 2.0, which replace those of 1.x.
 - [Architecture](architecture.md): what runs where in 2.0.
 - [Known limitations](../reference/known-limitations.md): the two limitations that apply to old tables.

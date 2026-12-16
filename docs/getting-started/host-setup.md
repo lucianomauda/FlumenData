@@ -24,13 +24,13 @@ The script measures the memory available to Linux and prints its class. On WSL2 
 
 The core plus `sql` and `bi` adds up to about 16 GiB of limits (12288 + 3072 + 1024 MiB), or about 16.1 GiB with `caddy`. That sum takes the core at 12 GiB, JupyterLab included. `just up bi` starts Trino too, so core + `bi` is the same 16 GiB (the 768 MiB `superset-init` one-shot has exited by the time the tests run). `just test` adds 2 GiB for the tests container, so core + `sql` + tests is 17 GiB of limits and core + `bi` + tests is 18 GiB. The measured use is far lower (the table below), but keep `bi` off on 16 GB hosts until the CI `bi` entry, which runs core + `bi` on a 16 GB runner, is green.
 
-The kernel keeps part of the RAM for itself, so a 16 GB host reports about 15.5 GiB; the script allows for that when it picks the class. The limits come from the plan; the real use was measured by task 1.7 on WSL2 (`scripts/ci/measure-memory.sh`), before JupyterLab joined the core (it adds about 0.25 GiB during `just test` and about 0.8 GiB while the example notebooks run):
+The kernel keeps part of the RAM for itself, so a 16 GB host reports about 15.5 GiB; the script allows for that when it picks the class. The limits come from the plan; the real use was measured on WSL2 (`scripts/ci/measure-memory.sh`), before JupyterLab joined the core (it adds about 0.25 GiB during `just test` and about 0.8 GiB while the example notebooks run):
 
 | Stack | At rest (the stack's working set) | During `just test` (the whole WSL VM) | Limits added up |
 |---|---|---|---|
 | Core (one Spark worker) | about 2.2–2.5 GiB | about 8.9 GiB used by the WSL VM: the stack about 7.2 GiB plus about 1.7 GiB of VM baseline | 12 GiB (+ 2 GiB for the tests container while it runs) |
 | Core + `scale` (two workers) | about 2.5 GiB | about 10.5 GiB used by the WSL VM: the stack about 8.7 GiB plus about 1.8 GiB of VM baseline | 16.5 GiB (+ 2 GiB for the tests container) |
-| Core + `bi` (one Spark worker, with Trino; task 2.4, JupyterLab running) | about 4.6 GiB (4717 MiB) | not sampled; the sum of the per-service peaks was about 9.4 GiB (9594 MiB, tests container included), to which the VM baseline of about 1.7 GiB is added | 16 GiB (+ 2 GiB for the tests container) |
+| Core + `bi` (one Spark worker, with Trino, JupyterLab running) | about 4.6 GiB (4717 MiB) | not sampled; the sum of the per-service peaks was about 9.4 GiB (9594 MiB, tests container included), to which the VM baseline of about 1.7 GiB is added | 16 GiB (+ 2 GiB for the tests container) |
 
 The limits are caps, not reservations. Spark Connect (2.75 GiB limit) grows to about 80% of its limit under load and keeps that memory. A Spark worker reaches about 55–70% of its limit while executors run and drops back when dynamic allocation releases them. Size the host for the "During `just test`" column, not for the rest figure; on another host, add its own operating-system use to the stack figure. Per-service numbers: [memory budget](../roadmap/v2-plan.md#41-services-profiles-and-memory-budget).
 

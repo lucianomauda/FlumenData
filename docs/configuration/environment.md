@@ -51,7 +51,7 @@ These three settings apply to each Spark worker. The default design is two worke
 | `3g` | `4608m` | The default; what the memory budget and the measurements describe |
 | `6g` | `7680m` | Larger hosts, for heavier queries |
 
-A limit lower than the rule makes the kernel kill the worker (see `restarts` and `oom` in `scripts/ci/measure-memory.sh`, in [Testing and CI](../development/testing.md)). Spark Connect reads the same two values as its `spark.executor.memory` and `spark.executor.cores`, so the executors it asks for always fit the workers. `just up` applies a change by recreating the affected services. Sizing of the whole host is in the [memory budget](../roadmap/v2-plan.md).
+A limit lower than the rule makes the kernel kill the worker (see `restarts` and `oom` in `scripts/ci/measure-memory.sh`, in [Testing and CI](../development/testing.md)). Spark Connect reads the same two values as its `spark.executor.memory` and `spark.executor.cores`, so the executors it asks for always fit the workers. `just up` applies a change by recreating the affected services. Sizing of the whole host is in the [memory budget](../roadmap/v2-plan.md). What a second worker or more cores per worker buy, measured at three data sizes, is on [Cluster size and data growth](../guides/cluster-size.md#sizes).
 
 ### Memory for the storage {#storage-memory}
 
@@ -60,7 +60,7 @@ RustFS buffers the reads in flight in memory. What `RUSTFS_MEM_LIMIT` has to hol
 | Workers | `RUSTFS_MEM_LIMIT` |
 |---|---|
 | Up to 4 cores each (the recommended range) | `1g`, the default |
-| More than 4 cores each, or heavy queries on tables of several gigabytes | `2g` (a margin, not measured) |
+| More than 4 cores each, or heavy queries on tables of several gigabytes | `2g` (a margin: the benchmark ran with it, `1g` was not tried on tables that large) |
 
 The default comes from the stress notebook at scale 1, run once per line on 2026-12-15:
 
@@ -74,6 +74,8 @@ The default comes from the stress notebook at scale 1, run once per line on 2026
 | 12 (2 workers) | `4g` | 30 s | Completes |
 
 The measurement covers Spark only, with tables of up to about 1.5 GB. Trino reads the same storage and was not part of it.
+
+A later, larger run points the same way. In the [benchmark of the cluster sizes](../guides/cluster-size.md) (scales 1 to 3, with RustFS at 2 GiB), the highest memory of RustFS itself, swap included, was 808 MiB, with one worker of 6 cores at the largest scale; the other 6-core runs peaked between 325 and 552 MiB. That is under the `1g` default and well above the `512m` that stalled, which is why the table above keeps `2g` for more than 4 cores only as a margin: those runs had 2 GiB and were not repeated with 1 GiB.
 
 When the limit is too low, RustFS first fills its memory and its swap and takes every CPU of the host: the query stops making progress while the Spark tasks wait, for several minutes. Failed tasks report `Timeout while fetching result for range[...]` (`just logs spark-connect`), and `docker stats` shows RustFS using almost every CPU (its memory column reaches the limit in healthy runs too, because of the page cache). Then the kernel may kill RustFS; Docker restarts it, the reads in flight fail with `Connection refused`, and Spark retries the tasks. On a host without swap, expect the kill sooner. `scripts/ci/measure-memory.sh` shows the restart in its `restarts` column ([Testing and CI](../development/testing.md)), but its `oom` column goes back to 0 when the container restarts. The kernel log keeps the kill: `journalctl -k | grep 'Killed process'` (with `sudo` if your user cannot read it).
 
@@ -112,7 +114,7 @@ Leave these empty in `.env.example`: `just init` fills every empty one with a ra
 | `SUPERSET_DB_PASSWORD` | `postgres-init`, Superset | Password of the `superset` role (Superset's metadata database) |
 | `AIRFLOW_DB_PASSWORD` | `postgres-init` | Role and database for a service of a later phase; created now |
 | `RUSTFS_ROOT_PASSWORD` | RustFS, `storage-init` | Root password. Admin only: no workload receives it |
-| `S3_ACCESS_KEY`, `S3_SECRET_KEY` | Spark, Hive Metastore, tests, JupyterLab, later services | Least-privilege workload key, limited to `S3_BUCKETS` by `storage-init`. The access key is 20 characters |
+| `S3_ACCESS_KEY`, `S3_SECRET_KEY` | Spark, Hive Metastore, tests, JupyterLab, Trino | Least-privilege workload key, limited to `S3_BUCKETS` by `storage-init`. The access key is 20 characters |
 | `SPARK_AUTH_SECRET` | Spark master, workers, Spark Connect | Shared secret of Spark's own RPC (`spark.authenticate`) |
 | `JUPYTER_PASSWORD` | JupyterLab, tests | Login password, in plain text in `.env` (mode 600). `just init` generates a random one only when it is empty or absent; choose or change it with `just jupyter-password` (at least 12 characters). The container hashes it at start-up |
 | `TRINO_SHARED_SECRET` | Trino (profiles `sql` and `bi`) | Trino's `internal-communication.shared-secret`; required even with a single node |
@@ -134,7 +136,7 @@ Leave these empty in `.env.example`: `just init` fills every empty one with a ra
 
 After you edit `.env`, run `just up` with the profiles you run (for example `just up bi`): Compose recreates only the services whose configuration changed. Files under `conf/` are mounted read-only, and edits apply when the service restarts (`docker compose restart <service>`). Restart Spark Connect after restarting the master (see [Apache Spark](../services/spark.md)).
 
-## Rotating secrets
+## Rotating secrets {#rotating-secrets}
 
 Empty the value in `.env` (`KEY=`), run `just init` and then `just up`, unless the table says more is needed. `just init` regenerates only the empty keys, each in its own format (for example the 20-character `S3_ACCESS_KEY`), leaves every other value alone and prints key names, never values. It generates passwords, keys and tokens only: user names (`RUSTFS_ROOT_USER`, `POSTGRES_USER`) are not generated by `scripts/gen-secrets.sh`, so edit them in `.env` and do not empty them (an empty `RUSTFS_ROOT_USER` makes `just up` stop with an error).
 
@@ -146,8 +148,8 @@ Empty the value in `.env` (`KEY=`), run `just init` and then `just up`, unless t
 | `TRINO_SHARED_SECRET` | Trino is recreated with the new value | With Trino running, use `just up sql` or `just up bi` |
 | `POSTGRES_PASSWORD` | PostgreSQL applies this variable only when it creates a new data volume, so the running server keeps the old password until you change it in the database, and `postgres-init` logs in with the value in `.env` | In this order: (1) empty the value and run `just init`; the server still has the old password, and `just psql` needs none; (2) print the new value with `sed -n 's/^POSTGRES_PASSWORD=//p' .env`, run `just psql`, then `\password postgres` (use your `POSTGRES_USER`) and enter it twice; (3) run `just up`. Do not run `just up` between (1) and (2): `postgres-init` could not log in |
 | `RUSTFS_ROOT_USER`, `RUSTFS_ROOT_PASSWORD` | RustFS and `storage-init` are recreated with the new root account | Empty `RUSTFS_ROOT_PASSWORD` only; to change the user name, edit `RUSTFS_ROOT_USER` by hand. Sign in to the console with the new values |
-| `S3_SECRET_KEY` | `storage-init` sets the new secret on the workload user, and every workload is recreated with it | None |
-| `S3_ACCESS_KEY` | `storage-init` creates a new user with the policy and the workloads switch to it; the old user stays in RustFS and keeps working with the workload policy | Delete the old user in the RustFS console. After a leak, rotate `S3_SECRET_KEY` first (the old secret stops working) or delete the old user before you change the key |
+| `S3_SECRET_KEY` | `storage-init` sets the new secret on the workload user, and every workload is recreated with it | Name the profiles you run, for example `just up bi` or `just up sql scale`: a plain `just up` leaves Trino and worker 2 with the old key |
+| `S3_ACCESS_KEY` | `storage-init` creates a new user with the policy and the workloads switch to it; the old user stays in RustFS and keeps working with the workload policy | Name the profiles you run, for example `just up bi` or `just up sql scale`: a plain `just up` leaves Trino and worker 2 with the old key. Delete the old user in the RustFS console. After a leak, rotate `S3_SECRET_KEY` first (the old secret stops working) or delete the old user before you change the key |
 | `JUPYTER_PASSWORD` | `jupyterlab` is recreated; open sessions and kernels end | Use `just jupyter-password`: it asks for the new password with a hidden prompt, writes it to `.env` and recreates only `jupyterlab` |
 | `SUPERSET_SECRET_KEY` | `superset-init` and `superset` are recreated with the new key; every session and API token ends | With Superset running, use `just up bi` (a plain `just up` does not touch the inactive profile). Passwords stored in Superset's own database connections are encrypted with the key and can no longer be read after the change. **Before** you change the key, note which connections have a password and delete them; change the key and run `just up bi`; then create the connections again (the provisioned Trino connection has no password, so it needs nothing) |
 | `SUPERSET_ADMIN_PASSWORD` | Emptying it and running `just init` only generates a value for `.env`: an existing admin keeps its password, because `superset-init` creates the user once, and the login test fails until the two agree | Do not empty it: use `just superset-password` to change the password in Superset and in `.env` together |

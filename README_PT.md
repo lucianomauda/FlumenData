@@ -15,11 +15,11 @@
 
 ## O que é o FlumenData?
 
-O FlumenData roda os blocos de uma plataforma de dados gerenciada em uma máquina sob o seu controle: Spark com Delta Lake, um catálogo, armazenamento de objetos compatível com S3 e, nas próximas fases, notebooks, SQL, BI, orquestração e um laboratório de benchmark de engines. Tudo é travado em versão (imagens por digest, JARs por checksum, Python por lockfile) e roda sem alterações no WSL2, no Linux bare-metal e em um servidor Linux headless na sua rede local.
+O FlumenData roda os blocos de uma plataforma de dados gerenciada em uma máquina sob o seu controle: Spark com Delta Lake, um catálogo, armazenamento de objetos compatível com S3, notebooks, SQL e BI e, nas próximas fases, orquestração e um laboratório de benchmark de engines. Tudo é travado em versão (imagens por digest, JARs por checksum, Python por lockfile) e roda sem alterações no WSL2, no Linux bare-metal e em um servidor Linux headless na sua rede local.
 
 ## Status
 
-**O FlumenData 2.0 está em andamento** na branch `v2`. A fase 1, o núcleo reprodutível, entrega RustFS, PostgreSQL, Hive Metastore, Spark (master, workers, Spark Connect, History Server), smoke tests e CI. JupyterLab, Trino, Superset, Airflow, o laboratório de benchmark e o gateway autenticado chegam nas próximas fases; veja o [plano](docs/roadmap/v2-plan.pt.md). Vindo da 1.x? Leia [Atualizando da 1.x](docs/getting-started/upgrade-from-1x.pt.md).
+**O FlumenData 2.0 está em andamento** na branch `v2`. A fase 1, o núcleo reprodutível, entrega RustFS, PostgreSQL, Hive Metastore, Spark 4.3.0 com Delta Lake 4.5.0 (master, workers, Spark Connect, History Server), smoke tests e CI. A fase 2 acrescenta JupyterLab com notebooks de exemplo (também usável pelo VS Code), Spark Declarative Pipelines, Trino (`just up sql`) e Superset (`just up bi`). Airflow, o laboratório de benchmark e o gateway autenticado chegam nas próximas fases; veja o [plano](docs/roadmap/v2-plan.pt.md). Vindo da 1.x? Leia [Atualizando da 1.x](docs/getting-started/upgrade-from-1x.pt.md).
 
 ## Requisitos
 
@@ -48,6 +48,7 @@ A documentação da 2.0 está publicada em <https://lucianomauda.github.io/Flume
 - [Início Rápido](docs/getting-started/quickstart.pt.md)
 - [Arquitetura](docs/getting-started/architecture.pt.md)
 - [Acesso remoto](docs/getting-started/remote-access.pt.md)
+- [JupyterLab](docs/services/jupyterlab.pt.md), [Trino](docs/services/trino.pt.md) e [Superset](docs/services/superset.pt.md)
 - [Comandos](docs/configuration/commands.pt.md)
 - [Limitações conhecidas](docs/reference/known-limitations.pt.md)
 

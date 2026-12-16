@@ -39,7 +39,7 @@ just init
 
 Preparação inicial, segura para repetir. Verifica se `conf/`, `tests/`, `notebooks/` e `pipelines/` são legíveis por todos (os containers rodam com outros uids; um checkout com umask 027 ou 077 falha aqui, com a correção `chmod -R a+rX conf tests notebooks pipelines`; pelo mesmo motivo, nunca ponha uma credencial em `conf/`, que é legível por todos por projeto: os segredos ficam no `.env`), roda o `scripts/gen-secrets.sh`, cria `$DATA_DIR/rustfs` e `$DATA_DIR/notebooks` com modo 700 e o marcador `$DATA_DIR/.flumendata-data`, mostra o diretório de dados resolvido e roda o `scripts/check-pins.sh`.
 
-O `scripts/gen-secrets.sh` cria o `.env` a partir do `.env.example` só quando o `.env` não existe, preenche cada segredo vazio com um valor aleatório, define `HOST_UID` e `HOST_GID` e nunca sobrescreve um valor já definido (então uma `JUPYTER_PASSWORD` que você escolheu permanece). O `scripts/gen-secrets.sh --set CHAVE` grava uma chave, lida da entrada padrão, no `.env`, de forma atômica e mantendo o `.env` como symlink se ele for um; o `just jupyter-password` e o `just superset-password` o usam. Rode de novo depois de uma atualização para acrescentar as chaves de que uma versão nova precisa (um `.env` anterior à tarefa 1.6 não tem `SPARK_AUTH_SECRET`). Ele não roda como root.
+O `scripts/gen-secrets.sh` cria o `.env` a partir do `.env.example` só quando o `.env` não existe, preenche cada segredo vazio com um valor aleatório, define `HOST_UID` e `HOST_GID` e nunca sobrescreve um valor já definido (então uma `JUPYTER_PASSWORD` que você escolheu permanece). O `scripts/gen-secrets.sh --set CHAVE` grava uma chave, lida da entrada padrão, no `.env`, de forma atômica e mantendo o `.env` como symlink se ele for um; o `just jupyter-password` e o `just superset-password` o usam. Rode de novo depois de uma atualização para acrescentar as chaves de que uma versão nova precisa: um `.env` mais antigo não tem chaves como `SPARK_AUTH_SECRET`, `JUPYTER_PASSWORD`, `TRINO_SHARED_SECRET` e as do Superset, e, como o Compose as lê mesmo para profiles desligados, toda receita para com uma mensagem pedindo o `just init` até que elas existam. Ele não roda como root.
 
 ### up
 
@@ -104,6 +104,26 @@ just psql -d metastore -c '\dt'
 
 Abre o `psql` dentro do container do PostgreSQL como superusuário (`POSTGRES_USER`). Os argumentos vão para o `psql`. O PostgreSQL nunca é publicado no host, então este é o caminho de entrada. Mais em [PostgreSQL](../services/postgres.md).
 
+### trino
+
+```bash
+just trino
+just trino --execute "SHOW CATALOGS"
+just trino --catalog delta --execute "SHOW SCHEMAS"
+```
+
+Executa o cliente de linha de comando do Trino dentro do container `trino`. Sem argumentos abre um shell SQL; os argumentos vão para o cliente. Exige o profile `sql` ou `bi` em execução (`just up sql`). O Trino não tem senha, e um cliente no seu computador conecta na porta 8082 ([Trino](../services/trino.md)).
+
+### pipeline-run e pipeline-dry-run
+
+```bash
+just pipeline-run
+just pipeline-run medallion --full-refresh-all
+just pipeline-dry-run
+```
+
+O `pipeline-run` executa um Spark Declarative Pipeline de `pipelines/<nome>/` (padrão `medallion`) pelo Spark Connect, em um container one-shot `pipeline` na rede de clientes, e precisa de uma stack no ar com o Spark Connect saudável (`just up`). Rodar de novo gera as mesmas tabelas: o exemplo cria os bancos `medallion_bronze`, `medallion_silver` e `medallion_gold` (tabelas gerenciadas, sem `LOCATION` explícito). Os argumentos extras vão para o `spark-pipelines run`. O `pipeline-dry-run` valida o pipeline no servidor sem gravar nenhuma tabela; ele ainda executa o `setup.sql` do pipeline, então cria os bancos (vazios). O profile `pipeline` é iniciado só por essas receitas: o `just up pipeline` é recusado. Dados de verdade ficam no S3, não em `pipelines/`.
+
 ### jupyter-password
 
 ```bash
@@ -129,7 +149,7 @@ just scale-on
 just scale-off
 ```
 
-O `scale-on` sobe o `spark-worker-2` (profile `scale`) e espera ele ficar saudável; precisa de cerca de 4,5 GiB a mais de memória. O `scale-off` o para e o remove. O `just test` detecta os workers em execução e confere se houve tarefas em cada um. A alocação dinâmica põe executores sob demanda, então o segundo worker só trabalha quando a consulta é grande o bastante para precisar dele.
+O `scale-on` sobe o `spark-worker-2` (profile `scale`) e espera ele ficar saudável; precisa de cerca de 4,5 GiB a mais de memória. O `scale-off` o para e o remove. O `just test` detecta os workers em execução e confere se houve tarefas em cada um. A alocação dinâmica põe executores sob demanda, então o segundo worker só trabalha quando a consulta é grande o bastante para precisar dele. O que o segundo worker vale, medido, está em [Tamanho do cluster e crescimento dos dados](../guides/cluster-size.md).
 
 Se o master do Spark reiniciar sozinho (uma falha, ou um restart fora do Compose, como `docker restart flumendata-spark-master-1`), reinicie o Spark Connect em seguida com `docker compose restart spark-connect`: o master esquece suas aplicações e o driver do Connect não se registra de novo por conta própria. Quando você reinicia o master pelo Compose, o Compose reinicia o Spark Connect por você.
 
@@ -154,7 +174,7 @@ just test-notebooks
 just test-notebooks 01_quickstart.ipynb
 ```
 
-Roda os notebooks de exemplo de `notebooks/examples` de cima a baixo, sem interface (`jupyter nbconvert --execute`), dentro do container `jupyterlab` no ar, pelo Spark Connect. Sem argumento roda todos; os nomes escolhem alguns. As cópias executadas vão para um diretório temporário do container, não para `notebooks/`, e os notebooks removem as tabelas que criam. Rode `just up` antes. O `02_parallelism` se adapta a um ou dois workers. O `04_stress_test` é um benchmark que processa 50 milhões de linhas no tamanho padrão, então aqui ele roda como teste de fumaça: na escala `0.02` (mude com `STRESS_SCALE=0.1 just test-notebooks 04_stress_test.ipynb`), no seu próprio banco `fd_stress_check` e com os resultados em `/tmp`, de modo que as tabelas e os resultados salvos de uma execução real ficam intactos. Não o rode durante uma execução real: as duas dividem os cores, e os tempos mudam. Cada célula pode levar no máximo 900 segundos, então use uma escala pequena aqui e o JupyterLab para uma medição de verdade.
+Roda os notebooks de exemplo de `notebooks/examples` de cima a baixo, sem interface (`jupyter nbconvert --execute`), dentro do container `jupyterlab` no ar, pelo Spark Connect. Sem argumento roda todos; os nomes escolhem alguns. As cópias executadas vão para um diretório temporário do container, não para `notebooks/`, e os notebooks removem as tabelas que criam. Rode `just up` antes. O `02_parallelism` se adapta a um ou dois workers. O `04_stress_test` é um benchmark que processa 50 milhões de linhas no tamanho padrão, então aqui ele roda como smoke test: na escala `0.02` (mude com `STRESS_SCALE=0.1 just test-notebooks 04_stress_test.ipynb`), no seu próprio banco `fd_stress_check` e com os resultados em `/tmp`, de modo que as tabelas e os resultados salvos de uma execução real ficam intactos. Não o rode durante uma execução real: as duas dividem os cores, e os tempos mudam. Cada célula pode levar no máximo 900 segundos, então use uma escala pequena aqui e o JupyterLab para uma medição de verdade.
 
 ## Limpeza
 

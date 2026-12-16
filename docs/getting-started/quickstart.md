@@ -1,6 +1,6 @@
 # Quick Start
 
-This walk-through opens a Spark Connect session on the running stack, creates a Delta table, changes it, reads an old version of it and looks at the Spark UIs. Phase 1 has no notebook yet (JupyterLab arrives in phase 2), so the client is a Python shell.
+This walk-through opens a Spark Connect session on the running stack, creates a Delta table, changes it, reads an old version of it and looks at the Spark UIs. The client here is a Python shell. If you prefer a notebook, the same statements run in [JupyterLab](../services/jupyterlab.md) (the first [example notebook](../guides/example-notebooks.md#notebook-01) starts the same way) or in [VS Code](../guides/vscode.md).
 
 Before you start, the stack must be up and healthy (see [Installation](installation.md)):
 
@@ -96,6 +96,8 @@ spark.sql("SELECT bucket, count(*) AS n FROM demo.numbers GROUP BY bucket ORDER 
 
 ## Clean up
 
+If you go on to [Trino](../services/trino.md) or [Superset](../services/superset.md), do this later: their examples read `demo.people`.
+
 ```python
 spark.sql("DROP TABLE demo.numbers")
 spark.sql("DROP TABLE demo.people")
@@ -106,4 +108,7 @@ spark.sql("DROP DATABASE demo")
 
 - [Architecture](architecture.md): what runs where and why.
 - [Apache Spark](../services/spark.md): ports, memory, dynamic allocation and configuration.
+- [JupyterLab](../services/jupyterlab.md) and the [example notebooks](../guides/example-notebooks.md): the same tables in a notebook.
+- [Trino](../services/trino.md): query the same tables with SQL (`just up sql`).
+- [Superset](../services/superset.md): charts and dashboards over the lakehouse (`just up bi`).
 - [Commands](../configuration/commands.md): every `just` recipe, including `just test`.

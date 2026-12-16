@@ -38,7 +38,7 @@ O `scripts/check-pins.sh` roda na CI e em `just init`, `just up`, `just config`,
 - um serviço publica uma das portas nunca publicadas acima;
 - `PUBLIC_HOST` ou `RUSTFS_CORS_ORIGINS` contém `*`.
 
-## Um túnel SSH até o servidor
+## Um túnel SSH até o servidor {#ssh-tunnel}
 
 Antes do gateway, o caminho a partir de outro computador é um túnel SSH: ele leva as portas que você pedir por uma conexão criptografada, e a stack continua escutando no loopback. Execute no seu computador, com as portas padrão:
 
@@ -64,7 +64,7 @@ ssh -N -L 127.0.0.1:9001:127.0.0.1:9001 -L 127.0.0.1:9000:127.0.0.1:9000 user@se
 
 Mantenha o console na porta 9001 do seu computador. O console só aceita requisições do navegador vindas da origem definida no CORS, que por padrão é `http://<PUBLIC_HOST>:<RUSTFS_CONSOLE_PORT>`, isto é, `http://localhost:9001` com os padrões. Se você usar outra porta local, defina `RUSTFS_CORS_ORIGINS` no `.env` do servidor com a origem que você realmente digita, por exemplo `RUSTFS_CORS_ORIGINS=http://localhost:19001`, e rode `just up`.
 
-## Publicando o RustFS, o JupyterLab e o Superset na rede local
+## Publicando o RustFS, o JupyterLab e o Superset na rede local {#lan}
 
 O RustFS, o JupyterLab e o Superset têm autenticação própria, então são os serviços que hoje você pode servir na rede. O `BIND_ADDRESS` publica todos juntos (o Superset só quando o profile `bi` está no ar); não há uma chave separada para um deles. No servidor, defina no `.env` o endereço e o nome do próprio servidor:
 
@@ -73,7 +73,7 @@ BIND_ADDRESS=192.168.1.20
 PUBLIC_HOST=storage.example.lan
 ```
 
-Depois rode `just up`. O console fica em `http://storage.example.lan:9001`, porque a origem CORS dele acompanha o `PUBLIC_HOST`, o JupyterLab em `http://storage.example.lan:8888` e o Superset em `http://storage.example.lan:8088` (a verificação de Host dele aceita esse nome porque é o `PUBLIC_HOST`; pelo endereço IP também funciona); para permitir vários nomes do console, liste-os (separados por vírgula) em `RUSTFS_CORS_ORIGINS`. **O tráfego é HTTP puro:** a senha root do RustFS, a senha do JupyterLab e a senha do Superset cruzam a rede local em texto claro a cada login (assim como o cookie de sessão do Superset e as consultas que você executa), o cookie de sessão do JupyterLab e tudo o que você digita num notebook ou terminal podem ser lidos por quem estiver no caminho (um notebook executa qualquer código como o usuário do container), e todos os dados S3 ficam sem criptografia. Até o TLS chegar (tarefa 5.1), o túnel SSH acima é o padrão recomendado, mesmo em uma rede local; publique-os assim apenas em uma rede em que você confie totalmente. Os endpoints do Spark continuam no loopback, não importa o que você defina aqui.
+Depois rode `just up`, ou `just up bi` se você usa o Superset (um `just up` simples não mexe nele). O console fica em `http://storage.example.lan:9001`, porque a origem CORS dele acompanha o `PUBLIC_HOST`, o JupyterLab em `http://storage.example.lan:8888` e o Superset em `http://storage.example.lan:8088` (a verificação de Host dele aceita esse nome porque é o `PUBLIC_HOST`; pelo endereço IP também funciona); para permitir vários nomes do console, liste-os (separados por vírgula) em `RUSTFS_CORS_ORIGINS`. **O tráfego é HTTP puro:** a senha root do RustFS, a senha do JupyterLab e a senha do Superset cruzam a rede local em texto claro a cada login (assim como o cookie de sessão do Superset e as consultas que você executa), o cookie de sessão do JupyterLab e tudo o que você digita num notebook ou terminal podem ser lidos por quem estiver no caminho (um notebook executa qualquer código como o usuário do container), e todos os dados S3 ficam sem criptografia. Até o TLS chegar com o gateway da fase 5, o túnel SSH acima é o padrão recomendado, mesmo em uma rede local; publique-os assim apenas em uma rede em que você confie totalmente. Os endpoints do Spark continuam no loopback, não importa o que você defina aqui.
 
 ## Notas por tipo de host
 
