@@ -51,6 +51,7 @@ hadolint_ignores() {
     images/spark/Dockerfile) echo "DL3002 DL3003 DL3008 DL3020" ;;
     images/tests/Dockerfile) echo "DL3008" ;;
     images/jupyter/Dockerfile) echo "DL3008" ;;
+    images/superset/Dockerfile) echo "DL3008" ;;
     *) echo "" ;;
   esac
 }

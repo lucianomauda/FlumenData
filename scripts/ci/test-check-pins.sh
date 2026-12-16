@@ -270,6 +270,15 @@ else
     && real_case "pipeline container as user root" fail
   reset_real; mutate_compose pipelines.yaml 's|^      - default$|      - default\n      - cluster|' '      - default' \
     && real_case "pipeline container also on the cluster network" fail
+  # Superset (profile bi): its own login lets `superset` publish on the LAN address; the image is the
+  # locally built one with the exact SUPERSET_VERSION tag; the one-shot `superset-init` publishes nothing.
+  reset_real; set_env BIND_ADDRESS=192.168.1.10
+  mutate_compose bi.yaml 's|^    mem_limit: 1g|    mem_limit: 1g|' '    mem_limit: 1g' \
+    && real_case "Superset on the LAN BIND_ADDRESS (it has native authentication)" pass
+  reset_real; mutate_compose bi.yaml 's|^    image: flumendata.local/superset:.*|    image: flumendata.local/superset:latest|' '    image: flumendata.local/superset:' \
+    && real_case "superset image with an unpinned tag" fail
+  reset_real; mutate_compose bi.yaml 's|^    restart: "no"|    restart: "no"\n    ports: ["127.0.0.1:18088:8088"]|' '    restart: "no"' \
+    && real_case "superset-init publishing a port" fail
   # network_mode host: every listener is exposed with no ports entry (the networks key is
   # renamed away, because Compose refuses the two together).
   reset_real; mutate_compose catalog.yaml 's|^    networks:$|    network_mode: host\n    x-was-networks:|' '    networks:' \

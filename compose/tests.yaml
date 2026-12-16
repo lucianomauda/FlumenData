@@ -68,6 +68,13 @@ services:
       # raise them from the shell for a heavier run: TEST_RACE_WRITERS=32 TEST_RACE_ROUNDS=400 just test -k race
       RACE_WRITERS: ${TEST_RACE_WRITERS:-8}
       RACE_ROUNDS: ${TEST_RACE_ROUNDS:-25}
+      # Superset (tests/test_10_superset.py, runs only with the `bi` profile): it logs in as the admin
+      # with the password of .env. `just superset-password` keeps that file in step with the
+      # application; a password changed only in the Superset UI makes the login test fail.
+      # The container is a client on the default network, like the other users of the password.
+      SUPERSET_URL: http://superset:8088
+      SUPERSET_ADMIN_USER: admin
+      SUPERSET_ADMIN_PASSWORD: ${SUPERSET_ADMIN_PASSWORD:?run "just init" to generate secrets in .env}
     volumes:
       - ./tests:/tests:ro
     command: ["pytest"]

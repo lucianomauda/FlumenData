@@ -64,7 +64,9 @@ init:
 # with a Dockerfile and a Dockerfile.dockerignore (first pattern "*", re-including only
 # images/<name>/ and conf/<name>/), a bake target <name> with context "." and
 # dockerfile images/<name>/Dockerfile, and the target in the "default" group (CI scan, record
-# and repro read it) and in "stack" if `just up` runs it; build-plan.sh refuses anything else.
+# and repro read it) and in "stack" if it is a core image; build-plan.sh refuses anything else.
+# `just up` builds what Compose selects (the services' flumendata.local/<name> images), so
+# the image of a profile needs no extra wiring.
 
 # Build the project images (always builds): just build | just build stack | just build hive --no-cache
 build *targets:
@@ -88,8 +90,9 @@ lock image *args:
       IMAGE_DIR="$image" UV_LOCK_ARGS="$uv_args" \
       docker buildx bake -f docker-bake.hcl lock
 
-# Start the core plus the given profiles: just up | just up sql bi | just up scale.
-# Waits until services are healthy and one-shots exited 0.
+# Start the core plus the given profiles (and COMPOSE_PROFILES of .env): just up | just up bi | just up scale.
+# `bi` brings Trino. Builds the local images of the selected services when they are not at the revision of
+# their inputs. Waits until services are healthy and one-shots exited 0.
 up *profiles: _env
     #!/usr/bin/env bash
     set -euo pipefail
@@ -99,12 +102,16 @@ up *profiles: _env
     done
     just _conf_perms
     scripts/check-pins.sh
-    # Only the images the stack runs; the tests image is built by `just test`. An image is
-    # built only when the local one is not at the revision of its inputs (a clean commit): with
-    # the images present, this works offline and without a build cache. It never runs an image
-    # whose revision label does not match its inputs.
-    scripts/ci/build-plan.sh ensure stack
     flags=(); for p in "$@"; do flags+=(--profile "$p"); done
+    # Only the images this `up` runs: the locally built ones (flumendata.local/<target>) of the
+    # services Compose selects with these profiles and COMPOSE_PROFILES of .env. The tests image
+    # is built by `just test`. An image is built only when the local one is not at the revision
+    # of its inputs (a clean commit): with the images present, this works offline and without a
+    # build cache. It never runs an image whose revision label does not match its inputs.
+    mapfile -t targets < <(docker compose ${flags[@]+"${flags[@]}"} config --images \
+      | sed -n 's|^flumendata\.local/\([a-z0-9-]*\):.*|\1|p' | sort -u)
+    [ "${#targets[@]}" -gt 0 ] || { echo "no locally built image to ensure (docker compose config --images)" >&2; exit 1; }
+    scripts/ci/build-plan.sh ensure "${targets[@]}"
     docker compose ${flags[@]+"${flags[@]}"} up -d --wait --wait-timeout "${WAIT_TIMEOUT:-300}"
 
 # Stop and remove containers and networks (volumes and data are kept).
@@ -146,10 +153,35 @@ config *args: _env
 psql *args: _env
     docker compose exec postgres sh -c 'exec psql -U "$POSTGRES_USER" "$@"' psql "$@"
 
-# Trino CLI inside the container (profile sql; run `just up sql` first). Without arguments it
+# Trino CLI inside the container (profiles sql and bi; run `just up sql` or `just up bi` first). Without arguments it
 # opens a SQL shell; arguments go to the CLI: just trino --catalog delta --execute "SHOW SCHEMAS"
 trino *args: _env
     docker compose --profile sql exec trino trino "$@"
+
+# Prompts twice (hidden input), sets the password of the Superset user `admin` inside the running
+# application through Superset's own security manager (the password travels on stdin only: never on a
+# command line, never printed), then records it in .env as SUPERSET_ADMIN_PASSWORD with
+# `scripts/gen-secrets.sh --set` (atomic, mode 600, a symlinked .env stays one), because the smoke
+# tests log in with that value. The change is immediate and needs no restart; open sessions stay
+# valid. Allowed: 12 or more printable characters, no spaces and none of $ # ' " \ and the backtick
+# (they are special in .env files and Compose). The same can be done in the Superset UI (menu
+# "Settings", top right, then "Info" under "User", "Reset my password"), but then .env keeps the
+# old value: update it by hand.
+# Choose or change the Superset admin password (hidden prompt; Superset must be running).
+superset-password: _env
+    #!/usr/bin/env bash
+    set -euo pipefail
+    scripts/check-pins.sh
+    docker compose --profile bi ps --status running --services | grep -qx superset \
+      || { echo "Superset is not running: start it with 'just up bi' first." >&2; exit 1; }
+    p1="$(just _ask-password "Superset admin")"
+    printf '%s\n' "$p1" | docker compose --profile bi exec -T superset python /opt/flumendata/set-password.py
+    # --set writes .env atomically and fails (non-zero) if it cannot: the smoke tests read it.
+    printf '%s\n' "$p1" | scripts/gen-secrets.sh --set SUPERSET_ADMIN_PASSWORD
+    unset p1
+    host="$(sed -n 's/^PUBLIC_HOST=//p' .env | tail -n 1)"; host="${host:-localhost}"
+    port="$(sed -n 's/^SUPERSET_PORT=//p' .env | tail -n 1)"; port="${port:-8088}"
+    echo "Superset admin password changed: http://$host:$port/ (user admin)"
 
 # Start Spark worker 2 (profile "scale"); needs about 4.5 GB more memory.
 scale-on: _env
@@ -187,6 +219,24 @@ pipeline-run name="medallion" *args:
 pipeline-dry-run name="medallion":
     just _pipeline dry-run "$@"
 
+# Private helper of the password recipes: prompts twice (hidden input; the prompts go to stderr) for
+# "New $1 password", applies the rules (12 or more printable characters, no spaces, none of
+# $ # ' " \ and the backtick: they are special in .env files and Compose) and prints the password
+# on stdout, for the caller to capture. Nothing is echoed; exits non-zero when refused.
+[private]
+_ask-password label:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    IFS= read -r -s -p "New $1 password (12 or more characters): " p1; echo >&2
+    IFS= read -r -s -p "Repeat the password: " p2; echo >&2
+    [ -n "$p1" ] || { echo "An empty password is refused." >&2; exit 1; }
+    [ "$p1" = "$p2" ] || { echo "The two entries differ; nothing changed." >&2; exit 1; }
+    if [ "${#p1}" -lt 12 ] || [[ ! "$p1" =~ ^[[:graph:]]+$ ]] || [[ "$p1" == *['$#'\''"\`']* ]]; then
+      echo "Refused: use 12 or more printable characters, no spaces and none of  \$ # ' \" \\ \`" >&2
+      exit 1
+    fi
+    printf '%s\n' "$p1"
+
 # Prompts twice (hidden input) and writes JUPYTER_PASSWORD to .env with `scripts/gen-secrets.sh --set`
 # (atomic, mode 600, a symlinked .env stays one). If jupyterlab is running it is recreated (and only
 # it): the old password stops working at once and open sessions end. The password is never echoed
@@ -197,18 +247,11 @@ jupyter-password: _env
     #!/usr/bin/env bash
     set -euo pipefail
     scripts/check-pins.sh
-    IFS= read -r -s -p "New JupyterLab password (12 or more characters): " p1; echo
-    IFS= read -r -s -p "Repeat the password: " p2; echo
-    [ -n "$p1" ] || { echo "An empty password is refused." >&2; exit 1; }
-    [ "$p1" = "$p2" ] || { echo "The two entries differ; nothing changed." >&2; exit 1; }
-    if [ "${#p1}" -lt 12 ] || [[ ! "$p1" =~ ^[[:graph:]]+$ ]] || [[ "$p1" == *['$#'\''"\`']* ]]; then
-      echo "Refused: use 12 or more printable characters, no spaces and none of  \$ # ' \" \\ \`" >&2
-      exit 1
-    fi
+    p1="$(just _ask-password JupyterLab)"
     printf '%s\n' "$p1" | scripts/gen-secrets.sh --set JUPYTER_PASSWORD
-    unset p1 p2
-    host="$(sed -n 's/^PUBLIC_HOST=//p' .env | head -n 1)"; host="${host:-localhost}"
-    port="$(sed -n 's/^JUPYTER_PORT=//p' .env | head -n 1)"; port="${port:-8888}"
+    unset p1
+    host="$(sed -n 's/^PUBLIC_HOST=//p' .env | tail -n 1)"; host="${host:-localhost}"
+    port="$(sed -n 's/^JUPYTER_PORT=//p' .env | tail -n 1)"; port="${port:-8888}"
     if docker compose ps --status running --services | grep -qx jupyterlab; then
       docker compose up -d --force-recreate --no-deps --wait --wait-timeout "${WAIT_TIMEOUT:-300}" jupyterlab
       echo "JupyterLab restarted with the new password: http://$host:$port/"

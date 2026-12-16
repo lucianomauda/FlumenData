@@ -1,0 +1,102 @@
+# BI (profile `bi`): Apache Superset on top of Trino. Image: flumendata.local/superset (images/superset),
+# the pinned lean apache/superset image (SUPERSET_IMAGE) plus the Trino and PostgreSQL drivers from a lock
+# file. Static configuration: conf/superset/superset_config.py, mounted read-only.
+#
+# - `bi` brings Trino: Superset's only data source. The trino service of compose/sql.yaml
+#   carries `profiles: [sql, bi]`, so `just up bi` starts it on its own (a `depends_on` on a service
+#   of an inactive profile would make Compose refuse the whole file), and `superset-init`
+#   waits for it to be healthy. `just up sql bi` is the same set of services. Superset reads Trino
+#   as the user `superset` through the read-only catalogs delta_ro and hive_ro (conf/trino).
+# - superset-init: one-shot, runs on EVERY `up`, idempotent, exits 0 when done; `superset` starts only
+#   after it succeeded (`condition: service_completed_successfully`, which is what lets
+#   `docker compose up --wait` work). It runs, in this order: `superset db upgrade`, `superset init`
+#   (roles and permissions), then provision.py: the admin user (created ONLY if it does not exist; an
+#   existing admin's password is never touched, so a password you changed in the UI or with
+#   `just superset-password` survives every `just up`), the Trino database connection with DML off, and
+#   the sample datasets. Nothing is downloaded: `superset load-examples` is never run.
+# - Passwords: SUPERSET_ADMIN_PASSWORD (.env) is the INITIAL admin password, used only when the admin
+#   user is created. Choose your own before the first `just up bi`, or change it later with
+#   `just superset-password` (hidden prompt; it also updates .env, which the smoke tests read).
+# - Networks: the client network (`default`) only. PostgreSQL (the `superset` role and database
+#   postgres-init creates) and Trino are both reachable there. Superset never joins `cluster`.
+# - Port: Superset has its own login, so it publishes on BIND_ADDRESS (host SUPERSET_PORT, default 8088).
+#   superset-init publishes nothing.
+# - Hardening: no-new-privileges + cap_drop ALL (from `hardened`), the image's non-root `superset` user,
+#   read-only root filesystem, size-capped tmpfs where Superset writes (/tmp and its home).
+#
+# Memory: `superset` mem_limit 1 GiB (plan 4.1), gunicorn with 2 gthread workers.
+# superset-init imports the whole application once and gets 768 MiB; it exits before `superset` starts.
+services:
+  superset-init:
+    extends:
+      file: compose/_common.yaml
+      service: hardened
+    profiles: [bi]
+    image: flumendata.local/superset:${SUPERSET_VERSION:?SUPERSET_VERSION is defined in versions.env}
+    pull_policy: never
+    restart: "no"
+    mem_limit: 768m
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+      # SUPERSET_HOME of the image (/app/superset_home): Superset keeps small runtime files there.
+      - /app/superset_home:size=32m,mode=1777
+    networks:
+      - default
+    depends_on:
+      postgres-init:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      trino:
+        condition: service_healthy
+    environment:
+      SUPERSET_SECRET_KEY: ${SUPERSET_SECRET_KEY:?run "just init" to generate secrets in .env}
+      SUPERSET_DB_PASSWORD: ${SUPERSET_DB_PASSWORD:?run "just init" to generate secrets in .env}
+      # The INITIAL admin password: read by provision.py only to create the admin user when it does
+      # not exist yet.
+      SUPERSET_ADMIN_PASSWORD: ${SUPERSET_ADMIN_PASSWORD:?run "just init" to generate secrets in .env}
+      SUPERSET_ADMIN_USER: admin
+    entrypoint: ["/opt/flumendata/init.sh"]
+    volumes:
+      - ./conf/superset/superset_config.py:/app/pythonpath/superset_config.py:ro
+
+  superset:
+    extends:
+      file: compose/_common.yaml
+      service: hardened
+    profiles: [bi]
+    image: flumendata.local/superset:${SUPERSET_VERSION:?SUPERSET_VERSION is defined in versions.env}
+    pull_policy: never
+    mem_limit: 1g
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+      - /app/superset_home:size=32m,mode=1777
+    networks:
+      - default
+    depends_on:
+      superset-init:
+        condition: service_completed_successfully
+    environment:
+      SUPERSET_SECRET_KEY: ${SUPERSET_SECRET_KEY:?run "just init" to generate secrets in .env}
+      SUPERSET_DB_PASSWORD: ${SUPERSET_DB_PASSWORD:?run "just init" to generate secrets in .env}
+      # Extra Host header accepted by the DNS-rebinding guard (conf/superset/superset_config.py):
+      # the name this server is reached by on the LAN. Empty: only localhost, superset and IP addresses.
+      PUBLIC_HOST: ${PUBLIC_HOST:-}
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${SUPERSET_PORT:-8088}:8088"
+    volumes:
+      - ./conf/superset/superset_config.py:/app/pythonpath/superset_config.py:ro
+    # 2 processes x 4 threads: enough for one user and small enough for 1 GiB. --max-requests
+    # recycles a worker now and then, which bounds the slow growth of a long-lived Python process.
+    entrypoint: ["/opt/flumendata/serve.sh"]
+    healthcheck:
+      # /health answers "OK" once the application is up; the metadata database is checked by
+      # superset-init before this container exists.
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8088/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 60s
+      start_interval: 3s

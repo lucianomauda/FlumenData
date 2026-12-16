@@ -15,7 +15,7 @@ git --version
 openssl version
 ```
 
-O `openssl` é usado pelo `just init` para gerar os segredos. As portas `9000`, `9001`, `8080`, `8888`, `15002` e `18080` precisam estar livres no host; as variáveis do `.env` permitem trocá-las (veja [Variáveis de Ambiente](../configuration/environment.md)).
+O `openssl` é usado pelo `just init` para gerar os segredos. As portas `9000`, `9001`, `8080`, `8888`, `15002` e `18080` precisam estar livres no host, e também a `8082` (Trino, profiles `sql` e `bi`) e a `8088` (Superset, profile `bi`) quando você usa esses profiles; as variáveis do `.env` permitem trocá-las (veja [Variáveis de Ambiente](../configuration/environment.md)).
 
 ## Baixe o código
 
@@ -61,7 +61,7 @@ just up
 O `just up` executa, em ordem:
 
 1. as mesmas verificações de configuração e de permissões do `just init`;
-2. `scripts/ci/build-plan.sh ensure stack`, que constrói com `docker buildx bake` as imagens da stack, `flumendata.local/hive`, `flumendata.local/spark` e `flumendata.local/jupyter`, mas só aquelas cuja imagem local não está atual (para as demais ele imprime `build skipped`). Toda imagem base é travada por digest e todo JAR e binário tem o checksum verificado no build. O primeiro build baixa essas entradas e leva vários minutos; as seguintes pulam a imagem cujas entradas não mudaram e terminam em segundos;
+2. `scripts/ci/build-plan.sh ensure <imagens>`, que constrói as imagens locais dos serviços que o Compose seleciona (`docker compose config --images`): `flumendata.local/hive`, `flumendata.local/spark` e `flumendata.local/jupyter` no core, e `flumendata.local/superset` quando o profile `bi` está ativo. Ele usa o `docker buildx bake`, mas só para as imagens cuja imagem local não está atual (para as demais ele imprime `build skipped`). Toda imagem base é travada por digest e todo JAR e binário tem o checksum verificado no build. O primeiro build baixa essas entradas e leva vários minutos; as seguintes pulam a imagem cujas entradas não mudaram e terminam em segundos;
 3. `docker compose up -d --wait`, que sobe os serviços na ordem das dependências e só retorna quando todo serviço de longa duração está healthy e os serviços one-shot (`postgres-init`, `storage-init`) terminaram com status 0.
 
 A espera é limitada a 300 segundos por padrão. Em um host lento, aumente o limite só para esse comando (ele vale para a espera, não para o build das imagens):
@@ -70,7 +70,7 @@ A espera é limitada a 300 segundos por padrão. Em um host lento, aumente o lim
 WAIT_TIMEOUT=600 just up
 ```
 
-Os componentes opcionais são profiles: `just up scale` sobe também o segundo worker do Spark (ele precisa de cerca de 4,5 GB a mais de memória; veja o [orçamento de memória](host-setup.md#memory-and-profiles)). O profile `test` é recusado aqui: ele pertence ao `just test`.
+Os componentes opcionais são profiles: `just up scale` sobe também o segundo worker do Spark (ele precisa de cerca de 4,5 GB a mais de memória; veja o [orçamento de memória](host-setup.md#memory-and-profiles)). O `just up sql` sobe o Trino, e o `just up bi` sobe o Superset e, com ele, o Trino (também constrói a imagem do Superset; o Trino tem limite de 3 GiB e o Superset de 1 GiB, veja o [orçamento de memória](host-setup.md#memory-and-profiles)). O profile `test` é recusado aqui: ele pertence ao `just test`.
 
 Se o `just up` apontar um serviço não saudável, veja o estado e os logs:
 
@@ -86,13 +86,15 @@ just health
 just ps
 ```
 
-O `just health` mostra uma linha por serviço com o estado e a saúde. Uma stack saudável tem `postgres`, `rustfs`, `hive-metastore`, `spark-master`, `spark-worker-1`, `spark-connect`, `spark-history` e `jupyterlab` em `running` e `healthy`; `postgres-init` e `storage-init` aparecem como `exited` com código 0, que é o estado final normal deles. O `just ps` mostra os mesmos containers com as portas. Os endpoints publicados são:
+O `just health` mostra uma linha por serviço com o estado e a saúde. Uma stack saudável tem `postgres`, `rustfs`, `hive-metastore`, `spark-master`, `spark-worker-1`, `spark-connect`, `spark-history` e `jupyterlab` em `running` e `healthy`; `postgres-init` e `storage-init` aparecem como `exited` com código 0, que é o estado final normal deles. Com `sql` ou `bi`, o `trino` também fica `running` e `healthy`; com `bi`, o `superset` também, e o `superset-init` aparece como `exited` com código 0. O `just ps` mostra os mesmos containers com as portas. Os endpoints publicados são:
 
 | Endpoint | URL | Credenciais |
 |---|---|---|
 | Console do RustFS | `http://localhost:9001` | `RUSTFS_ROOT_USER` e `RUSTFS_ROOT_PASSWORD` do `.env` |
 | API S3 do RustFS | `http://localhost:9000` | a chave das cargas de trabalho, `S3_ACCESS_KEY` e `S3_SECRET_KEY` |
 | JupyterLab | `http://localhost:8888` | `JUPYTER_PASSWORD` do `.env`; troque com `just jupyter-password` |
+| Superset (profile `bi`) | `http://localhost:8088` | usuário `admin` e `SUPERSET_ADMIN_PASSWORD` do `.env`; troque com `just superset-password` |
+| Trino (profiles `sql`, `bi`) | `http://localhost:8082` | nenhuma (somente loopback); o `just trino` abre a CLI |
 | UI do Spark master | `http://localhost:8080` | nenhuma (somente loopback) |
 | Spark History Server | `http://localhost:18080` | nenhuma (somente loopback) |
 | Spark Connect | `sc://localhost:15002` | nenhuma (somente loopback) |
@@ -138,7 +140,7 @@ Uma imagem está atual quando existe, o label `org.opencontainers.image.revision
 - **A mesma arquitetura de CPU** nas duas máquinas.
 - **O mesmo commit** nas duas máquinas, sem nada modificado. Nas duas, `git rev-parse HEAD` precisa imprimir o mesmo valor e `git status --porcelain` não pode imprimir nada. A máquina de origem reconstrói logo antes do `docker save`, então as imagens correspondem ao checkout dela, e os labels de revisão impressos lá (`org.opencontainers.image.revision`) não podem terminar em `-dirty` nem ser `unknown` (a verificação está abaixo). Cada label é o último commit que mudou as entradas daquela imagem, e não o `HEAD`: em geral ele é mais antigo que o `HEAD`, e os dois labels podem ser diferentes; quando um merge trouxe a mudança, esse commit é o commit do merge. A verificação de `-dirty` é diferente do `git status --porcelain`: ela olha só `images/<imagem>`, `conf/<imagem>`, `docker-bake.hcl` e os valores do `versions.env` que a imagem usa, e também conta arquivos não rastreados e ignorados; o `git status --porcelain --ignored --untracked-files=all -- images/<imagem> conf/<imagem> docker-bake.hcl` mostra o que deixa uma imagem suja.
 
-O servidor precisa de cinco imagens: as três construídas localmente (hive, spark, jupyter) e as duas imagens de terceiros travadas, todas referenciadas no `versions.env`. Na máquina que as tem, a partir da raiz do repositório:
+O servidor precisa de cinco imagens para o core: as três construídas localmente (hive, spark, jupyter) e as duas imagens de terceiros travadas, todas referenciadas no `versions.env`. Com o profile `sql` ou `bi` ele precisa também da imagem travada do Trino (`TRINO_IMAGE`, tratada como as imagens do PostgreSQL e do RustFS abaixo: `docker save` nela e, depois do `docker load`, devolva o nome com `docker tag "${ref##*@}" "${ref%@*}"`), e com o `bi` da imagem construída localmente `flumendata.local/superset:<SUPERSET_VERSION>` (`just build superset`, depois salve-a e confira o label de revisão como as outras). Na máquina que as tem, a partir da raiz do repositório:
 
 ```bash
 hive="flumendata.local/hive:$(sed -n 's/^HIVE_VERSION=//p' versions.env)"
@@ -164,6 +166,21 @@ Para os smoke tests e o cliente do início rápido você também precisa da imag
 tests="flumendata.local/tests:$(sed -n 's/^SPARK_VERSION=//p' versions.env)"
 rclone="$(sed -n 's/^S3_CLI_IMAGE=//p' versions.env)"
 docker save "$tests" "$rclone" | ssh <usuário>@<servidor> docker load
+```
+
+Para os profiles `sql` e `bi`, copie também a imagem travada do Trino e, para o `bi`, a imagem do Superset. A primeira parte roda na máquina de origem, a segunda no servidor, depois do load e do `just init` (o Compose precisa do `.env` que ele cria): o Trino chega só com um ID, então devolva o nome a ele, depois compare a revisão da imagem do Superset (nenhum dos valores pode terminar em `-dirty` nem ser `unknown`) e confira que todas as imagens do profile chegaram (o último comando imprime um erro para cada imagem que falta):
+
+```bash
+trino="$(sed -n 's/^TRINO_IMAGE=//p' versions.env)"
+superset="flumendata.local/superset:$(sed -n 's/^SUPERSET_VERSION=//p' versions.env)"
+# máquina de origem
+just build superset
+docker save "$trino" "$superset" | ssh <usuário>@<servidor> docker load
+# servidor, depois do load e do `just init`
+docker tag "${trino##*@}" "${trino%@*}"
+scripts/ci/build-plan.sh plan superset | cut -f1,3
+docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$superset"
+docker compose --profile bi config --images | xargs -r -n1 docker image inspect --format '{{.Id}}'
 ```
 
 Depois, no servidor, crie a configuração. O `docker load` restaura as imagens que você construiu com os nomes delas, mas cada imagem baixada chega só com o ID, que é o digest do pin dela em `versions.env`; por isso o Compose não a encontraria e tentaria baixá-la. Devolva os nomes a elas, confira que esta máquina está no mesmo commit da origem e que toda imagem que o Compose vai usar chegou (o último comando imprime um erro para cada imagem que faltar e termina com status diferente de zero; ele prova o carregamento, não o commit):
@@ -218,7 +235,7 @@ scripts/ci/check-hms-log.sh
     Ela sobe, e a receita de testes acima roda, as imagens que estiverem na máquina com esses nomes, então, depois de um `git pull`, pode rodar imagens que não correspondem mais ao código. Use-a só quando você souber que as imagens são as certas, e rode o `scripts/check-pins.sh` depois de qualquer mudança no `.env` (o `&&` já faz isso).
 
 !!! warning "Atualizar um servidor offline exige rede quando as imagens mudam"
-    Um `git pull` seguido de `just up` reconstrói apenas as imagens cujas entradas diferem. As entradas de uma imagem são `images/<imagem>`, `conf/<imagem>` (`images/hive` e `conf/hive`, `images/spark` e `conf/spark`, `images/jupyter` e `conf/jupyter`), `docker-bake.hcl` e os valores das chaves do `versions.env` que essa imagem usa; arquivos não rastreados e ignorados nesses diretórios também contam. A mudança em uma imagem, ou em uma chave que só outra imagem usa, reconstrói apenas a imagem afetada; um comentário editado no `versions.env` não reconstrói nada; qualquer mudança no `docker-bake.hcl`, até um comentário, reconstrói todas as imagens. A reconstrução baixa as entradas, então precisa de acesso à internet. Um pull que só altera documentação, testes ou outros arquivos deixa as imagens intactas. Faça a atualização em uma máquina com rede, ou copie as imagens reconstruídas como na opção 2.
+    Um `git pull` seguido de `just up` reconstrói apenas as imagens cujas entradas diferem. As entradas de uma imagem são `images/<imagem>`, `conf/<imagem>` (`images/hive` e `conf/hive`, `images/spark` e `conf/spark`, `images/jupyter` e `conf/jupyter`, `images/superset` e `conf/superset`), `docker-bake.hcl` e os valores das chaves do `versions.env` que essa imagem usa; arquivos não rastreados e ignorados nesses diretórios também contam. A mudança em uma imagem, ou em uma chave que só outra imagem usa, reconstrói apenas a imagem afetada; um comentário editado no `versions.env` não reconstrói nada; qualquer mudança no `docker-bake.hcl`, até um comentário, reconstrói todas as imagens. A reconstrução baixa as entradas, então precisa de acesso à internet. Um pull que só altera documentação, testes ou outros arquivos deixa as imagens intactas. Faça a atualização em uma máquina com rede, ou copie as imagens reconstruídas como na opção 2.
 
 ## Próximos passos {#next-steps}
 

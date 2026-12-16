@@ -9,10 +9,12 @@
 # rustfs 1g (RUSTFS_MEM_LIMIT) + hive-metastore 1g + spark-master 512m + spark-worker-1 4.5g
 # (SPARK_WORKER_MEM_LIMIT, about SPARK_EXECUTOR_MEMORY + 1.5g) + spark-connect 2.75g +
 # spark-history 768m + jupyterlab 1g = 12288 MiB (12 GiB), which leaves room for the runner
-# OS and Docker. The smoke-test container adds 2 GiB while `just test` runs; the `sql` profile
-# (Trino, 3 GiB) is the second entry of the CI `stack` job: 17 GiB of limits, about 8.8 GiB
-# of measured use under the full `just test` before JupyterLab joined the core (sum of the
-# per-service peaks, 9006 MiB; the whole VM used at most about 9.9 GiB), and no override.
+# OS and Docker. The smoke-test container adds 2 GiB while `just test` runs; the `bi` profile
+# (Trino 3 GiB + Superset 1 GiB, and its init one-shot, 0.75 GiB, only while it starts) is the
+# second entry of the CI `stack` job: 18 GiB of limits, about 8.8 GiB of measured use for
+# core + sql under the full `just test` before JupyterLab joined the core (sum of the
+# per-service peaks, 9006 MiB; the whole VM used at most about 9.9 GiB) plus Superset's half
+# GiB, and no override.
 # SPARK_EXECUTOR_MEMORY drives both the memory the worker offers and the executor heap;
 # SPARK_WORKER_MEMORY no longer exists.
 #

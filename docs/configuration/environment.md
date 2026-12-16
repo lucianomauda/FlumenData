@@ -16,9 +16,9 @@ Compose loads both files for every `include` in `compose.yaml`, so `just` recipe
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `BIND_ADDRESS` | `127.0.0.1` | Address that services with native authentication publish on: RustFS (API and console) and JupyterLab now (one variable publishes both), Superset, Airflow and the gateway later. Set a LAN address only on a trusted network: the traffic is plain HTTP, so the RustFS root password and the JupyterLab password cross the LAN in clear at every sign-in and all S3 data is unencrypted. An SSH tunnel avoids that ([Remote access](../getting-started/remote-access.md)) |
-| `LOCAL_BIND_ADDRESS` | `127.0.0.1` | Address of the endpoints without authentication: Spark master UI, History Server and Spark Connect (Trino later). It must stay on loopback: `scripts/check-pins.sh` refuses anything else, because whoever reaches Spark Connect can run code. From another machine, use an SSH tunnel |
-| `PUBLIC_HOST` | `localhost` | Host name people type in the browser. It builds the default CORS origin of the RustFS console. Use the server's DNS name or LAN IP when the stack runs on another machine. It must not contain `*` |
+| `BIND_ADDRESS` | `127.0.0.1` | Address that services with native authentication publish on: RustFS (API and console), JupyterLab and Superset (profile `bi`) now (one variable publishes all of them), Airflow and the gateway later. Set a LAN address only on a trusted network: the traffic is plain HTTP, so the RustFS root password, the JupyterLab password and the Superset password (with its session cookie) cross the LAN in clear at every sign-in and all S3 data is unencrypted. An SSH tunnel avoids that ([Remote access](../getting-started/remote-access.md)) |
+| `LOCAL_BIND_ADDRESS` | `127.0.0.1` | Address of the endpoints without authentication: Spark master UI, History Server, Spark Connect and Trino. It must stay on loopback: `scripts/check-pins.sh` refuses anything else, because whoever reaches Spark Connect can run code. From another machine, use an SSH tunnel |
+| `PUBLIC_HOST` | `localhost` | Host name people type in the browser. It builds the default CORS origin of the RustFS console. Use the server's DNS name or LAN IP when the stack runs on another machine. It is also the one extra `Host` name that Superset accepts (besides `localhost`, `superset` and IP addresses). It must not contain `*` |
 
 The reasoning and the access recipes are in [Remote access](../getting-started/remote-access.md).
 
@@ -29,7 +29,7 @@ The reasoning and the access recipes are in [Remote access](../getting-started/r
 | `DATA_DIR` | `./data` | Where RustFS keeps its objects (`$DATA_DIR/rustfs`) and where JupyterLab keeps your notebooks (`$DATA_DIR/notebooks`). Relative paths resolve against the repository root. Keep it on the Linux filesystem (ext4 or xfs), not under `/mnt/c` on WSL2. PostgreSQL does not live here: it uses the named volume `postgres-data`, and each Spark service has its own work-dir volume |
 | `RUSTFS_MEM_LIMIT` | `1g` | Container memory limit of RustFS. Raise it when a worker gets more than 4 cores: see [Memory for the storage](#storage-memory) |
 | `HOST_UID`, `HOST_GID` | your `id -u` and `id -g` | Owner of the RustFS files and of the notebooks under `DATA_DIR`, and the user and group that the JupyterLab container runs as. `just init` fills them; `scripts/gen-secrets.sh` refuses to run as root unless `FLUMEN_ALLOW_ROOT=1` is set |
-| `COMPOSE_PROFILES` | empty | Comma-separated profiles that a plain `just up` or `docker compose up` also starts: `scale`, `sql`, `bi`, `orchestration`, `bench`, `gateway`, `uc`. Empty means the core only. Only `scale` exists in phase 1; the others arrive with their phases ([plan](../roadmap/v2-plan.md)). Do not put `test` here |
+| `COMPOSE_PROFILES` | empty | Comma-separated profiles that a plain `just up` or `docker compose up` also starts: `scale`, `sql`, `bi`, `orchestration`, `bench`, `gateway`, `uc`. Empty means the core only. `scale`, `sql` and `bi` exist now (`bi` brings Trino by itself, and `just up` builds the Superset image when `bi` is active); the others arrive with their phases ([plan](../roadmap/v2-plan.md)). Do not put `test` here |
 
 `just init` creates `$DATA_DIR/rustfs` and `$DATA_DIR/notebooks` (mode 700) and a marker file, `$DATA_DIR/.flumendata-data`. `just clean --data` refuses to delete anything in a directory without that marker; when it runs, it deletes your notebooks along with the objects.
 
@@ -84,9 +84,11 @@ When the limit is too low, RustFS first fills its memory and its swap and takes 
 | `RUSTFS_API_PORT` | `9000` | RustFS S3 API | `BIND_ADDRESS` |
 | `RUSTFS_CONSOLE_PORT` | `9001` | RustFS console | `BIND_ADDRESS` |
 | `JUPYTER_PORT` | `8888` | JupyterLab | `BIND_ADDRESS` |
+| `SUPERSET_PORT` | `8088` | Superset (profile `bi`; has its own login) | `BIND_ADDRESS` |
 | `SPARK_MASTER_UI_PORT` | `8080` | Spark master UI | `LOCAL_BIND_ADDRESS` |
 | `SPARK_CONNECT_PORT` | `15002` | Spark Connect | `LOCAL_BIND_ADDRESS` |
 | `SPARK_HISTORY_PORT` | `18080` | Spark History Server | `LOCAL_BIND_ADDRESS` |
+| `TRINO_PORT` | `8082` | Trino (profiles `sql` and `bi`; no authentication) | `LOCAL_BIND_ADDRESS` |
 
 PostgreSQL (5432) and the Hive Metastore (9083) are never published, and neither are the Spark RPC ports. `scripts/check-pins.sh` checks the resolved configuration for this on every `just up`.
 
@@ -107,12 +109,15 @@ Leave these empty in `.env.example`: `just init` fills every empty one with a ra
 | `POSTGRES_USER` | PostgreSQL | Superuser name, default `postgres`. Not secret |
 | `POSTGRES_PASSWORD` | PostgreSQL, `postgres-init` | Superuser password, used by `just psql` |
 | `METASTORE_DB_PASSWORD` | `postgres-init`, Hive Metastore | Password of the `metastore` role |
-| `SUPERSET_DB_PASSWORD`, `AIRFLOW_DB_PASSWORD` | `postgres-init` | Roles and databases for services of later phases; created now |
+| `SUPERSET_DB_PASSWORD` | `postgres-init`, Superset | Password of the `superset` role (Superset's metadata database) |
+| `AIRFLOW_DB_PASSWORD` | `postgres-init` | Role and database for a service of a later phase; created now |
 | `RUSTFS_ROOT_PASSWORD` | RustFS, `storage-init` | Root password. Admin only: no workload receives it |
 | `S3_ACCESS_KEY`, `S3_SECRET_KEY` | Spark, Hive Metastore, tests, JupyterLab, later services | Least-privilege workload key, limited to `S3_BUCKETS` by `storage-init`. The access key is 20 characters |
 | `SPARK_AUTH_SECRET` | Spark master, workers, Spark Connect | Shared secret of Spark's own RPC (`spark.authenticate`) |
 | `JUPYTER_PASSWORD` | JupyterLab, tests | Login password, in plain text in `.env` (mode 600). `just init` generates a random one only when it is empty or absent; choose or change it with `just jupyter-password` (at least 12 characters). The container hashes it at start-up |
-| `SUPERSET_SECRET_KEY`, `SUPERSET_ADMIN_PASSWORD` | Superset (phase 2) | Flask key and initial admin password |
+| `TRINO_SHARED_SECRET` | Trino (profiles `sql` and `bi`) | Trino's `internal-communication.shared-secret`; required even with a single node |
+| `SUPERSET_SECRET_KEY` | Superset (profile `bi`) | Flask `SECRET_KEY`: signs the session cookies and encrypts the passwords of database connections stored in Superset |
+| `SUPERSET_ADMIN_PASSWORD` | Superset `superset-init`, tests | Password of the Superset user `admin`, in plain text in `.env` (mode 600): used to create it the first time `just up bi` runs, and never again (an existing admin keeps its password). To choose your own, edit it in `.env` before that, or change it later with `just superset-password`, which also updates `.env`. At least 12 printable characters, no spaces, none of `$ # ' " \` or the backtick; a shorter value makes `superset-init` fail. Do not empty it |
 | `AIRFLOW_ADMIN_PASSWORD`, `AIRFLOW_FERNET_KEY`, `AIRFLOW_API_SECRET_KEY`, `AIRFLOW_JWT_SECRET` | Airflow (phase 3) | Initial admin password, Fernet key and signing secrets |
 
 `just init` on an existing `.env` adds any secret key that is missing, without touching the rest. It does not add non-secret settings that a newer `.env.example` introduced: Compose defaults cover them, and you can copy the lines you want by hand.
@@ -127,7 +132,7 @@ Leave these empty in `.env.example`: `just init` fills every empty one with a ra
 
 ## Changing a setting
 
-After you edit `.env`, run `just up`: Compose recreates only the services whose configuration changed. Files under `conf/` are mounted read-only, and edits apply when the service restarts (`docker compose restart <service>`). Restart Spark Connect after restarting the master (see [Apache Spark](../services/spark.md)).
+After you edit `.env`, run `just up` with the profiles you run (for example `just up bi`): Compose recreates only the services whose configuration changed. Files under `conf/` are mounted read-only, and edits apply when the service restarts (`docker compose restart <service>`). Restart Spark Connect after restarting the master (see [Apache Spark](../services/spark.md)).
 
 ## Rotating secrets
 
@@ -136,13 +141,17 @@ Empty the value in `.env` (`KEY=`), run `just init` and then `just up`, unless t
 | Secret | What happens | Extra step |
 |---|---|---|
 | `SPARK_AUTH_SECRET` | Compose recreates the master, the workers and Spark Connect together; running queries and Connect sessions end. The History Server does no Spark RPC and keeps running | If worker 2 runs, use `just up scale`: a plain `just up` does not recreate it, so it would keep the old secret and could not register with the master. All the others must hold the same value, which `just up` guarantees |
-| `METASTORE_DB_PASSWORD`, `SUPERSET_DB_PASSWORD`, `AIRFLOW_DB_PASSWORD` | `postgres-init` runs on every `just up` and sets each role's password to the value in `.env`; the service that uses it is recreated with it | None |
+| `METASTORE_DB_PASSWORD`, `AIRFLOW_DB_PASSWORD` | `postgres-init` runs on every `just up` and sets each role's password to the value in `.env`; the service that uses it is recreated with it | None |
+| `SUPERSET_DB_PASSWORD` | `postgres-init` sets the role's password to the new value, but a running `superset` keeps the old one in its environment and its new database connections fail to authenticate | With Superset running, use `just up bi` (or have `bi` in `COMPOSE_PROFILES`): a plain `just up` does not touch the inactive profile, so Superset would not be recreated |
+| `TRINO_SHARED_SECRET` | Trino is recreated with the new value | With Trino running, use `just up sql` or `just up bi` |
 | `POSTGRES_PASSWORD` | PostgreSQL applies this variable only when it creates a new data volume, so the running server keeps the old password until you change it in the database, and `postgres-init` logs in with the value in `.env` | In this order: (1) empty the value and run `just init`; the server still has the old password, and `just psql` needs none; (2) print the new value with `sed -n 's/^POSTGRES_PASSWORD=//p' .env`, run `just psql`, then `\password postgres` (use your `POSTGRES_USER`) and enter it twice; (3) run `just up`. Do not run `just up` between (1) and (2): `postgres-init` could not log in |
 | `RUSTFS_ROOT_USER`, `RUSTFS_ROOT_PASSWORD` | RustFS and `storage-init` are recreated with the new root account | Empty `RUSTFS_ROOT_PASSWORD` only; to change the user name, edit `RUSTFS_ROOT_USER` by hand. Sign in to the console with the new values |
 | `S3_SECRET_KEY` | `storage-init` sets the new secret on the workload user, and every workload is recreated with it | None |
 | `S3_ACCESS_KEY` | `storage-init` creates a new user with the policy and the workloads switch to it; the old user stays in RustFS and keeps working with the workload policy | Delete the old user in the RustFS console. After a leak, rotate `S3_SECRET_KEY` first (the old secret stops working) or delete the old user before you change the key |
 | `JUPYTER_PASSWORD` | `jupyterlab` is recreated; open sessions and kernels end | Use `just jupyter-password`: it asks for the new password with a hidden prompt, writes it to `.env` and recreates only `jupyterlab` |
-| Superset and Airflow secrets | Not in use yet | Each service's page explains its rotation when the service arrives |
+| `SUPERSET_SECRET_KEY` | `superset-init` and `superset` are recreated with the new key; every session and API token ends | With Superset running, use `just up bi` (a plain `just up` does not touch the inactive profile). Passwords stored in Superset's own database connections are encrypted with the key and can no longer be read after the change. **Before** you change the key, note which connections have a password and delete them; change the key and run `just up bi`; then create the connections again (the provisioned Trino connection has no password, so it needs nothing) |
+| `SUPERSET_ADMIN_PASSWORD` | Emptying it and running `just init` only generates a value for `.env`: an existing admin keeps its password, because `superset-init` creates the user once, and the login test fails until the two agree | Do not empty it: use `just superset-password` to change the password in Superset and in `.env` together |
+| Airflow secrets | Not in use yet | Each service's page explains its rotation when the service arrives |
 
 !!! warning "Secrets are visible to `docker inspect`"
     Compose passes secrets to containers as environment variables, so anyone who can run `docker` on the host (a member of the `docker` group) can read them. The Spark image keeps `SPARK_AUTH_SECRET` out of command lines and out of the daemon JVMs' environment, and the JupyterLab image hashes `JUPYTER_PASSWORD` at start-up and removes it from the server's environment, but `docker inspect` still shows both. `just config` hides the values; `just config --full` prints them.

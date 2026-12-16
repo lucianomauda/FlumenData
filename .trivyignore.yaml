@@ -4,8 +4,8 @@
 # (90 days from its date), after which the findings fail the scan again.
 # The versions.env inputs the table was written against follow; when one changes the
 # check fails: review the table (the 'next Spark or Hive bump' recheck trigger, which also
-# covers a PYTHON_SLIM_IMAGE or DEBIAN_SNAPSHOT bump: the tests and jupyter images), then
-# regenerate with scripts/ci/gen-trivyignore.sh.
+# covers a PYTHON_SLIM_IMAGE or DEBIAN_SNAPSHOT bump: the tests and jupyter images; a
+# SUPERSET_IMAGE bump: the superset image), then regenerate with scripts/ci/gen-trivyignore.sh.
 # input ANALYTICS_ACCELERATOR_S3_SHA256=4959a9747cbb479c73c3ffbcd479bee5b014f8b2880994585a8693fb9d24675e
 # input ANALYTICS_ACCELERATOR_S3_VERSION=1.3.1
 # input AWS_SDK_BUNDLE_SHA256=db4b55f24ad1b4e70f17eb1717a4de76a8dadc5a27d764be7c44ff67b2c1c677
@@ -42,8 +42,20 @@
 # input PYTHON_STANDALONE_SHA256_X86_64=aa6943f5b800bd64ce831288bfed16c8b3ceed5a7496184b917f85fc89cfa7a9
 # input SPARK_IMAGE=docker.io/library/spark:4.3.0-scala2.13-java21-ubuntu@sha256:5c33bfa137c7a457e181eccc03af505b75ac6eddc02cfaa4fbe43b7411d90850
 # input SPARK_VERSION=4.3.0
+# input SUPERSET_IMAGE=docker.io/apache/superset:6.1.0-py312@sha256:477b16cf3c28bf573e6686605564bf1c680b5febac50c036d49566f5e59c4ca9
+# input SUPERSET_VERSION=6.1.0
 # input UBUNTU_SNAPSHOT=20261211T000000Z
 vulnerabilities:
+  - id: CVE-2023-2953
+    paths:
+      - "**/flumendata.local_superset_*.tar (debian 12.*)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 30; conditions H9): OpenLDAP 2.5.13 (libldap-2.5-0) in the superset image"
+    expired_at: 2027-03-11
+  - id: CVE-2023-45853
+    paths:
+      - "**/flumendata.local_superset_*.tar (debian 12.*)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 29; conditions H9): zlib 1.2.13 (zlib1g) in the superset image, **one CRITICAL**"
+    expired_at: 2027-03-11
   - id: CVE-2024-47554
     paths:
       - "opt/hive-metastore-client/velocity-engine-core-*.jar"
@@ -86,8 +98,14 @@ vulnerabilities:
   - id: CVE-2025-69720
     paths:
       - "**/flumendata.local_jupyter_*.tar (debian 13.*)"
+      - "**/flumendata.local_superset_*.tar (debian 12.*)"
       - "**/flumendata.local_tests_*.tar (debian 13.*)"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 19; conditions H7, H8): ncurses 6.5+20250216 (libncursesw6, libtinfo6, ncurses-base, ncurse..."
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 19, 31; conditions H7, H8, H9): ncurses 6.5+20250216 (libncursesw6, libtinfo6, ncurses-base, ncurse... | ncurses 6.4 (libncursesw6, libtinfo6, ncurses-base, ncurses-bin) in..."
+    expired_at: 2027-03-11
+  - id: CVE-2025-7458
+    paths:
+      - "**/flumendata.local_superset_*.tar (debian 12.*)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 28; conditions H9): SQLite 3.40.1 (libsqlite3-0) in the superset image, **one CRITICAL**"
     expired_at: 2027-03-11
   - id: CVE-2026-10050
     paths:
@@ -117,6 +135,11 @@ vulnerabilities:
       - "opt/spark/jars/lz4-java-*.jar"
     statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 8; conditions H3): lz4-java 1.11.0 (Spark)"
     expired_at: 2027-03-11
+  - id: CVE-2026-107364
+    paths:
+      - "**/flumendata.local_superset_*.tar (debian 12.*)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 26; conditions H9): MIT Kerberos 1.20.1 (libgssapi-krb5-2, libk5crypto3, libkrb5-3, lib..."
+    expired_at: 2027-03-11
   - id: CVE-2026-108106
     paths:
       - "opt/hadoop/share/hadoop/common/lib/snappy-java-*.jar"
@@ -128,6 +151,51 @@ vulnerabilities:
       - "**/flumendata.local_jupyter_*.tar (debian 13.*)"
     statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 23; conditions H8): git 2.47.3 (git, git-man) in the jupyter image"
     expired_at: 2027-03-11
+  - id: CVE-2026-112315
+    paths:
+      - "**/flumendata.local_superset_*.tar (debian 12.*)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 26; conditions H9): MIT Kerberos 1.20.1 (libgssapi-krb5-2, libk5crypto3, libkrb5-3, lib..."
+    expired_at: 2027-03-11
+  - id: CVE-2026-112316
+    paths:
+      - "**/flumendata.local_superset_*.tar (debian 12.*)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 26; conditions H9): MIT Kerberos 1.20.1 (libgssapi-krb5-2, libk5crypto3, libkrb5-3, lib..."
+    expired_at: 2027-03-11
+  - id: CVE-2026-112317
+    paths:
+      - "**/flumendata.local_superset_*.tar (debian 12.*)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 26; conditions H9): MIT Kerberos 1.20.1 (libgssapi-krb5-2, libk5crypto3, libkrb5-3, lib..."
+    expired_at: 2027-03-11
+  - id: CVE-2026-112318
+    paths:
+      - "**/flumendata.local_superset_*.tar (debian 12.*)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 26; conditions H9): MIT Kerberos 1.20.1 (libgssapi-krb5-2, libk5crypto3, libkrb5-3, lib..."
+    expired_at: 2027-03-11
+  - id: CVE-2026-112319
+    paths:
+      - "**/flumendata.local_superset_*.tar (debian 12.*)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 26; conditions H9): MIT Kerberos 1.20.1 (libgssapi-krb5-2, libk5crypto3, libkrb5-3, lib..."
+    expired_at: 2027-03-11
+  - id: CVE-2026-112320
+    paths:
+      - "**/flumendata.local_superset_*.tar (debian 12.*)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 26; conditions H9): MIT Kerberos 1.20.1 (libgssapi-krb5-2, libk5crypto3, libkrb5-3, lib..."
+    expired_at: 2027-03-11
+  - id: CVE-2026-112321
+    paths:
+      - "**/flumendata.local_superset_*.tar (debian 12.*)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 26; conditions H9): MIT Kerberos 1.20.1 (libgssapi-krb5-2, libk5crypto3, libkrb5-3, lib..."
+    expired_at: 2027-03-11
+  - id: CVE-2026-112322
+    paths:
+      - "**/flumendata.local_superset_*.tar (debian 12.*)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 26; conditions H9): MIT Kerberos 1.20.1 (libgssapi-krb5-2, libk5crypto3, libkrb5-3, lib..."
+    expired_at: 2027-03-11
+  - id: CVE-2026-112323
+    paths:
+      - "**/flumendata.local_superset_*.tar (debian 12.*)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 26; conditions H9): MIT Kerberos 1.20.1 (libgssapi-krb5-2, libk5crypto3, libkrb5-3, lib..."
+    expired_at: 2027-03-11
   - id: CVE-2026-113351
     paths:
       - "**/flumendata.local_jupyter_*.tar (debian 13.*)"
@@ -137,6 +205,11 @@ vulnerabilities:
     paths:
       - "**/flumendata.local_jupyter_*.tar (debian 13.*)"
     statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 23; conditions H8): git 2.47.3 (git, git-man) in the jupyter image"
+    expired_at: 2027-03-11
+  - id: CVE-2026-114613
+    paths:
+      - "app/.venv/lib/python3.12/site-packages/msgpack-1.0.8.dist-info/METADATA"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 35; conditions H9): msgpack 1.0.8 in the superset image (Superset pins msgpack<1.1)"
     expired_at: 2027-03-11
   - id: CVE-2026-115506
     paths:
@@ -148,16 +221,37 @@ vulnerabilities:
       - "**/flumendata.local_jupyter_*.tar (debian 13.*)"
     statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 25; conditions H8): expat 2.9.0 (libexpat1) in the jupyter image"
     expired_at: 2027-03-11
+  - id: CVE-2026-11822
+    paths:
+      - "**/flumendata.local_superset_*.tar (debian 12.*)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 28; conditions H9): SQLite 3.40.1 (libsqlite3-0) in the superset image, **one CRITICAL**"
+    expired_at: 2027-03-11
+  - id: CVE-2026-11824
+    paths:
+      - "**/flumendata.local_superset_*.tar (debian 12.*)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 28; conditions H9): SQLite 3.40.1 (libsqlite3-0) in the superset image, **one CRITICAL**"
+    expired_at: 2027-03-11
   - id: CVE-2026-118370
     paths:
       - "**/flumendata.local_jupyter_*.tar (debian 13.*)"
     statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 25; conditions H8): expat 2.9.0 (libexpat1) in the jupyter image"
     expired_at: 2027-03-11
+  - id: CVE-2026-118380
+    paths:
+      - "**/flumendata.local_superset_*.tar (debian 12.*)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 26; conditions H9): MIT Kerberos 1.20.1 (libgssapi-krb5-2, libk5crypto3, libkrb5-3, lib..."
+    expired_at: 2027-03-11
+  - id: CVE-2026-119079
+    paths:
+      - "**/flumendata.local_superset_*.tar (debian 12.*)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 26; conditions H9): MIT Kerberos 1.20.1 (libgssapi-krb5-2, libk5crypto3, libkrb5-3, lib..."
+    expired_at: 2027-03-11
   - id: CVE-2026-119373
     paths:
       - "**/flumendata.local_jupyter_*.tar (debian 13.*)"
+      - "**/flumendata.local_superset_*.tar (debian 12.*)"
       - "**/flumendata.local_tests_*.tar (debian 13.*)"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 20; conditions H7, H8): SQLite 3.46.1 (libsqlite3-0) in the tests and jupyter images"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 20, 28; conditions H7, H8, H9): SQLite 3.46.1 (libsqlite3-0) in the tests and jupyter images | SQLite 3.40.1 (libsqlite3-0) in the superset image, **one CRITICAL**"
     expired_at: 2027-03-11
   - id: CVE-2026-119374
     paths:
@@ -168,13 +262,15 @@ vulnerabilities:
   - id: CVE-2026-119379
     paths:
       - "**/flumendata.local_jupyter_*.tar (debian 13.*)"
+      - "**/flumendata.local_superset_*.tar (debian 12.*)"
       - "**/flumendata.local_tests_*.tar (debian 13.*)"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 20; conditions H7, H8): SQLite 3.46.1 (libsqlite3-0) in the tests and jupyter images"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 20, 28; conditions H7, H8, H9): SQLite 3.46.1 (libsqlite3-0) in the tests and jupyter images | SQLite 3.40.1 (libsqlite3-0) in the superset image, **one CRITICAL**"
     expired_at: 2027-03-11
   - id: CVE-2026-12064
     paths:
       - "**/flumendata.local_jupyter_*.tar (debian 13.*)"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 24; conditions H8): curl 8.14.1 (libcurl3t64-gnutls) in the jupyter image"
+      - "**/flumendata.local_superset_*.tar (debian 12.*)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 24, 27; conditions H8, H9): curl 8.14.1 (libcurl3t64-gnutls) in the jupyter image | curl 7.88.1 (curl, libcurl4) in the superset image"
     expired_at: 2027-03-11
   - id: CVE-2026-137992
     paths:
@@ -184,8 +280,9 @@ vulnerabilities:
   - id: CVE-2026-16742
     paths:
       - "**/flumendata.local_jupyter_*.tar (debian 13.*)"
+      - "**/flumendata.local_superset_*.tar (debian 12.*)"
       - "**/flumendata.local_tests_*.tar (debian 13.*)"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 21; conditions H7, H8): systemd 257.13 (libsystemd0, libudev1) in the tests and jupyter images"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 21, 32; conditions H7, H8, H9): systemd 257.13 (libsystemd0, libudev1) in the tests and jupyter images | systemd 252.39 (libsystemd0, libudev1) in the superset image"
     expired_at: 2027-03-11
   - id: CVE-2026-2332
     paths:
@@ -193,6 +290,23 @@ vulnerabilities:
       - "opt/spark/jars/hadoop-client-runtime-*.jar"
       - "opt/spark/jars/spark-core_*.jar"
     statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 6; conditions H2, H6): jetty 9.4.57 (Hive jetty-http, jetty-security), 9.4.58 shaded in ha..."
+    expired_at: 2027-03-11
+  - id: CVE-2026-23949
+    paths:
+      - "app/.venv/lib/python3.12/site-packages/setuptools/_vendor/jaraco.context-5.3.0.dist-info/METADATA"
+      - "app/.venv/lib/python3.12/site-packages/setuptools/_vendor/wheel-0.45.1.dist-info/METADATA"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 37; conditions H9): wheel 0.45.1 and jaraco.context 5.3.0, vendored inside setuptools i..."
+    expired_at: 2027-03-11
+  - id: CVE-2026-24049
+    paths:
+      - "app/.venv/lib/python3.12/site-packages/setuptools/_vendor/jaraco.context-5.3.0.dist-info/METADATA"
+      - "app/.venv/lib/python3.12/site-packages/setuptools/_vendor/wheel-0.45.1.dist-info/METADATA"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 37; conditions H9): wheel 0.45.1 and jaraco.context 5.3.0, vendored inside setuptools i..."
+    expired_at: 2027-03-11
+  - id: CVE-2026-25087
+    paths:
+      - "app/.venv/lib/python3.12/site-packages/pyarrow-16.1.0.dist-info/METADATA"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 36; conditions H9): pyarrow 16.1.0 in the superset image (Superset pins pyarrow<19)"
     expired_at: 2027-03-11
   - id: CVE-2026-33870
     paths:
@@ -205,6 +319,11 @@ vulnerabilities:
       - "opt/hive/lib/bundle-*.jar"
       - "opt/spark/jars/bundle-*.jar"
     statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 1; conditions H1, H5): netty relocated inside the AWS SDK bundles: 4.1.100 in bundle-2.24...."
+    expired_at: 2027-03-11
+  - id: CVE-2026-41992
+    paths:
+      - "**/flumendata.local_superset_*.tar (debian 12.*)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 34; conditions H9): acl 2.3.1 (libacl1), gzip 1.12 (gzip) and Perl 5.36.0 (perl-base) i..."
     expired_at: 2027-03-11
   - id: CVE-2026-42583
     paths:
@@ -279,8 +398,9 @@ vulnerabilities:
   - id: CVE-2026-54369
     paths:
       - "**/flumendata.local_jupyter_*.tar (debian 13.*)"
+      - "**/flumendata.local_superset_*.tar (debian 12.*)"
       - "**/flumendata.local_tests_*.tar (debian 13.*)"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 22; conditions H7, H8): acl 2.3.2 (libacl1) and Perl 5.40.1 (tests image: perl-base; jupyte..."
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 22, 34; conditions H7, H8, H9): acl 2.3.2 (libacl1) and Perl 5.40.1 (tests image: perl-base; jupyte... | acl 2.3.1 (libacl1), gzip 1.12 (gzip) and Perl 5.36.0 (perl-base) i..."
     expired_at: 2027-03-11
   - id: CVE-2026-54399
     paths:
@@ -358,12 +478,22 @@ vulnerabilities:
       - "opt/spark/jars/netty-*.jar"
     statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 1, 3; conditions H1, H2, H5): netty relocated inside the AWS SDK bundles: 4.1.100 in bundle-2.24.... | Spark's own netty 4.2.13.Final (netty-handler, -codec-http, -codec-..."
     expired_at: 2027-03-11
+  - id: CVE-2026-57585
+    paths:
+      - "app/.venv/lib/python3.12/site-packages/msgpack-1.0.8.dist-info/METADATA"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 35; conditions H9): msgpack 1.0.8 in the superset image (Superset pins msgpack<1.1)"
+    expired_at: 2027-03-11
   - id: CVE-2026-59901
     paths:
       - "opt/hive/lib/bundle-*.jar"
       - "opt/spark/jars/bundle-*.jar"
       - "opt/spark/jars/netty-*.jar"
     statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 1, 3; conditions H1, H2, H5): netty relocated inside the AWS SDK bundles: 4.1.100 in bundle-2.24.... | Spark's own netty 4.2.13.Final (netty-handler, -codec-http, -codec-..."
+    expired_at: 2027-03-11
+  - id: CVE-2026-6276
+    paths:
+      - "**/flumendata.local_superset_*.tar (debian 12.*)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 27; conditions H9): curl 7.88.1 (curl, libcurl4) in the superset image"
     expired_at: 2027-03-11
   - id: CVE-2026-68494
     paths:
@@ -386,6 +516,16 @@ vulnerabilities:
       - "opt/spark/jars/jackson-*.jar"
       - "opt/spark/jars/parquet-jackson-*.jar"
     statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 4; conditions H1, H2): Jackson, every copy: jackson-databind and jackson-core 2.21.2 (Spar..."
+    expired_at: 2027-03-11
+  - id: CVE-2026-71199
+    paths:
+      - "**/flumendata.local_superset_*.tar (debian 12.*)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 26; conditions H9): MIT Kerberos 1.20.1 (libgssapi-krb5-2, libk5crypto3, libkrb5-3, lib..."
+    expired_at: 2027-03-11
+  - id: CVE-2026-71200
+    paths:
+      - "**/flumendata.local_superset_*.tar (debian 12.*)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 26; conditions H9): MIT Kerberos 1.20.1 (libgssapi-krb5-2, libk5crypto3, libkrb5-3, lib..."
     expired_at: 2027-03-11
   - id: CVE-2026-75595
     paths:
@@ -432,10 +572,21 @@ vulnerabilities:
       - "**/flumendata.local_tests_*.tar (debian 13.*)"
     statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 18; conditions H7, H8): util-linux 2.41.5 (util-linux, bsdutils, mount, login, libblkid1, l..."
     expired_at: 2027-03-11
+  - id: CVE-2026-8286
+    paths:
+      - "**/flumendata.local_superset_*.tar (debian 12.*)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 27; conditions H9): curl 7.88.1 (curl, libcurl4) in the superset image"
+    expired_at: 2027-03-11
   - id: CVE-2026-8458
     paths:
       - "**/flumendata.local_jupyter_*.tar (debian 13.*)"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 24; conditions H8): curl 8.14.1 (libcurl3t64-gnutls) in the jupyter image"
+      - "**/flumendata.local_superset_*.tar (debian 12.*)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 24, 27; conditions H8, H9): curl 8.14.1 (libcurl3t64-gnutls) in the jupyter image | curl 7.88.1 (curl, libcurl4) in the superset image"
+    expired_at: 2027-03-11
+  - id: CVE-2026-8927
+    paths:
+      - "**/flumendata.local_superset_*.tar (debian 12.*)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 27; conditions H9): curl 7.88.1 (curl, libcurl4) in the superset image"
     expired_at: 2027-03-11
   - id: CVE-2026-89407
     paths:
@@ -458,6 +609,11 @@ vulnerabilities:
       - "opt/spark/jars/jackson-*.jar"
       - "opt/spark/jars/parquet-jackson-*.jar"
     statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 4; conditions H1, H2): Jackson, every copy: jackson-databind and jackson-core 2.21.2 (Spar..."
+    expired_at: 2027-03-11
+  - id: CVE-2026-91094
+    paths:
+      - "**/flumendata.local_superset_*.tar (debian 12.*)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 33; conditions H9): dpkg 1.21.23 (dpkg) in the superset image"
     expired_at: 2027-03-11
   - id: CVE-2026-91776
     paths:
@@ -490,8 +646,9 @@ vulnerabilities:
   - id: CVE-2026-9538
     paths:
       - "**/flumendata.local_jupyter_*.tar (debian 13.*)"
+      - "**/flumendata.local_superset_*.tar (debian 12.*)"
       - "**/flumendata.local_tests_*.tar (debian 13.*)"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 22; conditions H7, H8): acl 2.3.2 (libacl1) and Perl 5.40.1 (tests image: perl-base; jupyte..."
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 22, 34; conditions H7, H8, H9): acl 2.3.2 (libacl1) and Perl 5.40.1 (tests image: perl-base; jupyte... | acl 2.3.1 (libacl1), gzip 1.12 (gzip) and Perl 5.36.0 (perl-base) i..."
     expired_at: 2027-03-11
   - id: GHSA-2fvj-hgj9-j2gr
     paths:
@@ -582,6 +739,11 @@ vulnerabilities:
       - "opt/spark/jars/bundle-*.jar"
       - "opt/spark/jars/netty-*.jar"
     statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 1, 3; conditions H1, H2, H5): netty relocated inside the AWS SDK bundles: 4.1.100 in bundle-2.24.... | Spark's own netty 4.2.13.Final (netty-handler, -codec-http, -codec-..."
+    expired_at: 2027-03-11
+  - id: GHSA-6v7p-g79w-8964
+    paths:
+      - "app/.venv/lib/python3.12/site-packages/msgpack-1.0.8.dist-info/METADATA"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 35; conditions H9): msgpack 1.0.8 in the superset image (Superset pins msgpack<1.1)"
     expired_at: 2027-03-11
   - id: GHSA-78wr-2p64-hpwj
     paths:
@@ -674,6 +836,11 @@ vulnerabilities:
       - "opt/spark/jars/jackson-*.jar"
       - "opt/spark/jars/parquet-jackson-*.jar"
     statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 4; conditions H1, H2): Jackson, every copy: jackson-databind and jackson-core 2.21.2 (Spar..."
+    expired_at: 2027-03-11
+  - id: GHSA-j586-36cw-2gc2
+    paths:
+      - "app/.venv/lib/python3.12/site-packages/msgpack-1.0.8.dist-info/METADATA"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 35; conditions H9): msgpack 1.0.8 in the superset image (Superset pins msgpack<1.1)"
     expired_at: 2027-03-11
   - id: GHSA-jmp9-x22r-554x
     paths:
