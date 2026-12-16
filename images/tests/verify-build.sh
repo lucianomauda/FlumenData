@@ -45,6 +45,12 @@ user=${entry%%:*}
 [ "$(id -G "$user")" = "$(id -g "$user")" ] || fail "user $user has supplementary groups: $(id -G "$user")"
 setid=$(find / -xdev -perm /6000 -type f -print)
 [ -z "$setid" ] || fail "setuid/setgid files exist: $setid"
+# No dpkg-source and no Dpkg/Source Perl module: the accepted row for CVE-2026-91094 in
+# docs/reference/compatibility.md rests on their absence (dpkg-dev and libdpkg-perl are not installed).
+# CHECK_ROOT is for trying this check on a directory that must fail; the build leaves it unset (the
+# whole file system).
+dpkgsrc=$(find "${CHECK_ROOT:-/}" -xdev \( -name dpkg-source -o -path '*/Dpkg/Source' -o -path '*/Dpkg/Source.pm' \) -print)
+[ -z "$dpkgsrc" ] || fail "dpkg-source or a Dpkg/Source module exists: $dpkgsrc"
 loose=$(find /opt/venv ! -type l -perm /022 -print)
 [ -z "$loose" ] || fail "group- or world-writable files in /opt/venv: $loose"
 writable=$(setpriv --reuid="$RUNTIME_UID" --regid="$RUNTIME_UID" --clear-groups find / \( -path /tmp -o -path /var/tmp -o -path /run -o -path /var/lock -o -path /dev -o -path /proc -o -path /sys \) -prune -o ! -type l -writable -print 2>/dev/null || true)

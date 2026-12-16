@@ -24,6 +24,7 @@ import hashlib
 import re
 import sys
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -97,9 +98,19 @@ def just_artifacts(env: dict[str, str]) -> list[tuple[str, str, str]]:
     return out
 
 
+def pause_before_retry(exc: OSError, attempt: int) -> float:
+    """Seconds to wait. A server that refuses for now (Maven Central limits the addresses that
+    hosted runners share) needs much longer than a dropped connection."""
+    if isinstance(exc, urllib.error.HTTPError) and (exc.code == 429 or exc.code >= 500):
+        asked = exc.headers.get("Retry-After", "") if exc.headers else ""
+        return min(300, max(30 * 2**attempt, int(asked) if asked.isdigit() else 0))
+    return 2 * (attempt + 1)
+
+
 def sha256_of(url: str) -> tuple[str, int]:
     last: Exception | None = None
-    for attempt in range(3):
+    attempts = 4
+    for attempt in range(attempts):
         try:
             digest, size = hashlib.sha256(), 0
             req = urllib.request.Request(url, headers={"User-Agent": "ci-checksum-check"})
@@ -110,7 +121,10 @@ def sha256_of(url: str) -> tuple[str, int]:
             return digest.hexdigest(), size
         except OSError as exc:
             last = exc
-            time.sleep(2 * (attempt + 1))
+            if attempt + 1 < attempts:
+                wait = pause_before_retry(exc, attempt)
+                print(f"  retry {url.rsplit('/', 1)[-1]} in {wait:.0f} s: {exc}", file=sys.stderr, flush=True)
+                time.sleep(wait)
     raise SystemExit(f"check-checksums: cannot download {url}: {last}")
 
 

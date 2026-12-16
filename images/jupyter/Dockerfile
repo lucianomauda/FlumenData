@@ -76,6 +76,9 @@ ARG RUNTIME_UID=10004
 # from the pinned Debian snapshot (docs/reference/compatibility.md, "Reproducible apt"). The
 # sources are replaced by the snapshot, so nothing resolves from the live archive. Apt logs and
 # caches are removed. The findings that have no fix yet are the accepted ones.
+# APT::Update::Error-Mode=any: without it `apt-get update` exits 0 when the archive cannot be
+# reached (no network, DNS or connection failure) and the --only-upgrade below says "already
+# the newest version", so the image would silently miss its security upgrades.
 RUN set -eux; \
     . /etc/os-release; \
     [ "${VERSION_CODENAME}" = trixie ] || { echo "base is ${VERSION_CODENAME}, the snapshot sources below are for trixie" >&2; exit 1; }; \
@@ -92,7 +95,7 @@ RUN set -eux; \
       'Components: main' \
       'Signed-By: /usr/share/keyrings/debian-archive-keyring.pgp' \
       > /etc/apt/sources.list.d/debian.sources; \
-    apt-get -o Acquire::Check-Valid-Until=false update; \
+    apt-get -o Acquire::Check-Valid-Until=false -o APT::Update::Error-Mode=any update; \
     apt-get install -y --no-install-recommends --only-upgrade \
         libc6 libc-bin libssl3t64 openssl openssl-provider-legacy libzstd1; \
     apt-get install -y --no-install-recommends git; \

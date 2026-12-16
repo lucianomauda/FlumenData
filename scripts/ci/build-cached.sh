@@ -12,6 +12,12 @@
 # now (HTTP 429 or 5xx, for example Maven Central limiting the addresses that hosted runners
 # share) is tried again after a pause, up to 5 attempts; the steps that finished stay in the
 # builder. Any other failure (a checksum, a RUN step and its own downloads) ends at once.
+# Mirror: the refusal can last longer than all the pauses, so every second attempt takes the jars
+# from a mirror of Maven Central (MAVEN_REPO build arg). The checksums in versions.env are the
+# same for both, and the Dockerfiles give the jars the epoch as their time, so the image does not
+# depend on the server. The mirror can lag behind Central by days or weeks, and it is only a
+# second source: when it does not have a file or cannot be reached, the next attempt asks Central
+# again. A build that needed more than one attempt leaves a warning in GitHub Actions.
 # Environment: BUILD_RETRY_PAUSE: first pause in seconds, doubled each time (default 30).
 # Safety: `write` deletes the old cache, so the script only uses a directory that it made
 # (it carries the marker file below) or an empty or missing one; any other CACHE_DIR is refused.
@@ -35,6 +41,8 @@ while [ "${dir%/}" != "$dir" ]; do dir="${dir%/}"; done
 [ -n "$dir" ] || { echo "build-cached: CACHE_DIR must not be /" >&2; exit 2; }
 new="$dir.new"
 marker=.flumendata-buildx-cache
+# Google's mirror of Maven Central: https://storage-download.googleapis.com/maven-central/index.html
+maven_mirror=https://maven-central.storage-download.googleapis.com/maven2
 
 # Captured first: a failure of build-plan.sh must stop the run, not leave a partial list.
 targets_out="$("$REPO_ROOT/scripts/ci/build-plan.sh" targets)" \
@@ -74,6 +82,14 @@ if [ "$mode" = write ]; then
 fi
 
 cd "$REPO_ROOT"
+# The mirror is set only on the targets whose Dockerfile has the build arg.
+mirror_args=()
+for t in "${targets[@]}"; do
+  if grep -q '^ARG MAVEN_REPO=' "images/$t/Dockerfile"; then
+    mirror_args+=(--set "$t.args.MAVEN_REPO=$maven_mirror")
+  fi
+done
+[ "${#mirror_args[@]}" -gt 0 ] || { echo "build-cached: no Dockerfile has 'ARG MAVEN_REPO=' any more" >&2; exit 1; }
 log="$(mktemp)"
 trap 'rm -f "$log"' EXIT
 
@@ -103,10 +119,23 @@ attempts=5 pause="${BUILD_RETRY_PAUSE:-30}"
 for ((n = 1; ; n++)); do
   # Every attempt exports into an empty cache: a failed one may have left part of it.
   if [ "$mode" = write ]; then rm -rf "$new"; make_cache "$new"; fi
+  # Attempts 2 and 4 use the mirror, whose own failures (refused, missing file, no connection)
+  # never end the build. A wrong checksum always does.
+  repo_args=() retry='(invalid|unexpected) (response )?status.* (429|5[0-9][0-9])'
+  if [ $((n % 2)) -eq 0 ]; then
+    repo_args=("${mirror_args[@]}")
+    retry="(invalid|unexpected) (response )?status.* (403|404|429|5[0-9][0-9])"
+    retry+="|dial tcp|no such host|i/o timeout|connection reset|TLS handshake|unexpected EOF"
+  fi
   rc=0
-  just build "${args[@]}" "$@" 2>&1 | tee "$log" || rc=$?
-  [ "$rc" -ne 0 ] || break
-  if [ "$n" -ge "$attempts" ] || ! grep -Eq '^ERROR: .*(invalid|unexpected) (response )?status.* (429|5[0-9][0-9])' "$log"; then
+  just build "${args[@]}" "${repo_args[@]}" "$@" 2>&1 | tee "$log" || rc=$?
+  if [ "$rc" -eq 0 ]; then
+    if [ "$n" -gt 1 ] && [ "${GITHUB_ACTIONS:-}" = true ]; then
+      echo "::warning title=download refused::a server refused a download, the build needed $n attempts (even ones use the Maven mirror)"
+    fi
+    break
+  fi
+  if [ "$n" -ge "$attempts" ] || ! grep -Eq "^ERROR: .*($retry)" "$log"; then
     report_failure
     exit "$rc"
   fi

@@ -243,7 +243,7 @@ just lint
 just lint mkdocs bilingual
 ```
 
-Runs `scripts/ci/lint.sh` with the pinned tools in containers. With no argument it runs every check; otherwise the ones you name: `hadolint`, `shellcheck`, `yamllint`, `ruff`, `actionlint`, `dockerfile-epoch`, `versions`, `docs-versions`, `bilingual`, `trivyignore`, `renovate`, `pins`, `conf`, `relock`, `mkdocs`.
+Runs `scripts/ci/lint.sh` with the pinned tools in containers. With no argument it runs every check; otherwise the ones you name: `hadolint`, `shellcheck`, `yamllint`, `ruff`, `actionlint`, `dockerfile-epoch`, `dockerfile-apt` (every `apt-get update` in a Dockerfile has `-o APT::Update::Error-Mode=any`, because without it apt exits 0 when the archive cannot be reached), `versions`, `docs-versions`, `bilingual`, `trivyignore`, `renovate`, `pins`, `conf`, `relock`, `mkdocs`.
 
 ### pins-remote
 

@@ -110,8 +110,9 @@ O `snapshot` é uma leitura (em repouso, depois que a stack se estabilizou). O `
 | `bake-images.py`, `image-list.sh` | Listam as imagens do grupo default do bake |
 | `image-record.py`, `record-images.sh` | Registram e comparam os digests das imagens construídas a partir de um commit |
 | `build-plan.sh` | O próprio build: o epoch e a revisão de cada imagem a partir dos commits que mudaram as entradas dela, as chaves do `versions.env` que ela usa (`plan`, `keys`), a execução do bake (`bake`) e a lógica de pular a imagem atual do `just up` e do `just test` (`ensure`) |
-| `build-cached.sh` | O `just build` com um diretório de cache local por imagem (`read` importa o cache; `write` também exporta um novo, que substitui o anterior) e as permissões exatas de sistema de arquivos do buildx (`--allow`) para esses diretórios; tenta de novo depois de uma pausa (até 5 tentativas) quando um servidor recusa por um momento um download feito pelo próprio BuildKit (`ADD`, imagens base; HTTP 429 ou 5xx, por exemplo do Maven Central), e falha na hora em qualquer outro erro, inclusive num passo `RUN`; usado pelos jobs `bake`, `scan` e `stack` |
-| `check-dockerfile-epoch.sh` | A verificação estática por trás do `just lint dockerfile-epoch` |
+| `build-cached.sh` | O `just build` com um diretório de cache local por imagem (`read` importa o cache; `write` também exporta um novo, que substitui o anterior) e as permissões exatas de sistema de arquivos do buildx (`--allow`) para esses diretórios; tenta de novo depois de uma pausa (até 5 tentativas) quando um servidor recusa por um momento um download feito pelo próprio BuildKit (`ADD`, imagens base; HTTP 429 ou 5xx, por exemplo do Maven Central), pega os jars de um espelho do Maven Central em uma tentativa a cada duas (mesmos checksums, mesma imagem), e falha na hora em qualquer outro erro, inclusive num passo `RUN`; usado pelos jobs `bake`, `scan` e `stack` |
+| `check-dockerfile-epoch.sh` | A verificação estática por trás do `just lint dockerfile-epoch`; também rejeita um `ADD --checksum` depois de um `RUN` do seu estágio (downloads ficam num estágio `FROM scratch`, para que um epoch novo não os baixe de novo), um `ADD` de URL sem checksum e um `COPY --from` de um estágio de downloads no último estágio (ele guardaria a data de arquivo do servidor) |
+| `check-dockerfile-apt.sh` | A verificação estática por trás do `just lint dockerfile-apt`: todo `apt-get update` num Dockerfile leva `-o APT::Update::Error-Mode=any` |
 | `repro-check.sh` | Reconstrói com `--no-cache` e exige os mesmos digests do build em cache |
 | `stale-cache-check.sh` | Constrói cada imagem com cache em um epoch novo e sem cache no mesmo epoch, prova com uma sonda só de cache que o cache está presente, exige os mesmos digests e grava tars em vez de carregar imagens |
 | `check-buildkit.sh` | Garante que o builder do buildx usa o BuildKit travado |
@@ -133,7 +134,7 @@ O workflow é o `.github/workflows/ci.yml`. Ele roda num push para `main` ou `v2
 
 | Job | O que roda |
 |---|---|
-| `lint` | `hadolint`, `shellcheck`, `yamllint`, `ruff`, `actionlint`, `dockerfile-epoch` |
+| `lint` | `hadolint`, `shellcheck`, `yamllint`, `ruff`, `actionlint`, `dockerfile-epoch`, `dockerfile-apt` |
 | `versions` | As verificações `versions`, `trivyignore`, `renovate`, `pins`, `conf` e `relock` |
 | `pins-remote` | `check-pins-remote.sh`, só quando o `versions.env` ou um Dockerfile mudou, e nas execuções semanal e manual (baixa centenas de MB) |
 | `docs` | `docs-versions`, `bilingual` e `mkdocs` |

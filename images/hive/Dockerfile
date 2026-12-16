@@ -99,19 +99,38 @@ RUN --mount=type=bind,source=conf/hive/metastore-site.xml,target=/tmp/metastore-
     sh /tmp/verify-classes.sh /tmp/metastore-site.xml /opt/hive/lib
 
 # ---------------------------------------------------------------------------
-# Runtime stage.
+# Downloads: S3A (hadoop-aws follows the Hadoop of hive-dist, not Spark's), the AWS SDK v2
+# bundle it needs, and the PostgreSQL JDBC driver, all checksum-verified. They are fetched in
+# a stage of their own, from scratch, that declares no SOURCE_DATE_EPOCH and has no RUN: the
+# build cache keys it on file names and checksums alone, so a new epoch (any change to
+# versions.env or docker-bake.hcl moves it) does not download the jars again (Maven Central
+# answers HTTP 429 to CI runners that share addresses). The runtime stage installs them from a
+# bind mount of this stage. MAVEN_REPO can be any mirror of Maven Central: the checksums decide
+# what is accepted, and the image comes out the same (scripts/ci/build-cached.sh uses one when
+# Central refuses).
 # ---------------------------------------------------------------------------
-FROM ${HIVE_RUNTIME_BASE_IMAGE}
-
-ARG SOURCE_DATE_EPOCH
-ARG UBUNTU_SNAPSHOT
+FROM scratch AS hive-jars
+ARG MAVEN_REPO=https://repo1.maven.org/maven2
 ARG HIVE_HADOOP_AWS_VERSION
 ARG HIVE_HADOOP_AWS_SHA256
 ARG HIVE_AWS_SDK_BUNDLE_VERSION
 ARG HIVE_AWS_SDK_BUNDLE_SHA256
 ARG POSTGRES_JDBC_VERSION
 ARG POSTGRES_JDBC_SHA256
-ARG MAVEN_REPO=https://repo1.maven.org/maven2
+ADD --chmod=0644 --checksum=sha256:${HIVE_HADOOP_AWS_SHA256} \
+    ${MAVEN_REPO}/org/apache/hadoop/hadoop-aws/${HIVE_HADOOP_AWS_VERSION}/hadoop-aws-${HIVE_HADOOP_AWS_VERSION}.jar /jars/
+ADD --chmod=0644 --checksum=sha256:${HIVE_AWS_SDK_BUNDLE_SHA256} \
+    ${MAVEN_REPO}/software/amazon/awssdk/bundle/${HIVE_AWS_SDK_BUNDLE_VERSION}/bundle-${HIVE_AWS_SDK_BUNDLE_VERSION}.jar /jars/
+ADD --chmod=0644 --checksum=sha256:${POSTGRES_JDBC_SHA256} \
+    ${MAVEN_REPO}/org/postgresql/postgresql/${POSTGRES_JDBC_VERSION}/postgresql-${POSTGRES_JDBC_VERSION}.jar /jars/
+
+# ---------------------------------------------------------------------------
+# Runtime stage.
+# ---------------------------------------------------------------------------
+FROM ${HIVE_RUNTIME_BASE_IMAGE}
+
+ARG SOURCE_DATE_EPOCH
+ARG UBUNTU_SNAPSHOT
 
 USER root
 
@@ -119,6 +138,10 @@ USER root
 # snapshot (docs/reference/compatibility.md, "Reproducible apt"): the base image's
 # glibc predates a published fix. The sources are replaced by the snapshot, so
 # nothing resolves from the live archive. Apt logs and caches are removed.
+# `apt-get update` exits 0 when the archive cannot be reached (it only warns), and the
+# `--only-upgrade` below then reports "already the newest version" and exits 0 too: an image
+# without its security upgrade. APT::Update::Error-Mode=any makes any failed index download
+# (no network, HTTP 429 or 5xx) fail the step, so the build stops instead.
 RUN set -eux; \
     printf '%s\n' \
       'Types: deb' \
@@ -127,7 +150,7 @@ RUN set -eux; \
       'Components: main universe' \
       'Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg' \
       > /etc/apt/sources.list.d/ubuntu.sources; \
-    apt-get update; \
+    apt-get -o APT::Update::Error-Mode=any update; \
     apt-get install -y --no-install-recommends --only-upgrade libc6 libc-bin locales; \
     rm -rf /var/lib/apt/lists/* /var/cache/apt /var/log/apt /var/log/dpkg.log /var/log/alternatives.log \
            /var/cache/ldconfig/aux-cache /var/cache/debconf/*-old
@@ -135,14 +158,13 @@ RUN set -eux; \
 COPY --from=hive-dist --chown=0:0 /opt/hive /opt/hive
 COPY --from=hive-dist --chown=0:0 /opt/hadoop /opt/hadoop
 
-# S3A (hadoop-aws follows the Hadoop copied above, not Spark's), the AWS SDK v2
-# bundle it needs, and the PostgreSQL JDBC driver, all checksum-verified.
-ADD --chmod=0644 --checksum=sha256:${HIVE_HADOOP_AWS_SHA256} \
-    ${MAVEN_REPO}/org/apache/hadoop/hadoop-aws/${HIVE_HADOOP_AWS_VERSION}/hadoop-aws-${HIVE_HADOOP_AWS_VERSION}.jar /opt/hive/lib/
-ADD --chmod=0644 --checksum=sha256:${HIVE_AWS_SDK_BUNDLE_SHA256} \
-    ${MAVEN_REPO}/software/amazon/awssdk/bundle/${HIVE_AWS_SDK_BUNDLE_VERSION}/bundle-${HIVE_AWS_SDK_BUNDLE_VERSION}.jar /opt/hive/lib/
-ADD --chmod=0644 --checksum=sha256:${POSTGRES_JDBC_SHA256} \
-    ${MAVEN_REPO}/org/postgresql/postgresql/${POSTGRES_JDBC_VERSION}/postgresql-${POSTGRES_JDBC_VERSION}.jar /opt/hive/lib/
+# hadoop-aws, the AWS SDK v2 bundle and the PostgreSQL JDBC driver, from the hive-jars stage
+# (checksum-verified there, see above). `install` and not COPY: a download has the Last-Modified
+# time that its server sent, which differs between Maven Central and a mirror, and COPY would
+# keep it when it is older than the epoch. `install` writes new files, so the exporter sets the
+# epoch.
+RUN --mount=type=bind,from=hive-jars,source=/jars,target=/tmp/jars \
+    install -o 0 -g 0 -m 0644 /tmp/jars/*.jar /opt/hive/lib/
 
 # Non-root user (the base image runs as root and has an "ubuntu" user at uid 1000),
 # with the password-change day fixed to the commit date so the image is

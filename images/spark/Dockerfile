@@ -81,6 +81,70 @@ ADD --checksum=sha256:${PYTHON_STANDALONE_SHA256_AARCH64} \
 FROM python-${TARGETARCH} AS python-dist
 
 # ---------------------------------------------------------------------------
+# JARs, each fetched with ADD --checksum. A stage of its own, from scratch, that declares no
+# SOURCE_DATE_EPOCH and has no RUN: the build cache keys it on file names and checksums alone,
+# so a new epoch (any change to versions.env or docker-bake.hcl moves it) does not download the
+# jars again (Maven Central answers HTTP 429 to CI runners that share addresses). The final
+# stage installs them from a bind mount of this stage.
+# scripts/ci/check-dockerfile-epoch.sh rejects an ADD --checksum that comes after a RUN in its
+# stage. MAVEN_REPO can be any mirror of Maven Central: the checksums decide what is accepted,
+# and the image comes out the same (scripts/ci/build-cached.sh uses one when Central refuses).
+# ---------------------------------------------------------------------------
+FROM scratch AS spark-jars
+ARG MAVEN_REPO=https://repo1.maven.org/maven2
+ARG DELTA_VERSION
+ARG DELTA_SPARK_ARTIFACT
+ARG DELTA_SPARK_SHA256
+ARG DELTA_STORAGE_SHA256
+ARG DELTA_KERNEL_API_SHA256
+ARG DELTA_KERNEL_DEFAULTS_SHA256
+ARG DELTA_KERNEL_UNITYCATALOG_SHA256
+ARG DELTA_UNITYCATALOG_VERSION
+ARG DELTA_UNITYCATALOG_CLIENT_SHA256
+ARG DELTA_UNITYCATALOG_HADOOP_SHA256
+ARG JACKSON_DATATYPE_JDK8_VERSION
+ARG JACKSON_DATATYPE_JDK8_SHA256
+ARG HADOOP_AWS_VERSION
+ARG HADOOP_AWS_SHA256
+ARG AWS_SDK_BUNDLE_VERSION
+ARG AWS_SDK_BUNDLE_SHA256
+ARG ANALYTICS_ACCELERATOR_S3_VERSION
+ARG ANALYTICS_ACCELERATOR_S3_SHA256
+ARG POSTGRES_JDBC_VERSION
+ARG POSTGRES_JDBC_SHA256
+
+# Delta Lake and the runtime dependencies of delta-spark that Spark does not ship.
+ADD --chmod=0644 --checksum=sha256:${DELTA_SPARK_SHA256} \
+    ${MAVEN_REPO}/io/delta/${DELTA_SPARK_ARTIFACT}/${DELTA_VERSION}/${DELTA_SPARK_ARTIFACT}-${DELTA_VERSION}.jar /jars/
+ADD --chmod=0644 --checksum=sha256:${DELTA_STORAGE_SHA256} \
+    ${MAVEN_REPO}/io/delta/delta-storage/${DELTA_VERSION}/delta-storage-${DELTA_VERSION}.jar /jars/
+ADD --chmod=0644 --checksum=sha256:${DELTA_KERNEL_API_SHA256} \
+    ${MAVEN_REPO}/io/delta/delta-kernel-api/${DELTA_VERSION}/delta-kernel-api-${DELTA_VERSION}.jar /jars/
+ADD --chmod=0644 --checksum=sha256:${DELTA_KERNEL_DEFAULTS_SHA256} \
+    ${MAVEN_REPO}/io/delta/delta-kernel-defaults/${DELTA_VERSION}/delta-kernel-defaults-${DELTA_VERSION}.jar /jars/
+ADD --chmod=0644 --checksum=sha256:${DELTA_KERNEL_UNITYCATALOG_SHA256} \
+    ${MAVEN_REPO}/io/delta/delta-kernel-unitycatalog/${DELTA_VERSION}/delta-kernel-unitycatalog-${DELTA_VERSION}.jar /jars/
+ADD --chmod=0644 --checksum=sha256:${DELTA_UNITYCATALOG_CLIENT_SHA256} \
+    ${MAVEN_REPO}/io/unitycatalog/unitycatalog-client/${DELTA_UNITYCATALOG_VERSION}/unitycatalog-client-${DELTA_UNITYCATALOG_VERSION}.jar /jars/
+ADD --chmod=0644 --checksum=sha256:${DELTA_UNITYCATALOG_HADOOP_SHA256} \
+    ${MAVEN_REPO}/io/unitycatalog/unitycatalog-hadoop/${DELTA_UNITYCATALOG_VERSION}/unitycatalog-hadoop-${DELTA_UNITYCATALOG_VERSION}.jar /jars/
+ADD --chmod=0644 --checksum=sha256:${JACKSON_DATATYPE_JDK8_SHA256} \
+    ${MAVEN_REPO}/com/fasterxml/jackson/datatype/jackson-datatype-jdk8/${JACKSON_DATATYPE_JDK8_VERSION}/jackson-datatype-jdk8-${JACKSON_DATATYPE_JDK8_VERSION}.jar /jars/
+
+# S3A: hadoop-aws must equal the bundled Hadoop (verified by verify-build.sh), plus its
+# compile-scope dependencies.
+ADD --chmod=0644 --checksum=sha256:${HADOOP_AWS_SHA256} \
+    ${MAVEN_REPO}/org/apache/hadoop/hadoop-aws/${HADOOP_AWS_VERSION}/hadoop-aws-${HADOOP_AWS_VERSION}.jar /jars/
+ADD --chmod=0644 --checksum=sha256:${AWS_SDK_BUNDLE_SHA256} \
+    ${MAVEN_REPO}/software/amazon/awssdk/bundle/${AWS_SDK_BUNDLE_VERSION}/bundle-${AWS_SDK_BUNDLE_VERSION}.jar /jars/
+ADD --chmod=0644 --checksum=sha256:${ANALYTICS_ACCELERATOR_S3_SHA256} \
+    ${MAVEN_REPO}/software/amazon/s3/analyticsaccelerator/analyticsaccelerator-s3/${ANALYTICS_ACCELERATOR_S3_VERSION}/analyticsaccelerator-s3-${ANALYTICS_ACCELERATOR_S3_VERSION}.jar /jars/
+
+# PostgreSQL JDBC (jobs reading or writing PostgreSQL over JDBC).
+ADD --chmod=0644 --checksum=sha256:${POSTGRES_JDBC_SHA256} \
+    ${MAVEN_REPO}/org/postgresql/postgresql/${POSTGRES_JDBC_VERSION}/postgresql-${POSTGRES_JDBC_VERSION}.jar /jars/
+
+# ---------------------------------------------------------------------------
 # Python environment: interpreter + locked libraries. uv exists only in this
 # stage; the final image gets just /opt/python.
 # ---------------------------------------------------------------------------
@@ -131,27 +195,9 @@ ARG PYTHON_VERSION
 ARG HADOOP_VERSION
 ARG HIVE_VERSION
 ARG SPARK_HIVE_METASTORE_SHIM
-ARG MAVEN_REPO=https://repo1.maven.org/maven2
 ARG DELTA_VERSION
 ARG DELTA_SPARK_ARTIFACT
-ARG DELTA_SPARK_SHA256
-ARG DELTA_STORAGE_SHA256
-ARG DELTA_KERNEL_API_SHA256
-ARG DELTA_KERNEL_DEFAULTS_SHA256
-ARG DELTA_KERNEL_UNITYCATALOG_SHA256
-ARG DELTA_UNITYCATALOG_VERSION
-ARG DELTA_UNITYCATALOG_CLIENT_SHA256
-ARG DELTA_UNITYCATALOG_HADOOP_SHA256
-ARG JACKSON_DATATYPE_JDK8_VERSION
-ARG JACKSON_DATATYPE_JDK8_SHA256
 ARG HADOOP_AWS_VERSION
-ARG HADOOP_AWS_SHA256
-ARG AWS_SDK_BUNDLE_VERSION
-ARG AWS_SDK_BUNDLE_SHA256
-ARG ANALYTICS_ACCELERATOR_S3_VERSION
-ARG ANALYTICS_ACCELERATOR_S3_SHA256
-ARG POSTGRES_JDBC_VERSION
-ARG POSTGRES_JDBC_SHA256
 ARG RUNTIME_UID=10002
 
 USER root
@@ -160,6 +206,10 @@ USER root
 # snapshot (docs/reference/compatibility.md, "Reproducible apt"): the base image's
 # glibc predates a published fix. The sources are replaced by the snapshot, so
 # nothing resolves from the live archive. Apt logs and caches are removed.
+# `apt-get update` exits 0 when the archive cannot be reached (it only warns), and the
+# `--only-upgrade` below then reports "already the newest version" and exits 0 too: an image
+# without its security upgrade. APT::Update::Error-Mode=any makes any failed index download
+# (no network, HTTP 429 or 5xx) fail the step, so the build stops instead.
 RUN set -eux; \
     # The suite below is hard-coded: fail if the base image moves to another one.
     . /etc/os-release; \
@@ -169,41 +219,18 @@ RUN set -eux; \
       "deb https://snapshot.ubuntu.com/ubuntu/${UBUNTU_SNAPSHOT}/ jammy-updates main universe" \
       "deb https://snapshot.ubuntu.com/ubuntu/${UBUNTU_SNAPSHOT}/ jammy-security main universe" \
       > /etc/apt/sources.list; \
-    apt-get update; \
+    apt-get -o APT::Update::Error-Mode=any update; \
     apt-get install -y --no-install-recommends --only-upgrade libc6 libc-bin locales; \
     rm -rf /var/lib/apt/lists/* /var/cache/apt /var/log/apt /var/log/dpkg.log /var/log/alternatives.log \
            /var/cache/ldconfig/aux-cache /var/cache/debconf/*-old
 
-# Delta Lake and the runtime dependencies of delta-spark that Spark does not ship.
-ADD --chmod=0644 --checksum=sha256:${DELTA_SPARK_SHA256} \
-    ${MAVEN_REPO}/io/delta/${DELTA_SPARK_ARTIFACT}/${DELTA_VERSION}/${DELTA_SPARK_ARTIFACT}-${DELTA_VERSION}.jar /opt/spark/jars/
-ADD --chmod=0644 --checksum=sha256:${DELTA_STORAGE_SHA256} \
-    ${MAVEN_REPO}/io/delta/delta-storage/${DELTA_VERSION}/delta-storage-${DELTA_VERSION}.jar /opt/spark/jars/
-ADD --chmod=0644 --checksum=sha256:${DELTA_KERNEL_API_SHA256} \
-    ${MAVEN_REPO}/io/delta/delta-kernel-api/${DELTA_VERSION}/delta-kernel-api-${DELTA_VERSION}.jar /opt/spark/jars/
-ADD --chmod=0644 --checksum=sha256:${DELTA_KERNEL_DEFAULTS_SHA256} \
-    ${MAVEN_REPO}/io/delta/delta-kernel-defaults/${DELTA_VERSION}/delta-kernel-defaults-${DELTA_VERSION}.jar /opt/spark/jars/
-ADD --chmod=0644 --checksum=sha256:${DELTA_KERNEL_UNITYCATALOG_SHA256} \
-    ${MAVEN_REPO}/io/delta/delta-kernel-unitycatalog/${DELTA_VERSION}/delta-kernel-unitycatalog-${DELTA_VERSION}.jar /opt/spark/jars/
-ADD --chmod=0644 --checksum=sha256:${DELTA_UNITYCATALOG_CLIENT_SHA256} \
-    ${MAVEN_REPO}/io/unitycatalog/unitycatalog-client/${DELTA_UNITYCATALOG_VERSION}/unitycatalog-client-${DELTA_UNITYCATALOG_VERSION}.jar /opt/spark/jars/
-ADD --chmod=0644 --checksum=sha256:${DELTA_UNITYCATALOG_HADOOP_SHA256} \
-    ${MAVEN_REPO}/io/unitycatalog/unitycatalog-hadoop/${DELTA_UNITYCATALOG_VERSION}/unitycatalog-hadoop-${DELTA_UNITYCATALOG_VERSION}.jar /opt/spark/jars/
-ADD --chmod=0644 --checksum=sha256:${JACKSON_DATATYPE_JDK8_SHA256} \
-    ${MAVEN_REPO}/com/fasterxml/jackson/datatype/jackson-datatype-jdk8/${JACKSON_DATATYPE_JDK8_VERSION}/jackson-datatype-jdk8-${JACKSON_DATATYPE_JDK8_VERSION}.jar /opt/spark/jars/
-
-# S3A: hadoop-aws must equal the bundled Hadoop (verified below), plus its
-# compile-scope dependencies.
-ADD --chmod=0644 --checksum=sha256:${HADOOP_AWS_SHA256} \
-    ${MAVEN_REPO}/org/apache/hadoop/hadoop-aws/${HADOOP_AWS_VERSION}/hadoop-aws-${HADOOP_AWS_VERSION}.jar /opt/spark/jars/
-ADD --chmod=0644 --checksum=sha256:${AWS_SDK_BUNDLE_SHA256} \
-    ${MAVEN_REPO}/software/amazon/awssdk/bundle/${AWS_SDK_BUNDLE_VERSION}/bundle-${AWS_SDK_BUNDLE_VERSION}.jar /opt/spark/jars/
-ADD --chmod=0644 --checksum=sha256:${ANALYTICS_ACCELERATOR_S3_SHA256} \
-    ${MAVEN_REPO}/software/amazon/s3/analyticsaccelerator/analyticsaccelerator-s3/${ANALYTICS_ACCELERATOR_S3_VERSION}/analyticsaccelerator-s3-${ANALYTICS_ACCELERATOR_S3_VERSION}.jar /opt/spark/jars/
-
-# PostgreSQL JDBC (jobs reading or writing PostgreSQL over JDBC).
-ADD --chmod=0644 --checksum=sha256:${POSTGRES_JDBC_SHA256} \
-    ${MAVEN_REPO}/org/postgresql/postgresql/${POSTGRES_JDBC_VERSION}/postgresql-${POSTGRES_JDBC_VERSION}.jar /opt/spark/jars/
+# Delta, S3A (hadoop-aws, AWS SDK v2 bundle, analytics accelerator) and PostgreSQL JDBC jars,
+# from the spark-jars stage (checksum-verified there, see above). hadoop-aws must equal the
+# bundled Hadoop (verified below). `install` and not COPY: a download has the Last-Modified time
+# that its server sent, which differs between Maven Central and a mirror, and COPY would keep it
+# when it is older than the epoch. `install` writes new files, so the exporter sets the epoch.
+RUN --mount=type=bind,from=spark-jars,source=/jars,target=/tmp/jars \
+    install -o 0 -g 0 -m 0644 /tmp/jars/*.jar /opt/spark/jars/
 
 # The only Python (and its locked libraries), the Hive Metastore client jars, and
 # the static configuration; credentials only come from environment variables.

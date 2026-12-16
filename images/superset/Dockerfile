@@ -95,7 +95,9 @@ RUN set -eux; \
       'Components: main' \
       'Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg' \
       > /etc/apt/sources.list.d/debian.sources; \
-    apt-get -o Acquire::Check-Valid-Until=false -o Acquire::Retries=3 update; \
+    # Error-Mode=any: without it `apt-get update` exits 0 when the archive cannot be reached and the
+    # --only-upgrade below says "already the newest version" (an image without its upgrades).
+    apt-get -o Acquire::Check-Valid-Until=false -o Acquire::Retries=3 -o APT::Update::Error-Mode=any update; \
     apt-get install -y --no-install-recommends --only-upgrade \
         libc6 libc-bin libssl3 openssl libzstd1 zlib1g libbrotli1 perl-base \
         bsdutils util-linux util-linux-extra mount libblkid1 libmount1 libsmartcols1 libuuid1 \
