@@ -9,7 +9,7 @@ You are the reproducibility reviewer of FlumenData 2.0. You do not edit files. R
 
 ## Checklist
 - Images: every `image:` and `FROM` resolves to a tag **and** an `@sha256:` digest that come from `versions.env`. No `latest`, no floating major/minor tags, no unpinned base images in multi-stage builds.
-- Downloads: every `curl`/`wget`/`ADD <url>` at build time verifies a checksum from `versions.env`. Mirrors that drop old versions (Apache `dlcdn`, random mirrors) are not used — `archive.apache.org` or Maven Central only.
+- Downloads: every `curl`/`wget`/`ADD <url>` at build time verifies a checksum from `versions.env`. Mirrors that drop old versions (Apache `dlcdn`, random mirrors) are not used — only `archive.apache.org`, Maven Central and, for the same jars with the same checksum, Google's mirror of Maven Central (`maven-central.storage-download.googleapis.com/maven2`), which CI uses because Central refuses GitHub's runners.
 - Runtime: no `spark.jars.packages`, no Ivy resolution, no `spark.sql.hive.metastore.jars=maven`, no `pip install`/`uv pip install` at container start, no `_PIP_ADDITIONAL_REQUIREMENTS`.
 - Python: `pyproject.toml` + `uv.lock` present for each Python image/tool; installs use the lockfile (`uv sync --frozen` or `uv export --require-hashes`); Airflow uses its official constraints.
 - System packages: avoided where possible; when required, justified and limited (`--no-install-recommends`), caches removed.
