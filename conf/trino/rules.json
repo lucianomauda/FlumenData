@@ -1,0 +1,29 @@
+{
+  "catalogs": [
+    {"user": "superset", "catalog": "(delta_ro|hive_ro|tpch|system)", "allow": "read-only"},
+    {"user": "superset", "allow": "none"},
+    {"allow": "all"}
+  ],
+  "procedures": [
+    {"user": "superset", "catalog": "system", "schema": "runtime", "procedure": "kill_query", "privileges": ["EXECUTE"]},
+    {"user": "superset", "privileges": []},
+    {"privileges": ["EXECUTE", "GRANT_EXECUTE"]}
+  ],
+  "functions": [
+    {"user": "superset", "privileges": []},
+    {"privileges": ["EXECUTE", "GRANT_EXECUTE", "OWNERSHIP"]}
+  ],
+  "system_information": [
+    {"user": "superset", "allow": []},
+    {"allow": ["read"]}
+  ],
+  "queries": [
+    {"user": "superset", "queryOwner": "superset", "allow": ["view", "kill"]},
+    {"user": "superset", "allow": ["execute"]},
+    {"allow": ["execute", "view", "kill"]}
+  ],
+  "catalog_session_properties": [
+    {"user": "superset", "allow": false},
+    {"allow": true}
+  ]
+}

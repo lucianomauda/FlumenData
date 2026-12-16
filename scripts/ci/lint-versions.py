@@ -121,6 +121,38 @@ def selftest_denylist(errors: list[str]) -> None:
             errors.append(f"deny-list self-test: {key} is rejected but harmless")
 
 
+def release_tuple(version: str) -> tuple[int, ...] | None:
+    """The numeric release of a version ("3.4.0.post1" -> (3, 4, 0)), or None if it has none."""
+    m = re.match(r"\d+(?:\.\d+)*", version)
+    return tuple(int(part) for part in m.group().split(".")) if m else None
+
+
+def is_newer(version: str, base: str) -> bool:
+    """True if the numeric release of `version` is greater than the one of `base` ("1.10" > "1.9",
+    "2.0" == "2.0.0"). A version without a numeric release is never newer."""
+    new, old = release_tuple(version), release_tuple(base)
+    if new is None or old is None:
+        return False
+    width = max(len(new), len(old))
+    return new + (0,) * (width - len(new)) > old + (0,) * (width - len(old))
+
+
+def selftest_upgrades(errors: list[str]) -> None:
+    """An upgrade must be newer than the base version: numeric, not textual, comparison."""
+    for version, base, newer in (
+        ("1.10.0", "1.9.9", True),
+        ("2.0", "1.99.99", True),
+        ("3.0.1", "3.0.0", True),
+        ("3.0.0", "3.0.0", False),
+        ("2.0", "2.0.0", False),
+        ("1.9.9", "1.10.0", False),
+        ("46.0.0", "47.0.1", False),
+        ("x", "1.0", False),
+    ):
+        if is_newer(version, base) != newer:
+            errors.append(f"upgrade self-test: is_newer({version!r}, {base!r}) should be {newer}")
+
+
 def expect(errors: list[str], ok: bool, message: str) -> None:
     if not ok:
         errors.append(message)
@@ -134,11 +166,19 @@ def first_number(tag: str) -> str | None:
 def check_pairs(values: dict[str, str], errors: list[str]) -> None:
     get = values.get
     # <NAME>_VERSION against the tag of <NAME>_IMAGE (the tag contains the version).
-    for name in ("UV", "SPARK", "HIVE", "AIRFLOW", "UNITYCATALOG", "PYTHON"):
+    for name in ("UV", "SPARK", "HIVE", "AIRFLOW", "UNITYCATALOG", "SUPERSET", "PYTHON"):
         image = "PYTHON_SLIM_IMAGE" if name == "PYTHON" else f"{name}_IMAGE"
         version, tag = get(f"{name}_VERSION"), image_tag(values, image)
         if version is None or tag is None:
             errors.append(f"{name}_VERSION or {image} is missing")
+            continue
+        if name == "SUPERSET":
+            # Exact: the tag is "<version>-pyNNN", so 6.1 or 1.0 must not pass for 6.1.0-py312.
+            expect(
+                errors,
+                tag.split("-", 1)[0] == version,
+                f"SUPERSET_VERSION={version} is not the version part of the tag of {image} ({tag})",
+            )
             continue
         expect(
             errors,
@@ -181,7 +221,58 @@ def check_pairs(values: dict[str, str], errors: list[str]) -> None:
         f"AIRFLOW_IMAGE tag {airflow_tag!r} does not end with python{py_minor} (PYTHON_VERSION)",
     )
     # The Python of the base image is exactly PYTHON_VERSION (checked by its tag above);
-    # the Superset image is outside the rule (it never runs PySpark).
+    # the Superset image is outside the rule (it never runs PySpark; see check_locks).
+
+
+def check_superset_constraints(pyproject: Path, data: dict, values: dict[str, str], errors: list[str]) -> None:
+    """base-packages.txt (the package list of the pinned base image) is the source of the
+    constraint-dependencies of pyproject.toml, and it describes the SUPERSET_VERSION of versions.env."""
+    base = pyproject.with_name("base-packages.txt")
+    rel = pyproject.parent.relative_to(ROOT)
+    if not base.is_file():
+        errors.append(f"{rel}/base-packages.txt is missing")
+        return
+    pins = [ln.strip() for ln in base.read_text(encoding="utf-8").splitlines() if ln.strip() and not ln.startswith("#")]
+    unconstrained = {"apache-superset", "apache-superset-core"}
+    # Security upgrades of base packages ([tool.flumendata] upgrades): exact pins that must also be
+    # dependencies (so they are locked and installed), must be NEWER than the base version (else they
+    # are not upgrades: drop them from the list) and are left out of the constraints (a constraint
+    # would contradict them).
+    base_versions = dict(p.split("==", 1) for p in pins)
+    upgrades = data.get("tool", {}).get("flumendata", {}).get("upgrades", [])
+    dependencies = data.get("project", {}).get("dependencies", [])
+    upgrade_names = set()
+    for pin in upgrades:
+        name, _, version = pin.partition("==")
+        upgrade_names.add(name)
+        where = f"{rel}/pyproject.toml: upgrade {pin}"
+        expect(errors, bool(version) and pin in dependencies, f"{where} is not a dependency")
+        expect(errors, name in base_versions, f"{where} is not a package of the base image")
+        if name in base_versions:
+            expect(
+                errors,
+                is_newer(version, base_versions[name]),
+                f"{where} is not newer than the base version {base_versions[name]} (drop it from upgrades)",
+            )
+    expect(
+        errors,
+        len(upgrade_names) == len(upgrades) and upgrades == sorted(upgrades),
+        f"{rel}/pyproject.toml: [tool.flumendata] upgrades must be sorted and without duplicates",
+    )
+    expected = [p for p in pins if p.split("==")[0] not in unconstrained | upgrade_names]
+    actual = data.get("tool", {}).get("uv", {}).get("constraint-dependencies", [])
+    expect(
+        errors,
+        actual == expected,
+        f"{rel}/pyproject.toml: constraint-dependencies differ from base-packages.txt minus the upgrades "
+        "(python3 images/superset/list-packages.py --write-constraints)",
+    )
+    expect(
+        errors,
+        f"apache-superset=={values.get('SUPERSET_VERSION')}" in pins,
+        f"{rel}/base-packages.txt: apache-superset is not {values.get('SUPERSET_VERSION')} (SUPERSET_VERSION): "
+        "regenerate it from the pinned base image (see its header)",
+    )
 
 
 def check_locks(values: dict[str, str], errors: list[str]) -> None:
@@ -192,11 +283,25 @@ def check_locks(values: dict[str, str], errors: list[str]) -> None:
         data = tomllib.loads(pyproject.read_text(encoding="utf-8"))
         rel = pyproject.relative_to(ROOT)
         requires = data.get("project", {}).get("requires-python", "")
-        expect(
-            errors,
-            requires == f"=={py_minor}.*",
-            f"{rel}: requires-python={requires!r}, expected '=={py_minor}.*' (PYTHON_VERSION)",
-        )
+        if pyproject.parent.name == "superset":
+            # The Superset image runs the Python of its base image (the "-pyNNN" part of the
+            # SUPERSET_IMAGE tag, 3.12 for 6.1.0-py312), not PYTHON_VERSION: it never runs PySpark.
+            # The lock is made in the repository's Python container (PYTHON_VERSION), and uv wants
+            # an interpreter that satisfies requires-python, so the bound is ">=" the Superset minor.
+            m = re.search(r"-py([0-9])([0-9]+)$", image_tag(values, "SUPERSET_IMAGE") or "")
+            want = f">={m.group(1)}.{m.group(2)}" if m else ""
+            expect(
+                errors,
+                bool(want) and requires == want,
+                f"{rel}: requires-python={requires!r}, expected {want!r} (the -pyNNN tag of SUPERSET_IMAGE)",
+            )
+            check_superset_constraints(pyproject, data, values, errors)
+        else:
+            expect(
+                errors,
+                requires == f"=={py_minor}.*",
+                f"{rel}: requires-python={requires!r}, expected '=={py_minor}.*' (PYTHON_VERSION)",
+            )
         for dep in data.get("project", {}).get("dependencies", []):
             if dep.startswith("pyspark-client"):
                 expect(
@@ -302,6 +407,7 @@ def main(argv: list[str]) -> int:
     values = parse(path, errors)
     check_formats(values, errors)
     selftest_denylist(errors)
+    selftest_upgrades(errors)
     check_pairs(values, errors)
     if path.resolve() == (ROOT / "versions.env").resolve():
         check_locks(values, errors)

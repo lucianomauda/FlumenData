@@ -112,7 +112,8 @@ A plain `just up` starts the core. Optional components are Compose profiles, lis
 |---|---|
 | `scale` | `spark-worker-2`, the second worker (`just up scale`, or `just scale-on` and `just scale-off` on a running stack) |
 | `test` | The smoke-test container. Never enabled for `up`: `just test`, its Compose equivalent or the quickstart client runs it on demand, exactly as written, with no extra `run` flags (hard condition H7) |
-| `sql`, `bi`, `orchestration`, `bench`, `gateway`, `uc` | Reserved for later phases; no service uses them yet |
+| `sql`, `bi` | `sql`: Trino. `bi`: Superset (`superset-init`, `superset`), and it brings Trino by itself, the one service that lists two profiles (`just up bi`) |
+| `orchestration`, `bench`, `gateway`, `uc` | Reserved for later phases; no service uses them yet |
 
 You can also set `COMPOSE_PROFILES` in `.env` to start a set of profiles with every `just up`.
 
@@ -120,13 +121,13 @@ You can also set `COMPOSE_PROFILES` in `.env` to start a set of profiles with ev
 
 The stack runs two kinds of images, and `compose.yaml` never uses a floating tag:
 
-- **Built locally** by `docker buildx bake` through `just build` (and by `just up` for the stack images, and `just test` for the tests image): `flumendata.local/hive`, `flumendata.local/spark`, `flumendata.local/jupyter` and `flumendata.local/tests`. Compose runs them with `pull_policy: never`, so it never looks for them in a registry. Their base images are pinned by digest, every JAR and binary is checksum-verified during the build, and Python dependencies come from `uv.lock` files with hashes.
-- **Pulled** from a registry by tag and digest, exactly as written in `versions.env`: PostgreSQL and RustFS.
+- **Built locally** by `docker buildx bake` through `just build` (and by `just up` for the stack images, and `just test` for the tests image): `flumendata.local/hive`, `flumendata.local/spark`, `flumendata.local/jupyter`, `flumendata.local/superset` (profile `bi`) and `flumendata.local/tests`. Compose runs them with `pull_policy: never`, so it never looks for them in a registry. Their base images are pinned by digest, every JAR and binary is checksum-verified during the build, and Python dependencies come from `uv.lock` files with hashes.
+- **Pulled** from a registry by tag and digest, exactly as written in `versions.env`: PostgreSQL, RustFS and Trino (profiles `sql` and `bi`).
 
 Every version, digest and checksum lives only in `versions.env`; the [compatibility matrix](../reference/compatibility.md) lists them. See [ADR-005](../adr/0005-compose-include-profiles.md) for the Compose layout and [ADR-006](../adr/0006-reproducibility.md) for the pinning rules.
 
 ## Configuration and memory
 
-Configuration files under `conf/` (`conf/hive`, `conf/spark`, `conf/postgres`, `conf/jupyter`) are mounted read-only into the containers, so an edit takes effect when the service restarts (`docker compose restart <service>`), with no rebuild. The files must be world-readable; `just init` and `just up` check that. Settings that depend on the host (ports, memory, bind addresses) come from `.env`; secrets reach each service only as environment variables of that service.
+Configuration files under `conf/` (`conf/hive`, `conf/spark`, `conf/postgres`, `conf/jupyter`, `conf/trino`, `conf/superset`) are mounted read-only into the containers, so an edit takes effect when the service restarts (`docker compose restart <service>`), with no rebuild. The files must be world-readable; `just init` and `just up` check that. Settings that depend on the host (ports, memory, bind addresses) come from `.env`; secrets reach each service only as environment variables of that service.
 
 Every service has a memory limit, and the default profile set fits a 16 GB host. The limits, the measured use and the recommended combinations are in [Host setup](host-setup.md#memory-and-profiles); the sizing rule for the Spark workers is in [Environment Variables](../configuration/environment.md) and [ADR-007](../adr/0007-spark-workers.md).

@@ -8,9 +8,9 @@ Defina-as no `.env` (nunca no `versions.env`). O `just up` aplica a mudança rec
 
 | Variável | Padrão | O que controla |
 |---|---|---|
-| `BIND_ADDRESS` | `127.0.0.1` | O endereço em que os serviços com autenticação própria são publicados: hoje o RustFS e o JupyterLab (uma só variável publica os dois juntos); nas próximas fases, Superset, Airflow e o gateway. Defina o endereço do servidor na rede local para servi-los na rede |
-| `LOCAL_BIND_ADDRESS` | `127.0.0.1` | O endereço dos endpoints sem autenticação: a UI do Spark master, o Spark History Server e o Spark Connect (e o Trino na fase 2). Deve permanecer no loopback |
-| `PUBLIC_HOST` | `localhost` | O nome de host que os usuários digitam no navegador. Ele compõe a origem CORS padrão do console do RustFS e, nas próximas fases, redirecionamentos. Use o nome DNS ou o IP do servidor quando a stack rodar em outra máquina |
+| `BIND_ADDRESS` | `127.0.0.1` | O endereço em que os serviços com autenticação própria são publicados: o RustFS e o JupyterLab, e o Superset quando o profile `bi` está no ar (uma só variável publica todos juntos); nas próximas fases, Airflow e o gateway. Defina o endereço do servidor na rede local para servi-los na rede |
+| `LOCAL_BIND_ADDRESS` | `127.0.0.1` | O endereço dos endpoints sem autenticação: a UI do Spark master, o Spark History Server, o Spark Connect e o Trino (profiles `sql` e `bi`). Deve permanecer no loopback |
+| `PUBLIC_HOST` | `localhost` | O nome de host que os usuários digitam no navegador. Ele compõe a origem CORS padrão do console do RustFS, é o nome que a verificação de Host do Superset aceita além de `localhost` (qualquer outro nome recebe 400; um endereço IP sempre funciona) e, nas próximas fases, redirecionamentos. Use o nome DNS ou o IP do servidor quando a stack rodar em outra máquina |
 
 ## O que é publicado onde
 
@@ -22,8 +22,10 @@ Defina-as no `.env` (nunca no `versions.env`). O `just up` aplica a mudança rec
 | UI do Spark master | 8080 (`SPARK_MASTER_UI_PORT`) | `LOCAL_BIND_ADDRESS` | Nenhuma |
 | Spark Connect | 15002 (`SPARK_CONNECT_PORT`) | `LOCAL_BIND_ADDRESS` | Nenhuma |
 | Spark History Server | 18080 (`SPARK_HISTORY_PORT`) | `LOCAL_BIND_ADDRESS` | Nenhuma |
+| Trino (profiles `sql`, `bi`) | 8082 (`TRINO_PORT`) | `LOCAL_BIND_ADDRESS` | Nenhuma |
+| Superset (profile `bi`) | 8088 (`SUPERSET_PORT`) | `BIND_ADDRESS` | Usuário `admin` e senha (`SUPERSET_ADMIN_PASSWORD` no `.env`) |
 
-O Spark Connect não tem autenticação: quem o alcança executa código com a chave S3 da carga de trabalho. Esse código roda em executors, que alcançam o Hive Metastore sem autenticação (controle total do catálogo), recebem o segredo de RPC do Spark e têm acesso de saída à internet. As UIs do Spark também não têm login. Por isso elas nunca escutam em `BIND_ADDRESS`; na fase 5 passam a ser acessíveis pela rede somente através do gateway Caddy, que autentica cada requisição.
+O Spark Connect não tem autenticação: quem o alcança executa código com a chave S3 da carga de trabalho. Esse código roda em executors, que alcançam o Hive Metastore sem autenticação (controle total do catálogo), recebem o segredo de RPC do Spark e têm acesso de saída à internet. As UIs do Spark também não têm login, e o Trino também não: quem o alcança lê todas as tabelas e grava nos catálogos graváveis. Por isso elas nunca escutam em `BIND_ADDRESS`; na fase 5 passam a ser acessíveis pela rede somente através do gateway Caddy, que autentica cada requisição.
 
 O loopback protege contra outros computadores, não contra outros usuários: o `127.0.0.1` vale por host, não por usuário, então qualquer conta ou processo local da máquina alcança esses endpoints. Mantenha a stack em um host em que você confia em todos que podem fazer login.
 
@@ -46,6 +48,14 @@ ssh -N -L 127.0.0.1:15002:127.0.0.1:15002 -L 127.0.0.1:8080:127.0.0.1:8080 -L 12
 
 Enquanto ele roda, `sc://localhost:15002` alcança o Spark Connect (veja o [Início Rápido](quickstart.md)), `http://localhost:8080` a UI do master, `http://localhost:18080` o History Server e `http://localhost:8888` o JupyterLab (entre com a `JUPYTER_PASSWORD`), como se a stack fosse local. O `-N` não abre shell; encerre o túnel com Ctrl+C. O `127.0.0.1:` no começo faz o túnel escutar só no loopback do seu computador (sem ele, o SSH pode escutar em todas as interfaces do seu computador, e qualquer pessoa da sua rede poderia usar o túnel). Se você mudou uma variável de porta no `.env` do servidor, use esse valor depois do último dois-pontos; o número depois do primeiro `127.0.0.1:` é a porta no seu computador e pode ser qualquer uma livre.
 
+Com o profile `sql` ou `bi` no ar, acrescente o Trino e, com o `bi`, o Superset (ele escuta em `BIND_ADDRESS`, que é o loopback por padrão, então o mesmo tipo de túnel o alcança):
+
+```bash
+ssh -N -L 127.0.0.1:8082:127.0.0.1:8082 -L 127.0.0.1:8088:127.0.0.1:8088 user@server
+```
+
+O `http://localhost:8088` passa a ser o Superset (entre como `admin` com a `SUPERSET_ADMIN_PASSWORD`; o nome `localhost` é um dos que a verificação de Host dele aceita) e o `localhost:8082` é o Trino, para um cliente no seu computador.
+
 O console e a API S3 do RustFS escutam em `BIND_ADDRESS`, que também é o loopback por padrão, então usam o mesmo tipo de túnel:
 
 ```bash
@@ -54,16 +64,16 @@ ssh -N -L 127.0.0.1:9001:127.0.0.1:9001 -L 127.0.0.1:9000:127.0.0.1:9000 user@se
 
 Mantenha o console na porta 9001 do seu computador. O console só aceita requisições do navegador vindas da origem definida no CORS, que por padrão é `http://<PUBLIC_HOST>:<RUSTFS_CONSOLE_PORT>`, isto é, `http://localhost:9001` com os padrões. Se você usar outra porta local, defina `RUSTFS_CORS_ORIGINS` no `.env` do servidor com a origem que você realmente digita, por exemplo `RUSTFS_CORS_ORIGINS=http://localhost:19001`, e rode `just up`.
 
-## Publicando o RustFS e o JupyterLab na rede local
+## Publicando o RustFS, o JupyterLab e o Superset na rede local
 
-O RustFS e o JupyterLab têm autenticação própria, então são os serviços que hoje você pode servir na rede. O `BIND_ADDRESS` publica os dois juntos; não há uma chave separada para um deles. No servidor, defina no `.env` o endereço e o nome do próprio servidor:
+O RustFS, o JupyterLab e o Superset têm autenticação própria, então são os serviços que hoje você pode servir na rede. O `BIND_ADDRESS` publica todos juntos (o Superset só quando o profile `bi` está no ar); não há uma chave separada para um deles. No servidor, defina no `.env` o endereço e o nome do próprio servidor:
 
 ```bash
 BIND_ADDRESS=192.168.1.20
 PUBLIC_HOST=storage.example.lan
 ```
 
-Depois rode `just up`. O console fica em `http://storage.example.lan:9001`, porque a origem CORS dele acompanha o `PUBLIC_HOST`, e o JupyterLab em `http://storage.example.lan:8888`; para permitir vários nomes do console, liste-os (separados por vírgula) em `RUSTFS_CORS_ORIGINS`. **O tráfego é HTTP puro:** a senha root do RustFS e a senha do JupyterLab cruzam a rede local em texto claro a cada login, o cookie de sessão do JupyterLab e tudo o que você digita num notebook ou terminal podem ser lidos por quem estiver no caminho (um notebook executa qualquer código como o usuário do container), e todos os dados S3 ficam sem criptografia. Até o TLS chegar (tarefa 5.1), o túnel SSH acima é o padrão recomendado, mesmo em uma rede local; publique-os assim apenas em uma rede em que você confie totalmente. Os endpoints do Spark continuam no loopback, não importa o que você defina aqui.
+Depois rode `just up`. O console fica em `http://storage.example.lan:9001`, porque a origem CORS dele acompanha o `PUBLIC_HOST`, o JupyterLab em `http://storage.example.lan:8888` e o Superset em `http://storage.example.lan:8088` (a verificação de Host dele aceita esse nome porque é o `PUBLIC_HOST`; pelo endereço IP também funciona); para permitir vários nomes do console, liste-os (separados por vírgula) em `RUSTFS_CORS_ORIGINS`. **O tráfego é HTTP puro:** a senha root do RustFS, a senha do JupyterLab e a senha do Superset cruzam a rede local em texto claro a cada login (assim como o cookie de sessão do Superset e as consultas que você executa), o cookie de sessão do JupyterLab e tudo o que você digita num notebook ou terminal podem ser lidos por quem estiver no caminho (um notebook executa qualquer código como o usuário do container), e todos os dados S3 ficam sem criptografia. Até o TLS chegar (tarefa 5.1), o túnel SSH acima é o padrão recomendado, mesmo em uma rede local; publique-os assim apenas em uma rede em que você confie totalmente. Os endpoints do Spark continuam no loopback, não importa o que você defina aqui.
 
 ## Notas por tipo de host
 
@@ -79,7 +89,7 @@ Nada é específico deste tipo de host. Use `localhost` na própria máquina, ou
 
 ### Servidor headless na rede local
 
-Mantenha `LOCAL_BIND_ADDRESS` e `BIND_ADDRESS` no loopback e use os túneis SSH acima, ou publique o RustFS e o JupyterLab como descrito, numa rede confiável. Os comandos da stack rodam em uma sessão SSH no servidor (veja a [Instalação](installation.md)).
+Mantenha `LOCAL_BIND_ADDRESS` e `BIND_ADDRESS` no loopback e use os túneis SSH acima, ou publique o RustFS, o JupyterLab e o Superset como descrito, numa rede confiável. Os comandos da stack rodam em uma sessão SSH no servidor (veja a [Instalação](installation.md)).
 
 ## Próximos passos {#next-steps}
 

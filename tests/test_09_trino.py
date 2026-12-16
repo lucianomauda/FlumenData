@@ -21,6 +21,9 @@ from __future__ import annotations
 import os
 import re
 import time
+import urllib.error
+import urllib.request
+import uuid
 
 import pytest
 import trino.dbapi as trino_dbapi
@@ -34,15 +37,29 @@ pytestmark = pytest.mark.skipif(
 )
 
 
-def _connect(catalog: str = "delta"):
-    return trino_dbapi.connect(host=HOST, port=PORT, user="fdsmoke", catalog=catalog, http_scheme="http")
+def _connect(catalog: str = "delta", user: str = "fdsmoke"):
+    return trino_dbapi.connect(host=HOST, port=PORT, user=user, catalog=catalog, http_scheme="http")
 
 
-def tq(sql: str, catalog: str = "delta") -> list[tuple]:
-    """Run one statement on Trino and return its rows."""
-    cur = _connect(catalog).cursor()
+def tq(sql: str, catalog: str = "delta", user: str = "fdsmoke") -> list[tuple]:
+    """Run one statement on Trino (as the smoke-test user unless told otherwise) and return its rows."""
+    cur = _connect(catalog, user).cursor()
     cur.execute(sql)
     return [tuple(r) for r in cur.fetchall()]
+
+
+def http_status(method: str, path: str, user: str, body: bytes | None = None) -> int:
+    """Status of one call to Trino's REST interface; the user is the one the client claims (no authentication)."""
+    request = urllib.request.Request(
+        f"http://{HOST}:{PORT}{path}", data=body, method=method, headers={"X-Trino-User": user}
+    )
+    if body is not None:
+        request.add_header("Content-Type", "application/json")
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            return response.status
+    except urllib.error.HTTPError as err:
+        return err.code
 
 
 def rows(spark, sql):
@@ -76,8 +93,85 @@ def table(spark, mdb, request):
 def test_catalogs(mdb):
     # Equality, not a subset: a catalog that appears here is a new data source (and a new
     # credential or path) that someone must have reviewed.
+    # `delta_ro` and `hive_ro` are the read-only twins that Superset's user reads through (task 2.4).
     names = {r[0] for r in tq("SHOW CATALOGS")}
-    assert names == {"delta", "hive", "system", "tpch"}
+    assert names == {"delta", "delta_ro", "hive", "hive_ro", "system", "tpch"}
+
+
+def test_catalogs_visible_to_the_superset_user():
+    # conf/trino/rules.json: Superset's user sees the read-only twins and the sample data, never the
+    # writable `delta` and `hive`.
+    assert {r[0] for r in tq("SHOW CATALOGS", "tpch", user="superset")} == {"delta_ro", "hive_ro", "system", "tpch"}
+
+
+def test_trino_management_interface_follows_the_system_information_rules():
+    # `superset` may not read system information; a normal user may read it but not write: a
+    # shutdown request needs the `write` right, which no rule grants. The body is ACTIVE, the
+    # state the server is already in (never SHUTTING_DOWN), so even a failure of the rule cannot stop it.
+    # Both GET resources are @ResourceSecurity(MANAGEMENT_READ) in Trino 484, that is the check
+    # checkCanReadSystemInformation. /v1/node does NOT exist in 484 (it is bound only for the legacy
+    # node-inventory.type=AIRLIFT_DISCOVERY; the default is ANNOUNCE) and answers 404 to everybody,
+    # which proves nothing about the rules, so the test uses /v1/thread (always bound) and
+    # /v1/announce (the node list of the ANNOUNCE inventory), and checks that they are no 404.
+    for path in ("/v1/thread", "/v1/announce"):
+        assert http_status("GET", path, "superset") == 403, path
+        assert http_status("GET", path, "fdsmoke") == 200, path
+    assert http_status("PUT", "/v1/info/state", "fdsmoke", b'"ACTIVE"') == 403
+    assert http_status("PUT", "/v1/info/state", "superset", b'"ACTIVE"') == 403
+
+
+def _assert_denied(sql: str, catalog: str, user: str = "fdsmoke") -> None:
+    with pytest.raises(TrinoQueryError) as exc:
+        tq(sql, catalog, user)
+    assert exc.value.error_name == "PERMISSION_DENIED", (user, sql, exc.value.error_name, str(exc.value))
+
+
+@pytest.fixture
+def ro_tables(spark, mdb):
+    """A Delta table and a Parquet table made by Spark, for the read-only catalogs' tests."""
+    delta_name, parquet_name = "t_ro_delta", "t_ro_parquet"
+    for name, fmt in ((delta_name, "delta"), (parquet_name, "parquet")):
+        spark.sql(f"DROP TABLE IF EXISTS {mdb}.{name}")
+        spark.sql(f"CREATE TABLE {mdb}.{name} (id INT, v STRING) USING {fmt}")
+        spark.sql(f"INSERT INTO {mdb}.{name} VALUES (1, 'a')")
+    yield mdb, delta_name, parquet_name
+    for name in (delta_name, parquet_name):
+        spark.sql(f"DROP TABLE IF EXISTS {mdb}.{name}")
+
+
+def test_read_only_catalogs_refuse_every_write_even_for_a_normal_user(ro_tables):
+    """`delta_ro` and `hive_ro` are read-only in the CONNECTOR (delta.security=READ_ONLY,
+    hive.security=read-only), not by a rule: the smoke-test user, who may do anything in `delta` and
+    `hive`, is refused in them too, for both table formats. This is what stops table procedures."""
+    mdb, delta_name, parquet_name = ro_tables
+    new_schema = f"fdsmoke_{uuid.uuid4().hex[:8]}"  # a name the leftover sweep matches
+    try:
+        for catalog in ("delta_ro", "hive_ro"):
+            for name in (delta_name, parquet_name):
+                table = f"{catalog}.{mdb}.{name}"
+                for sql in (
+                    f"INSERT INTO {table} VALUES (2, 'b')",
+                    f"DELETE FROM {table} WHERE id = 1",
+                    f"ALTER TABLE {table} ADD COLUMN extra integer",
+                    f"ALTER TABLE {table} EXECUTE optimize",
+                    f"EXECUTE IMMEDIATE 'ALTER TABLE {table} EXECUTE optimize'",
+                    f"DROP TABLE {table}",
+                ):
+                    _assert_denied(sql, catalog)
+            _assert_denied(f"CREATE TABLE {catalog}.{mdb}.t_ro_new (a integer)", catalog)
+            _assert_denied(f"CREATE SCHEMA {catalog}.{new_schema}", catalog)
+            _assert_denied(f"CALL {catalog}.system.flush_metadata_cache()", catalog)
+    finally:
+        # Only does something if a refusal above ever fails to hold.
+        tq(f"DROP SCHEMA IF EXISTS delta.{new_schema}")
+    # Nothing changed.
+    assert tq(f"SELECT id, v FROM delta.{mdb}.{delta_name}") == [(1, "a")]
+    assert tq(f"SELECT id, v FROM hive.{mdb}.{parquet_name}", "hive") == [(1, "a")]
+    assert "t_ro_new" not in {r[0] for r in tq(f"SHOW TABLES FROM delta.{mdb}")}
+    # The same user still writes in the writable catalogs and may call their procedures.
+    tq(f"INSERT INTO delta.{mdb}.{delta_name} VALUES (2, 'b')")
+    assert tq(f"SELECT count(*) FROM delta.{mdb}.{delta_name}") == [(2,)]
+    tq("CALL delta.system.flush_metadata_cache()")
 
 
 def test_catalogs_cannot_be_created_at_runtime():

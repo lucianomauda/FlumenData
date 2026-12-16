@@ -1,4 +1,5 @@
-# SQL layer (profile `sql`): Trino, the SQL engine over the lakehouse. Image: the upstream
+# SQL layer (profiles `sql` and `bi`): Trino, the SQL engine over the lakehouse. `bi` brings
+# it too (Superset queries through it); a service shared by two profiles lists both. Image: the upstream
 # trinodb/trino image (TRINO_IMAGE in versions.env; it ships its own JDK), used as is:
 # everything FlumenData-specific is configuration under conf/trino/.
 #
@@ -8,6 +9,10 @@
 #   Trino's native S3 file system with the WORKLOAD key (S3_ACCESS_KEY / S3_SECRET_KEY, never
 #   the RustFS root account). The key is an environment variable of this one service, and
 #   the catalog files refer to it as ${ENV:S3_ACCESS_KEY}: no secret is in a file.
+#   `delta_ro` and `hive_ro` are the same two catalogs with connector-level read-only security
+#   (delta.security=READ_ONLY, hive.security=read-only): the only ones Superset's user `superset`
+#   may use, enforced by the file-based system access control (conf/trino/access-control.properties
+#   and rules.json). A guard against mistakes, not a boundary: Trino has no authentication.
 # - Networks: `default` (the clients: tests, JupyterLab, Superset, ...) and `cluster`.
 #   The Hive Metastore (Thrift 9083, no authentication, never published) is on `cluster`
 #   only, so Trino must join it to read the catalog; it is the second query engine on both
@@ -40,7 +45,8 @@ services:
     extends:
       file: compose/_common.yaml
       service: jvm
-    profiles: [sql]
+    # `bi` too: Superset's only data source is Trino, so `just up bi` must bring it (compose/bi.yaml).
+    profiles: [sql, bi]
     image: ${TRINO_IMAGE:?TRINO_IMAGE is defined in versions.env}
     mem_limit: 3g
     read_only: true

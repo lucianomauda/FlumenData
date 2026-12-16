@@ -73,6 +73,18 @@ variable "DEBIAN_SNAPSHOT" {
     error_message = "DEBIAN_SNAPSHOT is not set: build through 'just build' (see the header)."
   }
 }
+variable "SUPERSET_IMAGE" {
+  validation {
+    condition     = SUPERSET_IMAGE != null && SUPERSET_IMAGE != ""
+    error_message = "SUPERSET_IMAGE is not set: build through 'just build' (see the header)."
+  }
+}
+variable "SUPERSET_VERSION" {
+  validation {
+    condition     = SUPERSET_VERSION != null && SUPERSET_VERSION != ""
+    error_message = "SUPERSET_VERSION is not set: build through 'just build' (see the header)."
+  }
+}
 variable "SCALA_BINARY_VERSION" {
   validation {
     condition     = SCALA_BINARY_VERSION != null && SCALA_BINARY_VERSION != ""
@@ -322,10 +334,12 @@ variable "UV_LOCK_ARGS" {
 # ---- targets --------------------------------------------------------------------
 # Every image: what CI builds, scans, records and checks for reproducibility.
 group "default" {
-  targets = ["hive", "spark", "tests", "jupyter"]
+  targets = ["hive", "spark", "tests", "jupyter", "superset"]
 }
 
-# The images the stack runs (`just up`); the tests image is built by `just test`.
+# The images of the core stack (`just build stack`); the tests image is built by `just test`.
+# Superset is not here: it belongs to the optional `bi` profile. `just up` builds the images of
+# the services Compose selects (docker compose config --images), whatever the profiles.
 group "stack" {
   targets = ["hive", "spark", "jupyter"]
 }
@@ -474,6 +488,30 @@ target "jupyter" {
     UV_IMAGE          = UV_IMAGE
     SPARK_VERSION     = SPARK_VERSION
     PYTHON_VERSION    = PYTHON_VERSION
+    DEBIAN_SNAPSHOT   = DEBIAN_SNAPSHOT
+  }
+}
+
+# Superset (task 2.4): the pinned lean apache/superset image plus the Trino and PostgreSQL
+# drivers installed from images/superset/uv.lock, minus the compile-only -dev packages and with the
+# OS packages that have a fix upgraded from DEBIAN_SNAPSHOT. The configuration (conf/superset) is mounted by
+# compose. Not PySpark: its Python (the -pyNNN of the SUPERSET_IMAGE tag) is not PYTHON_VERSION.
+target "superset" {
+  inherits   = ["_common"]
+  dockerfile = "images/superset/Dockerfile"
+  tags       = ["flumendata.local/superset:${SUPERSET_VERSION}"]
+  output     = ["type=docker,rewrite-timestamp=true"]
+  labels = {
+    "org.opencontainers.image.title"    = "FlumenData Superset"
+    "org.opencontainers.image.version"  = SUPERSET_VERSION
+    "org.opencontainers.image.revision" = GIT_REVISION
+    "io.flumendata.component.superset"  = SUPERSET_VERSION
+  }
+  args = {
+    SOURCE_DATE_EPOCH = SOURCE_DATE_EPOCH
+    SUPERSET_IMAGE    = SUPERSET_IMAGE
+    SUPERSET_VERSION  = SUPERSET_VERSION
+    UV_IMAGE          = UV_IMAGE
     DEBIAN_SNAPSHOT   = DEBIAN_SNAPSHOT
   }
 }

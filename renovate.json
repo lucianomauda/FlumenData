@@ -156,6 +156,18 @@
         "/^versions\\.env$/"
       ],
       "matchStrings": [
+        "(?m)^SUPERSET_VERSION=(?<currentValue>\\d+\\.\\d+\\.\\d+)$"
+      ],
+      "datasourceTemplate": "github-tags",
+      "depNameTemplate": "apache/superset",
+      "extractVersionTemplate": "^(?<version>\\d+\\.\\d+\\.\\d+)$"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^versions\\.env$/"
+      ],
+      "matchStrings": [
         "(?m)^POSTGRES_JDBC_VERSION=(?<currentValue>\\d+\\.\\d+\\.\\d+)$"
       ],
       "datasourceTemplate": "maven",
@@ -362,6 +374,32 @@
       ]
     },
     {
+      "description": "SUPERSET_VERSION and SUPERSET_IMAGE are one version; a bump also regenerates images/superset (base-packages.txt, constraints, uv.lock)",
+      "groupName": "superset",
+      "matchPackageNames": [
+        "apache/superset",
+        "docker.io/apache/superset"
+      ],
+      "addLabels": [
+        "needs-version-researcher"
+      ],
+      "prBodyNotes": [
+        "**Do not merge as is.** Superset needs more than the two `versions.env` keys: the version-researcher re-derives the digest, then regenerates `images/superset/base-packages.txt` from the new base image (steps in its header), raises `exclude-newer` in `images/superset/pyproject.toml` to a date after the new release, runs `python3 images/superset/list-packages.py --write-constraints` and `just lock superset`, and checks `verify-build.sh` (every base package unchanged except the upgrades), the Trino catalogs and `conf/superset/superset_config.py` against the release notes. Also: re-check each entry of `[tool.flumendata] upgrades` in `images/superset/pyproject.toml` (a new base may already ship the fix, so the entry is dropped; the lint fails when an upgrade is not newer than the base), the two lists of the Dockerfile (the build-only packages it purges and the OS packages it upgrades) and `DEBIAN_SNAPSHOT` (bookworm packages of the base need a snapshot that has their fixes). `superset db upgrade` runs at every `just up bi` and is one-way: back up the `superset` database before using a new minor or major."
+      ]
+    },
+    {
+      "description": "Superset minor and major versions need approval (database migrations, UI and config changes)",
+      "matchPackageNames": [
+        "apache/superset",
+        "docker.io/apache/superset"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "major"
+      ],
+      "dependencyDashboardApproval": true
+    },
+    {
       "description": "Independent: PostgreSQL JDBC minor updates need approval",
       "matchPackageNames": [
         "org.postgresql:postgresql"
@@ -414,6 +452,13 @@
       "versioning": "regex:^slim-(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-python3\\.13$"
     },
     {
+      "description": "Superset image: <version>-py<NNN>; the Python variant of the base is kept (py312), never rc or dev tags",
+      "matchPackageNames": [
+        "docker.io/apache/superset"
+      ],
+      "versioning": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-py312$"
+    },
+    {
       "description": "Ubuntu and Debian test images: <codename>-<date>[.<n>]; the codename never changes",
       "matchPackageNames": [
         "docker.io/library/ubuntu",
@@ -458,6 +503,22 @@
       ],
       "addLabels": [
         "needs-version-researcher"
+      ]
+    },
+    {
+      "description": "The Superset image's packages are checked against the base image at build time: never merge a bump of images/superset/pyproject.toml alone",
+      "matchManagers": [
+        "pep621"
+      ],
+      "matchFileNames": [
+        "images/superset/pyproject.toml"
+      ],
+      "groupName": "superset-python",
+      "addLabels": [
+        "needs-version-researcher"
+      ],
+      "prBodyNotes": [
+        "**Do not merge as is.** The dependencies and `[tool.flumendata] upgrades` of `images/superset/pyproject.toml` are two lists that must change together: edit both lists, raise `exclude-newer` in the same file to a date after the new release (the lock refuses a version published later), run `python3 images/superset/list-packages.py --write-constraints`, then `just lock superset`. The two drivers (`trino`, `psycopg2-binary`) are pinned with `==` in `dependencies` only and follow the same steps. An upgrade must stay newer than the base image's version (`scripts/ci/lint-versions.py`, `verify-build.sh`), and a package that Superset 6.1.0 declares a range for needs the smoke test of `verify-build.sh` to still pass."
       ]
     },
     {

@@ -112,7 +112,8 @@ Um `just up` simples sobe o núcleo. Os componentes opcionais são profiles do C
 |---|---|
 | `scale` | `spark-worker-2`, o segundo worker (`just up scale`, ou `just scale-on` e `just scale-off` em uma stack em execução) |
 | `test` | O container de smoke tests. Nunca habilitado no `up`: o `just test`, seu equivalente em Compose ou o cliente do início rápido o executam sob demanda, exatamente como escritos, sem flags extras no `run` (condição rígida H7) |
-| `sql`, `bi`, `orchestration`, `bench`, `gateway`, `uc` | Reservados para as próximas fases; nenhum serviço os usa ainda |
+| `sql`, `bi` | `sql`: Trino. `bi`: Superset (`superset-init`, `superset`), e ele traz o Trino sozinho, o único serviço que lista dois profiles (`just up bi`) |
+| `orchestration`, `bench`, `gateway`, `uc` | Reservados para as próximas fases; nenhum serviço os usa ainda |
 
 Você também pode definir `COMPOSE_PROFILES` no `.env` para subir um conjunto de profiles a cada `just up`.
 
@@ -120,13 +121,13 @@ Você também pode definir `COMPOSE_PROFILES` no `.env` para subir um conjunto d
 
 A stack roda dois tipos de imagem, e o `compose.yaml` nunca usa uma tag flutuante:
 
-- **Construídas localmente** pelo `docker buildx bake` através do `just build` (e pelo `just up` para as imagens da stack, e pelo `just test` para a imagem de testes): `flumendata.local/hive`, `flumendata.local/spark`, `flumendata.local/jupyter` e `flumendata.local/tests`. O Compose as executa com `pull_policy: never`, então nunca as procura em um registry. As imagens base são travadas por digest, todo JAR e binário tem o checksum verificado durante o build, e as dependências Python vêm de arquivos `uv.lock` com hashes.
-- **Baixadas** de um registry por tag e digest, exatamente como escrito no `versions.env`: PostgreSQL e RustFS.
+- **Construídas localmente** pelo `docker buildx bake` através do `just build` (e pelo `just up` para as imagens da stack, e pelo `just test` para a imagem de testes): `flumendata.local/hive`, `flumendata.local/spark`, `flumendata.local/jupyter`, `flumendata.local/superset` (profile `bi`) e `flumendata.local/tests`. O Compose as executa com `pull_policy: never`, então nunca as procura em um registry. As imagens base são travadas por digest, todo JAR e binário tem o checksum verificado durante o build, e as dependências Python vêm de arquivos `uv.lock` com hashes.
+- **Baixadas** de um registry por tag e digest, exatamente como escrito no `versions.env`: PostgreSQL, RustFS e Trino (profiles `sql` e `bi`).
 
 Toda versão, digest e checksum vive apenas no `versions.env`; a [matriz de compatibilidade](../reference/compatibility.md) as lista. Veja o [ADR-005](../adr/0005-compose-include-profiles.md) para a organização do Compose e o [ADR-006](../adr/0006-reproducibility.md) para as regras de fixação.
 
 ## Configuração e memória
 
-Os arquivos de configuração em `conf/` (`conf/hive`, `conf/spark`, `conf/postgres`, `conf/jupyter`) são montados somente leitura nos containers, então uma edição vale quando o serviço reinicia (`docker compose restart <serviço>`), sem rebuild. Os arquivos precisam ser legíveis por todos; o `just init` e o `just up` verificam isso. As configurações que dependem do host (portas, memória, endereços de bind) vêm do `.env`; os segredos chegam a cada serviço apenas como variáveis de ambiente desse serviço.
+Os arquivos de configuração em `conf/` (`conf/hive`, `conf/spark`, `conf/postgres`, `conf/jupyter`, `conf/trino`, `conf/superset`) são montados somente leitura nos containers, então uma edição vale quando o serviço reinicia (`docker compose restart <serviço>`), sem rebuild. Os arquivos precisam ser legíveis por todos; o `just init` e o `just up` verificam isso. As configurações que dependem do host (portas, memória, endereços de bind) vêm do `.env`; os segredos chegam a cada serviço apenas como variáveis de ambiente desse serviço.
 
 Todo serviço tem um limite de memória, e o conjunto de profiles padrão cabe em um host de 16 GB. Os limites, o uso medido e as combinações recomendadas estão na [Preparação do host](host-setup.md#memory-and-profiles); a regra de dimensionamento dos workers do Spark está em [Variáveis de Ambiente](../configuration/environment.md) e no [ADR-007](../adr/0007-spark-workers.md).

@@ -173,9 +173,9 @@ jobs:
   # parallel with `bake`: it builds each image three times (two of them --no-cache) on its
   # own runner, with the builder's own cache, so it does not slow `bake` down or share its
   # disk, and a failure of the reproducibility check does not skip it. Timeout: about 11
-  # minutes for hive, spark and tests plus roughly 4 more for jupyter (four images, three
-  # builds each) on a developer machine with the downloads cached; a hosted runner is several
-  # times slower, so 120 minutes still leave a wide margin.
+  # minutes for hive, spark and tests plus roughly 4 more for jupyter (five images with
+  # superset, three builds each) on a developer machine with the downloads cached; a hosted
+  # runner is several times slower, so 120 minutes still leave a wide margin.
   stale-cache:
     name: Stale-cache test (cached build at a new epoch equals a clean build)
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
@@ -276,22 +276,28 @@ jobs:
   #     The tests are the same; they only check that tasks ran on every worker that is up.
   #   * The `core` entry (core, one worker, full-size limits) is the sizing that ships, and every
   #     push and pull request runs it. It also proves that the suite stays green, with the
-  #     Trino module skipped, when no optional profile is up.
+  #     Trino and Superset modules skipped, when no optional profile is up.
   #
-  # The `sql` profile (Trino, task 2.3) is a second entry on every push and pull request, on its
-  # own runner and in parallel with `core`, so it adds no wall-clock time and the memory of one
-  # entry cannot upset the other. Limits: core 12 GiB (JupyterLab's 1 GiB included) + trino
-  # 3 GiB + the tests container 2 GiB = 17 GiB, against 16 GB of RAM. Limits are caps:
-  # measured use of core + sql under the full `just test` (QA, task 2.3, before JupyterLab
-  # joined the core, `large` included) is about 8.8 GiB (the sum of the per-service peaks,
-  # 9006 MiB; the whole VM used at most about 9.9 GiB; see plan 4.1), so it fits at full size,
-  # with the sizing that ships; this entry's job summary records its own figure. The sql entry
-  # skips the `large` module, which the core entry runs: that is the safety margin plan 4.1
-  # gives 16 GB hosts (run `large` with sql stopped). If the measurement of this entry ever
-  # shows memory pressure, shrink its executors with CI_ENV_OVERRIDES as the `scale` entry
-  # does before touching Trino: its JVM options are a file, not a setting of .env.
+  # The `bi` profile (Superset, task 2.4; `just up bi` brings Trino, task 2.3's `sql` profile) is a
+  # second entry on every push and pull request, on its own runner and in parallel with `core`, so
+  # it adds no wall-clock time and the memory of one entry cannot upset the other. It runs the
+  # Trino tests (test_09) and the Superset tests (test_10), and it is the largest profile set that
+  # runs per push, so it is also the upper bound for the 16 GB claim. Limits: core 12 GiB
+  # (JupyterLab's 1 GiB included) + trino 3 GiB + superset 1 GiB (+ 0.75 GiB for the superset-init
+  # one-shot, which has exited by the time the tests run) + the tests container 2 GiB = 18 GiB
+  # against 16 GB of RAM (the three profiles without the tests container are 16 GiB). Limits are
+  # caps: measured use of core + sql under the full `just test`
+  # (QA, task 2.3, before JupyterLab joined the core, `large` included) is about 8.8 GiB (the sum
+  # of the per-service peaks, 9006 MiB; the whole VM used at most about 9.9 GiB; see plan 4.1), and
+  # Superset adds about half a GiB, so it fits at full size, with the sizing that ships; this
+  # entry's job summary records its own figure. The bi entry skips the `large` module, which the
+  # core entry runs: that is the safety margin plan 4.1 gives 16 GB hosts (run `large` with sql
+  # and bi stopped). If the measurement of this entry ever shows memory pressure, shrink its
+  # executors with CI_ENV_OVERRIDES as the `scale` entry does before touching Trino: its JVM
+  # options are a file, not a setting of .env. The `sql` profile alone (Trino without Superset,
+  # the test_10 skip path) runs on the weekly schedule and on manual runs.
   stack:
-    name: Stack + smoke tests (${{ matrix.stack == 'scale' && 'core + scale, shrunk executors' || matrix.stack == 'sql' && 'core + sql' || 'core' }})
+    name: Stack + smoke tests (${{ matrix.stack == 'scale' && 'core + scale, shrunk executors' || matrix.stack == 'sql' && 'core + sql' || matrix.stack == 'bi' && 'core + bi' || 'core' }})
     needs: bake
     runs-on: ubuntu-24.04
     timeout-minutes: 75
@@ -299,7 +305,7 @@ jobs:
       fail-fast: false
       matrix:
         # The entry is also the Compose profile it adds to the core (none for `core`).
-        stack: ${{ fromJSON(contains(fromJSON('["schedule", "workflow_dispatch"]'), github.event_name) && '["core", "sql", "scale"]' || '["core", "sql"]') }}
+        stack: ${{ fromJSON(contains(fromJSON('["schedule", "workflow_dispatch"]'), github.event_name) && '["core", "bi", "sql", "scale"]' || '["core", "bi"]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -344,7 +350,7 @@ jobs:
       # The generated secrets must not reach the log or the uploaded artifacts.
       - name: Mask the generated secrets
         run: scripts/ci/mask-secrets.sh mask
-      # The core and sql entries run the sizing that ships (no override). The scale entry shrinks
+      # The core, bi and sql entries run the sizing that ships (no override). The scale entry shrinks
       # the executors so that two workers fit a 16 GB runner (see the comment of the job).
       - name: Size the stack for the runner
         run: scripts/ci/size-for-ci.sh
@@ -365,16 +371,16 @@ jobs:
       # `just test` runs pytest in the tests container, then checks the Hive Metastore log for
       # ClassNotFoundException / NoClassDefFoundError since the container started.
       - name: just test
-        run: scripts/ci/measure-memory.sh run -- just test ${{ matrix.stack == 'sql' && '-m "not large"' || '' }}
+        run: scripts/ci/measure-memory.sh run -- just test ${{ contains(fromJSON('["sql", "bi"]'), matrix.stack) && '-m "not large"' || '' }}
         env:
           MEASURE_TITLE: just test (${{ matrix.stack }})
       # Plan task 2.1 acceptance: the example notebooks run from scratch. They execute top to
       # bottom in the jupyterlab container through Spark Connect and clean up the tables they
-      # create. In the scale entry, 02_parallelism runs against two workers. The sql entry skips
-      # them: JupyterLab itself is already tested by that entry's `just test` (test_07), and the
-      # notebooks do not use Trino.
+      # create. In the scale entry, 02_parallelism runs against two workers. The sql and bi
+      # entries skip them: JupyterLab itself is already tested by their `just test` (test_07), and
+      # the notebooks use neither Trino nor Superset.
       - name: just test-notebooks
-        if: matrix.stack != 'sql'
+        if: ${{ !contains(fromJSON('["sql", "bi"]'), matrix.stack) }}
         run: scripts/ci/measure-memory.sh run -- just test-notebooks
         env:
           MEASURE_TITLE: just test-notebooks (${{ matrix.stack }})
