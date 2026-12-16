@@ -564,6 +564,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#how-the-services-connect" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How the services connect
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#what-comes-next" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2037,6 +2048,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#how-the-services-connect" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How the services connect
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#what-comes-next" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2165,6 +2187,60 @@
 </tr>
 </tbody>
 </table>
+<h2 id="how-the-services-connect">How the services connect<a class="headerlink" href="#how-the-services-connect" title="Permanent link">&para;</a></h2>
+<pre class="mermaid"><code>graph TB
+    subgraph tools["Notebooks, pipelines and BI"]
+        PIPE["Declarative Pipelines&lt;br/&gt;just pipeline-run"]
+        JUPYTER["JupyterLab&lt;br/&gt;notebooks"]
+        SUPERSET["Superset&lt;br/&gt;dashboards · profile bi"]
+    end
+
+    subgraph engines["Engines"]
+        subgraph spark["Spark"]
+            CONNECT["Spark Connect&lt;br/&gt;entry point and driver"]
+            MASTER["Spark master"]
+            WORKERS["Spark workers&lt;br/&gt;1, or 2 with profile scale"]
+            HISTORY["History Server"]
+        end
+        TRINO["Trino&lt;br/&gt;profiles sql and bi"]
+    end
+
+    subgraph foundation["Catalog and storage"]
+        HIVE["Hive Metastore&lt;br/&gt;catalog"]
+        RUSTFS[("RustFS · S3&lt;br/&gt;Delta tables, event logs")]
+        POSTGRES[("PostgreSQL&lt;br/&gt;metadata")]
+    end
+
+    PIPE --&gt;|Spark Connect| CONNECT
+    JUPYTER --&gt;|Spark Connect| CONNECT
+    JUPYTER --&gt;|S3| RUSTFS
+    SUPERSET --&gt;|SQL, read only| TRINO
+    SUPERSET --&gt; POSTGRES
+    CONNECT --&gt;|asks for executors| MASTER
+    MASTER --&gt; WORKERS
+    CONNECT &lt;--&gt;|tasks, results| WORKERS
+    CONNECT --&gt;|tables| HIVE
+    CONNECT --&gt;|S3| RUSTFS
+    WORKERS --&gt;|S3| RUSTFS
+    HISTORY --&gt;|S3| RUSTFS
+    TRINO --&gt;|tables| HIVE
+    TRINO --&gt;|S3| RUSTFS
+    HIVE --&gt;|S3| RUSTFS
+    HIVE --&gt; POSTGRES
+    WORKERS ~~~ HIVE
+    MASTER ~~~ HISTORY
+
+    classDef core fill:#15798340,stroke:#157983,stroke-width:2px
+    classDef optional fill:#0082C840,stroke:#0082C8,stroke-width:2px
+    classDef store fill:#9CA3AF66,stroke:#6B7280,stroke-width:2px
+    classDef layer fill:#9CA3AF14,stroke:#9CA3AF
+    classDef group fill:#15798314,stroke:#157983
+    class JUPYTER,CONNECT,MASTER,WORKERS,HISTORY,HIVE core
+    class PIPE,SUPERSET,TRINO optional
+    class POSTGRES,RUSTFS store
+    class tools,engines,foundation layer
+    class spark group</code></pre>
+<p>Green-blue services are the core and grey ones store the data; <code>just up</code> always starts both. Blue ones are optional. An arrow goes from the service that makes a request to the one that serves it; Spark Connect and the workers talk in both directions. The <a href="getting-started/architecture/">Architecture</a> page has the networks, the ports and the start-up order.</p>
 <h2 id="what-comes-next">What comes next<a class="headerlink" href="#what-comes-next" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -2188,6 +2264,65 @@
 </tr>
 </tbody>
 </table>
+<p>With all the phases done, the services will connect like this:</p>
+<pre class="mermaid"><code>graph TB
+    USERS["Browser on the LAN"]
+    GATEWAY["Caddy gateway&lt;br/&gt;login, TLS, routing&lt;br/&gt;phase 5"]
+
+    subgraph tools["Notebooks, pipelines, BI and orchestration"]
+        PIPE["Declarative Pipelines"]
+        JUPYTER["JupyterLab"]
+        AIRFLOW["Airflow&lt;br/&gt;scheduled jobs&lt;br/&gt;phase 3"]
+        SUPERSET["Superset"]
+    end
+
+    subgraph engines["Engines"]
+        SPARK["Spark&lt;br/&gt;Connect, master, workers,&lt;br/&gt;History Server"]
+        BENCH["Benchmark lab&lt;br/&gt;Polars, DuckDB and others&lt;br/&gt;phase 4"]
+        TRINO["Trino"]
+    end
+
+    subgraph foundation["Catalog and storage"]
+        UNITY["Unity Catalog&lt;br/&gt;proof of concept&lt;br/&gt;phase 5"]
+        HIVE["Hive Metastore"]
+        RUSTFS[("RustFS · S3")]
+        POSTGRES[("PostgreSQL")]
+    end
+
+    USERS --&gt; GATEWAY
+    GATEWAY --&gt; JUPYTER
+    GATEWAY --&gt; AIRFLOW
+    GATEWAY --&gt; SUPERSET
+    PIPE --&gt; SPARK
+    JUPYTER --&gt; SPARK
+    JUPYTER --&gt; RUSTFS
+    AIRFLOW --&gt;|Spark Connect| SPARK
+    AIRFLOW --&gt;|socket proxy| BENCH
+    SUPERSET --&gt; TRINO
+    BENCH --&gt;|compares| SPARK
+    BENCH --&gt;|compares| TRINO
+    SPARK -.-&gt; UNITY
+    SPARK --&gt; HIVE
+    TRINO --&gt; HIVE
+    SPARK --&gt; RUSTFS
+    BENCH --&gt; RUSTFS
+    TRINO --&gt; RUSTFS
+    HIVE --&gt; RUSTFS
+    HIVE --&gt; POSTGRES
+    AIRFLOW --&gt; POSTGRES
+    SUPERSET --&gt; POSTGRES
+
+    classDef core fill:#15798340,stroke:#157983,stroke-width:2px
+    classDef optional fill:#0082C840,stroke:#0082C8,stroke-width:2px
+    classDef store fill:#9CA3AF66,stroke:#6B7280,stroke-width:2px
+    classDef planned fill:#FDA93140,stroke:#D97F00,stroke-width:2px,stroke-dasharray:5 3
+    classDef layer fill:#9CA3AF14,stroke:#9CA3AF
+    class JUPYTER,SPARK,HIVE core
+    class PIPE,SUPERSET,TRINO optional
+    class POSTGRES,RUSTFS store
+    class GATEWAY,AIRFLOW,BENCH,UNITY planned
+    class tools,engines,foundation layer</code></pre>
+<p>The colours are those of the diagram of today. Orange boxes with a dashed border do not exist yet; each one shows the phase that brings it, and they will be optional too. The gateway will also front the Spark UIs, Spark Connect, Trino and RustFS. Unity Catalog is a proof of concept that ends in a decision: the Hive Metastore stays the catalog until then.</p>
 <p>The tasks, decisions and acceptance criteria of every phase are in the <a href="roadmap/v2-plan/">FlumenData 2.0 plan</a>.</p>
 <h2 id="where-to-start">Where to start<a class="headerlink" href="#where-to-start" title="Permanent link">&para;</a></h2>
 <ol>

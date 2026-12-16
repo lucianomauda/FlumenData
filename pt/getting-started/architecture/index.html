@@ -720,6 +720,34 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Visão geral">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#situacao-atual" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Situação atual
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#proposta-a-20-completa" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Proposta: a 2.0 completa
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2061,6 +2089,34 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Visão geral">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#situacao-atual" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Situação atual
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#proposta-a-20-completa" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Proposta: a 2.0 completa
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2163,50 +2219,120 @@
 <h1 id="arquitetura">Arquitetura<a class="headerlink" href="#arquitetura" title="Permanent link">&para;</a></h1>
 <p>O FlumenData é um único projeto Docker Compose, o <code>flumendata</code>. O <code>compose.yaml</code> inclui os fragmentos de <code>compose/</code> (banco de dados, armazenamento, catálogo, Spark, JupyterLab, pipelines, Trino, Superset e smoke tests), as configurações compartilhadas ficam em <code>compose/_common.yaml</code> e os arquivos de configuração ficam em <code>conf/</code>. Esta página descreve o que roda hoje e como as partes se conectam. O plano completo, com os serviços das fases seguintes, está no <a href="../../roadmap/v2-plan/">plano FlumenData 2.0</a>.</p>
 <h2 id="visao-geral">Visão geral<a class="headerlink" href="#visao-geral" title="Permanent link">&para;</a></h2>
+<p>O primeiro diagrama é o que roda hoje; o segundo é o plano.</p>
+<h3 id="situacao-atual">Situação atual<a class="headerlink" href="#situacao-atual" title="Permanent link">&para;</a></h3>
 <pre class="mermaid"><code>graph TB
-    U[Cliente: shell PySpark, testes, navegador]
-
-    subgraph both["Nas duas redes"]
-        SC[spark-connect :15002]
-        S3[(rustfs :9000 :9001)]
-        PG[(postgres :5432)]
-        TR[trino :8080 - profiles sql e bi]
+    subgraph tools["Notebooks, pipelines e BI"]
+        PIPE["Declarative Pipelines&lt;br/&gt;just pipeline-run"]
+        JUPYTER["JupyterLab&lt;br/&gt;notebooks"]
+        SUPERSET["Superset&lt;br/&gt;dashboards · profile bi"]
     end
 
-    subgraph cluster["rede cluster - o motor"]
-        SM[spark-master]
-        W1[spark-worker-1]
-        W2[spark-worker-2 - profile scale]
-        HS[spark-history]
-        HMS[hive-metastore :9083]
+    subgraph engines["Engines"]
+        subgraph spark["Spark"]
+            CONNECT["Spark Connect&lt;br/&gt;ponto de entrada e driver"]
+            MASTER["Spark master"]
+            WORKERS["Spark workers&lt;br/&gt;1, ou 2 com o profile scale"]
+            HISTORY["History Server"]
+        end
+        TRINO["Trino&lt;br/&gt;profiles sql e bi"]
     end
 
-    JL[jupyterlab :8888 - rede de clientes]
-    SS[superset :8088 - rede de clientes, profile bi]
+    subgraph foundation["Catálogo e armazenamento"]
+        HIVE["Hive Metastore&lt;br/&gt;catálogo"]
+        RUSTFS[("RustFS · S3&lt;br/&gt;tabelas Delta, logs de eventos")]
+        POSTGRES[("PostgreSQL&lt;br/&gt;metadados")]
+    end
 
-    U --&gt;|Spark Connect| SC
-    U --&gt;|API S3| S3
-    U --&gt;|navegador ou VS Code, senha| JL
-    U --&gt;|navegador, senha| SS
-    U --&gt;|cliente SQL, sem senha| TR
-    JL --&gt;|Spark Connect| SC
-    JL --&gt;|API S3| S3
-    SS --&gt;|SQL, somente leitura| TR
-    SS --&gt; PG
-    TR --&gt; HMS
-    TR --&gt; S3
-    SC --&gt; SM
-    SM --&gt; W1
-    SM --&gt; W2
-    SC --&gt; HMS
-    HMS --&gt; PG
-    HMS --&gt; S3
-    W1 --&gt; S3
-    W2 --&gt; S3
-    SC --&gt; S3
-    HS --&gt; S3
-    PGI[postgres-init] -.-&gt; PG
-    SI[storage-init] -.-&gt; S3</code></pre>
+    PIPE --&gt;|Spark Connect| CONNECT
+    JUPYTER --&gt;|Spark Connect| CONNECT
+    JUPYTER --&gt;|S3| RUSTFS
+    SUPERSET --&gt;|SQL, somente leitura| TRINO
+    SUPERSET --&gt; POSTGRES
+    CONNECT --&gt;|pede executores| MASTER
+    MASTER --&gt; WORKERS
+    CONNECT &lt;--&gt;|tarefas, resultados| WORKERS
+    CONNECT --&gt;|tabelas| HIVE
+    CONNECT --&gt;|S3| RUSTFS
+    WORKERS --&gt;|S3| RUSTFS
+    HISTORY --&gt;|S3| RUSTFS
+    TRINO --&gt;|tabelas| HIVE
+    TRINO --&gt;|S3| RUSTFS
+    HIVE --&gt;|S3| RUSTFS
+    HIVE --&gt; POSTGRES
+    WORKERS ~~~ HIVE
+    MASTER ~~~ HISTORY
+
+    classDef core fill:#15798340,stroke:#157983,stroke-width:2px
+    classDef optional fill:#0082C840,stroke:#0082C8,stroke-width:2px
+    classDef store fill:#9CA3AF66,stroke:#6B7280,stroke-width:2px
+    classDef layer fill:#9CA3AF14,stroke:#9CA3AF
+    classDef group fill:#15798314,stroke:#157983
+    class JUPYTER,CONNECT,MASTER,WORKERS,HISTORY,HIVE core
+    class PIPE,SUPERSET,TRINO optional
+    class POSTGRES,RUSTFS store
+    class tools,engines,foundation layer
+    class spark group</code></pre>
+<p>Os serviços em verde-azulado são o núcleo e os cinza guardam os dados; o <code>just up</code> sempre sobe os dois grupos. Os azuis são opcionais. A seta vai do serviço que faz o pedido para o que o atende; o Spark Connect e os workers conversam nos dois sentidos. Os one-shots de inicialização (<code>postgres-init</code>, <code>storage-init</code>, <code>superset-init</code>) e o container de testes ficaram de fora; a tabela de <a href="#componentes">Componentes</a> mostra todos. O diagrama em <a href="#redes">Redes</a> mostra as duas redes e as portas principais.</p>
+<h3 id="proposta-a-20-completa">Proposta: a 2.0 completa<a class="headerlink" href="#proposta-a-20-completa" title="Permanent link">&para;</a></h3>
+<pre class="mermaid"><code>graph TB
+    USERS["Navegador na rede local"]
+    GATEWAY["Gateway Caddy&lt;br/&gt;login, TLS, roteamento&lt;br/&gt;fase 5"]
+
+    subgraph tools["Notebooks, pipelines, BI e orquestração"]
+        PIPE["Declarative Pipelines"]
+        JUPYTER["JupyterLab"]
+        AIRFLOW["Airflow&lt;br/&gt;jobs agendados&lt;br/&gt;fase 3"]
+        SUPERSET["Superset"]
+    end
+
+    subgraph engines["Engines"]
+        SPARK["Spark&lt;br/&gt;Connect, master, workers,&lt;br/&gt;History Server"]
+        BENCH["Laboratório de benchmark&lt;br/&gt;Polars, DuckDB e outros&lt;br/&gt;fase 4"]
+        TRINO["Trino"]
+    end
+
+    subgraph foundation["Catálogo e armazenamento"]
+        UNITY["Unity Catalog&lt;br/&gt;prova de conceito&lt;br/&gt;fase 5"]
+        HIVE["Hive Metastore"]
+        RUSTFS[("RustFS · S3")]
+        POSTGRES[("PostgreSQL")]
+    end
+
+    USERS --&gt; GATEWAY
+    GATEWAY --&gt; JUPYTER
+    GATEWAY --&gt; AIRFLOW
+    GATEWAY --&gt; SUPERSET
+    PIPE --&gt; SPARK
+    JUPYTER --&gt; SPARK
+    JUPYTER --&gt; RUSTFS
+    AIRFLOW --&gt;|Spark Connect| SPARK
+    AIRFLOW --&gt;|socket proxy| BENCH
+    SUPERSET --&gt; TRINO
+    BENCH --&gt;|compara| SPARK
+    BENCH --&gt;|compara| TRINO
+    SPARK -.-&gt; UNITY
+    SPARK --&gt; HIVE
+    TRINO --&gt; HIVE
+    SPARK --&gt; RUSTFS
+    BENCH --&gt; RUSTFS
+    TRINO --&gt; RUSTFS
+    HIVE --&gt; RUSTFS
+    HIVE --&gt; POSTGRES
+    AIRFLOW --&gt; POSTGRES
+    SUPERSET --&gt; POSTGRES
+
+    classDef core fill:#15798340,stroke:#157983,stroke-width:2px
+    classDef optional fill:#0082C840,stroke:#0082C8,stroke-width:2px
+    classDef store fill:#9CA3AF66,stroke:#6B7280,stroke-width:2px
+    classDef planned fill:#FDA93140,stroke:#D97F00,stroke-width:2px,stroke-dasharray:5 3
+    classDef layer fill:#9CA3AF14,stroke:#9CA3AF
+    class JUPYTER,SPARK,HIVE core
+    class PIPE,SUPERSET,TRINO optional
+    class POSTGRES,RUSTFS store
+    class GATEWAY,AIRFLOW,BENCH,UNITY planned
+    class tools,engines,foundation layer</code></pre>
+<p>As cores são as do diagrama da situação atual. As caixas laranja com borda tracejada ainda não existem; cada uma mostra a fase que a traz, e elas também serão opcionais. O gateway também ficará na frente das UIs do Spark, do Spark Connect, do Trino e do RustFS. O Unity Catalog é uma prova de conceito que termina numa decisão: até lá, o catálogo continua sendo o Hive Metastore.</p>
 <h2 id="componentes">Componentes<a class="headerlink" href="#componentes" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -2297,6 +2423,50 @@
 <p>O Spark Connect é por onde todos os clientes escrevem nas tabelas compartilhadas, e continua sendo o escritor principal. O Delta 4.5 grava os commits no S3 com uma criação condicional que o RustFS faz valer, então um commit que colide é recusado e repetido em vez de perdido, seja o outro escritor um segundo driver Spark ou o Trino. Uma tabela escrita pelo Spark e pelo Trino ao mesmo tempo foi testada e não perdeu nenhum commit; <code>UPDATE</code>, <code>DELETE</code> e <code>MERGE</code> podem falhar com um erro de conflito que você executa de novo (<a href="../../services/spark/#two-rules">Apache Spark</a>, <a href="../../adr/0003-spark-delta-connect/#emenda-2026-12-15">ADR-003</a>). Qualquer escritor que não seja o Spark Connect ou o Trino, inclusive um segundo driver Spark, só escreve numa tabela compartilhada quando nada mais a escreve. O custo da porta de entrada única é que a memória dela é dividida entre todas as sessões; veja as <a href="../../reference/known-limitations/#local-data">Limitações conhecidas</a>. A versão travada de cada componente está na <a href="../../reference/compatibility/">matriz de compatibilidade</a>.</p>
 <h2 id="redes">Redes<a class="headerlink" href="#redes" title="Permanent link">&para;</a></h2>
 <p>A stack tem duas redes bridge. A divisão é uma fronteira de segmentação: um container cliente não alcança o metastore nem o RPC interno do Spark porque não tem rota até eles, e não porque uma regra de firewall o impede.</p>
+<pre class="mermaid"><code>graph TB
+    U[Cliente: shell PySpark, testes, navegador]
+
+    subgraph both["Nas duas redes"]
+        SC[spark-connect :15002]
+        S3[(rustfs :9000 :9001)]
+        PG[(postgres :5432)]
+        TR[trino :8080 - profiles sql e bi]
+    end
+
+    subgraph cluster["rede cluster - o motor"]
+        SM[spark-master]
+        W1[spark-worker-1]
+        W2[spark-worker-2 - profile scale]
+        HS[spark-history]
+        HMS[hive-metastore :9083]
+    end
+
+    JL[jupyterlab :8888 - rede de clientes]
+    SS[superset :8088 - rede de clientes, profile bi]
+
+    U --&gt;|Spark Connect| SC
+    U --&gt;|API S3| S3
+    U --&gt;|navegador ou VS Code, senha| JL
+    U --&gt;|navegador, senha| SS
+    U --&gt;|cliente SQL, sem senha| TR
+    JL --&gt;|Spark Connect| SC
+    JL --&gt;|API S3| S3
+    SS --&gt;|SQL, somente leitura| TR
+    SS --&gt; PG
+    TR --&gt; HMS
+    TR --&gt; S3
+    SC --&gt; SM
+    SM --&gt; W1
+    SM --&gt; W2
+    SC --&gt; HMS
+    HMS --&gt; PG
+    HMS --&gt; S3
+    W1 --&gt; S3
+    W2 --&gt; S3
+    SC --&gt; S3
+    HS --&gt; S3
+    PGI[postgres-init] -.-&gt; PG
+    SI[storage-init] -.-&gt; S3</code></pre>
 <table>
 <thead>
 <tr>
