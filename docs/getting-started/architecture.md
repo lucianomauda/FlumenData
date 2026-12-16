@@ -4,6 +4,157 @@ FlumenData is one Docker Compose project, `flumendata`. `compose.yaml` includes 
 
 ## Overview
 
+The first diagram is what runs today; the second is the plan.
+
+### Today
+
+```mermaid
+graph TB
+    subgraph tools["Notebooks, pipelines and BI"]
+        PIPE["Declarative Pipelines<br/>just pipeline-run"]
+        JUPYTER["JupyterLab<br/>notebooks"]
+        SUPERSET["Superset<br/>dashboards · profile bi"]
+    end
+
+    subgraph engines["Engines"]
+        subgraph spark["Spark"]
+            CONNECT["Spark Connect<br/>entry point and driver"]
+            MASTER["Spark master"]
+            WORKERS["Spark workers<br/>1, or 2 with profile scale"]
+            HISTORY["History Server"]
+        end
+        TRINO["Trino<br/>profiles sql and bi"]
+    end
+
+    subgraph foundation["Catalog and storage"]
+        HIVE["Hive Metastore<br/>catalog"]
+        RUSTFS[("RustFS · S3<br/>Delta tables, event logs")]
+        POSTGRES[("PostgreSQL<br/>metadata")]
+    end
+
+    PIPE -->|Spark Connect| CONNECT
+    JUPYTER -->|Spark Connect| CONNECT
+    JUPYTER -->|S3| RUSTFS
+    SUPERSET -->|SQL, read only| TRINO
+    SUPERSET --> POSTGRES
+    CONNECT -->|asks for executors| MASTER
+    MASTER --> WORKERS
+    CONNECT <-->|tasks, results| WORKERS
+    CONNECT -->|tables| HIVE
+    CONNECT -->|S3| RUSTFS
+    WORKERS -->|S3| RUSTFS
+    HISTORY -->|S3| RUSTFS
+    TRINO -->|tables| HIVE
+    TRINO -->|S3| RUSTFS
+    HIVE -->|S3| RUSTFS
+    HIVE --> POSTGRES
+    WORKERS ~~~ HIVE
+    MASTER ~~~ HISTORY
+
+    classDef core fill:#15798340,stroke:#157983,stroke-width:2px
+    classDef optional fill:#0082C840,stroke:#0082C8,stroke-width:2px
+    classDef store fill:#9CA3AF66,stroke:#6B7280,stroke-width:2px
+    classDef layer fill:#9CA3AF14,stroke:#9CA3AF
+    classDef group fill:#15798314,stroke:#157983
+    class JUPYTER,CONNECT,MASTER,WORKERS,HISTORY,HIVE core
+    class PIPE,SUPERSET,TRINO optional
+    class POSTGRES,RUSTFS store
+    class tools,engines,foundation layer
+    class spark group
+```
+
+Green-blue services are the core and grey ones store the data; `just up` always starts both. Blue ones are optional. An arrow goes from the service that makes a request to the one that serves it; Spark Connect and the workers talk in both directions. The initialization one-shots (`postgres-init`, `storage-init`, `superset-init`) and the tests container are left out; the [Components](#components) table lists them. The diagram in [Networks](#networks) shows the two networks and the main ports.
+
+### Target: 2.0 complete
+
+```mermaid
+graph TB
+    USERS["Browser on the LAN"]
+    GATEWAY["Caddy gateway<br/>login, TLS, routing<br/>phase 5"]
+
+    subgraph tools["Notebooks, pipelines, BI and orchestration"]
+        PIPE["Declarative Pipelines"]
+        JUPYTER["JupyterLab"]
+        AIRFLOW["Airflow<br/>scheduled jobs<br/>phase 3"]
+        SUPERSET["Superset"]
+    end
+
+    subgraph engines["Engines"]
+        SPARK["Spark<br/>Connect, master, workers,<br/>History Server"]
+        BENCH["Benchmark lab<br/>Polars, DuckDB and others<br/>phase 4"]
+        TRINO["Trino"]
+    end
+
+    subgraph foundation["Catalog and storage"]
+        UNITY["Unity Catalog<br/>proof of concept<br/>phase 5"]
+        HIVE["Hive Metastore"]
+        RUSTFS[("RustFS · S3")]
+        POSTGRES[("PostgreSQL")]
+    end
+
+    USERS --> GATEWAY
+    GATEWAY --> JUPYTER
+    GATEWAY --> AIRFLOW
+    GATEWAY --> SUPERSET
+    PIPE --> SPARK
+    JUPYTER --> SPARK
+    JUPYTER --> RUSTFS
+    AIRFLOW -->|Spark Connect| SPARK
+    AIRFLOW -->|socket proxy| BENCH
+    SUPERSET --> TRINO
+    BENCH -->|compares| SPARK
+    BENCH -->|compares| TRINO
+    SPARK -.-> UNITY
+    SPARK --> HIVE
+    TRINO --> HIVE
+    SPARK --> RUSTFS
+    BENCH --> RUSTFS
+    TRINO --> RUSTFS
+    HIVE --> RUSTFS
+    HIVE --> POSTGRES
+    AIRFLOW --> POSTGRES
+    SUPERSET --> POSTGRES
+
+    classDef core fill:#15798340,stroke:#157983,stroke-width:2px
+    classDef optional fill:#0082C840,stroke:#0082C8,stroke-width:2px
+    classDef store fill:#9CA3AF66,stroke:#6B7280,stroke-width:2px
+    classDef planned fill:#FDA93140,stroke:#D97F00,stroke-width:2px,stroke-dasharray:5 3
+    classDef layer fill:#9CA3AF14,stroke:#9CA3AF
+    class JUPYTER,SPARK,HIVE core
+    class PIPE,SUPERSET,TRINO optional
+    class POSTGRES,RUSTFS store
+    class GATEWAY,AIRFLOW,BENCH,UNITY planned
+    class tools,engines,foundation layer
+```
+
+The colours are those of the diagram of today. Orange boxes with a dashed border do not exist yet; each one shows the phase that brings it, and they will be optional too. The gateway will also front the Spark UIs, Spark Connect, Trino and RustFS. Unity Catalog is a proof of concept that ends in a decision: the Hive Metastore stays the catalog until then.
+
+## Components
+
+| Service | What it does | Image |
+|---|---|---|
+| `postgres` | The relational store; it holds the Hive Metastore database and, with `bi`, Superset's. One database and one role per service | pulled, pinned by digest |
+| `postgres-init` | One-shot: creates the missing roles and databases and sets the role passwords from `.env`, on every `just up` | the PostgreSQL image |
+| `rustfs` | S3-compatible object storage: Delta tables, Spark event logs and the buckets `lakehouse`, `storage`, `spark-events` and `bench` | pulled, pinned by digest |
+| `storage-init` | One-shot: creates the buckets and the least-privilege workload user that every other service uses instead of the RustFS root account | the RustFS image |
+| `hive-metastore` | The catalog (databases, tables, locations), stored in PostgreSQL. Spark talks to it through the Hive client shim pinned in `versions.env` | built locally |
+| `spark-master` | The Spark standalone master and its UI | built locally |
+| `spark-worker-1` | A worker that offers one executor's memory; runs the executors | built locally |
+| `spark-worker-2` | A second worker, profile `scale`; inactive by default | built locally |
+| `spark-connect` | The Spark Connect server: the single entry point for clients and the driver through which clients write shared Delta tables | built locally |
+| `spark-history` | The History Server, reading the event logs from `s3a://spark-events/` | built locally |
+| `jupyterlab` | JupyterLab with the PySpark client (no Java, no Spark distribution): notebooks run in its kernels and talk to Spark Connect. Password login, port on `BIND_ADDRESS`; the examples are mounted read-only and your own notebooks live in `DATA_DIR/notebooks` | built locally |
+| `pipeline` | One-shot, profile `pipeline`, run only by `just pipeline-run` and `just pipeline-dry-run`: the Spark Declarative Pipelines client, which talks to Spark Connect | built locally (the Spark image) |
+| `trino` | Profiles `sql` and `bi`: the SQL engine over the same Delta tables, through the metastore and RustFS; on both networks, published on `LOCAL_BIND_ADDRESS` ([Trino](../services/trino.md)) | pulled, pinned by digest |
+| `superset-init`, `superset` | Profile `bi`: the one-shot that prepares Superset's database and provisions the connection, and the BI server, which reads only through Trino's read-only catalogs; port on `BIND_ADDRESS` ([Superset](../services/superset.md)) | built locally |
+| `tests` | The smoke tests, profile `test`, run on demand only by `just test`, its Compose equivalent or the [quickstart](quickstart.md) client, exactly as written | built locally |
+
+Spark Connect is where every client writes shared tables, and it stays the main writer. Delta 4.5 commits to S3 with a conditional create that RustFS enforces, so a colliding commit is refused and retried instead of lost, whether the other writer is a second Spark driver or Trino. A table written by Spark and Trino at the same time was tested and lost no commit; `UPDATE`, `DELETE` and `MERGE` can fail with a conflict error that you run again ([Apache Spark](../services/spark.md#two-rules), [ADR-003](../adr/0003-spark-delta-connect.md#amendment-2026-12-15)). Every writer other than Spark Connect and Trino, a second Spark driver included, writes a shared table only when nothing else writes it. The cost of the single entry point is that its memory is shared by every session; see [Known Limitations](../reference/known-limitations.md#local-data). The pinned version of every component is in the [compatibility matrix](../reference/compatibility.md).
+
+## Networks
+
+The stack has two bridge networks. The split is a segmentation boundary: a client container cannot reach the metastore or Spark's internal RPC because it has no route to them, not because a firewall rule says no.
+
 ```mermaid
 graph TB
     U[Client: PySpark shell, tests, browser]
@@ -50,32 +201,6 @@ graph TB
     PGI[postgres-init] -.-> PG
     SI[storage-init] -.-> S3
 ```
-
-## Components
-
-| Service | What it does | Image |
-|---|---|---|
-| `postgres` | The relational store; it holds the Hive Metastore database and, with `bi`, Superset's. One database and one role per service | pulled, pinned by digest |
-| `postgres-init` | One-shot: creates the missing roles and databases and sets the role passwords from `.env`, on every `just up` | the PostgreSQL image |
-| `rustfs` | S3-compatible object storage: Delta tables, Spark event logs and the buckets `lakehouse`, `storage`, `spark-events` and `bench` | pulled, pinned by digest |
-| `storage-init` | One-shot: creates the buckets and the least-privilege workload user that every other service uses instead of the RustFS root account | the RustFS image |
-| `hive-metastore` | The catalog (databases, tables, locations), stored in PostgreSQL. Spark talks to it through the Hive client shim pinned in `versions.env` | built locally |
-| `spark-master` | The Spark standalone master and its UI | built locally |
-| `spark-worker-1` | A worker that offers one executor's memory; runs the executors | built locally |
-| `spark-worker-2` | A second worker, profile `scale`; inactive by default | built locally |
-| `spark-connect` | The Spark Connect server: the single entry point for clients and the driver through which clients write shared Delta tables | built locally |
-| `spark-history` | The History Server, reading the event logs from `s3a://spark-events/` | built locally |
-| `jupyterlab` | JupyterLab with the PySpark client (no Java, no Spark distribution): notebooks run in its kernels and talk to Spark Connect. Password login, port on `BIND_ADDRESS`; the examples are mounted read-only and your own notebooks live in `DATA_DIR/notebooks` | built locally |
-| `pipeline` | One-shot, profile `pipeline`, run only by `just pipeline-run` and `just pipeline-dry-run`: the Spark Declarative Pipelines client, which talks to Spark Connect | built locally (the Spark image) |
-| `trino` | Profiles `sql` and `bi`: the SQL engine over the same Delta tables, through the metastore and RustFS; on both networks, published on `LOCAL_BIND_ADDRESS` ([Trino](../services/trino.md)) | pulled, pinned by digest |
-| `superset-init`, `superset` | Profile `bi`: the one-shot that prepares Superset's database and provisions the connection, and the BI server, which reads only through Trino's read-only catalogs; port on `BIND_ADDRESS` ([Superset](../services/superset.md)) | built locally |
-| `tests` | The smoke tests, profile `test`, run on demand only by `just test`, its Compose equivalent or the [quickstart](quickstart.md) client, exactly as written | built locally |
-
-Spark Connect is where every client writes shared tables, and it stays the main writer. Delta 4.5 commits to S3 with a conditional create that RustFS enforces, so a colliding commit is refused and retried instead of lost, whether the other writer is a second Spark driver or Trino. A table written by Spark and Trino at the same time was tested and lost no commit; `UPDATE`, `DELETE` and `MERGE` can fail with a conflict error that you run again ([Apache Spark](../services/spark.md#two-rules), [ADR-003](../adr/0003-spark-delta-connect.md#amendment-2026-12-15)). Every writer other than Spark Connect and Trino, a second Spark driver included, writes a shared table only when nothing else writes it. The cost of the single entry point is that its memory is shared by every session; see [Known Limitations](../reference/known-limitations.md#local-data). The pinned version of every component is in the [compatibility matrix](../reference/compatibility.md).
-
-## Networks
-
-The stack has two bridge networks. The split is a segmentation boundary: a client container cannot reach the metastore or Spark's internal RPC because it has no route to them, not because a firewall rule says no.
 
 | Network | Compose name | Who is on it | What travels on it |
 |---|---|---|---|
