@@ -54,8 +54,8 @@ Negative:
 - With one worker there is no parallelism across workers; shuffles use one executor's cores.
 - Dynamic allocation starts from zero executors, so the first query after idle waits for one to start.
 - The sizing rule is empirical. A different Spark or workload may need a different margin, and the figures were measured on one host (WSL2, 24 GiB, 32 CPUs).
-- `just test` adds a 2 GB container. On a 16 GB host, stop optional profiles before running it.
-- On a 16 GB host only the core plus one of `orchestration` or `sql` fits comfortably; `sql` and `bi` together leave no headroom.
+- `just test` adds a 2 GB container. On a 16 GB host, stop the optional profiles before running the full suite; `just test -m "not large"` fits with `sql` or `bi` up.
+- On a 16 GB host only the core plus one of `orchestration` or `sql` fits comfortably; `sql` and `bi` together leave no headroom. Update of 2026-12-16: core + `bi` (Trino and Superset) passes the CI smoke tests (without the `large` module) on a 16 GB runner with the default limits, so it fits, without `orchestration` or `scale` next to it.
 
 ## Implementation
 

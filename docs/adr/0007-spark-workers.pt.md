@@ -54,8 +54,8 @@ Negativas:
 - Com um worker não há paralelismo entre workers; os shuffles usam os cores de um executor.
 - A alocação dinâmica começa com zero executors, então a primeira consulta depois de ociosidade espera um subir.
 - A regra de dimensionamento é empírica. Outro Spark ou outra carga pode pedir outra margem, e os números foram medidos em um host (WSL2, 24 GiB, 32 CPUs).
-- O `just test` acrescenta um container de 2 GB. Num host de 16 GB, pare os profiles opcionais antes de rodá-lo.
-- Num host de 16 GB só cabem com folga o core mais um entre `orchestration` ou `sql`; `sql` e `bi` juntos não deixam folga.
+- O `just test` acrescenta um container de 2 GB. Num host de 16 GB, pare os profiles opcionais antes de rodar a suíte completa; o `just test -m "not large"` cabe com o `sql` ou o `bi` ligado.
+- Num host de 16 GB só cabem com folga o core mais um entre `orchestration` ou `sql`; `sql` e `bi` juntos não deixam folga. Atualização de 2026-12-16: core + `bi` (Trino e Superset) passa nos smoke tests da CI (sem o módulo `large`) num runner de 16 GB com os limites padrão, então cabe, sem `orchestration` nem `scale` junto.
 
 ## Implementação
 

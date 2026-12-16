@@ -107,7 +107,7 @@ To publish Superset on the LAN instead, set `BIND_ADDRESS` to the server's addre
 
 ## Memory {#memory}
 
-`superset` has a 1 GiB limit. It used about 430 MiB at rest and 454 MiB at most during the full smoke tests (the kernel's peak was 651 MiB), and `superset-init` peaked at 246 MiB of its 768 MiB. Trino, which `bi` also starts, has its own 3 GiB limit. The limits of the core with `bi` add up to 16 GiB; the measured use is far lower (about 4.6 GiB at rest, JupyterLab included), but the plan keeps `bi` off 16 GB hosts until a run on such a host proves that it fits. The table is in the [memory budget](../getting-started/host-setup.md#memory-and-profiles).
+`superset` has a 1 GiB limit. It used about 430 MiB at rest and 454 MiB at most during the full smoke tests (the kernel's peak was 651 MiB), and `superset-init` peaked at 246 MiB of its 768 MiB. Trino, which `bi` also starts, has its own 3 GiB limit. The limits of the core with `bi` add up to 16 GiB; the measured use is far lower (about 4.6 GiB at rest, JupyterLab included), and CI runs the example pipeline and `just test -m "not large"` on the core with `bi` on a 16 GB runner on every push (green since 2026-12-16). So it fits a 16 GB host without `orchestration` or `scale` next to it; run the `large` module of the tests with `bi` stopped. The table is in the [memory budget](../getting-started/host-setup.md#memory-and-profiles).
 
 Superset has no Redis and no Celery: caches live in the memory of each server process, there is no results backend and asynchronous queries are off. That keeps it small, and it means alerts and reports are not set up.
 
