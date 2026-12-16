@@ -1,6 +1,6 @@
 # PostgreSQL
 
-PostgreSQL is the relational database of the platform. One server hosts one database and one role per service: the Hive Metastore today, Superset and Airflow in later phases. The image is pinned as `POSTGRES_IMAGE` in `versions.env` (version on the [compatibility page](../reference/compatibility.md)).
+PostgreSQL is the relational database of the platform. One server hosts one database and one role per service: the Hive Metastore, Superset (profile `bi`) and, in a later phase, Airflow. The image is pinned as `POSTGRES_IMAGE` in `versions.env` (version on the [compatibility page](../reference/compatibility.md)).
 
 ## Access
 
@@ -19,10 +19,10 @@ just psql -d metastore -c '\dt'
 | Database | Owner role | Password variable | Used by |
 |---|---|---|---|
 | `metastore` | `metastore` | `METASTORE_DB_PASSWORD` | Hive Metastore |
-| `superset` | `superset` | `SUPERSET_DB_PASSWORD` | Superset (phase 2) |
+| `superset` | `superset` | `SUPERSET_DB_PASSWORD` | [Superset](superset.md) (profile `bi`) |
 | `airflow` | `airflow` | `AIRFLOW_DB_PASSWORD` | Airflow (phase 3) |
 
-The one-shot `postgres-init` creates them and keeps them in line with `.env`. It runs on **every** `just up`, as the superuser, with the script `conf/postgres/init-databases.sql`, and is idempotent. It creates missing roles and databases, resets each role's password to the value in `.env`, makes each role the owner of its own database and revokes access to it from everyone else. A password change in `.env` therefore needs only `just up` (see [Environment variables](../configuration/environment.md) for the superuser's password, which is different). The service passwords are visible only to `postgres-init`, never to the `postgres` container. The services that need a database wait for the one-shot with `condition: service_completed_successfully`.
+The one-shot `postgres-init` creates them and keeps them in line with `.env`. It runs on **every** `just up`, as the superuser, with the script `conf/postgres/init-databases.sql`, and is idempotent. It creates missing roles and databases, resets each role's password to the value in `.env`, makes each role the owner of its own database and revokes access to it from everyone else. A password change in `.env` therefore needs only `just up` (`just up bi` for `SUPERSET_DB_PASSWORD`, because a plain `just up` does not recreate Superset; see [Environment variables](../configuration/environment.md) for the superuser's password, which is different). The service passwords are visible only to `postgres-init`, never to the `postgres` container. The services that need a database wait for the one-shot with `condition: service_completed_successfully`.
 
 ## Storage
 
@@ -30,7 +30,7 @@ The data lives in the named volume `postgres-data`, mounted at `/var/lib/postgre
 
 The container has a 512 MiB limit and the server is tuned to it (`shared_buffers=128MB`, `max_connections=100`). The root filesystem is read-only. The healthcheck connects over TCP on purpose: during its first-start initialization the entrypoint runs a temporary server that listens on the socket only, and that must not count as healthy.
 
-## Backup and restore
+## Backup and restore {#backup}
 
 The metastore database holds every table definition, so it is the one to back up. A custom-format dump from the running stack:
 
@@ -50,3 +50,22 @@ just up
 This restores a dump taken from the same FlumenData release, whose schema version matches the running metastore. It does not work for a dump of an older metastore schema: `--clean` cannot remove the tables the newer schema added, and the metastore then refuses to start. A 1.x metastore must be restored into an empty `metastore` database before the metastore first starts, as [Upgrading from 1.x](../getting-started/upgrade-from-1x.md) describes.
 
 Back up the object data (`$DATA_DIR/rustfs`) together with the dump: a table needs both.
+
+If you use Superset, its `superset` database holds your users, connections, datasets, charts and dashboards, and a dashboard cannot be rebuilt from the tables. Dump it the same way, with `superset` in place of `metastore`:
+
+```bash
+(umask 077; mkdir -p ~/flumendata-backup
+ docker compose exec -T postgres sh -c 'exec pg_dump -U "$POSTGRES_USER" -Fc superset' > ~/flumendata-backup/superset.dump)
+```
+
+The dump holds password hashes and the passwords of the database connections you added, encrypted with `SUPERSET_SECRET_KEY`, so keep it as private as `.env`. `superset db upgrade` runs at every `just up bi` and cannot be undone: take this dump before you move to a newer FlumenData release.
+
+To restore it, stop Superset, the only service that uses this database, load the dump as the owner role and start it again:
+
+```bash
+docker compose --profile bi stop superset
+docker compose exec -T postgres sh -c 'exec pg_restore -U superset -d superset --clean --if-exists --no-owner --exit-on-error' < ~/flumendata-backup/superset.dump
+just up bi
+```
+
+`--clean` replaces every table of the database, so what you changed in Superset after the dump is lost. Use a dump taken from the same FlumenData release, for the reason given for the metastore above.

@@ -38,7 +38,7 @@ PostgreSQL (5432), the Hive Metastore (9083), the Spark master RPC (7077), the m
 - a service publishes one of the never-published ports above;
 - `PUBLIC_HOST` or `RUSTFS_CORS_ORIGINS` contains `*`.
 
-## An SSH tunnel to the server
+## An SSH tunnel to the server {#ssh-tunnel}
 
 Before the gateway, the way in from another computer is an SSH tunnel: it carries the ports you ask for through an encrypted connection and the stack keeps listening on loopback. Run this on your computer, with the default ports:
 
@@ -64,7 +64,7 @@ ssh -N -L 127.0.0.1:9001:127.0.0.1:9001 -L 127.0.0.1:9000:127.0.0.1:9000 user@se
 
 Keep the console on port 9001 on your computer. The console only accepts browser requests from the origin in its CORS setting, which defaults to `http://<PUBLIC_HOST>:<RUSTFS_CONSOLE_PORT>`, that is `http://localhost:9001` with the defaults. If you use another local port, set `RUSTFS_CORS_ORIGINS` in the server's `.env` to the origin you really type, for example `RUSTFS_CORS_ORIGINS=http://localhost:19001`, then run `just up`.
 
-## Publishing RustFS, JupyterLab and Superset on the LAN
+## Publishing RustFS, JupyterLab and Superset on the LAN {#lan}
 
 RustFS, JupyterLab and Superset have their own authentication, so they are the services you can serve on the network today. `BIND_ADDRESS` publishes all of them together (Superset only when the `bi` profile is up); there is no separate switch for one of them. On the server, set the server's own LAN address and name in `.env`:
 
@@ -73,7 +73,7 @@ BIND_ADDRESS=192.168.1.20
 PUBLIC_HOST=storage.example.lan
 ```
 
-Then run `just up`. The console is at `http://storage.example.lan:9001`, because its CORS origin follows `PUBLIC_HOST`, JupyterLab at `http://storage.example.lan:8888` and Superset at `http://storage.example.lan:8088` (its Host check accepts that name because it is `PUBLIC_HOST`; by IP address it works too); to allow several console names, list them (comma-separated) in `RUSTFS_CORS_ORIGINS`. **The traffic is plain HTTP:** the RustFS root password, the JupyterLab password and the Superset password cross the LAN in clear at every sign-in (and so do the Superset session cookie and the queries you run), the JupyterLab session cookie and everything you type in a notebook or terminal are readable by anyone on the path (a notebook can run any code as the container user), and all S3 data is unencrypted. Until TLS arrives (task 5.1), the SSH tunnel above is the recommended default even on a LAN; publish them this way only on a network you fully trust. The Spark endpoints stay on loopback whatever you set here.
+Then run `just up`, or `just up bi` if you use Superset (a plain `just up` does not touch it). The console is at `http://storage.example.lan:9001`, because its CORS origin follows `PUBLIC_HOST`, JupyterLab at `http://storage.example.lan:8888` and Superset at `http://storage.example.lan:8088` (its Host check accepts that name because it is `PUBLIC_HOST`; by IP address it works too); to allow several console names, list them (comma-separated) in `RUSTFS_CORS_ORIGINS`. **The traffic is plain HTTP:** the RustFS root password, the JupyterLab password and the Superset password cross the LAN in clear at every sign-in (and so do the Superset session cookie and the queries you run), the JupyterLab session cookie and everything you type in a notebook or terminal are readable by anyone on the path (a notebook can run any code as the container user), and all S3 data is unencrypted. Until TLS arrives with the gateway of phase 5, the SSH tunnel above is the recommended default even on a LAN; publish them this way only on a network you fully trust. The Spark endpoints stay on loopback whatever you set here.
 
 ## Notes per host
 

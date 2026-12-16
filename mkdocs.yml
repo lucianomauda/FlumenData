@@ -64,6 +64,10 @@ plugins:
             Testing and CI: Testes e CI
             Roadmap: Roteiro
             FlumenData 2.0 plan: Plano FlumenData 2.0
+            Guides: Guias
+            Example Notebooks: Notebooks de exemplo
+            Using VS Code: Usando o VS Code
+            Cluster Size and Data Growth: Tamanho do cluster e crescimento dos dados
             Reference: Referência
             Compatibility: Compatibilidade
             Known Limitations: Limitações conhecidas
@@ -141,9 +145,16 @@ nav:
       - PostgreSQL: services/postgres.md
       - Hive Metastore: services/hive.md
       - Apache Spark: services/spark.md
+      - JupyterLab: services/jupyterlab.md
+      - Trino: services/trino.md
+      - Superset: services/superset.md
   - Configuration:
       - Environment Variables: configuration/environment.md
       - Commands: configuration/commands.md
+  - Guides:
+      - Example Notebooks: guides/example-notebooks.md
+      - Using VS Code: guides/vscode.md
+      - Cluster Size and Data Growth: guides/cluster-size.md
   - Development:
       - Testing and CI: development/testing.md
   - Reference:

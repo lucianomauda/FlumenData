@@ -1,6 +1,6 @@
 # Limitações conhecidas
 
-Comportamentos da stack da fase 1 que podem surpreender, com o motivo e o que fazer em cada caso. Os dois primeiros itens podem interromper o trabalho ou deixar arquivos para trás, e o item dos pipelines pode deixar uma tabela desatualizada ou vazia sem erro.
+Comportamentos da stack que podem surpreender, com o motivo e o que fazer em cada caso. Os dois primeiros itens podem interromper o trabalho ou deixar arquivos para trás, e o item dos pipelines pode deixar uma tabela desatualizada ou vazia sem erro.
 
 | Limitação | Afeta | Resposta curta |
 |---|---|---|
@@ -11,6 +11,8 @@ Comportamentos da stack da fase 1 que podem surpreender, com o motivo e o que fa
 | [Pipelines que transformam um dataset de origem (SPARK-62332)](#pipelines-dependency) | Reexecuções do Declarative Pipelines no Spark 4.2.x e 4.3.0 | Use `select` no lugar de `withColumn`, e mantenha `withColumnRenamed`, `na.*`, `to`, `withWatermark` e chamadas parecidas fora de fluxos que leem outro dataset do pipeline |
 | [Achados na imagem de testes](#tests-image-findings) | Scan de vulnerabilidades | Aceitos, com condições |
 | [Achados na imagem do JupyterLab](#jupyterlab-image-findings) | Scan de vulnerabilidades | Aceitos, com condições; não clone repositórios não confiáveis |
+| [Superset: a coluna de número de linha e os mapas](#superset-display) | A tabela de resultados do SQL Lab e gráficos sobre mapa | Cosmético: os dados não são afetados; nada a fazer |
+| [Achados na imagem do Superset](#superset-image-findings) | Scan de vulnerabilidades | Aceitos, com condições; mantenha as proteções do Superset e não adicione results backend nem tipos especiais de conexão |
 
 ## Dados locais pelo Spark Connect {#local-data}
 
@@ -107,3 +109,26 @@ O que isso pede de você, porque o código dos notebooks e do terminal roda com 
 - Não entregue entrada não confiável (bancos de dados, arquivos compactados) ao `sqlite3`, ao Perl nem ao `infocmp`, e não processe XML não confiável (os módulos `xml` do Python usam a cópia própria do expat do CPython, que tem as mesmas CVEs).
 
 O pior resultado realista é o mesmo de um usuário de notebook autenticado: código rodando no container (limite de memória de 1 GiB) com a chave S3 de workload (leitura e escrita no lakehouse) e a capacidade de executar jobs no cluster pelo Spark Connect. A tabela de riscos aceitos está na [página de compatibilidade](compatibility.md).
+
+## Superset: a coluna de número de linha e os mapas {#superset-display}
+
+Duas coisas na interface do Superset parecem quebradas e não estão, ou não vale a pena consertar:
+
+- **A coluna de número de linha da tabela de resultados do SQL Lab aparece vazia.** A tabela preenche essa coluna avaliando uma string no navegador, e a Content-Security-Policy do Superset não permite isso (`script-src` sem `unsafe-eval`, que é também a política padrão do próprio Superset). As linhas e os valores não são afetados. O FlumenData mantém a política porque é ela que também impede o navegador de carregar qualquer coisa de fora do servidor do Superset.
+- **Mapas ficam sem tiles de fundo.** A política deixa o navegador carregar imagens, scripts e fontes só do próprio servidor do Superset, então os serviços de mapa que o Superset costuma usar para o fundo (Mapbox, OpenStreetMap, Carto) não são acessados, nem o pixel de estatísticas de uso que o Superset enviaria ao seu fabricante. Gráficos que desenham sobre um mapa mostram os dados sobre um fundo em branco. O próprio Superset nunca chama a internet, e nada é baixado em tempo de execução. Permitir um serviço de tiles significa alterar o `TALISMAN_CONFIG` em `conf/superset/superset_config.py`, o que abre o navegador para esse terceiro.
+
+## Achados aceitos na imagem do Superset {#superset-image-findings}
+
+O scan de vulnerabilidades da imagem `superset` (Debian 12, a base da imagem oficial) reporta pacotes que ainda não têm correção no Debian 12: as bibliotecas MIT Kerberos, `curl`, SQLite, zlib, OpenLDAP, ncurses, bibliotecas do systemd, `dpkg`, `acl`, `gzip` e `perl-base`, e alguns pacotes Python que o Superset 6.1.0 não deixa subir de versão (`msgpack`, `pyarrow`, e as cópias de `wheel` e `jaraco.context` dentro do `setuptools`). Alguns wheels ainda trazem cópias próprias de bibliotecas que o scanner não enxerga: o driver do PostgreSQL (libpq, OpenSSL, Kerberos, OpenLDAP), o `apsw` (SQLite) e o `pyarrow` (libcurl, OpenSSL). Eles são aceitos sob a condição rígida **H9**, que diz que o código por trás de cada achado não é alcançado enquanto o Superset roda como foi entregue. As exceções valem só para essa imagem, e a tabela completa, com os identificadores e o motivo de cada linha, está na [página de compatibilidade](compatibility.md#achados-do-trivy-aceitos-nas-imagens-construidas).
+
+O que isso pede de você, em palavras simples, porque adicionar qualquer item abaixo põe em uso código que os achados supõem parado:
+
+- **Mantenha toda requisição autenticada.** O Superset é publicado em `BIND_ADDRESS` só porque nenhuma página funciona sem login. Não torne dashboards públicos e mantenha o autocadastro desligado.
+- **Mantenha as proteções das conexões.** Não desligue o `PREVENT_UNSAFE_DB_CONNECTIONS` (ele impede que usuários apontem uma conexão para um arquivo SQLite) e deixe o upload de arquivos desligado.
+- **Adicione só os tipos de conexão que existem.** A conexão Trino provisionada e o banco de metadados PostgreSQL são tudo o que ele usa. Não adicione conexões que rodam sobre o `apsw` (Google Sheets `gsheets://`, `shillelagh+safe://`, `metricflow://`): elas usam uma cópia do SQLite que nenhuma linha cobre.
+- **Não adicione results backend nem Redis.** Os caches do Superset ficam na memória, e é por isso que os achados de `msgpack` e `pyarrow` nunca recebem dados de fora do processo.
+- **Não configure Kerberos, LDAP, SAML nem OAuth.** Os achados nas bibliotecas de Kerberos e LDAP supõem que ninguém as negocie.
+- **Mantenha desligada a configuração de cabeçalhos de proxy** (`ENABLE_PROXY_FIX`), a menos que o gateway seja o único caminho até o Superset e a mudança tenha sido revisada.
+- **Não rode o container como root, não adicione capabilities nem monte o socket do Docker.**
+
+A imagem não tem compilador, `pip`, `uv` nem pacote `-dev`, e o build falha se sobrar um arquivo setuid ou o script `dpkg-source`, então não há nada para você remover.

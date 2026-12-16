@@ -13,6 +13,7 @@ O FlumenData 2.0 substitui toda a stack da 1.x: o MinIO vira RustFS, o banco do 
 | Armazenamento de objetos | MinIO em 9000 (API) e 9001 (console) | RustFS em 9000 (API) e 9001 (console) |
 | Dados do MinIO | `$DATA_DIR/minio/<bucket>` | RustFS: `$DATA_DIR/rustfs` |
 | PostgreSQL | publicado em 5432; um banco `POSTGRES_DB` (padrão `flumendata`) guarda o metastore, mais o `superset` | não publicado; bancos e roles `metastore`, `superset`, `airflow` |
+| Notebooks, SQL, BI | JupyterLab, Trino e Superset nos tiers mais altos | O JupyterLab sobe com o núcleo ([JupyterLab](../services/jupyterlab.md)); o Trino com `just up sql` ([Trino](../services/trino.md)); o Superset com `just up bi` ([Superset](../services/superset.md)) |
 | Credenciais | padrões fixos no `.env.example` | segredos aleatórios gerados no `.env` pelo `just init` |
 | Buckets | `lakehouse` (tabelas) e `storage` (staging) | `lakehouse`, `storage`, `spark-events`, `bench` |
 | Warehouse | `s3a://lakehouse/warehouse` | `s3a://lakehouse/warehouse` (o mesmo) |
@@ -56,7 +57,7 @@ O dump é feito pelo próprio container da 1.x, então o `pg_dump` tem a mesma v
 
 Dois detalhes protegem o banco da 1.x enquanto ele está no ar. A 1.x publica o PostgreSQL em todas as interfaces com as credenciais padrão públicas, então `POSTGRES_PORT=127.0.0.1:5432` o publica só no loopback deste host (qualquer conta local ainda consegue acessá-lo, e o container dele é removido de novo no fim; o volume fica). O `--pull never` faz o Compose usar a imagem que a 1.x já baixou, em vez de baixar uma tag de novo. O `umask 077` deixa os dumps legíveis só pelo seu usuário.
 
-O banco `superset` guarda dashboards e usuários do Superset. O Superset volta na fase 2 do [plano](../roadmap/v2-plan.md) e não lê esse dump automaticamente, então guarde o arquivo até lá. O `superset.dump` contém hashes de senha e as senhas de conexão das suas fontes de dados, cifradas com a chave padrão do Superset da 1.x, que é pública: trate-o como segredo e apague-o ou mova-o para um armazenamento protegido quando a migração terminar (veja [Aposente a 1.x](#retire-1x)). Qualquer outro banco que você tenha criado à mão no PostgreSQL da 1.x não faz parte da 2.0: faça o dump do mesmo jeito (`pg_dump -Fc <nome>`) e guarde.
+O banco `superset` guarda dashboards e usuários do Superset. O Superset está de volta na 2.0 (`just up bi`, veja [Superset](../services/superset.md)), mas começa com um banco `superset` novo e vazio e não lê esse dump: seus dashboards da 1.x não são trazidos, e este guia não tem um procedimento para isso. Guarde o arquivo só se quiser consultar seus dashboards antigos. O `superset.dump` contém hashes de senha e as senhas de conexão das suas fontes de dados, cifradas com a chave padrão do Superset da 1.x, que é pública: trate-o como segredo e apague-o ou mova-o para um armazenamento protegido quando a migração terminar (veja [Aposente a 1.x](#retire-1x)). Qualquer outro banco que você tenha criado à mão no PostgreSQL da 1.x não faz parte da 2.0: faça o dump do mesmo jeito (`pg_dump -Fc <nome>`) e guarde.
 
 ## 3. Instale a 2.0 {#install}
 
@@ -203,7 +204,7 @@ O metastore lê as novas localizações do banco na próxima inicialização. Os
 
 Leitura, inserção, atualização, time travel e `OPTIMIZE` funcionam como antes. Duas limitações do metastore da 2.0 se aplicam ao que a 1.x criou; ambas estão descritas em [Limitações conhecidas](../reference/known-limitations.md):
 
-- **Tabelas gerenciadas da 1.x não podem ser renomeadas nem truncadas.** O metastore da 1.x gravava as tabelas criadas pelo Spark como `EXTERNAL`. Elas mantêm esse tipo, então `ALTER TABLE ... RENAME TO` é recusado com `New location ... already exists` e nada muda, e `TRUNCATE TABLE` também é recusado. Veja [Tabelas criadas antes da tarefa 1.7](../reference/known-limitations.md#pre-1-7-tables). Para renomear ou converter uma tabela, copie-a com `CREATE TABLE novo USING DELTA AS SELECT * FROM antiga` para um banco sem `LOCATION` e remova a antiga.
+- **Tabelas gerenciadas da 1.x não podem ser renomeadas nem truncadas.** O metastore da 1.x gravava as tabelas criadas pelo Spark como `EXTERNAL`. Elas mantêm esse tipo, então `ALTER TABLE ... RENAME TO` é recusado com `New location ... already exists` e nada muda, e `TRUNCATE TABLE` também é recusado. Veja as [Limitações conhecidas](../reference/known-limitations.md#pre-1-7-tables). Para renomear ou converter uma tabela, copie-a com `CREATE TABLE novo USING DELTA AS SELECT * FROM antiga` para um banco sem `LOCATION` e remova a antiga.
 - **Bancos criados com `LOCATION` explícito** (a documentação da 1.x fazia isso: `CREATE DATABASE x LOCATION 's3a://lakehouse/warehouse/x.db'`) mantêm o comportamento descrito em [Bancos com LOCATION explícito](../reference/known-limitations.md#explicit-location): o `DROP` de uma tabela gerenciada deixa os arquivos, um rename lê vazio, e recriar um nome removido fica bloqueado até você apagar os arquivos que sobraram. Leitura e escrita funcionam. Crie bancos novos sem `LOCATION`.
 
 ## 8. Verifique {#verify}
@@ -291,5 +292,6 @@ Se você usou outro caminho para os backups ou para o checkout, use o seu.
 ## Próximos passos {#next-steps}
 
 - [Início rápido](quickstart.md): uma primeira sessão na 2.0.
+- [JupyterLab](../services/jupyterlab.md), [Trino](../services/trino.md) e [Superset](../services/superset.md): as ferramentas de notebook, SQL e BI da 2.0, que substituem as da 1.x.
 - [Arquitetura](architecture.md): o que roda onde na 2.0.
 - [Limitações conhecidas](../reference/known-limitations.md): as duas limitações que valem para tabelas antigas.

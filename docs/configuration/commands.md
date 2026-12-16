@@ -39,7 +39,7 @@ just init
 
 First-time setup, safe to repeat. It checks that `conf/`, `tests/`, `notebooks/` and `pipelines/` are world-readable (the containers run as other uids; a umask 027 or 077 checkout fails here with the fix `chmod -R a+rX conf tests notebooks pipelines`; for the same reason never put a credential in `conf/`, which is world-readable by design: secrets live in `.env`), runs `scripts/gen-secrets.sh`, creates `$DATA_DIR/rustfs` and `$DATA_DIR/notebooks` with mode 700 and the marker `$DATA_DIR/.flumendata-data`, prints the resolved data directory and runs `scripts/check-pins.sh`.
 
-`scripts/gen-secrets.sh` creates `.env` from `.env.example` only when `.env` does not exist, fills every empty secret with a random value, sets `HOST_UID` and `HOST_GID`, and never overwrites a value that is already set (so a `JUPYTER_PASSWORD` you chose stays). `scripts/gen-secrets.sh --set KEY` writes one key from standard input into `.env`, atomically and keeping `.env` a symlink if it is one; `just jupyter-password` and `just superset-password` use it. Run it again after an upgrade to add keys a newer version needs (a `.env` from before task 1.6 lacks `SPARK_AUTH_SECRET`). It does not run as root.
+`scripts/gen-secrets.sh` creates `.env` from `.env.example` only when `.env` does not exist, fills every empty secret with a random value, sets `HOST_UID` and `HOST_GID`, and never overwrites a value that is already set (so a `JUPYTER_PASSWORD` you chose stays). `scripts/gen-secrets.sh --set KEY` writes one key from standard input into `.env`, atomically and keeping `.env` a symlink if it is one; `just jupyter-password` and `just superset-password` use it. Run it again after an upgrade to add keys a newer version needs: an older `.env` lacks keys such as `SPARK_AUTH_SECRET`, `JUPYTER_PASSWORD`, `TRINO_SHARED_SECRET` and the Superset ones, and because Compose reads them even for profiles that are off, every recipe stops with a message to run `just init` until they exist. It does not run as root.
 
 ### up
 
@@ -104,6 +104,26 @@ just psql -d metastore -c '\dt'
 
 Opens `psql` inside the PostgreSQL container as the superuser (`POSTGRES_USER`). Arguments go to `psql`. PostgreSQL is never published to the host, so this is the way in. More in [PostgreSQL](../services/postgres.md).
 
+### trino
+
+```bash
+just trino
+just trino --execute "SHOW CATALOGS"
+just trino --catalog delta --execute "SHOW SCHEMAS"
+```
+
+Runs the Trino command-line client inside the `trino` container. Without arguments it opens a SQL shell; arguments go to the client. It needs the `sql` or `bi` profile to be running (`just up sql`). Trino has no password, and a client on your computer connects to port 8082 ([Trino](../services/trino.md)).
+
+### pipeline-run and pipeline-dry-run
+
+```bash
+just pipeline-run
+just pipeline-run medallion --full-refresh-all
+just pipeline-dry-run
+```
+
+`pipeline-run` runs a Spark Declarative Pipeline from `pipelines/<name>/` (default `medallion`) through Spark Connect, in a one-shot `pipeline` container on the client network, and needs a stack that is up and a healthy Spark Connect (`just up`). Running it again gives the same tables: the example creates `medallion_bronze`, `medallion_silver` and `medallion_gold` databases (managed tables, no explicit `LOCATION`). Extra arguments go to `spark-pipelines run`. `pipeline-dry-run` validates the pipeline on the server without writing a table; it still runs the pipeline's `setup.sql`, so it creates the (empty) databases. The `pipeline` profile is started by these recipes only: `just up pipeline` is refused. Real data belongs in S3, not in `pipelines/`.
+
 ### jupyter-password
 
 ```bash
@@ -129,7 +149,7 @@ just scale-on
 just scale-off
 ```
 
-`scale-on` starts `spark-worker-2` (profile `scale`) and waits for it to be healthy; it needs about 4.5 GiB more memory. `scale-off` stops and removes it. `just test` detects the running workers and checks that tasks ran on each of them. Dynamic allocation places executors on demand, so the second worker only does work when a query is large enough to need it.
+`scale-on` starts `spark-worker-2` (profile `scale`) and waits for it to be healthy; it needs about 4.5 GiB more memory. `scale-off` stops and removes it. `just test` detects the running workers and checks that tasks ran on each of them. Dynamic allocation places executors on demand, so the second worker only does work when a query is large enough to need it. What the second worker is worth, measured, is on [Cluster size and data growth](../guides/cluster-size.md).
 
 If the Spark master restarts on its own (a crash, or a restart outside Compose such as `docker restart flumendata-spark-master-1`), restart Spark Connect afterwards with `docker compose restart spark-connect`: the master forgets its applications and the Connect driver does not register again by itself. When you restart the master through Compose, Compose restarts Spark Connect for you.
 

@@ -1,6 +1,6 @@
 # Known limitations
 
-Behaviours of the phase 1 stack that can surprise you, with the reason and what to do about each. The first two items can interrupt work or leave files behind, and the pipelines item can leave a table stale or empty without an error.
+Behaviours of the stack that can surprise you, with the reason and what to do about each. The first two items can interrupt work or leave files behind, and the pipelines item can leave a table stale or empty without an error.
 
 | Limitation | Affects | Short answer |
 |---|---|---|
@@ -11,6 +11,8 @@ Behaviours of the phase 1 stack that can surprise you, with the reason and what 
 | [Pipelines that transform an upstream dataset (SPARK-62332)](#pipelines-dependency) | Declarative Pipelines reruns on Spark 4.2.x and 4.3.0 | Use `select` instead of `withColumn`, and keep `withColumnRenamed`, `na.*`, `to`, `withWatermark` and similar calls out of flows that read another dataset of the pipeline |
 | [Findings in the tests image](#tests-image-findings) | Vulnerability scan | Accepted, with conditions |
 | [Findings in the JupyterLab image](#jupyterlab-image-findings) | Vulnerability scan | Accepted, with conditions; do not clone untrusted repositories |
+| [Superset: the row-number column and the maps](#superset-display) | The SQL Lab result table and charts on a map | Cosmetic: the data is not affected; nothing to do |
+| [Findings in the Superset image](#superset-image-findings) | Vulnerability scan | Accepted, with conditions; keep the guards of Superset and add no results backend or special connection kinds |
 
 ## Local data through Spark Connect {#local-data}
 
@@ -107,3 +109,26 @@ What this asks of you, because notebook and terminal code runs with the permissi
 - Do not feed untrusted input (databases, archives) to `sqlite3`, Perl or `infocmp`, and do not parse untrusted XML (Python's `xml` modules use CPython's own copy of expat, which has the same CVEs).
 
 The worst realistic outcome is the same as for a logged-in notebook user: code running in the container (1 GiB memory limit) with the workload S3 key (read-write on the lakehouse) and the ability to run jobs on the cluster through Spark Connect. The accepted-risk table is on the [compatibility page](compatibility.md).
+
+## Superset: the row-number column and the maps {#superset-display}
+
+Two things in the Superset interface look broken and are not, or are not worth fixing:
+
+- **The row-number column of the SQL Lab result table is empty.** The table fills that column by evaluating a string in the browser, and Superset's Content-Security-Policy does not allow that (`script-src` without `unsafe-eval`, which is also Superset's own default policy). The rows and values are not affected. FlumenData keeps the policy because it is also what stops the browser from loading anything from outside the Superset server.
+- **Maps have no background tiles.** The policy lets the browser load images, scripts and fonts only from the Superset server itself, so the map services that Superset normally uses for backgrounds (Mapbox, OpenStreetMap, Carto) are not reached, and neither is the usage-statistics pixel that Superset would send to its vendor. Charts that draw on a map show their data over a blank background. Superset itself never calls out, and nothing is downloaded at run time. Allowing a tile service means changing `TALISMAN_CONFIG` in `conf/superset/superset_config.py`, which opens the browser to that third party.
+
+## Accepted findings in the Superset image {#superset-image-findings}
+
+The vulnerability scan of the `superset` image (Debian 12, the base of the upstream image) reports packages that have no fix yet in Debian 12: the MIT Kerberos libraries, `curl`, SQLite, zlib, OpenLDAP, ncurses, systemd libraries, `dpkg`, `acl`, `gzip` and `perl-base`, and a few Python packages that Superset 6.1.0 does not allow to move (`msgpack`, `pyarrow`, and the copies of `wheel` and `jaraco.context` inside `setuptools`). Some wheels also carry their own copies of libraries that the scanner cannot see: the PostgreSQL driver (libpq, OpenSSL, Kerberos, OpenLDAP), `apsw` (SQLite) and `pyarrow` (libcurl, OpenSSL). They are accepted under hard condition **H9**, which says the code behind each finding is not reached while Superset is run as shipped. The exceptions are scoped to that image, and the full table with the identifiers and the reason for each row is on the [compatibility page](compatibility.md#accepted-trivy-findings-in-the-built-images).
+
+What this asks of you, in plain words, because adding any of it brings code into use that the findings assume is idle:
+
+- **Keep every request authenticated.** Superset is published on `BIND_ADDRESS` only because no page works without a login. Do not make dashboards public, and keep self-registration off.
+- **Keep the guards of the connections.** Do not turn off `PREVENT_UNSAFE_DB_CONNECTIONS` (it keeps users from pointing a connection at a SQLite file), and leave file upload off.
+- **Add only the connection kinds that exist.** The provisioned Trino connection and the PostgreSQL metadata database are all it uses. Do not add connections that run on `apsw` (Google Sheets `gsheets://`, `shillelagh+safe://`, `metricflow://`): they use a SQLite copy that no row covers.
+- **Add no results backend and no Redis.** Superset's caches stay in memory, and that is why the `msgpack` and `pyarrow` findings never see data from outside the process.
+- **Do not configure Kerberos, LDAP, SAML or OAuth.** The findings in the Kerberos and LDAP libraries assume nobody negotiates them.
+- **Keep the proxy-header setting off** (`ENABLE_PROXY_FIX`) unless the gateway is the only way to reach Superset and the change has been reviewed.
+- **Do not run the container as root, add a capability, or mount the Docker socket.**
+
+The image has no compiler, no `pip`, no `uv` and no `-dev` package, and the build fails if a setuid file or the `dpkg-source` script is left in it, so there is nothing for you to remove.

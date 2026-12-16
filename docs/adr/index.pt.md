@@ -12,7 +12,7 @@ Um ADR não é reescrito quando a stack muda. Uma nova decisão que substitui um
 |---|---|---|
 | [ADR-001](0001-rustfs-object-storage.md) | RustFS substitui o MinIO como armazenamento compatível com S3 | Aceito |
 | [ADR-002](0002-hive-metastore-catalog.md) | O Hive Metastore é o catálogo nas fases 1 a 4; o Unity Catalog é uma prova de conceito na fase 5 | Aceito |
-| [ADR-003](0003-spark-delta-connect.md) | Spark e Delta Lake com Spark Connect como porta de entrada; desde 2026-12-15 Spark 4.3.0 e Delta 4.5.0 com commits por escrita condicional | Aceito, emendado em 2026-12-15 (decisão 5 substituída; decisão 2 mantida, com outro motivo) |
+| [ADR-003](0003-spark-delta-connect.md) | Spark e Delta Lake com Spark Connect como porta de entrada; desde 2026-12-15 Spark 4.3.0 e Delta 4.5.0 com commits por escrita condicional | Aceito, emendado em 2026-12-15 (decisão 5 substituída; decisão 2 mantida, com outro motivo; o Trino pode escrever numa tabela que o Spark também escreve, depois de um teste de corrida) |
 | ADR-004 | Apache Airflow para orquestração | Proposto — escrito com a tarefa 3.1 ([plano](../roadmap/v2-plan.md)) |
 | [ADR-005](0005-compose-include-profiles.md) | Um único `compose.yaml` com `include` e profiles, `just` como linha de comando | Aceito |
 | [ADR-006](0006-reproducibility.md) | Reprodutibilidade: um arquivo de versões, digests, checksums, lockfiles | Aceito |
