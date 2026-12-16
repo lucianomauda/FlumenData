@@ -99,7 +99,7 @@ The vulnerability scan of the `tests` image reports Debian packages that have no
 
 ## Accepted findings in the JupyterLab image {#jupyterlab-image-findings}
 
-The vulnerability scan of the `jupyter` image reports Debian packages that have no fix yet: the same ones as the tests image (util-linux, ncurses, SQLite, systemd libraries, Perl, acl) plus `git`, `libcurl` and `libexpat`, which the image installs for jupyterlab-git and the terminal. They are accepted under hard condition **H8**: the port is published only because every request needs the password; the container runs as the host user (never root) on the client network only, with a read-only root filesystem, no capabilities and `no-new-privileges`; and the image has no setuid file. The exceptions are scoped to that image. Adding a capability, mounting the Docker socket or running as root reopens them.
+The vulnerability scan of the `jupyter` image reports Debian packages that have no fix yet: the same ones as the tests image (util-linux, ncurses, SQLite, systemd libraries, Perl, acl, dpkg) plus `git`, `libcurl` and `libexpat`, which the image installs for jupyterlab-git and the terminal. They are accepted under hard condition **H8**: the port is published only because every request needs the password; the container runs as the host user (never root) on the client network only, with a read-only root filesystem, no capabilities and `no-new-privileges`; and the image has no setuid file. The exceptions are scoped to that image. Adding a capability, mounting the Docker socket or running as root reopens them.
 
 What this asks of you, because notebook and terminal code runs with the permissions of the container:
 

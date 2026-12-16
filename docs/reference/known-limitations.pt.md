@@ -99,7 +99,7 @@ O scan de vulnerabilidades da imagem `tests` aponta pacotes do Debian que ainda 
 
 ## Achados aceitos na imagem do JupyterLab {#jupyterlab-image-findings}
 
-O scan de vulnerabilidades da imagem `jupyter` aponta pacotes do Debian que ainda não têm correção: os mesmos da imagem de testes (util-linux, ncurses, SQLite, bibliotecas do systemd, Perl, acl) mais `git`, `libcurl` e `libexpat`, que a imagem instala para o jupyterlab-git e o terminal. Eles são aceitos sob a condição rígida **H8**: a porta é publicada só porque toda requisição exige a senha; o container roda como o usuário do host (nunca root) apenas na rede de clientes, com sistema de arquivos raiz somente leitura, sem capabilities e com `no-new-privileges`; e a imagem não tem nenhum arquivo setuid. As exceções valem só para essa imagem. Adicionar uma capability, montar o socket do Docker ou rodar como root as reabre.
+O scan de vulnerabilidades da imagem `jupyter` aponta pacotes do Debian que ainda não têm correção: os mesmos da imagem de testes (util-linux, ncurses, SQLite, bibliotecas do systemd, Perl, acl, dpkg) mais `git`, `libcurl` e `libexpat`, que a imagem instala para o jupyterlab-git e o terminal. Eles são aceitos sob a condição rígida **H8**: a porta é publicada só porque toda requisição exige a senha; o container roda como o usuário do host (nunca root) apenas na rede de clientes, com sistema de arquivos raiz somente leitura, sem capabilities e com `no-new-privileges`; e a imagem não tem nenhum arquivo setuid. As exceções valem só para essa imagem. Adicionar uma capability, montar o socket do Docker ou rodar como root as reabre.
 
 O que isso pede de você, porque o código dos notebooks e do terminal roda com as permissões do container:
 
