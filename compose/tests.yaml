@@ -64,6 +64,9 @@ services:
       # service is listed here and fails if it is then unreachable; unset (a plain pytest
       # run) means "nothing optional is expected" and those modules skip.
       RUNNING_SERVICES: ${TEST_RUNNING_SERVICES:-}
+      # Set in GitHub Actions, empty elsewhere: pytest then prints whole messages in its summary
+      # instead of cutting them to 80 columns (scripts/ci/annotate-tests.sh publishes that summary).
+      CI: ${CI:-}
       # Size of the conditional-create race in tests/test_01_storage.py (writers and rounds);
       # raise them from the shell for a heavier run: TEST_RACE_WRITERS=32 TEST_RACE_ROUNDS=400 just test -k race
       RACE_WRITERS: ${TEST_RACE_WRITERS:-8}

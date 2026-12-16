@@ -8,6 +8,7 @@ import hashlib
 import hmac
 import ipaddress
 import os
+import threading
 import time
 from collections import defaultdict, deque
 from datetime import timedelta
@@ -118,9 +119,11 @@ SQLLAB_TIMEOUT = 90
 SUPERSET_WEBSERVER_TIMEOUT = 100
 
 # ---- Host check and login throttling (FLASK_APP_MUTATOR) -----------------------------------------
-# Flask 2.3 cannot validate the Host header (TRUSTED_HOSTS arrived in Flask 3.1), and FAB's rate
-# limit only covers the form login, not the JSON login of the API. Two small guards, in memory per
-# gunicorn worker (so the limits below are per worker; the real ceiling is twice that):
+# Flask 2.3 cannot validate the Host header (TRUSTED_HOSTS arrived in Flask 3.1), and AUTH_RATE_LIMIT
+# covers no login here: Superset 6.1 attaches it to its own GET-only login view, not to the view that
+# handles POST /login/, and never to the JSON login. So guard 2 is the only throttle on password
+# guessing. Two small guards, in memory per gunicorn worker (so the limits below are per worker; the
+# real ceiling is twice that):
 # 1. DNS rebinding: a web page can make a victim's browser send requests to http://localhost:8088
 #    under the attacker's own host name. Requests whose Host is neither an IP address nor one of
 #    localhost, superset (the Compose name) or PUBLIC_HOST (the .env name of this server) get 400.
@@ -143,7 +146,8 @@ LOGIN_PATHS = ("/api/v1/security/login", "/login/")
 _ALLOWED_HOSTS = {"localhost", "superset"}
 if os.environ.get("PUBLIC_HOST", "").strip():
     _ALLOWED_HOSTS.add(os.environ["PUBLIC_HOST"].strip().lower())
-_failures: dict[str, deque] = defaultdict(deque)
+_failures: dict[str, deque] = defaultdict(deque)  # only addresses that failed within LOGIN_WINDOW
+_failures_lock = threading.Lock()  # 4 request threads per worker
 
 
 def _host_allowed(host_header: str) -> bool:
@@ -177,10 +181,9 @@ def FLASK_APP_MUTATOR(app):  # noqa: N802  (the name Superset looks for)
             )
         if request.method == "POST" and request.path in LOGIN_PATHS:
             now = time.monotonic()
-            recent = _failures[request.remote_addr]
-            while recent and now - recent[0] > LOGIN_WINDOW:
-                recent.popleft()
-            if len(recent) >= LOGIN_MAX_FAILURES:
+            with _failures_lock:
+                recent = sum(now - t <= LOGIN_WINDOW for t in _failures.get(request.remote_addr, ()))
+            if recent >= LOGIN_MAX_FAILURES:
                 return ("Too Many Requests: wait a minute before trying again\n", 429)
             # Last statement: only a login attempt that passed every check above (and the CSRF
             # check that ran before this function) is a candidate for counting.
@@ -198,5 +201,12 @@ def FLASK_APP_MUTATOR(app):  # noqa: N802  (the name Superset looks for)
             response.status_code in (301, 302, 303, 307, 308) and location.startswith("/login")
         )
         if failed:
-            _failures[request.remote_addr].append(time.monotonic())
+            now = time.monotonic()
+            with _failures_lock:
+                for address in list(_failures):
+                    while _failures[address] and now - _failures[address][0] > LOGIN_WINDOW:
+                        _failures[address].popleft()
+                    if not _failures[address]:
+                        del _failures[address]
+                _failures[request.remote_addr].append(now)
         return response

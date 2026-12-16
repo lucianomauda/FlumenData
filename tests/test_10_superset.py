@@ -73,6 +73,8 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 class Client:
     """A browser-less Superset client: session cookie, JWT access token and CSRF token."""
 
+    last_failure = float("-inf")  # when any client last sent a wrong password (the login guard counts those)
+
     def __init__(self) -> None:
         self.jar = http.cookiejar.CookieJar()
         self.opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(self.jar), _NoRedirect)
@@ -112,8 +114,11 @@ class Client:
         status, body, _ = self.call("POST", "/api/v1/security/login", credentials, headers)
         if status == 200:
             self.token = body["access_token"]
-            _, csrf, _ = self.call("GET", "/api/v1/security/csrf_token/")
+            csrf_status, csrf, _ = self.call("GET", "/api/v1/security/csrf_token/")
+            assert csrf_status == 200, f"logged in, but the CSRF token request answered {csrf_status}"
             self.csrf = csrf["result"]
+        elif status == 401:
+            Client.last_failure = time.monotonic()
         return status, body
 
     def form_token(self) -> str:
@@ -135,7 +140,10 @@ class Client:
             form.encode(),
             {"Content-Type": "application/x-www-form-urlencoded", **(headers or {})},
         )
-        return status, out.get("Location", "")
+        location = out.get("Location", "")
+        if status in (302, 303) and urllib.parse.urlsplit(location).path.startswith("/login"):
+            Client.last_failure = time.monotonic()
+        return status, location
 
 
 def wrong_password() -> str:
@@ -324,7 +332,8 @@ def test_self_registration_is_off():
 
 def test_refresh_token_lifetime_is_twelve_hours():
     status, body = Client().login(ADMIN_USER, ADMIN_PASSWORD)
-    assert status == 200 and "refresh_token" in body
+    assert status == 200, status
+    assert "refresh_token" in set(body)  # only the names: a failure message must not show a token
     claims = jwt_claims(body["refresh_token"])
     assert claims["exp"] - claims["iat"] == 12 * 3600, claims
 
@@ -666,9 +675,42 @@ def test_only_real_login_failures_are_counted():
         assert status == 200, f"the lock was triggered by uncounted requests (login answered {status})"
 
 
+LOGIN_WINDOW = 60  # seconds; LOGIN_WINDOW of conf/superset/superset_config.py
+
+
+def is_the_guards_429(status: int, body) -> bool:
+    """The answer of the guard in superset_config.py, not the 429 of Superset's own rate limit."""
+    return status == 429 and "wait a minute" in str(body)
+
+
+def refusals(attempt, wanted: int = 1, seconds: float = 20) -> int:
+    """Repeat `attempt` until it got `wanted` 429s from the guard, for at most `seconds`; returns how
+    many it got. The guard counts per gunicorn worker (2 of them) and a client cannot choose its
+    worker, so some attempts may reach the one that is not locked."""
+    got, deadline = 0, time.monotonic() + seconds
+    while got < wanted and time.monotonic() < deadline:
+        got += is_the_guards_429(*attempt())
+        time.sleep(0.1)  # a refusal takes milliseconds, and Superset's own limit is 50 requests a second
+    return got
+
+
+def wait_for_a_clean_window() -> None:
+    """Wait by the clock: a worker forgets a wrong password LOGIN_WINDOW seconds after it, so no lock
+    outlives the last one by more than that. Accepted logins do not prove it sooner: all of them may
+    have reached the worker that is not locked."""
+    time.sleep(max(0.0, Client.last_failure + LOGIN_WINDOW + 2 - time.monotonic()))
+
+
+def assert_every_login_works() -> None:
+    """30 logins, so that both workers answer some of them."""
+    for _ in range(30):
+        status, _ = Client().login(ADMIN_USER, ADMIN_PASSWORD)
+        assert status == 200, f"{LOGIN_WINDOW + 2} s after the last wrong password, a login was answered {status}"
+
+
 def test_failed_logins_are_throttled_and_the_lock_lifts():
-    # The counters are per gunicorn worker (2 workers), so allow enough attempts for one of them to
-    # reach its limit of 10 failures.
+    wait_for_a_clean_window()  # earlier tests sent wrong passwords, and the lock lifts with the oldest one
+    # Two workers with a limit of 10 failures each: one of them is locked after 19 failures at most.
     locked_body = None
     for _ in range(40):
         status, body = Client().login("nobody", wrong_password())
@@ -677,45 +719,39 @@ def test_failed_logins_are_throttled_and_the_lock_lifts():
             break
         assert status == 401, status
     assert locked_body is not None, "40 failed logins in a row were never answered with 429"
-    assert "wait a minute" in str(locked_body), f"429 without the guard's text: {str(locked_body)[:200]}"
+    assert is_the_guards_429(429, locked_body), f"429 without the guard's text: {str(locked_body)[:200]}"
+    last_failure = Client.last_failure
 
-    def hits_the_lock(attempt, tries: int = 40) -> bool:
-        """Some of `tries` attempts are answered 429 (the other worker may not be locked)."""
-        return any(attempt() == 429 for _ in range(tries))
+    forged = {"X-Forwarded-For": "203.0.113.7", "X-Real-IP": "203.0.113.7"}
+
+    def api_login(headers: dict | None = None):
+        return Client().login(ADMIN_USER, ADMIN_PASSWORD, headers)
+
+    def form_login():
+        browser = Client()
+        return browser.form_login(ADMIN_USER, ADMIN_PASSWORD, forged)[0], browser.last_body
 
     # While locked: the right password is refused too, a forged X-Forwarded-For does not help, and the
-    # browser form is refused as well. None of these refusals may extend the lock.
-    assert hits_the_lock(lambda: Client().login(ADMIN_USER, ADMIN_PASSWORD)[0]), "the right password is not refused"
-    forged = {"X-Forwarded-For": "203.0.113.7", "X-Real-IP": "203.0.113.7"}
-    assert hits_the_lock(lambda: Client().login(ADMIN_USER, ADMIN_PASSWORD, forged)[0]), "X-Forwarded-For helps"
-    form_body = None
-    for _ in range(40):
-        browser = Client()
-        if browser.form_login(ADMIN_USER, ADMIN_PASSWORD, forged)[0] == 429:
-            form_body = browser.last_body
-            break
-    assert form_body is not None, "the form is not refused"
-    assert "wait a minute" in form_body, f"the form's 429 is not the guard's: {form_body[:200]}"
-    wait_until_logins_recover()
+    # browser form is refused as well.
+    assert refusals(api_login), "the right password is not refused"
+    assert refusals(lambda: api_login(forged)), "X-Forwarded-For helps"
+    assert refusals(form_login), "the form is not refused"
+    # A refusal must not extend the lock. 19 refusals in the middle of it (2 workers x 9 + 1) put at
+    # least 10 on one worker: if they counted as failures, it would still be locked after the wait.
+    time.sleep(max(0.0, last_failure + LOGIN_WINDOW / 3 - time.monotonic()))
+    started, attempts = time.monotonic(), []
+    got = refusals(lambda: attempts.append(api_login()) or attempts[-1], wanted=19, seconds=30)
+    assert got == 19, (
+        f"{got} refusals in {len(attempts)} logins and {time.monotonic() - started:.0f} s in the middle of the lock: "
+        "it lifted too early, or this machine is too slow for 19 of them in 30 s"
+    )
+    assert Client.last_failure == last_failure
+    wait_for_a_clean_window()
+    assert_every_login_works()
     # The browser form recovers too.
     for _ in range(4):
         status, location = Client().form_login(ADMIN_USER, ADMIN_PASSWORD)
         assert status in (302, 303) and "/login" not in location, (status, location)
-
-
-def wait_until_logins_recover() -> None:
-    """The window is 60 s per worker: wait for it, so that whatever runs next can log in again.
-    Six logins in a row reach both workers, so both are known to have recovered."""
-    deadline = time.time() + 150
-    ok = 0
-    while ok < 6:
-        status, _ = Client().login(ADMIN_USER, ADMIN_PASSWORD)
-        if status == 200:
-            ok += 1
-            continue
-        ok = 0
-        assert status == 429 and time.time() < deadline, f"login did not recover (last status {status})"
-        time.sleep(5)
 
 
 def test_wrong_form_logins_reach_the_guards_own_429():
@@ -732,5 +768,6 @@ def test_wrong_form_logins_reach_the_guards_own_429():
         # A wrong password: a redirect back to the login page, never a login.
         assert status in (302, 303) and urllib.parse.urlsplit(location).path.startswith("/login"), (status, location)
     assert locked_body is not None, "40 wrong form logins in a row were never answered with 429"
-    assert "wait a minute" in locked_body, f"429 without the guard's text: {locked_body[:200]}"
-    wait_until_logins_recover()
+    assert is_the_guards_429(429, locked_body), f"429 without the guard's text: {locked_body[:200]}"
+    wait_for_a_clean_window()  # so that whatever runs next can log in again
+    assert_every_login_works()

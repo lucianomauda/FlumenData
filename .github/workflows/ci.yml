@@ -370,8 +370,9 @@ jobs:
         run: just pipeline-run
       # `just test` runs pytest in the tests container, then checks the Hive Metastore log for
       # ClassNotFoundException / NoClassDefFoundError since the container started.
+      # annotate-tests.sh publishes the names of failed tests as an annotation (readable without a login).
       - name: just test
-        run: scripts/ci/measure-memory.sh run -- just test ${{ contains(fromJSON('["sql", "bi"]'), matrix.stack) && '-m "not large"' || '' }}
+        run: scripts/ci/measure-memory.sh run -- scripts/ci/annotate-tests.sh just test ${{ contains(fromJSON('["sql", "bi"]'), matrix.stack) && '-m "not large"' || '' }}
         env:
           MEASURE_TITLE: just test (${{ matrix.stack }})
       # Plan task 2.1 acceptance: the example notebooks run from scratch. They execute top to
@@ -381,7 +382,7 @@ jobs:
       # the notebooks use neither Trino nor Superset.
       - name: just test-notebooks
         if: ${{ !contains(fromJSON('["sql", "bi"]'), matrix.stack) }}
-        run: scripts/ci/measure-memory.sh run -- just test-notebooks
+        run: scripts/ci/measure-memory.sh run -- scripts/ci/annotate-tests.sh just test-notebooks
         env:
           MEASURE_TITLE: just test-notebooks (${{ matrix.stack }})
       - name: Collect logs
