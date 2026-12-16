@@ -76,6 +76,29 @@ fi
 cd "$REPO_ROOT"
 log="$(mktemp)"
 trap 'rm -f "$log"' EXIT
+
+# In GitHub Actions: the attempt, the free disk space before and after, and the failed step's last
+# lines as an annotation. Reading a job log needs a login; annotations are public, so a failure can
+# be read without one.
+free_space() { df -h --output=avail / 2>/dev/null | tail -n 1 | tr -d ' ' || true; }
+report_failure() {
+  local text
+  [ "${GITHUB_ACTIONS:-}" = true ] || return 0
+  # BuildKit prints the output of the failed step between two lines of dashes, then one ERROR line.
+  text="$(
+    sed -n '/^------$/,/^------$/p' "$log" | tail -n 25
+    grep -aE '^(ERROR|error): |No space left on device|no space left on device' "$log" | tail -n 5
+    true
+  )"
+  text="$(printf '%s' "$text" | cut -c1-400)"
+  text="attempt $n of $attempts, ${SECONDS} s, free disk $free_before before, $(free_space) after
+$text"
+  text="${text//%/%25}"
+  text="${text//$'\r'/%0D}"
+  printf '::error title=just build failed::%s\n' "${text//$'\n'/%0A}"
+}
+
+free_before="$(free_space)"
 attempts=5 pause="${BUILD_RETRY_PAUSE:-30}"
 for ((n = 1; ; n++)); do
   # Every attempt exports into an empty cache: a failed one may have left part of it.
@@ -84,6 +107,7 @@ for ((n = 1; ; n++)); do
   just build "${args[@]}" "$@" 2>&1 | tee "$log" || rc=$?
   [ "$rc" -ne 0 ] || break
   if [ "$n" -ge "$attempts" ] || ! grep -Eq '^ERROR: .*(invalid|unexpected) (response )?status.* (429|5[0-9][0-9])' "$log"; then
+    report_failure
     exit "$rc"
   fi
   echo "build-cached: a server refused a download for now (attempt $n of $attempts), next attempt in ${pause} s"
