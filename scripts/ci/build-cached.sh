@@ -8,16 +8,18 @@
 # grant fails the build. A path that does not exist yet makes bake ask for its parent (all of
 # RUNNER_TEMP in CI), so every directory is created first and each grant names exactly one.
 # The --metadata-file is written by the client and needs no grant.
-# Retries: a download that BuildKit makes itself (ADD, base images) and that a server refuses for
-# now (HTTP 429 or 5xx, for example Maven Central limiting the addresses that hosted runners
-# share) is tried again after a pause, up to 5 attempts; the steps that finished stay in the
-# builder. Any other failure (a checksum, a RUN step and its own downloads) ends at once.
-# Mirror: the refusal can last longer than all the pauses, so every second attempt takes the jars
-# from a mirror of Maven Central (MAVEN_REPO build arg). The checksums in versions.env are the
-# same for both, and the Dockerfiles give the jars the epoch as their time, so the image does not
-# depend on the server. The mirror can lag behind Central by days or weeks, and it is only a
-# second source: when it does not have a file or cannot be reached, the next attempt asks Central
-# again. A build that needed more than one attempt leaves a warning in GitHub Actions.
+# Jars: Maven Central refuses the addresses that hosted runners share, for longer than any pause
+# here, so odd attempts take the jars from a mirror of it (MAVEN_REPO build arg) and even ones from
+# Central. The checksums in versions.env are the same for both, and the Dockerfiles give the jars
+# the epoch as their time, so the image does not depend on the server. The mirror can lag behind
+# Central by days or weeks: a file that it does not have comes from Central in attempt 2.
+# Retries: a download that BuildKit makes itself (ADD, base images) and that fails is tried again
+# after a pause, up to 5 attempts; the steps that finished stay in the builder. That covers a
+# server that refuses for now (HTTP 429 or 5xx), a broken connection, a mirror without the file,
+# and wrong bytes (Central has sent some in place of a jar): the checksum keeps them out, and the
+# other source decides. Wrong bytes from both end the build: then the checksum itself is suspect.
+# Any other failure (a RUN step and its own downloads) ends at once. In GitHub Actions each failed
+# attempt leaves a warning.
 # Environment: BUILD_RETRY_PAUSE: first pause in seconds, doubled each time (default 30).
 # Safety: `write` deletes the old cache, so the script only uses a directory that it made
 # (it carries the marker file below) or an empty or missing one; any other CACHE_DIR is refused.
@@ -115,31 +117,30 @@ $text"
 }
 
 free_before="$(free_space)"
-attempts=5 pause="${BUILD_RETRY_PAUSE:-30}"
+attempts=5 wrong_from=() pause="${BUILD_RETRY_PAUSE:-30}"
 for ((n = 1; ; n++)); do
   # Every attempt exports into an empty cache: a failed one may have left part of it.
   if [ "$mode" = write ]; then rm -rf "$new"; make_cache "$new"; fi
-  # Attempts 2 and 4 use the mirror, whose own failures (refused, missing file, no connection)
-  # never end the build. A wrong checksum always does.
-  repo_args=() retry='(invalid|unexpected) (response )?status.* (429|5[0-9][0-9])'
-  if [ $((n % 2)) -eq 0 ]; then
-    repo_args=("${mirror_args[@]}")
-    retry="(invalid|unexpected) (response )?status.* (403|404|429|5[0-9][0-9])"
-    retry+="|dial tcp|no such host|i/o timeout|connection reset|TLS handshake|unexpected EOF"
+  repo_args=() source="Maven Central" refused='429|5[0-9][0-9]'
+  if [ $((n % 2)) -eq 1 ]; then
+    repo_args=("${mirror_args[@]}") source="the Maven mirror" refused='403|404|429|5[0-9][0-9]'
   fi
+  retry="(invalid|unexpected) (response )?status.* ($refused)|digest mismatch sha256:"
+  retry+="|dial tcp|no such host|i/o timeout|connection reset|TLS handshake|unexpected EOF"
   rc=0
   just build "${args[@]}" "${repo_args[@]}" "$@" 2>&1 | tee "$log" || rc=$?
-  if [ "$rc" -eq 0 ]; then
-    if [ "$n" -gt 1 ] && [ "${GITHUB_ACTIONS:-}" = true ]; then
-      echo "::warning title=download refused::a server refused a download, the build needed $n attempts (even ones use the Maven mirror)"
-    fi
-    break
-  fi
-  if [ "$n" -ge "$attempts" ] || ! grep -Eq "^ERROR: .*($retry)" "$log"; then
+  [ "$rc" -ne 0 ] || break
+  failed="$(grep -aEm 1 "^ERROR: .*($retry)" "$log" | cut -c1-300)" || true
+  problem="download failed"
+  case "$failed" in *"digest mismatch"*) problem="wrong bytes from $source" wrong_from[n % 2]=1 ;; esac
+  if [ "$n" -ge "$attempts" ] || [ -z "$failed" ] || [ "${#wrong_from[@]}" -ge 2 ]; then
     report_failure
     exit "$rc"
   fi
-  echo "build-cached: a server refused a download for now (attempt $n of $attempts), next attempt in ${pause} s"
+  if [ "${GITHUB_ACTIONS:-}" = true ]; then
+    echo "::warning title=$problem (attempt $n of $attempts)::jars from $source: ${failed//%/%25}"
+  fi
+  echo "build-cached: a download failed (attempt $n of $attempts, jars from $source), next attempt in ${pause} s"
   sleep "$pause"
   pause=$((pause * 2))
 done

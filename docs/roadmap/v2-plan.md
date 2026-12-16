@@ -239,7 +239,7 @@ To be removed: `flumen`, `Makefile`, `scripts/flumendata/`, `scripts/render_conf
 | 5.1 | Caddy gateway (`gateway`): single entry point, routing by path or hostname, basic auth on the UIs without authentication, TLS (required for Trino password auth), gRPC (h2c) proxying of Spark Connect with token authentication; Superset behind the gateway: `ProxyFix` (`ENABLE_PROXY_FIX`: the client address for the login throttle, the scheme and the host) is switched on only when the gateway is the only way to reach Superset (port 8088 not published), and the gateway must send a `Host` equal to `PUBLIC_HOST` (the Host guard of `conf/superset/superset_config.py` answers 400 to any other name). | PE | SR, AR | Access from another computer on the LAN with everything authenticated |
 | 5.2 | Full security review (secrets, ports, images, permissions, Docker socket) | SR | — | No open blocking findings |
 | 5.3 | Unity Catalog 0.8 proof of concept (`uc`): Spark with a 3-level catalog, managed tables, impact on Trino and Superset; go/no-go ADR | SE | AR, RR | ADR published in EN/PT with a recommendation |
-| 5.4 | Release 2.0.0: EN/PT CHANGELOG, tag, PR `v2` → `main` | orchestrator | all | Green CI; checklist complete |
+| 5.4 | Release 2.0.0: EN/PT CHANGELOG, tag, PR `v2` → `main` | orchestrator | all | Green CI; checklist complete; before the PR, `stale-cache-check.sh` and `repro-check.sh` take the jars from the Maven mirror as `build-cached.sh` does (the weekly jobs start to run when the workflow reaches `main`, and Maven Central refuses hosted runners) |
 
 ### Backlog (after 2.0)
 

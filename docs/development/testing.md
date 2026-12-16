@@ -101,7 +101,7 @@ scripts/ci/measure-memory.sh run -- just test
 | `lint-versions.py` | Lints `versions.env`: format, digests and checksums, duplicated values that must agree |
 | `check-docs-versions.py` | Checks that the compatibility pages agree with `versions.env` |
 | `check-pins-remote.sh` | Network checks of `versions.env` (checksums for both architectures, image digests and platforms) |
-| `check-checksums.py` | Downloads every artifact `versions.env` has a checksum for and verifies it |
+| `check-checksums.py` | Downloads every artifact `versions.env` has a checksum for and verifies it; a jar comes from Maven Central, or from Google's mirror when Central refuses |
 | `check-image-index.py` | Validates the manifests of every `*_IMAGE`: digest matches, multi-arch index, amd64 and arm64 |
 | `lock-tools.sh` | Regenerates `tools/ci/uv.lock` |
 | `gen-trivyignore.sh`, `gen-trivyignore.py` | Generate `.trivyignore.yaml` from the accepted-risk table of the compatibility page |
@@ -110,7 +110,7 @@ scripts/ci/measure-memory.sh run -- just test
 | `bake-images.py`, `image-list.sh` | List the images of the default bake group |
 | `image-record.py`, `record-images.sh` | Record and compare the digests of the images built from a commit |
 | `build-plan.sh` | The build itself: the epoch and revision of each image from the commits that changed its inputs, the `versions.env` keys it uses (`plan`, `keys`), the bake run (`bake`) and the skip-if-current logic of `just up` and `just test` (`ensure`) |
-| `build-cached.sh` | `just build` with one local cache directory per image (`read` imports it; `write` also exports a new one that replaces it) and the exact buildx filesystem grants (`--allow`) for those directories; it tries again after a pause (up to 5 attempts) when a server refuses for now a download that BuildKit makes itself (`ADD`, base images; HTTP 429 or 5xx, for example from Maven Central), takes the jars from a mirror of Maven Central on every second attempt (same checksums, same image), and fails at once on anything else, a failed `RUN` step included; used by the `bake`, `scan` and `stack` jobs |
+| `build-cached.sh` | `just build` with one local cache directory per image (`read` imports it; `write` also exports a new one that replaces it) and the exact buildx filesystem grants (`--allow`) for those directories; it takes the jars from a mirror of Maven Central on odd attempts and from Central on even ones (same checksums, same image), tries again after a pause (up to 5 attempts) when a download that BuildKit makes itself fails (`ADD`, base images; HTTP 429 or 5xx, a broken connection, or wrong bytes, which end the build when both sources send them), and fails at once on anything else, a failed `RUN` step included; used by the `bake`, `scan` and `stack` jobs |
 | `check-dockerfile-epoch.sh` | The static check behind `just lint dockerfile-epoch`; it also rejects an `ADD --checksum` after a `RUN` of its stage (downloads belong in a `FROM scratch` stage, so a new epoch does not fetch them again), an `ADD` of a URL without a checksum, and a `COPY --from` of a download stage in the last stage (it would keep the server's file time) |
 | `check-dockerfile-apt.sh` | The static check behind `just lint dockerfile-apt`: every `apt-get update` in a Dockerfile carries `-o APT::Update::Error-Mode=any` |
 | `repro-check.sh` | Rebuilds with `--no-cache` and requires the same digests as the cached build |

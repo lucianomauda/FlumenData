@@ -15,12 +15,18 @@ It downloads a few hundred MB, so CI runs it only when versions.env or a Dockerf
 changes and in the weekly schedule. Standard library only; each file is hashed while
 streaming and never stored.
 
+A JAR comes from Maven Central or, when Central refuses (it limits the addresses that hosted
+runners share), from Google's mirror of it; the log says which. An answer that is not a jar is
+a refusal, not a mismatch.
+
 Usage: check-checksums.py   (exit 1 on any mismatch or download failure)
 """
 
 from __future__ import annotations
 
 import hashlib
+import http.client
+import os
 import re
 import sys
 import time
@@ -73,6 +79,8 @@ def dockerfile_artifacts(env: dict[str, str]) -> list[tuple[str, str, str]]:
 # versions.env (io.unitycatalog:<artifact>:${UNITYCATALOG_VERSION}). When a Dockerfile starts
 # consuming a key, the Dockerfile URL is used and the template is ignored.
 MAVEN = "https://repo1.maven.org/maven2"
+# Google's mirror, also used by build-cached.sh: the checksum decides, whoever sends the file.
+MAVEN_MIRROR = "https://maven-central.storage-download.googleapis.com/maven2"
 TEMPLATES = {
     "UNITYCATALOG_SPARK_SHA256": "{m}/io/unitycatalog/${{UNITYCATALOG_SPARK_ARTIFACT}}/${{UNITYCATALOG_VERSION}}/"
     "${{UNITYCATALOG_SPARK_ARTIFACT}}-${{UNITYCATALOG_VERSION}}.jar",
@@ -98,7 +106,7 @@ def just_artifacts(env: dict[str, str]) -> list[tuple[str, str, str]]:
     return out
 
 
-def pause_before_retry(exc: OSError, attempt: int) -> float:
+def pause_before_retry(exc: Exception, attempt: int) -> float:
     """Seconds to wait. A server that refuses for now (Maven Central limits the addresses that
     hosted runners share) needs much longer than a dropped connection."""
     if isinstance(exc, urllib.error.HTTPError) and (exc.code == 429 or exc.code >= 500):
@@ -107,25 +115,46 @@ def pause_before_retry(exc: OSError, attempt: int) -> float:
     return 2 * (attempt + 1)
 
 
-def sha256_of(url: str) -> tuple[str, int]:
-    last: Exception | None = None
-    attempts = 4
+class NotAJar(OSError):
+    """The server answered 200 with something that is not a jar (an error page)."""
+
+
+def sources_of(url: str) -> list[str]:
+    """Maven Central first, then its mirror: Central refuses hosted runners for long periods."""
+    return [url, MAVEN_MIRROR + url.removeprefix(MAVEN)] if url.startswith(f"{MAVEN}/") else [url]
+
+
+def sha256_of(url: str) -> tuple[str, int, str]:
+    """The sha256, the size and the URL that answered."""
+    last: dict[str, Exception] = {}  # by source
+    sources = sources_of(url)
+    attempts = 2 * len(sources) if len(sources) > 1 else 4
     for attempt in range(attempts):
+        source = sources[attempt % len(sources)]
+        # No pause before a source is asked for the first time.
+        if source in last:
+            time.sleep(pause_before_retry(last[source], attempt // len(sources) - 1))
         try:
-            digest, size = hashlib.sha256(), 0
-            req = urllib.request.Request(url, headers={"User-Agent": "ci-checksum-check"})
+            digest, size, head = hashlib.sha256(), 0, b""
+            req = urllib.request.Request(source, headers={"User-Agent": "ci-checksum-check"})
             with urllib.request.urlopen(req, timeout=120) as response:  # noqa: S310 (https URLs from versions.env)
                 while chunk := response.read(1 << 20):
+                    head = head or chunk[:200]
                     digest.update(chunk)
                     size += len(chunk)
-            return digest.hexdigest(), size
-        except OSError as exc:
-            last = exc
-            if attempt + 1 < attempts:
-                wait = pause_before_retry(exc, attempt)
-                print(f"  retry {url.rsplit('/', 1)[-1]} in {wait:.0f} s: {exc}", file=sys.stderr, flush=True)
-                time.sleep(wait)
-    raise SystemExit(f"check-checksums: cannot download {url}: {last}")
+                kind = response.headers.get("Content-Type", "")
+                if response.length:
+                    raise OSError(f"the connection closed {response.length} bytes early")
+            if source.endswith(".jar") and not head.startswith(b"PK"):
+                raise NotAJar(f"not a jar: {size} bytes, Content-Type {kind!r}, starts with {head!r}")
+            return digest.hexdigest(), size, source
+        except (OSError, http.client.HTTPException) as exc:
+            last[source] = exc
+            print(f"  {source}: {exc}", file=sys.stderr, flush=True)
+            # The URL of the Dockerfile must exist: a plain `just build` knows no other.
+            if source == url and isinstance(exc, urllib.error.HTTPError) and exc.code in (404, 410):
+                break
+    raise SystemExit(f"check-checksums: cannot download {url}: {last[url]}")
 
 
 def main() -> int:
@@ -144,17 +173,23 @@ def main() -> int:
             print(f"check-checksums: {key}: {url} is not https", file=sys.stderr)
             return 1
         artifacts.setdefault(url, (key, expected))
-    started, total, bad = time.monotonic(), 0, 0
+    started, total, bad, mirrored = time.monotonic(), 0, 0, 0
     for url, (key, expected) in sorted(artifacts.items(), key=lambda kv: kv[1][0]):
-        actual, size = sha256_of(url)
+        actual, size, source = sha256_of(url)
         total += size
         if actual == expected:
-            print(f"  ok    {key}  {size:>11,} bytes  {url.rsplit('/', 1)[-1]}")
+            via = "" if source == url else "  (from the mirror)"
+            mirrored += source != url
+            print(f"  ok    {key}  {size:>11,} bytes  {url.rsplit('/', 1)[-1]}{via}")
         else:
             bad += 1
-            print(f"  FAIL  {key}: expected {expected}, got {actual}\n        {url}", file=sys.stderr)
+            print(f"  FAIL  {key}: expected {expected}, got {actual}\n        {source}", file=sys.stderr)
     seconds = time.monotonic() - started
     print(f"check-checksums: {len(artifacts)} artifacts, {total / 1e6:.1f} MB downloaded in {seconds:.0f} s")
+    if mirrored:
+        note = f"{mirrored} of {len(artifacts)} artifacts: Maven Central refused them, its mirror has the pinned bytes"
+        actions = os.environ.get("GITHUB_ACTIONS") == "true"
+        print(f"::warning title=checked against the mirror only::{note}" if actions else f"check-checksums: {note}")
     if bad:
         print(f"check-checksums: {bad} mismatch(es)", file=sys.stderr)
         return 1
