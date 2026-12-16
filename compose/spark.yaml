@@ -240,7 +240,7 @@ services:
       - spark-worker-2-work:/opt/spark/work-dir
       - ./conf/spark:/opt/spark/conf:ro
 
-  # The single driver that writes shared Delta tables (ADR-003): notebooks,
+  # The Spark driver that writes shared Delta tables (ADR-003; Trino may write them too): notebooks,
   # pipelines and jobs reach it at sc://spark-connect:15002. Dynamic allocation
   # (spark-defaults.conf) starts executors on demand and releases them when idle.
   #

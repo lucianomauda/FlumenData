@@ -24,10 +24,11 @@
 #   BIND_ADDRESS. For LAN use, tunnel over SSH
 #   (ssh -L 8082:127.0.0.1:8082 <server>) or wait for the gateway (phase 5, with TLS: Trino
 #   password authentication requires it).
-# - Writes (ADR-003): Spark Connect is the one writer of shared Delta tables. Trino may write
-#   a table only while nothing else writes it: it commits with S3 conditional writes too
-#   (delta.s3.transaction-log-conditional-writes.enabled, default true; never turn it
-#   off), but a race with Spark has not been tested here yet. See conf/trino/catalog/delta.properties.
+# - Writes (ADR-003): Spark Connect is the main writer of shared Delta tables. Trino may write
+#   a table that Spark also writes: it commits with S3 conditional writes too
+#   (delta.s3.transaction-log-conditional-writes.enabled, set explicitly; never turn it
+#   off), and a race with Spark was tested without a lost commit. See
+#   conf/trino/catalog/delta.properties.
 # - Hardening: no-new-privileges + cap_drop ALL + MALLOC_ARENA_MAX=2 (from `jvm`), read-only
 #   root filesystem, size-capped tmpfs for /tmp and for the node data directory, the image's
 #   `trino` user (uid 1000), conf/trino mounted read-only.

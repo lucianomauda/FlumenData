@@ -9,8 +9,9 @@ Spark creates Delta tables (database of this run at the default location, never 
 explicit LOCATION), Trino reads them with the same rows, Trino writes and Spark reads the
 result back, and the `hive` catalog sees the same database.
 
-ADR-003: Trino may write a shared table only when nothing else writes it. These tests respect
-it: every table is written by one engine at a time, and the run's database is the suite's own.
+ADR-003: Spark Connect is the main writer of shared tables; Trino may write one that Spark
+also writes (tested separately). These tests stay simple: every table is written by one
+engine at a time, and the run's database is the suite's own.
 
 The Trino client (DBAPI over HTTP) is used instead of a raw HTTP call: it follows the
 statement protocol (paging, retries, types) that a hand-written client would have to repeat.

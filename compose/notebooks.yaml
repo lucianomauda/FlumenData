@@ -4,7 +4,7 @@
 # A lean client: Python libraries only, no Java and no Spark distribution. The Spark session
 # runs on the server: SPARK_REMOTE points the notebooks at Spark Connect, and S3 (polars,
 # DuckDB, deltalake, pyarrow) is reached with the least-privilege workload key, never the
-# RustFS root account. Shared Delta tables are written through Spark Connect only (ADR-003);
+# RustFS root account. From here, shared Delta tables are written through Spark Connect only (ADR-003);
 # the other libraries read them or write their own scratch data.
 #
 # Networks: the CLIENT network (default) only, like any other client. The engine network

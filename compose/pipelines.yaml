@@ -3,7 +3,7 @@
 #
 # `spark-pipelines run` is a Spark Connect CLIENT. It loads the pipeline definitions
 # (pipelines/<name>/: a spec, Python and SQL files), sends the dataflow graph to the
-# Spark Connect server and streams back the run events. The server (the single driver
+# Spark Connect server and streams back the run events. The server (the Spark driver
 # of ADR-003) plans the graph and writes the tables; this container never starts a
 # JVM, a driver or an executor and never touches S3. Hence:
 #   - the FlumenData Spark image is reused only for its locked Python (pyspark + the
