@@ -107,7 +107,7 @@ A `SUPERSET_SECRET_KEY` assina os cookies de sessão e criptografa as senhas das
 
 ## Memória {#memory}
 
-O `superset` tem limite de 1 GiB. Ele usou cerca de 430 MiB em repouso e no máximo 454 MiB durante os smoke tests completos (o pico do kernel foi 651 MiB), e o `superset-init` teve pico de 246 MiB dos seus 768 MiB. O Trino, que o `bi` também inicia, tem o próprio limite de 3 GiB. Os limites do núcleo com `bi` somam 16 GiB; o uso medido é bem menor (cerca de 4,6 GiB em repouso, com o JupyterLab incluído), mas o plano mantém o `bi` desligado em hosts de 16 GB até que uma execução em um host assim prove que cabe. A tabela está no [orçamento de memória](../getting-started/host-setup.md#memory-and-profiles).
+O `superset` tem limite de 1 GiB. Ele usou cerca de 430 MiB em repouso e no máximo 454 MiB durante os smoke tests completos (o pico do kernel foi 651 MiB), e o `superset-init` teve pico de 246 MiB dos seus 768 MiB. O Trino, que o `bi` também inicia, tem o próprio limite de 3 GiB. Os limites do núcleo com `bi` somam 16 GiB; o uso medido é bem menor (cerca de 4,6 GiB em repouso, com o JupyterLab incluído), e a CI roda o pipeline de exemplo e o `just test -m "not large"` no núcleo com o `bi` num runner de 16 GB a cada push (verde desde 2026-12-16). Então ele cabe num host de 16 GB sem `orchestration` nem `scale` junto; rode o módulo `large` dos testes com o `bi` parado. A tabela está no [orçamento de memória](../getting-started/host-setup.md#memory-and-profiles).
 
 O Superset não tem Redis nem Celery: os caches ficam na memória de cada processo do servidor, não há results backend e as consultas assíncronas estão desligadas. Isso o mantém pequeno, e significa que alertas e relatórios não estão configurados.
 

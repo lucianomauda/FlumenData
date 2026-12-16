@@ -24,6 +24,11 @@
 # sampled usage is at least 90% of the limit. Anything flagged, restarted or killed is also listed
 # under the table (ATTENTION lines); the exit status is not changed by it.
 #
+# `run` also samples the host: the HOST line has the highest memory in use (MemTotal minus
+# MemAvailable: everything on the machine, without the cache it can give back) and the highest swap
+# in use. In GitHub Actions that line and the ATTENTION lines are annotations too, because a job
+# summary needs a login to read and an annotation does not.
+#
 # Used to size the limits in compose (docs/roadmap/v2-plan.md, 4.1) and by the CI stack job.
 set -euo pipefail
 # shellcheck source=scripts/ci/lib.sh
@@ -112,6 +117,31 @@ print_table() {
     }' "$tmp/meta"
 }
 
+# "total used swap" of the host, in KiB.
+host_reading() {
+  awk '{ v[$1] = $2 } END { print v["MemTotal:"], v["MemTotal:"] - v["MemAvailable:"], v["SwapTotal:"] - v["SwapFree:"] }' /proc/meminfo
+}
+
+# $1 file of host readings, the first one taken before the command.
+print_host() {
+  awk '
+    NR == 1 { u0 = $2; s0 = $3 }
+    { if ($2 > u) u = $2; if ($3 > s) s = $3; t = $1 }
+    END { printf "HOST: at most %d of %d MiB in use (%d before), swap at most %d MiB (%d before)\n", u / 1024, t / 1024, u0 / 1024, s / 1024, s0 / 1024 }' "$1"
+}
+
+# $1 title, $2 table file
+annotate() {
+  local line
+  [ "${GITHUB_ACTIONS:-}" = true ] || return 0
+  while IFS= read -r line; do
+    case "$line" in
+      ATTENTION*) printf '::warning title=memory during %s::%s\n' "$1" "${line//%/%25}" ;;
+      HOST*) printf '::notice title=memory during %s::%s\n' "$1" "${line//%/%25}" ;;
+    esac
+  done <"$2"
+}
+
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
@@ -132,14 +162,16 @@ case "${1:-}" in
     shift
     reading >"$tmp/idle"
     : >"$tmp/peak"
-    ( while :; do reading >>"$tmp/peak" || true; sleep "$interval"; done ) &
+    host_reading >"$tmp/host"
+    ( while :; do reading >>"$tmp/peak" || true; host_reading >>"$tmp/host"; sleep "$interval"; done ) &
     sampler=$!
     rc=0
     "$@" || rc=$?
     kill "$sampler" 2>/dev/null || true
     wait "$sampler" 2>/dev/null || true
     reading >>"$tmp/peak"
-    print_table "$tmp/idle" "$tmp/peak" | tee "$tmp/table"
+    { print_table "$tmp/idle" "$tmp/peak"; print_host "$tmp/host"; } | tee "$tmp/table"
+    annotate "${MEASURE_TITLE:-$*}" "$tmp/table"
     if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
       { printf '### Memory during: %s\n\n```\n' "${MEASURE_TITLE:-$*}"; cat "$tmp/table"; printf '```\n'; } >>"$GITHUB_STEP_SUMMARY"
     fi
