@@ -10,7 +10,9 @@ What is covered:
   (`spark.sql.session.localRelationSizeLimit`, 64 MiB, in conf/spark/spark-defaults.conf);
 * a ~256 MB `toPandas()` (more than one gRPC message of 128 MiB) and a million-row `collect()`
   work (downloads stream). The collect is 1M rows, not more: its Row objects cost about 1 KiB
-  each in the CLIENT, and 2M rows took the 2 GiB tests container to 2030 MiB with the suite.
+  each in the CLIENT, and 2M rows took the 2 GiB tests container to 2030 MiB with the suite;
+* a serialized cache of about 2.9 GB, larger than the storage memory of the 3 GB executor, spills
+  to disk without killing the executor (it fills that memory, so it also belongs here).
 
 Known limits, deliberately NOT tested here because they crash the driver and would fail
 every other test (measured while writing this suite):
@@ -26,12 +28,15 @@ from __future__ import annotations
 
 import gc
 import os
+import threading
+from contextlib import suppress
 
 import pandas as pd
 import pytest
 from pyspark.errors import AnalysisException
 from pyspark.sql import SparkSession
 from pyspark.sql import functions as F
+from pyspark.storagelevel import StorageLevel
 
 pytestmark = pytest.mark.large
 
@@ -92,3 +97,49 @@ def test_collect_of_a_million_rows(spark):
     assert len(rows) == 1_000_000
     assert sum(r.k for r in rows) == 1_000_000 * 4.5
     assert max(r.id for r in rows) == 999_999
+
+
+SPILL_ROWS = 120_000_000  # three random doubles per row: about 2.9 GB, above the 1.62 GiB storage of a 3 GB executor
+SPILL_LIMIT_S = 150
+
+
+def test_serialized_cache_larger_than_memory_spills_instead_of_killing_executors(spark):
+    """PySpark's StorageLevel.MEMORY_AND_DISK is serialized. With Spark's default 1 MiB chunks, G1 gives each
+    chunk of a 3 GB executor a whole 2 MiB region, so the heap fills at about half of Spark's storage limit,
+    Spark never spills, and the executor dies with "Java heap space" again and again (with this data the job
+    aborts after 45 s; with more data it can go on without end). With 256 KiB chunks the blocks go to disk.
+    It fills the storage memory of the executor that every session shares, hence the `large` marker.
+    A second worker holds half of the data in each executor, so the data may then fit: the test still holds."""
+    done = threading.Event()
+    timed_out = threading.Event()
+
+    def watchdog():
+        if done.wait(SPILL_LIMIT_S):
+            return
+        timed_out.set()
+        while not done.is_set():  # one interrupt may not be enough
+            with suppress(Exception):
+                spark.interruptAll()
+            done.wait(5)
+
+    cached = (
+        spark.range(SPILL_ROWS, numPartitions=16)
+        .select("id", F.rand(1).alias("a"), F.rand(2).alias("b"), F.rand(3).alias("c"))
+        .persist(StorageLevel.MEMORY_AND_DISK)
+    )
+    try:
+        threading.Thread(target=watchdog, daemon=True).start()
+        assert cached.count() == SPILL_ROWS
+        assert cached.agg(F.count("a")).collect()[0][0] == SPILL_ROWS  # read back from the cache (and its disk part)
+    except Exception as error:
+        if timed_out.is_set():
+            pytest.fail(
+                f"the cache was not filled in {SPILL_LIMIT_S} s, so the test cancelled it: executors are probably "
+                "dying with 'Java heap space' (exit code 3) because spark.storage.unrollMemoryThreshold is too "
+                f"large; see `docker compose logs spark-worker-1`. Last error: {str(error)[:200]}"
+            )
+        raise
+    finally:
+        done.set()
+        with suppress(Exception):  # executors lost by a failing run may not answer
+            cached.unpersist(blocking=True)

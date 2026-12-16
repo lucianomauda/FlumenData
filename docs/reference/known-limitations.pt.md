@@ -77,7 +77,7 @@ Antes de o transformador de metadados ser desligado (tarefa 1.7), o metastore gu
 
 ## Rodando os testes numa stack ocupada {#busy-stack-tests}
 
-O `just test` roda contra a stack que está no ar. O módulo `large` dele (`tests/test_90_large_data.py`) move dezenas a centenas de MB pelo driver compartilhado do Spark Connect, envia uma carga perto do limite e deixa o driver chegar perto do máximo do heap. Numa stack que outras pessoas estão usando, isso pode atrasar as consultas delas ou, no pior caso, reiniciar o driver e encerrar as sessões.
+O `just test` roda contra a stack que está no ar. O módulo `large` dele (`tests/test_90_large_data.py`) move dezenas a centenas de MB pelo driver compartilhado do Spark Connect, envia uma carga perto do limite e deixa o driver chegar perto do máximo do heap; ele também coloca cerca de 2,9 GB em cache, o que enche a memória de armazenamento do executor que todas as sessões compartilham. Numa stack que outras pessoas estão usando, isso pode atrasar as consultas delas ou, no pior caso, reiniciar o driver e encerrar as sessões.
 
 Rode o `just test` numa stack ociosa. Se a stack estiver em uso, pule o módulo:
 
