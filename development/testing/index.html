@@ -15,7 +15,7 @@
         <link rel="canonical" href="https://lucianomauda.github.io/FlumenData/development/testing/">
       
       
-        <link rel="prev" href="../../configuration/commands/">
+        <link rel="prev" href="../../guides/cluster-size/">
       
       
         <link rel="next" href="../../reference/compatibility/">
@@ -324,6 +324,26 @@
   
   
   Configuration
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../guides/example-notebooks/" class="md-tabs__link">
+          
+  
+  
+  Guides
 
         </a>
       </li>
@@ -879,6 +899,90 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../services/jupyterlab/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    JupyterLab
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../services/trino/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Trino
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../services/superset/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Superset
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1007,6 +1111,151 @@
       
   
   
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guides
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/example-notebooks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Example Notebooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/vscode/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Using VS Code
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/cluster-size/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cluster Size and Data Growth
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
     
   
   
@@ -1028,10 +1277,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" checked>
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" checked>
         
           
-          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
             
   
   
@@ -1049,8 +1298,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_5">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_6">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1172,6 +1421,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#sizing-the-conditional-write-race" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sizing the conditional-write race
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#the-metastore-log-check" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1280,10 +1540,10 @@
         
           
         
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6" >
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_7" >
         
           
-          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
             
   
   
@@ -1301,8 +1561,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_6">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1397,10 +1657,10 @@
         
           
         
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_7" >
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_8" >
         
           
-          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
             
   
   
@@ -1418,8 +1678,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_7">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1738,10 +1998,10 @@
         
           
         
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_8" >
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_9" >
         
           
-          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
             
   
   
@@ -1759,8 +2019,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_8">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1877,6 +2137,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#sizing-the-conditional-write-race" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sizing the conditional-write race
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#the-metastore-log-check" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1970,7 +2241,7 @@
 <h1 id="testing-and-ci">Testing and CI<a class="headerlink" href="#testing-and-ci" title="Permanent link">&para;</a></h1>
 <p>Two kinds of checks protect the repository: <strong>smoke tests</strong> that exercise the running stack (<code>just test</code>), and <strong>static and reproducibility checks</strong> (lint, version pins, documentation parity, image builds, vulnerability scan) that need no stack. CI runs both on every push; everything it runs can be run locally with the same pinned tools.</p>
 <h2 id="smoke-tests">Smoke tests<a class="headerlink" href="#smoke-tests" title="Permanent link">&para;</a></h2>
-<p>The suite lives in <code>tests/</code> and runs with pytest inside a container, against the stack that is up. It checks what a user depends on, through the same entry points a user has: Spark Connect and the S3 API.</p>
+<p>The suite lives in <code>tests/</code> and runs with pytest inside a container, against the stack that is up. It checks what a user depends on, through the same entry points a user has: Spark Connect, the S3 API and, with the <code>sql</code> profile, Trino's HTTP API (<code>http://trino:8080</code>) and, with <code>bi</code>, Superset's HTTP API (<code>http://superset:8088</code>).</p>
 <table>
 <thead>
 <tr>
@@ -1981,7 +2252,7 @@
 <tbody>
 <tr>
 <td><code>test_01_storage.py</code></td>
-<td>The S3 API with the workload key: put, get, ranges, listing and pagination, multipart upload and abort, copy; the key is least-privilege; the stack's buckets exist</td>
+<td>The S3 API with the workload key: put, get, ranges, listing and pagination, multipart upload and abort, copy; the key is least-privilege; the stack's buckets exist; conditional writes (<code>If-None-Match: *</code>) on an existing key get 412 and keep the first object, for <code>PUT</code> and for <code>CompleteMultipartUpload</code>, and 8 writers racing for the same new key over 25 rounds give exactly one winner per round (what Delta 4.5 commits rely on, <a href="../../adr/0003-spark-delta-connect/#amendment-2026-12-15">ADR-003</a>)</td>
 </tr>
 <tr>
 <td><code>test_02_connect.py</code></td>
@@ -1989,7 +2260,7 @@
 </tr>
 <tr>
 <td><code>test_03_delta.py</code></td>
-<td>Delta Lake: create, insert, update, delete, merge, time travel by version and timestamp, restore, schema enforcement and evolution, path-based tables, <code>OPTIMIZE</code>, <code>VACUUM</code>, properties and CTAS</td>
+<td>Delta Lake: create, insert, update, delete, merge, time travel by version and timestamp, restore, schema enforcement and evolution, path-based tables, <code>OPTIMIZE</code>, <code>VACUUM</code>, <code>REORG TABLE ... APPLY (PURGE)</code> on a table with deletion vectors, properties and CTAS; and a real commit was written by the conditional log store (<code>io.delta.storage.S3LogStore</code>)</td>
 </tr>
 <tr>
 <td><code>test_04_catalog.py</code></td>
@@ -1997,55 +2268,79 @@
 </tr>
 <tr>
 <td><code>test_05_cluster.py</code></td>
-<td>Executors and where they run: tasks run on every active worker, a shuffle across executors, S3 reads from executors, a Parquet overwrite</td>
+<td>Executors and where they run: tasks run on every active worker, a shuffle across executors, S3 reads from executors, a Parquet overwrite; and two configuration checks: the executors get the 256 KiB cache chunk (<code>spark.storage.unrollMemoryThreshold</code>) and the executor log rolling size is a number of bytes</td>
 </tr>
 <tr>
 <td><code>test_06_isolation.py</code></td>
 <td>Network isolation seen from a client: Spark Connect and RustFS are reachable and nothing of the engine network is</td>
 </tr>
 <tr>
+<td><code>test_07_jupyter.py</code></td>
+<td>JupyterLab seen from a client: <code>/login</code> is public, everything else (the API, and the <code>/git</code> and <code>/nbdime</code> pages and endpoints) refuses unauthenticated requests (a browser is sent to the login page), a token login does not exist, the wrong password is refused, a websocket from another origin and a POST without the XSRF token are refused, and the full VS Code "existing Jupyter server" flow works (login with the XSRF cookie, kernelspecs, start a kernel, run a Spark Connect query over the websocket, shut the kernel down). It fails, not skips, when <code>jupyterlab</code> is unreachable: run <code>just up</code> first</td>
+</tr>
+<tr>
+<td><code>test_08_pipelines.py</code></td>
+<td>Spark Declarative Pipelines: the medallion tables written by <code>just pipeline-run</code> (the three layers, row counts, silver cleaning, gold figures, Delta format, default database location), skipped until that recipe has run; and a small pipeline written by the test and run twice from the tests container into a smoke database: a dry run writes nothing, the second run gives the same rows, the tables are Delta</td>
+</tr>
+<tr>
+<td><code>test_09_trino.py</code></td>
+<td>Trino (profile <code>sql</code>), skipped as a whole when <code>trino</code> is not among the running services (and failing, not skipping, when it is listed but unreachable): exactly the catalogs <code>delta</code>, <code>delta_ro</code>, <code>hive</code>, <code>hive_ro</code>, <code>system</code> and <code>tpch</code> (and no runtime <code>CREATE CATALOG</code>), Trino reading what Spark wrote (a partitioned table, after update, delete and merge, with deletion vectors, time travel), the <code>hive</code> and <code>delta</code> catalogs redirecting to each other (a Delta table through <code>hive</code>, a Parquet table through <code>delta</code>), Trino writing (insert, create table, CTAS) with Spark reading the result back, the catalogs the <code>superset</code> user sees, the management interface (the system-information endpoints <code>/v1/thread</code> and <code>/v1/announce</code> are denied to <code>superset</code> and readable by the smoke-test user, and shutdown is denied to everybody; <code>/v1/node</code> does not exist in Trino 484, so it answers 404 to every user and cannot test the rules), and the read-only catalogs <code>delta_ro</code> and <code>hive_ro</code> refusing every write, table procedure and <code>CALL</code> even from the ordinary smoke-test user, for a Delta and a Parquet table</td>
+</tr>
+<tr>
+<td><code>test_10_superset.py</code></td>
+<td>Superset (profile <code>bi</code>), skipped as a whole when <code>superset</code> is not among the running services (and failing, not skipping, when it is listed but unreachable): the API refuses anonymous calls and a wrong password, the admin logs in with the password of <code>.env</code> (through the API and through the browser's login form), the login page sends a Content-Security-Policy without third parties, framing and sniffing protection and an <code>HttpOnly</code>, <code>SameSite=Lax</code> session cookie, no CORS headers, self-registration is off (there is no <code>POST /register/form</code> route), the refresh token lasts 12 hours, a request with an unknown <code>Host</code> is refused, CSRF protection is on, the provisioned Trino connection (to the read-only catalog <code>delta_ro</code>) exists with DML off and no password in its URI, a SQL Lab query and a chart query through the API return rows of the sample datasets, a write is refused by Superset, and Trino itself refuses every write (including <code>ALTER TABLE ... EXECUTE</code> table procedures, also inside <code>EXECUTE IMMEDIATE</code>) of its user <code>superset</code> in the read-only catalogs <code>delta_ro</code> and <code>hive_ro</code>, and any access of that user to the writable <code>delta</code> and <code>hive</code> (a table procedure there is refused too, and so is the <code>SET SESSION</code> that would point a read-only catalog at a writable one), while other users keep their access. Also covered: the refusal of <code>SET SESSION AUTHORIZATION</code>, SQL Lab's Stop button (the user stops its own queries and not another user's), and the refusal of a write or a table procedure sent from SQL Lab (with "allow DML" off, and on for that one test). Failed logins are throttled (429 with the guard's own text, also for the right password and with a forged <code>X-Forwarded-For</code>; only real failures count, never successful logins or posts without a CSRF token). A loop of wrong passwords sent through the login form alone, without any API login, reaches the guard's own 429 as well. The login-throttling tests come last and wait until the lock lifts</td>
+</tr>
+<tr>
 <td><code>test_90_large_data.py</code></td>
-<td>Large payloads through the shared Connect driver: a 56 MB upload works, an upload above the limit is rejected cleanly, a 256 MB <code>toPandas()</code> and a million-row <code>collect()</code></td>
+<td>Large payloads through the shared Connect driver: a 56 MB upload works, an upload above the limit is rejected cleanly, a 256 MB <code>toPandas()</code> and a million-row <code>collect()</code>; and a serialized cache of about 2.9 GB, larger than the executor's storage memory, spills to disk without losing an executor (it fills that memory, so it is <code>large</code> too)</td>
 </tr>
 </tbody>
 </table>
 <p>Files run in name order, cheap checks first and the large module last, so a failure there cannot hide the other results. Two markers are defined in <code>tests/pytest.ini</code>:</p>
 <ul>
-<li><code>large</code> marks the module that loads the shared driver; <code>-m "not large"</code> skips it.</li>
+<li><code>large</code> marks the module that loads the shared driver and fills the executor's storage memory; <code>-m "not large"</code> skips it.</li>
 <li><code>scale</code> marks the test that needs the second worker; it is skipped unless <code>spark-worker-2</code> is running.</li>
 </ul>
-<p>A healthy run on the core stack ends with everything passed except one skipped test (<code>scale</code>) and three <code>xfailed</code> tests. The <code>xfail</code> markers are <strong>strict</strong>: if the stack ever fixes the limitation, the test starts passing and the run fails until the marker (and the <a href="../../reference/known-limitations/#explicit-location">known-limitations</a> entry) is removed. A single test may take up to 10 minutes before pytest gives up, because Spark waits for executors to start.</p>
+<p><code>tests/pytest.ini</code> also sets <code>--tb=short</code>: the default long traceback prints the arguments of every frame, which would show the Superset admin password (the login helpers of <code>test_10</code> receive it) in a failure log. A single run can ask for a longer one knowingly: <code>just test --tb=long</code>.</p>
+<p>A healthy run on the core stack, after <code>just pipeline-run</code> has run once, ends with everything passed except the skipped tests (<code>scale</code>; the whole Trino module when neither <code>sql</code> nor <code>bi</code> is up; the whole Superset module when <code>bi</code> is not up, even with <code>sql</code> up; with <code>bi</code> up, only the <code>scale</code> test skips) and three <code>xfailed</code> tests. Without <code>just pipeline-run</code>, the five medallion tests of <code>test_08</code> are skipped too. The <code>xfail</code> markers are <strong>strict</strong>: if the stack ever fixes the limitation, the test starts passing and the run fails until the marker (and the <a href="../../reference/known-limitations/#explicit-location">known-limitations</a> entry) is removed. A single test may take up to 10 minutes before pytest gives up, because Spark waits for executors to start.</p>
 <h3 id="safety-on-a-stack-with-your-data">Safety on a stack with your data<a class="headerlink" href="#safety-on-a-stack-with-your-data" title="Permanent link">&para;</a></h3>
-<p>Every object a test creates lives in a database named <code>fdsmoke_&lt;8 hex&gt;</code> (at <code>s3a://lakehouse/fdsmoke/&lt;run id&gt;/</code> or in the warehouse) or under the S3 prefix <code>fdsmoke/&lt;run id&gt;/</code>, and teardown removes only those. Leftovers of a crashed earlier run are removed only when they match the strict name pattern, carry the marker database property <code>flumendata.smoke</code> and are over an hour old. Run it on an idle stack or with <code>-m "not large"</code> (<a href="../../reference/known-limitations/#busy-stack-tests">why</a>).</p>
+<p>Every object a test creates lives in a database named <code>fdsmoke_&lt;8 hex&gt;</code> (at <code>s3a://lakehouse/fdsmoke/&lt;run id&gt;/</code> or in the warehouse) or under the S3 prefix <code>fdsmoke/&lt;run id&gt;/</code>, and teardown removes only those. Leftovers of a crashed earlier run are removed only when they match the strict name pattern, carry the marker database property <code>flumendata.smoke</code> and are over an hour old. Run it on an idle stack or with <code>-m "not large"</code> (<a href="../../reference/known-limitations/#busy-stack-tests">why</a>). <code>just pipeline-run</code>, which CI runs before the tests, is not a test: it writes the example's three <code>medallion_*</code> databases and keeps them, outside <code>fdsmoke_*</code>.</p>
 <h3 id="the-tests-container">The tests container<a class="headerlink" href="#the-tests-container" title="Permanent link">&para;</a></h3>
 <p><code>just test</code> builds the image <code>flumendata.local/tests:&lt;SPARK_VERSION&gt;</code> when the local one is not current (locked client libraries only) and runs <code>docker compose --profile test run --rm --no-deps tests pytest ...</code>. The container is a one-shot that exists only while the tests run, and it is built to be a plain client:</p>
 <ul>
 <li>profile <code>test</code> (never started by <code>just up</code>, which refuses it), client network only, no published port, so the engine network is unreachable from it by construction;</li>
 <li>a non-root user (uid 10003), read-only root filesystem, a 256 MB <code>/tmp</code>, <code>cap_drop: ALL</code>, <code>no-new-privileges</code>, a 2 GiB limit;</li>
 <li><code>tests/</code> mounted read-only, so editing a test needs no rebuild;</li>
-<li>the workload S3 key, never the root account; the server is <code>sc://spark-connect:15002</code>.</li>
+<li>the workload S3 key, never the root account; the server is <code>sc://spark-connect:15002</code> (and <code>http://trino:8080</code> when <code>sql</code> or <code>bi</code> is up);</li>
+<li><code>JUPYTER_URL</code> (<code>http://jupyterlab:8888</code>) and <code>JUPYTER_PASSWORD</code>, for <code>test_07_jupyter.py</code> only: the password is passed to this container's environment so the tests can log in, as the user would;</li>
+<li><code>SUPERSET_URL</code> (<code>http://superset:8088</code>), <code>SUPERSET_ADMIN_USER</code> and <code>SUPERSET_ADMIN_PASSWORD</code>, for <code>test_10_superset.py</code> only, for the same reason. The password is the value of <code>.env</code>: a password changed only in the Superset UI fails the login test, so use <code>just superset-password</code>.</li>
 </ul>
 <p>Run the container only through its Compose service <code>tests</code>, in one of three ways: <code>just test</code>; its Compose equivalent (<a href="../../getting-started/installation/">installation</a>, offline option 2); or the quickstart client exactly as written. Never add <code>-p</code>/<code>--service-ports</code>, <code>-v</code>/<code>--mount</code>, <code>--user</code>, <code>--cap-add</code>, <code>--privileged</code> or <code>--network</code> to <code>run</code>. An interactive session runs only your own code, which must not feed untrusted input to <code>sqlite3</code>, <code>infocmp</code> or Perl.</p>
 <p>These conditions are hard condition <strong>H7</strong> of the <a href="../../reference/compatibility/">compatibility page</a>: the scanner's accepted findings for this image hold only while they are kept (<a href="../../reference/known-limitations/#tests-image-findings">known limitations</a>).</p>
 <h3 id="running-the-tests">Running the tests<a class="headerlink" href="#running-the-tests" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>just<span class="w"> </span>up
-<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>just<span class="w"> </span><span class="nb">test</span>
-<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>just<span class="w"> </span><span class="nb">test</span><span class="w"> </span>-m<span class="w"> </span><span class="s2">"not large"</span>
-<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>just<span class="w"> </span><span class="nb">test</span><span class="w"> </span>-k<span class="w"> </span>delta
-<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>just<span class="w"> </span><span class="nb">test</span><span class="w"> </span>test_03_delta.py
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>just<span class="w"> </span>pipeline-run
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>just<span class="w"> </span><span class="nb">test</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>just<span class="w"> </span><span class="nb">test</span><span class="w"> </span>-m<span class="w"> </span><span class="s2">"not large"</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>just<span class="w"> </span><span class="nb">test</span><span class="w"> </span>-k<span class="w"> </span>delta
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>just<span class="w"> </span><span class="nb">test</span><span class="w"> </span>test_03_delta.py
 </code></pre></div>
-<p>Arguments go to pytest. <code>just test</code> reads which Spark workers are running and tells the suite to expect tasks on each; with <code>just up scale</code> it expects two. After pytest it runs <code>scripts/ci/check-hms-log.sh</code>, even when a test failed, because the log often explains the failure.</p>
+<p>Arguments go to pytest. <code>just test</code> reads which Spark workers are running and tells the suite to expect tasks on each; with <code>just up scale</code> it expects two. It also passes the names of every running service as <code>TEST_RUNNING_SERVICES</code> (next to <code>TEST_EXPECTED_WORKERS</code>, in <code>compose/tests.yaml</code>): <code>just up bi</code> (which also starts Trino) makes it run the Trino and Superset modules (<code>just up sql</code> only the Trino one), and a service that is listed but unreachable fails the run instead of skipping. A plain <code>pytest</code> run, without the variable, expects nothing optional. After pytest it runs <code>scripts/ci/check-hms-log.sh</code>, even when a test failed, because the log often explains the failure.</p>
+<h3 id="sizing-the-conditional-write-race">Sizing the conditional-write race<a class="headerlink" href="#sizing-the-conditional-write-race" title="Permanent link">&para;</a></h3>
+<p><code>test_01_storage.py</code> runs a race of 8 writers over 25 rounds. <code>TEST_RACE_WRITERS</code> and <code>TEST_RACE_ROUNDS</code> (passed through <code>compose/tests.yaml</code>, defaults 8 and 25) change its size from the shell, for a heavier run:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nv">TEST_RACE_WRITERS</span><span class="o">=</span><span class="m">32</span><span class="w"> </span><span class="nv">TEST_RACE_ROUNDS</span><span class="o">=</span><span class="m">400</span><span class="w"> </span>just<span class="w"> </span><span class="nb">test</span><span class="w"> </span>-k<span class="w"> </span>race
+</code></pre></div>
 <h3 id="the-metastore-log-check">The metastore log check<a class="headerlink" href="#the-metastore-log-check" title="Permanent link">&para;</a></h3>
 <p><code>scripts/ci/check-hms-log.sh [service...]</code> (default: <code>hive-metastore</code>) fails when the service's log since its container started contains <code>ClassNotFoundException</code> or <code>NoClassDefFoundError</code>. The Hive image removes the jars the metastore does not need, and a class that something still asks for shows up only when that code path runs, which the suite does. It also fails when the log has fewer than five lines, since an empty log proves nothing.</p>
 <h3 id="measuring-memory">Measuring memory<a class="headerlink" href="#measuring-memory" title="Permanent link">&para;</a></h3>
 <p><code>scripts/ci/measure-memory.sh</code> reports per-service memory in MiB:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>scripts/ci/measure-memory.sh<span class="w"> </span>snapshot
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>scripts/ci/measure-memory.sh<span class="w"> </span>run<span class="w"> </span>--<span class="w"> </span>just<span class="w"> </span><span class="nb">test</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>scripts/ci/measure-memory.sh<span class="w"> </span>snapshot
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>scripts/ci/measure-memory.sh<span class="w"> </span>run<span class="w"> </span>--<span class="w"> </span>just<span class="w"> </span><span class="nb">test</span>
 </code></pre></div>
-<p><code>snapshot</code> is one reading (idle, once the stack settled). <code>run</code> samples every 2 seconds while the command runs and prints, for each service: idle, peak, the kernel's high-water mark (<code>cgroup</code>), swap, the limit, container restarts and OOM kills. A service whose peak is at or above 90% of its limit is flagged <code>NEAR LIMIT</code>, and restarts and OOM kills are listed under the table as <code>ATTENTION</code>. The exit status is the command's. The memory figures in the <a href="../../roadmap/v2-plan/">plan</a> and in <a href="../../getting-started/host-setup/">Host setup</a> come from it.</p>
+<p><code>snapshot</code> is one reading (idle, once the stack settled). <code>run</code> samples every 2 seconds while the command runs and prints, for each service: idle, peak, the kernel's high-water mark (<code>cgroup</code>), swap, the limit, container restarts and OOM kills. A service whose peak is at or above 90% of its limit is flagged <code>NEAR LIMIT</code>, and restarts and OOM kills are listed under the table as <code>ATTENTION</code>. A full <code>just test</code> can flag <code>spark-worker-1</code>: the spill test of the <code>large</code> module fills its limit (see <code>spark-worker-N</code> in the <a href="../../roadmap/v2-plan/">plan</a>). A last line, <code>HOST</code>, has the highest sampled memory and swap in use on the whole machine while the command ran. In GitHub Actions the <code>HOST</code> and <code>ATTENTION</code> lines are annotations of the job too, which can be read without a login. The exit status is the command's. The memory figures in the <a href="../../roadmap/v2-plan/">plan</a> and in <a href="../../getting-started/host-setup/">Host setup</a> come from it.</p>
 <h2 id="static-checks">Static checks<a class="headerlink" href="#static-checks" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong><code>scripts/check-pins.sh</code></strong> guards the single source of versions and secure defaults on every <code>just init</code>, <code>just up</code>, <code>just config</code> and <code>just test</code>. It fails when <code>.env</code> or the shell defines a key that <code>versions.env</code> owns, when an image of the resolved configuration is not pinned by digest, when <code>LOCAL_BIND_ADDRESS</code> is not loopback, when <code>PUBLIC_HOST</code> or the CORS origins contain <code>*</code>, and when the resolved configuration publishes a port wrongly (an unauthenticated service on a non-loopback address, or any of PostgreSQL, the metastore or the Spark RPC ports at all). It prints keys and verdicts, never values.</li>
+<li><strong><code>scripts/check-pins.sh</code></strong> guards the single source of versions and secure defaults on every <code>just init</code>, <code>just up</code>, <code>just config</code>, <code>just scale-on</code>, <code>just pipeline-run</code>, <code>just pipeline-dry-run</code>, <code>just jupyter-password</code>, <code>just superset-password</code> and <code>just test</code>. It fails when <code>.env</code> or the shell defines a key that <code>versions.env</code> owns, when an image of the resolved configuration is not pinned by digest, when <code>LOCAL_BIND_ADDRESS</code> is not loopback, when <code>PUBLIC_HOST</code> or the CORS origins contain <code>*</code>, and when the resolved configuration publishes a port wrongly (an unauthenticated service on a non-loopback address, or any of PostgreSQL, the metastore or the Spark RPC ports at all). It prints keys and verdicts, never values.</li>
 <li><strong><code>scripts/check-bilingual.py [root]</code></strong> checks that every <code>docs/**/*.md</code> has its <code>.pt.md</code> twin (and <code>README.md</code> its <code>README_PT.md</code>) with the same structure: heading levels, table sizes, code block languages and lengths, and links. It uses only the standard library.</li>
 <li><strong><code>scripts/ci/lint.sh [check...]</code></strong> runs the lint and consistency checks in pinned tool containers: <code>hadolint</code>, <code>shellcheck</code>, <code>yamllint</code>, <code>ruff</code>, <code>actionlint</code>, <code>dockerfile-epoch</code> (every stage of an image Dockerfile that has a <code>RUN</code> declares <code>ARG SOURCE_DATE_EPOCH</code> before it, and in every stage no <code>COPY --from</code> of a stage that has a <code>RUN</code> (directly or through the stages it is built from or copies from) comes before the stage's own first <code>RUN</code>; <code>COPY --link --from</code> is rejected, as are <code>RUN --mount=type=cache</code>, a <code># syntax=</code> directive and a heredoc that is never terminated (a heredoc starts only at a word beginning with <code>&lt;&lt;</code>); a <code>$</code> reference in <code>FROM</code> or <code>COPY --from</code> is checked against every local stage it could match, so it fails closed; and the Dockerfiles checked are those of the bake targets. A cached build then cannot keep the file times of an older build. <code>scripts/ci/check-dockerfile-epoch.sh</code> points at the line; it is a cheap guard that cannot see everything, and the weekly stale-cache test is the final authority), <code>versions</code> (format and cross-checks of <code>versions.env</code>), <code>docs-versions</code> (the compatibility page agrees with <code>versions.env</code>), <code>bilingual</code>, <code>trivyignore</code>, <code>renovate</code>, <code>pins</code> (tests of <code>check-pins.sh</code>), <code>conf</code> (no runtime-download settings in <code>conf/</code>), <code>relock</code> (every <code>uv.lock</code> reproduces) and <code>mkdocs</code> (<code>mkdocs build --strict</code>, with anchor validation). No argument runs them all.</li>
 </ul>
@@ -2088,7 +2383,7 @@
 </tr>
 <tr>
 <td><code>check-checksums.py</code></td>
-<td>Downloads every artifact <code>versions.env</code> has a checksum for and verifies it</td>
+<td>Downloads every artifact <code>versions.env</code> has a checksum for and verifies it; a jar comes from Maven Central, or from Google's mirror when Central refuses</td>
 </tr>
 <tr>
 <td><code>check-image-index.py</code></td>
@@ -2124,11 +2419,15 @@
 </tr>
 <tr>
 <td><code>build-cached.sh</code></td>
-<td><code>just build</code> with one local cache directory per image (<code>read</code> imports it; <code>write</code> also exports a new one that replaces it) and the exact buildx filesystem grants (<code>--allow</code>) for those directories; used by the <code>bake</code>, <code>scan</code> and <code>stack</code> jobs</td>
+<td><code>just build</code> with one local cache directory per image (<code>read</code> imports it; <code>write</code> also exports a new one that replaces it) and the exact buildx filesystem grants (<code>--allow</code>) for those directories; it takes the jars from a mirror of Maven Central on odd attempts and from Central on even ones (same checksums, same image), tries again after a pause (up to 5 attempts) when a download that BuildKit makes itself fails (<code>ADD</code>, base images; HTTP 429 or 5xx, a broken connection, or wrong bytes, which end the build when both sources send them), and fails at once on anything else, a failed <code>RUN</code> step included; used by the <code>bake</code>, <code>scan</code> and <code>stack</code> jobs</td>
 </tr>
 <tr>
 <td><code>check-dockerfile-epoch.sh</code></td>
-<td>The static check behind <code>just lint dockerfile-epoch</code></td>
+<td>The static check behind <code>just lint dockerfile-epoch</code>; it also rejects an <code>ADD --checksum</code> after a <code>RUN</code> of its stage (downloads belong in a <code>FROM scratch</code> stage, so a new epoch does not fetch them again), an <code>ADD</code> of a URL without a checksum, and a <code>COPY --from</code> of a download stage in the last stage (it would keep the server's file time)</td>
+</tr>
+<tr>
+<td><code>check-dockerfile-apt.sh</code></td>
+<td>The static check behind <code>just lint dockerfile-apt</code>: every <code>apt-get update</code> in a Dockerfile carries <code>-o APT::Update::Error-Mode=any</code></td>
 </tr>
 <tr>
 <td><code>repro-check.sh</code></td>
@@ -2179,6 +2478,10 @@
 <td>Memory per service, idle and peak (see above)</td>
 </tr>
 <tr>
+<td><code>annotate-tests.sh</code></td>
+<td>Runs a test command; if it fails in CI, publishes the names of the failed tests as an annotation of the job</td>
+</tr>
+<tr>
 <td><code>check-hms-log.sh</code></td>
 <td>The metastore log check (see above)</td>
 </tr>
@@ -2200,7 +2503,7 @@
 <tbody>
 <tr>
 <td><code>lint</code></td>
-<td><code>hadolint</code>, <code>shellcheck</code>, <code>yamllint</code>, <code>ruff</code>, <code>actionlint</code>, <code>dockerfile-epoch</code></td>
+<td><code>hadolint</code>, <code>shellcheck</code>, <code>yamllint</code>, <code>ruff</code>, <code>actionlint</code>, <code>dockerfile-epoch</code>, <code>dockerfile-apt</code></td>
 </tr>
 <tr>
 <td><code>versions</code></td>
@@ -2236,14 +2539,14 @@
 </tr>
 <tr>
 <td><code>stack</code></td>
-<td><code>just init</code>, <code>just up</code> and <code>just test</code> on a runner, with memory measured, and <code>just down</code>. Matrix: <code>core</code> on every run; <code>core + scale</code> (two workers, executors shrunk to fit a hosted runner) on the weekly and manual runs only</td>
+<td><code>just init</code>, <code>just up</code>, <code>just pipeline-run</code> twice (the medallion example: the second run checks idempotency, and its tests then run instead of skipping), <code>just test</code> and <code>just test-notebooks</code> (the example notebooks run from scratch) on a runner, with memory measured around both, and <code>just down</code>. Matrix: <code>core</code> and <code>core + bi</code> (<code>just up bi</code> brings Trino and Superset, so that their tests run instead of being skipped; this entry runs <code>just test</code> without the <code>large</code> module and skips <code>just test-notebooks</code>, which the <code>core</code> entry runs) on every run, each on its own runner in parallel; <code>core + sql</code> (Trino alone, where the Superset module skips) and <code>core + scale</code> (two workers, executors shrunk to fit a hosted runner) on the weekly and manual runs only</td>
 </tr>
 </tbody>
 </table>
-<p>The <code>scan</code> and <code>stack</code> jobs rebuild the images from the bake job's cache and check that their digests equal the recorded ones, so the images scanned and the stack under test are the ones that were built. When a stack job fails, it uploads the logs of every service as an artifact.</p>
+<p>The <code>scan</code> and <code>stack</code> jobs rebuild the images from the bake job's cache and check that their digests equal the recorded ones, so the images scanned and the stack under test are the ones that were built. When <code>just test</code> or <code>just test-notebooks</code> fails, an annotation shows the failed tests or the last lines of the output (it can be read without a login). When a stack job fails, it uploads the logs of every service as an artifact.</p>
 <p>On the weekly and manual runs two checks make sure the build cache hides nothing. At the end of the <code>bake</code> job, <code>repro-check.sh</code> rebuilds with <code>--no-cache</code> and compares the digests with the cached build of the same commit. The <code>stale-cache</code> job, a separate job with no <code>needs:</code> that runs in parallel with <code>bake</code> and allows 120 minutes, runs <code>stale-cache-check.sh</code>, which covers what that cannot see, because the cache is only dangerous across commits: for each image it builds without cache at an old epoch, then builds again with the cache at a new epoch, then without cache at the same new epoch, and requires the last two digests to be equal. That is what a commit that changes one input of an image does to a cache made by an older commit. Right after the first build, a probe re-runs it at the same epoch and revision with <code>output=type=cacheonly</code> (nothing is exported) and requires every <code>RUN</code> and <code>COPY</code> step to come from the cache; otherwise the test fails with "cache not exercised (build 1's cache is not present)", because a comparison that never used the cache proves nothing. It takes three builds and a cache-only probe per image (about 11 minutes on a developer machine with the downloads cached), and it writes the images to temporary tar files instead of loading them, so the images you built stay untouched. The <code>bake</code> job allows 120 minutes. The build cache of the CI jobs is saved under the key prefix <code>buildx-r2-</code>, hashed over <code>images/**</code>, <code>conf/**</code>, <code>versions.env</code> and <code>docker-bake.hcl</code>; the prefix is raised whenever the caches saved so far must never be restored again (<code>r2</code> dropped the ones made before the Dockerfile cache rule was fixed). To run the check by hand, on a machine with Docker and <code>just</code>, one image or all of them:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>scripts/ci/stale-cache-check.sh<span class="w"> </span>hive
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>scripts/ci/stale-cache-check.sh
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>scripts/ci/stale-cache-check.sh<span class="w"> </span>hive
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>scripts/ci/stale-cache-check.sh
 </code></pre></div>
 <p>It uses the builder's own cache (do not point it at an external one) and needs no git history, because it forces its own epoch and revision.</p>
 <h2 id="running-the-same-checks-locally">Running the same checks locally<a class="headerlink" href="#running-the-same-checks-locally" title="Permanent link">&para;</a></h2>
@@ -2281,14 +2584,16 @@
 </tr>
 <tr>
 <td><code>stack</code></td>
-<td><code>just init</code>, <code>just up</code>, <code>just test</code>, <code>just down</code></td>
+<td><code>just init</code>, <code>just up</code>, <code>just pipeline-run</code> (twice), <code>just test</code>, <code>just test-notebooks</code>, <code>just down</code>; for the <code>bi</code> entry, <code>just up bi</code> and <code>just test -m "not large"</code></td>
 </tr>
 </tbody>
 </table>
+<p>To run the <code>bi</code> entry as CI does, no shrinking is needed: <code>just up bi</code>, then <code>just test -m "not large"</code> (the <code>large</code> module runs in the <code>core</code> entry, with <code>sql</code> and <code>bi</code> stopped). The <code>sql</code> entry is the same with <code>just up sql</code>.</p>
 <p>To run the <code>scale</code> entry as CI does, shrink the executors first. The script edits <code>.env</code> in place, so use a throw-away checkout or revert the two lines afterwards:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nv">CI_ENV_OVERRIDES</span><span class="o">=</span><span class="s2">"SPARK_EXECUTOR_MEMORY=2g SPARK_WORKER_MEM_LIMIT=3584m"</span><span class="w"> </span>scripts/ci/size-for-ci.sh
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>just<span class="w"> </span>up<span class="w"> </span>scale
-<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>just<span class="w"> </span><span class="nb">test</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nv">CI_ENV_OVERRIDES</span><span class="o">=</span><span class="s2">"SPARK_EXECUTOR_MEMORY=2g SPARK_WORKER_MEM_LIMIT=3584m"</span><span class="w"> </span>scripts/ci/size-for-ci.sh
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>just<span class="w"> </span>up<span class="w"> </span>scale
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>just<span class="w"> </span><span class="nb">test</span>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>just<span class="w"> </span>test-notebooks
 </code></pre></div>
 
 

@@ -1,0 +1,2998 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Open Source Lakehouse Platform with Spark, Hive Metastore, and Delta Lake">
+      
+      
+        <meta name="author" content="Luciano Mauda Junior">
+      
+      
+        <link rel="canonical" href="https://lucianomauda.github.io/FlumenData/guides/cluster-size/">
+      
+      
+        <link rel="prev" href="../vscode/">
+      
+      
+        <link rel="next" href="../../development/testing/">
+      
+      
+        
+          <link rel="alternate" href="./" hreflang="en">
+        
+          <link rel="alternate" href="../../pt/guides/cluster-size/" hreflang="pt">
+        
+      
+      
+      <link rel="icon" href="../../assets/images/flumendata.ico">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Cluster Size and Data Growth - FlumenData</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/styles/brand.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="blue" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#cluster-size-and-data-growth" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="FlumenData" class="md-header__button md-logo" aria-label="FlumenData" data-md-component="logo">
+      
+  <img src="../../assets/images/flumendata-logoonly.png" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            FlumenData
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Cluster Size and Data Growth
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="blue" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="blue" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Select language">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m12.87 15.07-2.54-2.51.03-.03A17.5 17.5 0 0 0 14.07 6H17V4h-7V2H8v2H1v2h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2zm-2.62 7 1.62-4.33L19.12 17z"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="./" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="../../pt/guides/cluster-size/" hreflang="pt" class="md-select__link">
+              Português
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/lucianomauda/FlumenData" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    lucianomauda/FlumenData
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../getting-started/host-setup/" class="md-tabs__link">
+          
+  
+  
+  Getting Started
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../services/rustfs/" class="md-tabs__link">
+          
+  
+  
+  Services
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../configuration/environment/" class="md-tabs__link">
+          
+  
+  
+  Configuration
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../example-notebooks/" class="md-tabs__link">
+          
+  
+  
+  Guides
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../development/testing/" class="md-tabs__link">
+          
+  
+  
+  Development
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../reference/compatibility/" class="md-tabs__link">
+          
+  
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../adr/" class="md-tabs__link">
+          
+  
+  
+  Architecture Decisions
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../roadmap/v2-plan/" class="md-tabs__link">
+          
+  
+  
+  Roadmap
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="FlumenData" class="md-nav__button md-logo" aria-label="FlumenData" data-md-component="logo">
+      
+  <img src="../../assets/images/flumendata-logoonly.png" alt="logo">
+
+    </a>
+    FlumenData
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/lucianomauda/FlumenData" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    lucianomauda/FlumenData
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting Started
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Getting Started
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/host-setup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Host Setup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/installation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quick Start
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/remote-access/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Remote Access
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/upgrade-from-1x/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrading from 1.x
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Services
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Services
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../services/rustfs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    RustFS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../services/postgres/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PostgreSQL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../services/hive/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hive Metastore
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../services/spark/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Apache Spark
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../services/jupyterlab/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    JupyterLab
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../services/trino/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Trino
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../services/superset/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Superset
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Configuration
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/environment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Environment Variables
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Commands
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guides
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../example-notebooks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Example Notebooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../vscode/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Using VS Code
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cluster Size and Data Growth
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cluster Size and Data Growth
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#conclusions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What to conclude
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sizes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Which size to configure
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#growth" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How the time grows with the data
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="How the time grows with the data">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#sums" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sums for each scale
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cores" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What gains from more cores
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#shuffle" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Shuffle partitions
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cache" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The cache
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The cache">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#cache-cause" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Why it did not finish, and what to do
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#method" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Method and limits
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Development
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Development
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/testing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Testing and CI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/compatibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compatibility
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/known-limitations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Known Limitations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture Decisions
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Architecture Decisions
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0001-rustfs-object-storage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-001 RustFS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0002-hive-metastore-catalog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-002 Hive Metastore
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0003-spark-delta-connect/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-003 Spark and Delta
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0005-compose-include-profiles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-005 Compose and just
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0006-reproducibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-006 Reproducibility
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0007-spark-workers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-007 Spark workers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0008-remote-access/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-008 Remote access
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0010-docs-mkdocs-i18n/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-010 Documentation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0011-python-313/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-011 Python 3.13
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Roadmap
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Roadmap
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../roadmap/v2-plan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FlumenData 2.0 plan
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#conclusions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What to conclude
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sizes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Which size to configure
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#growth" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How the time grows with the data
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="How the time grows with the data">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#sums" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sums for each scale
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cores" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What gains from more cores
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#shuffle" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Shuffle partitions
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cache" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The cache
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The cache">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#cache-cause" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Why it did not finish, and what to do
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#method" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Method and limits
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="cluster-size-and-data-growth">Cluster size and data growth<a class="headerlink" href="#cluster-size-and-data-growth" title="Permanent link">&para;</a></h1>
+<p>How much faster does the lakehouse get with more cores or a second worker, and what happens to the time when the data grows? This page answers with <a href="../example-notebooks/#notebook-04">notebook 04</a>, the stress test, run at three data scales on four cluster sizes (Spark 4.3.0 and Delta 4.5.0). Read the conclusions first; the tables follow, and the <a href="#method">method and its limits</a> close the page.</p>
+<h2 id="conclusions">What to conclude<a class="headerlink" href="#conclusions" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>More data costs a little less than proportionally.</strong> Twice the data took about 1.7 times as long and three times the data about 2.6 times, on every cluster size (<a href="#growth">table</a>).</li>
+<li><strong>One worker with 6 cores is the best value.</strong> Compared with the default (one worker, 2 cores) it ran the tests about 1.8 times as fast, for 3.5 GiB more worker memory (plus 1 GiB for RustFS). A second 2-core worker made them about 1.5 times as fast, for 4.5 GiB more. A second 6-core worker saved only 13 to 16% of the time of one 6-core worker, for 8 GiB more (<a href="#sizes">table</a>).</li>
+<li><strong>Work that splits into many tasks gains the most from more cores.</strong> From 2 to 12 cores at scale 3, a Python table function ran about 4 times as fast and a window per customer 2.7 times. Work that is one task, or that mostly waits for storage, gained less: 1.6 for a window without <code>partitionBy</code>, 1.4 for <code>REORG</code>, 1.3 for a plain full scan, 1.2 for small appends, and nothing for a single shuffle partition (<a href="#cores">table</a>).</li>
+<li><strong>Leave the shuffle partitions to AQE</strong> (adaptive query execution, on by default). Overall it was not faster than the default of 200, but it saves you from a bad number. Forcing 1 or 4000 shuffle partitions made the same query 1.8 to 6.6 times as slow as AQE at scale 3, and a second worker did not rescue a bad partition count: with 4000 partitions two 6-core workers were slower than one at every scale (<a href="#shuffle">table</a>).</li>
+<li><strong>The cache pays only after several queries.</strong> Filling it costs about one more read of the table, so it needs 3 to 8 queries on the same table to come out ahead. On the smallest cluster it was no gain at scale 1, slower than reading Delta at scale 2, and it did not finish at scale 3, which has a cause and a fix (<a href="#cache">table</a>, <a href="#cache-cause">cause</a>).</li>
+</ul>
+<h2 id="sizes">Which size to configure<a class="headerlink" href="#sizes" title="Permanent link">&para;</a></h2>
+<p>The four sizes are named by their total cores. Each worker runs one executor with all of its cores. The speedup is the sum of the test times of the 2-core size divided by that of the size, from the <a href="#sums">sums</a> without the two deliberately bad shuffle settings; it is shown as the range over the three scales.</p>
+<table>
+<thead>
+<tr>
+<th>Size</th>
+<th>Settings</th>
+<th>Worker memory limits</th>
+<th>Speedup</th>
+<th>Lowest free host memory</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2 cores: 1 worker × 2 cores (the default)</td>
+<td>none</td>
+<td>4.5 GiB</td>
+<td>1.00</td>
+<td>14.8 GiB</td>
+</tr>
+<tr>
+<td>4 cores: 2 workers × 2 cores</td>
+<td>the default settings, plus the <code>scale</code> profile</td>
+<td>2 × 4.5 GiB</td>
+<td>1.50 to 1.56</td>
+<td>11.2 GiB</td>
+</tr>
+<tr>
+<td>6 cores: 1 worker × 6 cores</td>
+<td><code>SPARK_WORKER_CORES=6</code>, <code>SPARK_EXECUTOR_MEMORY=6g</code>, <code>SPARK_WORKER_MEM_LIMIT=8192m</code>, <code>RUSTFS_MEM_LIMIT=2g</code></td>
+<td>8 GiB</td>
+<td>1.77 to 1.81</td>
+<td>11.5 GiB</td>
+</tr>
+<tr>
+<td>12 cores: 2 workers × 6 cores</td>
+<td>the same four settings, plus the <code>scale</code> profile</td>
+<td>2 × 8 GiB</td>
+<td>2.07 to 2.15</td>
+<td>4.5 GiB</td>
+</tr>
+</tbody>
+</table>
+<p>To apply a size, set the variables in <code>.env</code> and run <code>just up</code> (it recreates the services whose settings changed). The second worker is the <code>scale</code> profile: <code>just up scale</code>, or <code>just scale-on</code> on a running stack, and <code>just scale-off</code> removes it again. The variables and the rule that ties the two memory values together are in <a href="../../configuration/environment/">Environment variables</a>; the runs used <code>8192m</code> for a 6 GiB executor, a little above the <code>7680m</code> of the sizing table there. Six cores per worker is above the 2 to 4 that page recommends, which is why <code>RUSTFS_MEM_LIMIT</code> goes up to 2 GiB for it: <a href="../../configuration/environment/#storage-memory">Memory for the storage</a> explains why RustFS needs more as cores grow.</p>
+<p>"Lowest free host memory" is the least memory the host reported as available during the runs of scales 1 to 3, on a host with 24 GB for Linux. The 12-core size left 4.5 GiB, so it needs a host of this size or larger; the default fits a 16 GB host (<a href="../../getting-started/host-setup/#memory-and-profiles">memory budget</a>).</p>
+<h2 id="growth">How the time grows with the data<a class="headerlink" href="#growth" title="Permanent link">&para;</a></h2>
+<p>The scale sets the number of rows. The number of files follows the rows and not the cores, so every cluster size reads and writes the same files.</p>
+<table>
+<thead>
+<tr>
+<th>Scale</th>
+<th><code>sales</code> rows (millions)</th>
+<th><code>sales</code> size (GiB)</th>
+<th><code>sales</code> files</th>
+<th><code>customers</code> rows (millions)</th>
+<th><code>sales</code> files after the <code>MERGE</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>50</td>
+<td>1.3</td>
+<td>17</td>
+<td>2</td>
+<td>34</td>
+</tr>
+<tr>
+<td>2</td>
+<td>100</td>
+<td>2.7</td>
+<td>34</td>
+<td>4</td>
+<td>67</td>
+</tr>
+<tr>
+<td>3</td>
+<td>150</td>
+<td>4.0</td>
+<td>50</td>
+<td>6</td>
+<td>100</td>
+</tr>
+</tbody>
+</table>
+<p>Sum of the 49 tests that finished at every scale and every size, without the two bad shuffle settings:</p>
+<table>
+<thead>
+<tr>
+<th>Size</th>
+<th>Scale 1 (min)</th>
+<th>Scale 2 (min)</th>
+<th>Scale 3 (min)</th>
+<th>Scale 2 ÷ scale 1</th>
+<th>Scale 3 ÷ scale 1</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2 cores</td>
+<td>12.2</td>
+<td>21.1</td>
+<td>31.5</td>
+<td>1.73</td>
+<td>2.58</td>
+</tr>
+<tr>
+<td>4 cores</td>
+<td>8.1</td>
+<td>13.7</td>
+<td>20.6</td>
+<td>1.69</td>
+<td>2.54</td>
+</tr>
+<tr>
+<td>6 cores</td>
+<td>6.8</td>
+<td>11.9</td>
+<td>17.7</td>
+<td>1.74</td>
+<td>2.60</td>
+</tr>
+<tr>
+<td>12 cores</td>
+<td>5.9</td>
+<td>10.0</td>
+<td>15.0</td>
+<td>1.70</td>
+<td>2.54</td>
+</tr>
+</tbody>
+</table>
+<p>With the two bad settings in the sum the ratios are lower (scale 3 ÷ scale 1 from 2.11 to 2.41), because the 4000-partition test is mostly fixed overhead.</p>
+<h3 id="sums">Sums for each scale<a class="headerlink" href="#sums" title="Permanent link">&para;</a></h3>
+<p>The sums add the tests that are identical on all four sizes and finished on all of them at that scale (58, 57 and 55 tests). Seven tests whose number of partitions or tasks follows the cores are left out; including them changes a speedup by about 0.1 at most. "The two bad" are <code>AQE off, 1 shuffle partition</code> and <code>AQE off, 4000 shuffle partitions</code> (section 6 of the notebook), which are slow on purpose and dominate the total. The whole run is the time from the stack restart to the end of the notebook; the 2-core run of scale 3 includes about 10 minutes of waiting for the <a href="#cache">cache step</a>.</p>
+<table>
+<thead>
+<tr>
+<th>Scale</th>
+<th>Measure</th>
+<th>2 cores</th>
+<th>4 cores</th>
+<th>6 cores</th>
+<th>12 cores</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Whole run (min)</td>
+<td>23.4</td>
+<td>17.1</td>
+<td>13.2</td>
+<td>13.7</td>
+</tr>
+<tr>
+<td>1</td>
+<td>All tests (min)</td>
+<td>20.4</td>
+<td>14.7</td>
+<td>11.3</td>
+<td>12.0</td>
+</tr>
+<tr>
+<td>1</td>
+<td>The two bad (min)</td>
+<td>7.0</td>
+<td>5.8</td>
+<td>3.9</td>
+<td>5.6</td>
+</tr>
+<tr>
+<td>1</td>
+<td>Without the two bad (min)</td>
+<td>13.4</td>
+<td>9.0</td>
+<td>7.5</td>
+<td>6.5</td>
+</tr>
+<tr>
+<td>1</td>
+<td>Speedup without the two bad</td>
+<td>1.00</td>
+<td>1.50</td>
+<td>1.80</td>
+<td>2.08</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Whole run (min)</td>
+<td>37.1</td>
+<td>25.6</td>
+<td>21.2</td>
+<td>20.6</td>
+</tr>
+<tr>
+<td>2</td>
+<td>All tests (min)</td>
+<td>32.3</td>
+<td>22.2</td>
+<td>18.4</td>
+<td>17.9</td>
+</tr>
+<tr>
+<td>2</td>
+<td>The two bad (min)</td>
+<td>9.0</td>
+<td>7.3</td>
+<td>5.5</td>
+<td>7.1</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Without the two bad (min)</td>
+<td>23.2</td>
+<td>14.9</td>
+<td>12.9</td>
+<td>10.8</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Speedup without the two bad</td>
+<td>1.00</td>
+<td>1.56</td>
+<td>1.81</td>
+<td>2.15</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Whole run (min)</td>
+<td>61.1</td>
+<td>36.3</td>
+<td>31.9</td>
+<td>29.8</td>
+</tr>
+<tr>
+<td>3</td>
+<td>All tests (min)</td>
+<td>44.1</td>
+<td>30.7</td>
+<td>26.9</td>
+<td>25.3</td>
+</tr>
+<tr>
+<td>3</td>
+<td>The two bad (min)</td>
+<td>10.9</td>
+<td>8.9</td>
+<td>8.1</td>
+<td>9.2</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Without the two bad (min)</td>
+<td>33.3</td>
+<td>21.8</td>
+<td>18.9</td>
+<td>16.1</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Speedup without the two bad</td>
+<td>1.00</td>
+<td>1.53</td>
+<td>1.77</td>
+<td>2.07</td>
+</tr>
+</tbody>
+</table>
+<p>From the "without the two bad" rows, a second worker takes this share off the time: 33%, 36% and 35% with 2-core workers (4 cores against 2), and 13%, 16% and 15% with 6-core workers (12 cores against 6), at scales 1, 2 and 3. Counting the two bad settings the second 6-core worker looks worse (12.0 min against 11.3 at scale 1), but that difference is in the 4000-partition test, which took 250, 272 and 299 s on 12 cores against 154, 172 and 212 s on 6 at scales 1, 2 and 3. It repeats at every scale, so it is not noise; see <a href="#shuffle">Shuffle partitions</a>.</p>
+<h2 id="cores">What gains from more cores<a class="headerlink" href="#cores" title="Permanent link">&para;</a></h2>
+<p>Seconds per test at scale 3, and the speedup from 2 to 12 cores at scales 3 and 1. The first rows split into many tasks; the last ones are one task, or wait for storage.</p>
+<table>
+<thead>
+<tr>
+<th>Test (notebook section)</th>
+<th>2 cores</th>
+<th>4 cores</th>
+<th>6 cores</th>
+<th>12 cores</th>
+<th>Speedup, scale 3</th>
+<th>Speedup, scale 1</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Python UDTF (11)</td>
+<td>48.9</td>
+<td>27.1</td>
+<td>18.8</td>
+<td>11.9</td>
+<td>4.1</td>
+<td>3.8</td>
+</tr>
+<tr>
+<td><code>count(DISTINCT customer_id)</code>, exact (5)</td>
+<td>40.4</td>
+<td>25.5</td>
+<td>24.3</td>
+<td>15.1</td>
+<td>2.7</td>
+<td>3.7</td>
+</tr>
+<tr>
+<td>Window <code>row_number</code>, <code>lag</code>, running sum per customer (10)</td>
+<td>154.0</td>
+<td>93.2</td>
+<td>73.3</td>
+<td>57.9</td>
+<td>2.7</td>
+<td>2.9</td>
+</tr>
+<tr>
+<td>Write <code>sales</code> as Delta (4)</td>
+<td>77.8</td>
+<td>50.2</td>
+<td>37.4</td>
+<td>32.6</td>
+<td>2.4</td>
+<td>2.8</td>
+</tr>
+<tr>
+<td>Global sort with AQE (7)</td>
+<td>115.9</td>
+<td>70.0</td>
+<td>70.3</td>
+<td>46.3</td>
+<td>2.5</td>
+<td>2.9</td>
+</tr>
+<tr>
+<td><code>OPTIMIZE ... ZORDER BY</code> (13)</td>
+<td>224.3</td>
+<td>139.2</td>
+<td>130.3</td>
+<td>112.6</td>
+<td>2.0</td>
+<td>2.3</td>
+</tr>
+<tr>
+<td><code>MERGE</code> (13)</td>
+<td>204.3</td>
+<td>143.2</td>
+<td>125.7</td>
+<td>110.9</td>
+<td>1.8</td>
+<td>1.8</td>
+</tr>
+<tr>
+<td><code>sum(price * qty)</code>, full scan (5)</td>
+<td>9.0</td>
+<td>7.1</td>
+<td>7.3</td>
+<td>6.9</td>
+<td>1.3</td>
+<td>1.6</td>
+</tr>
+<tr>
+<td><code>rank()</code> over a window without <code>partitionBy</code> (10)</td>
+<td>57.8</td>
+<td>39.3</td>
+<td>38.4</td>
+<td>36.2</td>
+<td>1.6</td>
+<td>1.3</td>
+</tr>
+<tr>
+<td><code>DELETE</code> with deletion vectors (13)</td>
+<td>9.4</td>
+<td>7.3</td>
+<td>6.0</td>
+<td>6.4</td>
+<td>1.5</td>
+<td>1.5</td>
+</tr>
+<tr>
+<td><code>OPTIMIZE</code> compaction (13)</td>
+<td>8.5</td>
+<td>6.0</td>
+<td>4.7</td>
+<td>5.2</td>
+<td>1.6</td>
+<td>1.8</td>
+</tr>
+<tr>
+<td>30 small appends, one commit each (13)</td>
+<td>23.0</td>
+<td>18.1</td>
+<td>15.8</td>
+<td>18.6</td>
+<td>1.2</td>
+<td>1.2</td>
+</tr>
+<tr>
+<td><code>REORG TABLE ... APPLY (PURGE)</code> (13)</td>
+<td>83.4</td>
+<td>63.9</td>
+<td>51.0</td>
+<td>58.2</td>
+<td>1.4</td>
+<td>1.0</td>
+</tr>
+<tr>
+<td>SHA-256 of 60 million rows in 1 partition (2)</td>
+<td>13.8</td>
+<td>12.3</td>
+<td>13.3</td>
+<td>13.4</td>
+<td>1.0</td>
+<td>0.9</td>
+</tr>
+</tbody>
+</table>
+<p>The speedup at scale 1 for the SHA-256 row is for 20 million rows, the size that scale uses. The last row is the control: one partition is one task, which uses one core, so the other cores change nothing. <code>REORG</code> at scale 1 took 32.4, 33.6, 34.1 and 33.3 s on the four sizes: it is mostly a single step that does not grow with the cores.</p>
+<h2 id="shuffle">Shuffle partitions<a class="headerlink" href="#shuffle" title="Permanent link">&para;</a></h2>
+<p>Section 6 of the notebook runs the same aggregation with AQE off and a fixed number of shuffle partitions, then with AQE on. Seconds, at the three scales:</p>
+<table>
+<thead>
+<tr>
+<th>Scale</th>
+<th>Setting</th>
+<th>2 cores</th>
+<th>4 cores</th>
+<th>6 cores</th>
+<th>12 cores</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>AQE on (starts from 200, coalesces)</td>
+<td>44.2</td>
+<td>22.7</td>
+<td>22.3</td>
+<td>14.0</td>
+</tr>
+<tr>
+<td>1</td>
+<td>AQE off, 200 partitions (the default)</td>
+<td>37.1</td>
+<td>23.8</td>
+<td>16.6</td>
+<td>13.0</td>
+</tr>
+<tr>
+<td>1</td>
+<td>AQE off, as many partitions as cores</td>
+<td>47.0</td>
+<td>26.5</td>
+<td>18.8</td>
+<td>11.0</td>
+</tr>
+<tr>
+<td>1</td>
+<td>AQE off, 1 partition</td>
+<td>88.4</td>
+<td>75.0</td>
+<td>78.5</td>
+<td>84.2</td>
+</tr>
+<tr>
+<td>1</td>
+<td>AQE off, 4000 partitions</td>
+<td>332.1</td>
+<td>270.6</td>
+<td>154.2</td>
+<td>249.9</td>
+</tr>
+<tr>
+<td>2</td>
+<td>AQE on (starts from 200, coalesces)</td>
+<td>79.1</td>
+<td>45.0</td>
+<td>42.0</td>
+<td>26.7</td>
+</tr>
+<tr>
+<td>2</td>
+<td>AQE off, 200 partitions (the default)</td>
+<td>83.7</td>
+<td>45.0</td>
+<td>42.0</td>
+<td>28.9</td>
+</tr>
+<tr>
+<td>2</td>
+<td>AQE off, as many partitions as cores</td>
+<td>93.9</td>
+<td>62.1</td>
+<td>44.9</td>
+<td>43.8</td>
+</tr>
+<tr>
+<td>2</td>
+<td>AQE off, 1 partition</td>
+<td>159.9</td>
+<td>145.1</td>
+<td>159.5</td>
+<td>154.0</td>
+</tr>
+<tr>
+<td>2</td>
+<td>AQE off, 4000 partitions</td>
+<td>382.7</td>
+<td>290.0</td>
+<td>172.4</td>
+<td>271.5</td>
+</tr>
+<tr>
+<td>3</td>
+<td>AQE on (starts from 200, coalesces)</td>
+<td>125.6</td>
+<td>75.1</td>
+<td>71.5</td>
+<td>44.9</td>
+</tr>
+<tr>
+<td>3</td>
+<td>AQE off, 200 partitions (the default)</td>
+<td>112.3</td>
+<td>69.2</td>
+<td>66.5</td>
+<td>45.0</td>
+</tr>
+<tr>
+<td>3</td>
+<td>AQE off, as many partitions as cores</td>
+<td>138.9</td>
+<td>95.2</td>
+<td>72.9</td>
+<td>71.4</td>
+</tr>
+<tr>
+<td>3</td>
+<td>AQE off, 1 partition</td>
+<td>230.5</td>
+<td>214.9</td>
+<td>273.9</td>
+<td>253.3</td>
+</tr>
+<tr>
+<td>3</td>
+<td>AQE off, 4000 partitions</td>
+<td>420.7</td>
+<td>318.2</td>
+<td>211.6</td>
+<td>298.6</td>
+</tr>
+</tbody>
+</table>
+<p>One partition is one task, so it does not use the cores you add (at scale 3 it was slower on 6 and 12 cores than on 2). Four thousand partitions are thousands of tiny tasks whose scheduling overhead dominates. AQE was between 8% faster and 34% slower than the default of 200, in one run each. Its advantage here is that you do not have to choose a number.</p>
+<p>With 4000 partitions, two 6-core workers were slower than one at every scale, in three separate runs. A second worker does not rescue a bad partition count. The cause was not investigated; a likely explanation, not a finding, is that with two workers part of the thousands of small shuffle blocks has to be fetched from the other executor.</p>
+<h2 id="cache">The cache<a class="headerlink" href="#cache" title="Permanent link">&para;</a></h2>
+<p>Section 12 runs the same query on <code>sales</code> three times: straight from Delta, while filling the cache (<code>persist(MEMORY_AND_DISK)</code>), and from the cache. Seconds, and the number of queries after which filling plus reading from the cache beats reading from Delta every time (the fill time divided by the time each query saves):</p>
+<table>
+<thead>
+<tr>
+<th>Scale</th>
+<th>Size</th>
+<th>From Delta</th>
+<th>Fill the cache</th>
+<th>From the cache</th>
+<th>Queries to break even</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>2 cores</td>
+<td>11.1</td>
+<td>13.5</td>
+<td>11.0</td>
+<td>more than 100</td>
+</tr>
+<tr>
+<td>1</td>
+<td>4 cores</td>
+<td>8.0</td>
+<td>8.3</td>
+<td>6.8</td>
+<td>6.8</td>
+</tr>
+<tr>
+<td>1</td>
+<td>6 cores</td>
+<td>6.3</td>
+<td>6.3</td>
+<td>4.9</td>
+<td>4.6</td>
+</tr>
+<tr>
+<td>1</td>
+<td>12 cores</td>
+<td>5.1</td>
+<td>4.9</td>
+<td>4.3</td>
+<td>5.8</td>
+</tr>
+<tr>
+<td>2</td>
+<td>2 cores</td>
+<td>20.4</td>
+<td>28.3</td>
+<td>36.7</td>
+<td>never: slower than Delta</td>
+</tr>
+<tr>
+<td>2</td>
+<td>4 cores</td>
+<td>14.0</td>
+<td>14.5</td>
+<td>11.7</td>
+<td>6.3</td>
+</tr>
+<tr>
+<td>2</td>
+<td>6 cores</td>
+<td>11.3</td>
+<td>11.2</td>
+<td>9.4</td>
+<td>5.9</td>
+</tr>
+<tr>
+<td>2</td>
+<td>12 cores</td>
+<td>9.7</td>
+<td>9.2</td>
+<td>7.9</td>
+<td>5.0</td>
+</tr>
+<tr>
+<td>3</td>
+<td>2 cores</td>
+<td>35.0</td>
+<td>not finished</td>
+<td>not run</td>
+<td>not feasible</td>
+</tr>
+<tr>
+<td>3</td>
+<td>4 cores</td>
+<td>23.3</td>
+<td>21.9</td>
+<td>20.1</td>
+<td>7.0</td>
+</tr>
+<tr>
+<td>3</td>
+<td>6 cores</td>
+<td>18.0</td>
+<td>16.6</td>
+<td>15.8</td>
+<td>7.5</td>
+</tr>
+<tr>
+<td>3</td>
+<td>12 cores</td>
+<td>17.6</td>
+<td>15.2</td>
+<td>12.9</td>
+<td>3.2</td>
+</tr>
+</tbody>
+</table>
+<p>What happened on the 2-core size at scale 3: the step that fills the cache did not end. The executor ran out of Java heap and was replaced, the step started over, and this repeated until the notebook's own time limit (<code>CACHE_LIMIT_S</code>, 600 s) cancelled it. The notebook recorded that step and the next one, which reads from the cache, as infeasible, and went on with the other sections. Spark counted 66 failed tasks in that run; the other eleven runs of scales 1 to 3 counted between 2 and 13 (almost all of them on purpose, in the retry test).</p>
+<h3 id="cache-cause">Why it did not finish, and what to do<a class="headerlink" href="#cache-cause" title="Permanent link">&para;</a></h3>
+<p>The notebook caches with <code>persist(StorageLevel.MEMORY_AND_DISK)</code>. In PySpark and Spark Connect that constant is the <strong>serialized</strong> level; <code>df.cache()</code> and <code>StorageLevel.MEMORY_AND_DISK_DESER</code> are not, and were not affected. A serialized block is written in chunks of <code>spark.storage.unrollMemoryThreshold</code>, 1 MiB by default. The JVM's garbage collector (G1) treats an object larger than half of its heap regions as <em>humongous</em> and gives it whole regions. Regions are 1 MiB up to a 2 GiB heap, 2 MiB at 3 to 4 GiB and 4 MiB from 5 GiB, so on a 3 GiB executor each 1 MiB chunk takes 2 MiB of heap while Spark counts 1 MiB. The heap is full when Spark believes it holds about 1.4 GiB of its 1.62 GiB storage limit, so Spark never evicts or spills to disk, the executor dies with <code>java.lang.OutOfMemoryError: Java heap space</code> (exit code 3), and the master starts another one.</p>
+<p>Nothing standard ends that loop: the tasks that had finished on the dead executor are run again without counting as failures, and every replacement executor registers before the master has counted ten failures in a row. Only the notebook's own time limit did. The same effect explains the slow case at scale 2 on the 2-core size (36.7 s from the cache against 20.4 s from Delta): there the cache fitted, but filled the heap so much that the garbage collector took about half of the time. It also explains why the other sizes worked: with two 2-core workers each executor holds half of the cache, and with 6 GiB executors the regions are 4 MiB.</p>
+<p>What to do:</p>
+<ul>
+<li><strong>Cache with <code>df.cache()</code></strong> (or <code>StorageLevel.MEMORY_AND_DISK_DESER</code>) instead of <code>persist(StorageLevel.MEMORY_AND_DISK)</code>. What does not fit in memory is written to the local disk of the worker.</li>
+<li><strong>The platform now has a guard for the rest.</strong> <code>conf/spark/spark-defaults.conf</code> sets <code>spark.storage.unrollMemoryThreshold</code> to 256 KiB, so a chunk is never humongous, and the caching section of the <a href="../../services/spark/#caching">Apache Spark page</a> describes the symptom and the setting. It is an executor setting: a Spark Connect session cannot change it.</li>
+</ul>
+<p><strong>What this page measured and what it did not.</strong> The benchmark ran with the old default of 1 MiB, so the failing case above is that default. In a separate single run (not part of the benchmark) on one 3 GiB executor with 2 cores and the 150 million rows of scale 3, the same cache steps with 256 KiB chunks finished: 46.7 s from Delta, 38.2 s to fill the cache and 37.7 s from the cache. With <code>df.cache()</code> the same steps took 49.6, 38.4 and 34.5 s. This run used another table with the same rows, and its read from Delta was slower than the one in the table above (46.7 s against 35.0 s), so do not compare the two. One run each, so differences of a few seconds are noise. The benchmark was not repeated: the table above still shows the failure, and every cache row of it was measured with the old default.</p>
+<h2 id="method">Method and limits<a class="headerlink" href="#method" title="Permanent link">&para;</a></h2>
+<p><strong>What was run.</strong> Notebook 04 ran headless, once for each of 3 scales × 4 sizes, with the stack restarted between runs and the size taken from the environment before <code>just up</code>: 2 cores per worker used the default memory pair (3 GiB executor, 4608 MiB worker limit), 6 cores per worker used 6 GiB and 8192 MiB. The executor memory is also the memory the worker offers, so every worker holds exactly one executor. Every run had the same Spark and Delta versions, so section 17 compared all of them. To repeat a size, run the notebook with the same <code>SCALE</code>; section 17 prints the comparison with the other sizes you saved.</p>
+<p><strong>What the numbers are.</strong> The sums and ratios on this page are computed from the saved results of the runs, test by test. A "test" is one timed step of the notebook; the warm-up (about 28 s on 2 cores and 14 s on 12) and the test that cancels a query (under 0.3 s) are in the sums; without them the speedups stay the same.</p>
+<p><strong>Limits.</strong></p>
+<ul>
+<li><strong>Each size ran once.</strong> Differences of a few percent mean nothing, and a single test can vary by more than that.</li>
+<li><strong>Scale 0.02 was only a smoke test</strong> to check that every size starts and finishes; its times are not on this page.</li>
+<li><strong>All containers share one host</strong> with 32 threads and 24 GB of memory for Linux (under WSL2): the workers, RustFS, Spark Connect, the metastore and JupyterLab. A second worker here is another process on the same machine, with the same disk and memory bandwidth and no network between workers, so this is not a comparison with a real multi-machine cluster.</li>
+<li><strong>The host had CPU to spare.</strong> With 32 threads, the whole stack used up to about 10 CPUs most of the time on the 6-core size and 15 to 18 on the 12-core one. On a host with fewer threads, expect less from these sizes.</li>
+<li><strong>The 6-core sizes also have twice the executor memory</strong> (6 GiB against 3 GiB). The gain comes from both, and these runs cannot separate them: change the settings of the table together.</li>
+<li><strong>The runs used the old cache chunk size</strong> (1 MiB, Spark's default), and the benchmark was not repeated with the new one (<a href="#cache-cause">cause</a>).</li>
+<li><strong>RustFS had a 2 GiB limit in every run of scales 1 to 3</strong>; the default is 1 GiB (<code>RUSTFS_MEM_LIMIT</code>). Its own memory, file cache not counted, peaked at 808 MiB, so the 2 GiB was never the limit; these runs say nothing about how the 1 GiB default behaves at 6 cores (see <a href="../../configuration/environment/#storage-memory">Memory for the storage</a> for that).</li>
+<li><strong>Two deliberately bad shuffle settings dominate the totals</strong>: 7.0 of 20.4 minutes at scale 1 on 2 cores. That is why the page gives the sums with and without them.</li>
+<li><strong>The number of files follows the number of rows</strong>, not the cores, which limits how much the writes can gain from more cores.</li>
+<li><strong>The data is synthetic and uniform</strong>, apart from the one skew test, and the mix of tests is the notebook's: another workload can behave differently.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+      
+      
+    
+    <a href="https://github.com/lucianomauda" target="_blank" rel="noopener" title="github.com" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+    </a>
+  
+    
+    
+    
+    
+      
+      
+    
+    <a href="https://www.linkedin.com/in/lucianomaudajunior/?locale=en_US" target="_blank" rel="noopener" title="www.linkedin.com" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M416 32H31.9C14.3 32 0 46.5 0 64.3v383.4C0 465.5 14.3 480 31.9 480H416c17.6 0 32-14.5 32-32.3V64.3c0-17.8-14.4-32.3-32-32.3M135.4 416H69V202.2h66.5V416zM102.2 96a38.5 38.5 0 1 1 0 77 38.5 38.5 0 1 1 0-77m282.1 320h-66.4V312c0-24.8-.5-56.7-34.5-56.7-34.6 0-39.9 27-39.9 54.9V416h-66.4V202.2h63.7v29.2h.9c8.9-16.8 30.6-34.5 62.9-34.5 67.2 0 79.7 44.3 79.7 101.9z"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tracking", "navigation.tabs", "navigation.sections", "navigation.expand", "navigation.top", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

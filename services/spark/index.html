@@ -18,7 +18,7 @@
         <link rel="prev" href="../hive/">
       
       
-        <link rel="next" href="../../configuration/environment/">
+        <link rel="next" href="../jupyterlab/">
       
       
         
@@ -326,6 +326,26 @@
   
   
   Configuration
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../guides/example-notebooks/" class="md-tabs__link">
+          
+  
+  
+  Guides
 
         </a>
       </li>
@@ -954,6 +974,56 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#delta-commits-on-s3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Delta commits on S3
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Delta commits on S3">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#two-rules" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Two rules to keep
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#checks-and-failure-modes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Checks and failure modes
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#spark-43-behaviour-you-may-notice" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Spark 4.3 behaviour you may notice
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#event-logs-and-the-history-server" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -998,6 +1068,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#caching" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Caching
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#local-data-through-spark-connect" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1023,6 +1104,90 @@
   
 </nav>
       
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../jupyterlab/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    JupyterLab
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../trino/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Trino
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../superset/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Superset
+  
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -1184,7 +1349,7 @@
   <span class="md-ellipsis">
     
   
-    Development
+    Guides
   
 
     
@@ -1197,6 +1362,151 @@
         
         <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
           <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/example-notebooks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Example Notebooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/vscode/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Using VS Code
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/cluster-size/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cluster Size and Data Growth
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Development
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1263,10 +1573,10 @@
         
           
         
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6" >
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_7" >
         
           
-          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
             
   
   
@@ -1284,8 +1594,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_6">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1380,10 +1690,10 @@
         
           
         
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_7" >
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_8" >
         
           
-          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
             
   
   
@@ -1401,8 +1711,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_7">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1721,10 +2031,10 @@
         
           
         
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_8" >
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_9" >
         
           
-          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
             
   
   
@@ -1742,8 +2052,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_8">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1848,6 +2158,56 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#delta-commits-on-s3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Delta commits on S3
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Delta commits on S3">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#two-rules" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Two rules to keep
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#checks-and-failure-modes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Checks and failure modes
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#spark-43-behaviour-you-may-notice" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Spark 4.3 behaviour you may notice
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#event-logs-and-the-history-server" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1885,6 +2245,17 @@
     <span class="md-ellipsis">
       
         Memory settings
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#caching" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Caching
       
     </span>
   </a>
@@ -1989,7 +2360,37 @@
 <h2 id="startup-order">Startup order<a class="headerlink" href="#startup-order" title="Permanent link">&para;</a></h2>
 <p><code>up --wait</code> brings the services up in dependency order: PostgreSQL, RustFS and their one-shots; then the Hive Metastore and the master; then worker 1; then Spark Connect, which waits for the master, worker 1, the metastore and <code>storage-init</code>. The History Server waits for <code>storage-init</code>. Healthchecks report real readiness: the master is <code>ALIVE</code>, a worker is registered and <code>ALIVE</code> at the master, Spark Connect answers a gRPC request that creates a session, and the History Server answers its REST API.</p>
 <h2 id="dynamic-allocation">Dynamic allocation<a class="headerlink" href="#dynamic-allocation" title="Permanent link">&para;</a></h2>
-<p>Spark Connect starts with no executors. Dynamic allocation with shuffle tracking (<code>minExecutors=0</code>) starts them on demand and releases them after 60 seconds idle (120 seconds when they hold cached Delta state or live shuffle data). <strong>The first query after an idle period therefore waits a few seconds for an executor to start</strong>; that is expected, not a fault. Each worker offers exactly one executor of <code>SPARK_EXECUTOR_MEMORY</code> and <code>SPARK_WORKER_CORES</code> cores; see <a href="../../configuration/environment/">Environment variables</a> for the sizing rule and example pairs. With <code>just scale-on</code>, a second worker is available and a large enough query gets a second executor.</p>
+<p>Spark Connect starts with no executors. Dynamic allocation with shuffle tracking (<code>minExecutors=0</code>) starts them on demand and releases them after 60 seconds idle (120 seconds when they hold cached Delta state or live shuffle data). <strong>The first query after an idle period therefore waits a few seconds for an executor to start</strong>; that is expected, not a fault. Each worker offers exactly one executor of <code>SPARK_EXECUTOR_MEMORY</code> and <code>SPARK_WORKER_CORES</code> cores; see <a href="../../configuration/environment/">Environment variables</a> for the sizing rule and example pairs. With <code>just scale-on</code>, a second worker is available and a large enough query gets a second executor. What a second worker or more cores per worker buy, measured at three data sizes, is on <a href="../../guides/cluster-size/">Cluster size and data growth</a>.</p>
+<h2 id="delta-commits-on-s3">Delta commits on S3<a class="headerlink" href="#delta-commits-on-s3" title="Permanent link">&para;</a></h2>
+<p>A Delta table is a folder of Parquet files plus a log, <code>_delta_log</code>, with one numbered file per change (a commit). When two programs write the same table at the same time, both try to create the next number. Up to Delta 4.4 the second one could silently overwrite the first one's file, and that change was lost. Now the object store refuses the second one, and Delta tries again with the next number.</p>
+<p>Spark 4.3.0 runs Delta 4.5.0, which commits to <code>s3a://</code> with <code>io.delta.storage.S3LogStore</code>, set explicitly in <code>conf/spark/spark-defaults.conf</code> (<code>spark.delta.logStore.s3a.impl</code>). Each commit file is created with a conditional PUT (<code>If-None-Match: *</code>) and RustFS refuses the second writer of the same version with HTTP 412. A second Spark driver that writes the same table anyway therefore collides, is refused and retries, instead of losing a commit. Spark Connect stays the main writer of shared tables (the operating rule) and the entry point; nothing about how you connect changes. A conflicting <code>UPDATE</code>, <code>DELETE</code> or <code>MERGE</code> can still end with a concurrency error, and must be run again; what was tested, with Trino as the other writer, is below.</p>
+<h3 id="two-rules">Two rules to keep<a class="headerlink" href="#two-rules" title="Permanent link">&para;</a></h3>
+<ul>
+<li>
+<p><strong>Spark Connect is the main writer of shared tables, and Trino may write a table that Spark also writes.</strong> Both commit with S3 conditional writes: RustFS refuses the second writer of a version, and the loser either retries by itself (appends) or fails with a clear conflict error that you run again (<code>UPDATE</code>, <code>DELETE</code>, <code>MERGE</code>). In tests with both engines at once (appends with up to ten writers, <code>UPDATE</code>, <code>DELETE</code> and <code>MERGE</code> with six, <code>OPTIMIZE</code> next to four appending writers), no commit was lost or duplicated. What to expect and do:</p>
+<ul>
+<li><strong>Appends</strong> from both engines at once all committed in the tests. Spark appends get slower next to Trino writers that do not pause: a mean of about 5 seconds next to one and 9 to 15 next to four or more, against 2.5 without Trino. The tests used plain <code>INSERT ... VALUES</code>; an <code>INSERT</code> that reads the table it writes was not tested and may fail with a conflict error.</li>
+<li><strong><code>UPDATE</code>, <code>DELETE</code> and <code>MERGE</code></strong> can fail with a conflict error (Spark: <code>DELTA_CONCURRENT_APPEND</code>; Trino: <code>Conflicting concurrent writes found</code>). Run the statement again. Against Trino writers that do not pause, that is not enough: in a 90-second test with three writers of each engine on the same rows, none of the 36 Spark <code>UPDATE</code> and <code>MERGE</code> statements succeeded. Pause the Trino writes to that table while the Spark statement runs. Conflicts are detected per file, so changing different rows of the same files does not help. In a job, repeat conflict errors only: a task-level retry (such as Airflow's <code>retries</code>) repeats every failure, and after an "Unknown outcome" error the write may already be in the table.</li>
+<li><strong>Never turn off <code>delta.s3.transaction-log-conditional-writes.enabled</code></strong> in Trino: without it a collision with another engine is not detected.</li>
+<li><strong>After an "Unknown outcome" error</strong>, look at <code>DESCRIBE HISTORY</code> before you run the write again (see below).</li>
+<li><strong>Trino refuses to write a table with row tracking</strong> (<code>delta.enableRowTracking</code>). It writes nothing, and Spark carries on.</li>
+</ul>
+<p>This was tested on 2026-12-15 with Spark 4.3.0, Delta 4.5.0, Trino 484 and RustFS 1.0.7, and the test is to be repeated when one of them changes. It did not cover a second Spark driver next to Trino, network faults or restarts during a commit, partitioned or large tables, concurrent writes to tables with deletion vectors, column mapping or the change data feed, and <code>VACUUM</code>, <code>RESTORE</code>, <code>REORG</code> and <code>ALTER</code> during writes. <strong>Outside what was tested, keep one writer at a time:</strong> run <code>VACUUM</code>, <code>RESTORE</code>, <code>REORG</code> and <code>ALTER</code> (schema or property changes, not Trino's <code>ALTER TABLE ... EXECUTE optimize</code>, which was tested) only while nothing else writes the table, and let every writer other than Spark Connect and Trino (a second Spark driver, <code>deltalake</code>, polars, DuckDB, the other benchmark engines, any engine without conditional writes) write a table only when nothing else writes it. On partitioned or large tables, and on tables with deletion vectors, column mapping or the change data feed, let only one of Spark and Trino write at a time: the commit works in the same way, so the same behaviour is expected, but it was not tested. Network faults and restarts during a commit were not tested either: that is when an "Unknown outcome" error can appear.</p>
+</li>
+<li>
+<p><strong>Delta 4.5 must never write next to older single-driver writers on the same table</strong>, so do not point an older FlumenData checkout at the same <code>DATA_DIR</code>. Before an upgrade or a rollback between Delta 4.4 and 4.5, stop every writer. The reasons, the checks and the rollback results are in the <a href="../../adr/0003-spark-delta-connect/#amendment-2026-12-15">ADR-003 amendment</a>.</p>
+</li>
+</ul>
+<h3 id="checks-and-failure-modes">Checks and failure modes<a class="headerlink" href="#checks-and-failure-modes" title="Permanent link">&para;</a></h3>
+<p>The store must really enforce the condition: Delta checks that the S3A client can do the conditional create, not that the store enforces it, and a store that ignores the header would lose commits silently. Only <code>tests/test_01_storage.py</code> detects that, so run it after any change of object store or of <code>RUSTFS_IMAGE</code>. <code>just test -k conditional</code> runs the three tests that cover it (two against the object store, one that checks that a real commit was written by the conditional log store).</p>
+<p><strong>"Unknown outcome of conditional S3 write"</strong> is a new kind of error. It means the commit may have succeeded, because the store did not answer clearly. Look at <code>DESCRIBE HISTORY</code> of the table before you run the write again, or you may write it twice.</p>
+<p><code>REORG TABLE ... APPLY (PURGE)</code> works since Delta 4.5.0 (it failed on the cluster with 4.4.1). It rewrites the files that carry deletion vectors; run <code>VACUUM</code> afterwards to delete the old files. Delta 4.5 also changed some behaviour (see the <a href="../../adr/0003-spark-delta-connect/#amendment-2026-12-15">ADR-003 amendment</a>): invalid <code>CHECK</code> constraints now fail, <code>CREATE TABLE</code> over an existing path fails if the column order differs, and <code>CREATE OR REPLACE TABLE</code> keeps comments.</p>
+<h2 id="spark-43-behaviour-you-may-notice">Spark 4.3 behaviour you may notice<a class="headerlink" href="#spark-43-behaviour-you-may-notice" title="Permanent link">&para;</a></h2>
+<ul>
+<li>The master, worker, application and History Server pages are served with a Content-Security-Policy, and actions in the UI need a POST with a CSRF token. The pages answer 200 with the header (checked with <code>curl</code>, not in a browser); the kill buttons were already disabled.</li>
+<li>Errors of a Spark Connect session carry SQLSTATE <code>08003</code> (they were <code>HY000</code>). A client that matches on the state, not on the message, must accept both.</li>
+<li>The other defaults that changed in 4.3 were checked and kept; the list is in <code>conf/spark/spark-defaults.conf</code>.</li>
+</ul>
 <h2 id="event-logs-and-the-history-server">Event logs and the History Server<a class="headerlink" href="#event-logs-and-the-history-server" title="Permanent link">&para;</a></h2>
 <p>Spark Connect writes event logs to <code>s3a://spark-events/</code>, rolled in files of at most 10 MB. S3 publishes an object only when its stream closes, so the History Server shows the Spark Connect application only after the <strong>first 10 MB roll</strong> (a few busy queries), not when the application starts; finished or short-lived applications appear sooner. It keeps at most 10 applications in memory and deletes event logs older than 14 days.</p>
 <h2 id="authentication-of-spark-rpc">Authentication of Spark RPC<a class="headerlink" href="#authentication-of-spark-rpc" title="Permanent link">&para;</a></h2>
@@ -2004,6 +2405,40 @@
 <li><strong><code>MALLOC_ARENA_MAX=2</code> on every JVM role.</strong> glibc creates up to eight malloc arenas per core; on a many-CPU host the native memory of Spark Connect and of the workers kept growing across test runs although the JVM's own accounting stayed flat. Two arenas keep it flat.</li>
 </ul>
 <p>When a JVM runs out of heap it exits and Docker restarts the container. That is the safe failure, and for Spark Connect it ends every session (see the first item of <a href="../../reference/known-limitations/#local-data">Known limitations</a>).</p>
+<h2 id="caching">Caching<a class="headerlink" href="#caching" title="Permanent link">&para;</a></h2>
+<p><strong>What to do:</strong> use <code>df.cache()</code>. For a table much larger than memory, try <code>persist(StorageLevel.DISK_ONLY)</code>, which was the fastest to read in the runs below. Nothing needs to be configured.</p>
+<p><code>cache()</code> and the <code>*_AND_DISK</code> levels write what does not fit in an executor's storage memory to its local disk, so a cached table larger than memory works, only slower (<code>MEMORY_ONLY</code> does not: it recomputes what does not fit). For this to hold on the default 3 GB executor, <code>conf/spark/spark-defaults.conf</code> sets <code>spark.storage.unrollMemoryThreshold</code> to 262144 (256 KiB; Spark's default is 1 MiB). An executor reads this setting once, when it starts, from the Spark Connect driver's configuration, so a session cannot change it for executors that are running, and an edit of the file needs <code>docker compose restart spark-connect</code>.</p>
+<p><strong>The symptom, if you override it or run an older checkout.</strong> Caching a large table with a serialized storage level on an executor of 4 GB or less keeps killing executors: each one exits with code 3 about every 30 seconds and the master starts a new one at once. The job then either goes on without end or aborts with <code>Task N failed 4 times ... Command exited with code 3</code>, depending on which tasks happen to be running when each executor dies (both were recorded: a 1 GB executor aborted after 128 s, a 3 GB executor with 120 million rows after 44.5 s, and 150 million rows kept going until a time limit). <code>just logs</code> shows only the exit code 3. The line <code>java.lang.OutOfMemoryError: Java heap space</code> is in the executor's <code>stdout</code> (not <code>stderr</code>; checked in the logs of earlier crashed executors): in the master UI, open the worker, then the executor's <code>stdout</code> link. In PySpark and Spark Connect, <code>StorageLevel.MEMORY_AND_DISK</code> (and <code>MEMORY_ONLY</code>, ...) is the <strong>serialized</strong> level; <code>df.cache()</code> and <code>StorageLevel.MEMORY_AND_DISK_DESER</code> are not, and are not affected.</p>
+<p><strong>Why.</strong> A serialized block is written in chunks of <code>spark.storage.unrollMemoryThreshold</code>. A 1 MiB chunk plus its 16-byte header is more than half of a G1 region (1 MiB regions up to a 2 GB heap, 2 MiB at 3-4 GB, 4 MiB from 5 GB), so the JVM treats it as a <em>humongous</em> object and gives it a whole region: at 3 GB each chunk costs 2 MiB of heap while Spark counts 1 MiB. The heap is full when Spark believes it holds about 1.4 GiB of its 1.62 GiB storage limit, so Spark never evicts or spills, and the executor dies. With 256 KiB chunks a chunk is never humongous at any heap size.</p>
+<p><strong>Why Spark does not stop by itself.</strong> The tasks that finished on a dead executor are run again without counting as failures (their shuffle output died with it and there is no external shuffle service), so a task reaches <code>spark.task.maxFailures</code> only if it happens to be among the two running at four deaths: luck. The master removes an application only after 10 failed executors in a row, but every replacement registers before the counter gets there and resets it. Nothing standard ends the loop; section 12 of the stress-test notebook (<code>04_stress_test</code>) keeps a time limit for that reason. If you change the setting, keep it at or below 256 KiB unless every executor has 5 GB or more.</p>
+<p><strong>Measured</strong> (one run each, so differences of a few seconds are within the noise of a single run; Spark 4.3.0, one executor of 3 GB with 2 cores, 150 million rows, the notebook's query; seconds from Delta / filling the cache / from the cache):</p>
+<table>
+<thead>
+<tr>
+<th>Case</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>serialized, Spark's default 1 MiB</td>
+<td>fails: 5 executors lost in 4 minutes, stopped at the 240 s limit</td>
+</tr>
+<tr>
+<td>serialized, 256 KiB (this default)</td>
+<td>46.7 / 38.2 / 37.7</td>
+</tr>
+<tr>
+<td><code>cache()</code> (deserialized)</td>
+<td>49.6 / 38.4 / 34.5, 1.96 GiB spilled to disk, no executor lost</td>
+</tr>
+<tr>
+<td><code>DISK_ONLY</code></td>
+<td>50.1 / 38.3 / 28.4, the lowest heap use (peak 1.3 GiB)</td>
+</tr>
+</tbody>
+</table>
+<p>On a 1 GB executor (45 million rows) the 256 KiB setting kept 404 MiB in memory and spilled 202 MiB without losing an executor.</p>
 <h2 id="local-data-through-spark-connect">Local data through Spark Connect<a class="headerlink" href="#local-data-through-spark-connect" title="Permanent link">&para;</a></h2>
 <p>A local relation (<code>spark.createDataFrame(...)</code> from pandas or a list, or SQL with <code>VALUES</code> built on the client) travels to the Spark Connect driver and is held in its heap. <code>spark.sql.session.localRelationSizeLimit</code> is set to 64 MiB, and a larger upload is rejected with <code>LOCAL_RELATION_SIZE_LIMIT_EXCEEDED</code>. Load bigger data through S3 and Parquet. Details, and the narrow-rows case that still exhausts the heap, are in <a href="../../reference/known-limitations/#local-data">Known limitations</a>.</p>
 <h2 id="configuration-and-restarts">Configuration and restarts<a class="headerlink" href="#configuration-and-restarts" title="Permanent link">&para;</a></h2>
