@@ -203,4 +203,14 @@ setid=$(find "$root" -xdev -perm /6000 -type f -print)
 [ -z "$setid" ] || fail "setuid/setgid files exist: $setid"
 dpkgsrc=$(find "$root" -xdev \( -name dpkg-source -o -path '*/Dpkg/Source' -o -path '*/Dpkg/Source.pm' \) -print)
 [ -z "$dpkgsrc" ] || fail "dpkg-source or a Dpkg/Source module exists: $dpkgsrc"
-echo "ok: no setuid/setgid file, no dpkg-source"
+# No SQLite command-line shell and no .recover code: the accepted row for CVE-2026-119586 in
+# docs/reference/compatibility.md rests on both (the flaw is in the shell's .recover command, built from
+# shell.c and ext/recover, which Debian's libsqlite3.so.0 does not contain).
+sqlitecli=$(find "$root" -xdev -name sqlite3 ! -type d -print)
+[ -z "$sqlitecli" ] || fail "a sqlite3 command-line shell exists: $sqlitecli"
+# The content search reads every file above 100 kB, so it also sees a renamed or embedded copy of the
+# shell. The string is the name of a table of that code; it is in Debian's own sqlite3 binary (trixie and
+# bookworm), which is stripped and so does not show the name of a function.
+recover=$(find "$root" -xdev -type f -size +100k -exec grep -qaF sqlite_dbdata {} \; -print)
+[ -z "$recover" ] || fail "the SQLite .recover code exists in: $recover"
+echo "ok: no setuid/setgid file, no dpkg-source, no sqlite3 shell"

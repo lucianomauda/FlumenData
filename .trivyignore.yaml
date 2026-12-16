@@ -10,7 +10,7 @@
 # input ANALYTICS_ACCELERATOR_S3_VERSION=1.3.1
 # input AWS_SDK_BUNDLE_SHA256=db4b55f24ad1b4e70f17eb1717a4de76a8dadc5a27d764be7c44ff67b2c1c677
 # input AWS_SDK_BUNDLE_VERSION=2.35.4
-# input DEBIAN_SNAPSHOT=20261211T000000Z
+# input DEBIAN_SNAPSHOT=20261215T210359Z
 # input DELTA_KERNEL_API_SHA256=d691474c217718b14bcfcbd9c9dea93fea5f42dff8b660db9a523dcff5c9488f
 # input DELTA_KERNEL_DEFAULTS_SHA256=bce0b1bd18f23084608814d0ad899abc1d8665a31e878796d12339a486c05514
 # input DELTA_KERNEL_UNITYCATALOG_SHA256=0ac854e2f09da48419b2852c56cd850fa70d8776fd45693b8174a95eb79f8044
@@ -260,6 +260,13 @@ vulnerabilities:
     statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 20; conditions H7, H8): SQLite 3.46.1 (libsqlite3-0) in the tests and jupyter images"
     expired_at: 2027-03-11
   - id: CVE-2026-119379
+    paths:
+      - "**/flumendata.local_jupyter_*.tar (debian 13.*)"
+      - "**/flumendata.local_superset_*.tar (debian 12.*)"
+      - "**/flumendata.local_tests_*.tar (debian 13.*)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 20, 29; conditions H7, H8, H9): SQLite 3.46.1 (libsqlite3-0) in the tests and jupyter images | SQLite 3.40.1 (libsqlite3-0) in the superset image, **one CRITICAL**"
+    expired_at: 2027-03-11
+  - id: CVE-2026-119586
     paths:
       - "**/flumendata.local_jupyter_*.tar (debian 13.*)"
       - "**/flumendata.local_superset_*.tar (debian 12.*)"

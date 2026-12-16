@@ -14,7 +14,7 @@
 #    if the locked or installed pyspark-client differs from SPARK_VERSION, or if the
 #    runtime user is privileged, a setuid binary exists or anything outside /tmp is
 #    writable for it.
-#  - The packages with a published fix (glibc, OpenSSL, zstd) are upgraded from
+#  - The packages with a published fix (glibc, OpenSSL, zstd, shadow-utils) are upgraded from
 #    DEBIAN_SNAPSHOT (over https); the build fails if the base is not Debian trixie.
 #  - No downloads at run time, pip is removed (apt-get and dpkg remain, as in the base
 #    image; their lists and caches are deleted) and no caches are left in the image.
@@ -78,8 +78,9 @@ ARG RUNTIME_UID=10003
 
 # Security upgrade of the packages that have a published fix, from the pinned Debian
 # snapshot (docs/reference/compatibility.md, "Reproducible apt"): the base image predates
-# the fixes for glibc, OpenSSL and zstd. The sources are replaced by the snapshot, so
-# nothing resolves from the live archive; nothing new is installed. Apt logs and caches
+# the fixes for glibc, OpenSSL, zstd and shadow-utils (passwd and login.defs, CVE-2026-150246).
+# The sources are replaced by the snapshot, so nothing resolves from the live archive; nothing
+# new is installed. Apt logs and caches
 # are removed. The findings that have no fix yet are the accepted ones.
 # APT::Update::Error-Mode=any: without it `apt-get update` exits 0 when the archive cannot be
 # reached (no network, DNS or connection failure) and the --only-upgrade below says "already
@@ -102,7 +103,8 @@ RUN set -eux; \
       > /etc/apt/sources.list.d/debian.sources; \
     apt-get -o Acquire::Check-Valid-Until=false -o APT::Update::Error-Mode=any update; \
     apt-get install -y --no-install-recommends --only-upgrade \
-        libc6 libc-bin libssl3t64 openssl openssl-provider-legacy libzstd1; \
+        libc6 libc-bin libssl3t64 openssl openssl-provider-legacy libzstd1 \
+        passwd login.defs; \
     rm -rf /var/lib/apt/lists/* /var/cache/apt /var/log/apt /var/log/dpkg.log /var/log/alternatives.log \
            /var/cache/ldconfig/aux-cache /var/cache/debconf/*-old
 
