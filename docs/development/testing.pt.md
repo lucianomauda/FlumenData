@@ -82,7 +82,7 @@ scripts/ci/measure-memory.sh snapshot
 scripts/ci/measure-memory.sh run -- just test
 ```
 
-O `snapshot` é uma leitura (em repouso, depois que a stack se estabilizou). O `run` amostra a cada 2 segundos enquanto o comando roda e mostra, para cada serviço: repouso, pico, a marca d'água do kernel (`cgroup`), swap, o limite, reinícios do container e mortes por OOM. Um serviço cujo pico fica em 90% do limite ou acima é marcado `NEAR LIMIT`, e reinícios e mortes por OOM são listados abaixo da tabela como `ATTENTION`. O código de saída é o do comando. Os números de memória do [plano](../roadmap/v2-plan.md) e da [Preparação do host](../getting-started/host-setup.md) vêm dele.
+O `snapshot` é uma leitura (em repouso, depois que a stack se estabilizou). O `run` amostra a cada 2 segundos enquanto o comando roda e mostra, para cada serviço: repouso, pico, a marca d'água do kernel (`cgroup`), swap, o limite, reinícios do container e mortes por OOM. Um serviço cujo pico fica em 90% do limite ou acima é marcado `NEAR LIMIT`, e reinícios e mortes por OOM são listados abaixo da tabela como `ATTENTION`. Uma última linha, `HOST`, traz o maior uso de memória e de swap da máquina inteira enquanto o comando rodou. No GitHub Actions, as linhas `HOST` e `ATTENTION` também são anotações do job, que podem ser lidas sem login. O código de saída é o do comando. Os números de memória do [plano](../roadmap/v2-plan.md) e da [Preparação do host](../getting-started/host-setup.md) vêm dele.
 
 ## Verificações estáticas
 

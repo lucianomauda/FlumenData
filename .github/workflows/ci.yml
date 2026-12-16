@@ -262,8 +262,8 @@ jobs:
   # The `scale` profile (the second Spark worker) and a hosted runner:
   #   * Hosted runners have 4 vCPU and 16 GB: this holds for PUBLIC repositories only (a private
   #     repository gets 2 vCPU and 7 GB on the standard runner, and the stack does not fit).
-  #     Task 1.8 risks, both unproven until the first run on GitHub: that assumption, and
-  #     scripts/ci/install-docker.sh, which has never run on a hosted runner.
+  #     Both task 1.8 risks are settled: the core and bi entries, and
+  #     scripts/ci/install-docker.sh, passed on hosted runners (run 49791947131, 2026-12-16).
   #     The core's container limits add up to 12 GiB, JupyterLab's 1 GiB included
   #     (scripts/ci/size-for-ci.sh); `scale` adds a 4.5 GiB worker, and the tests container
   #     2 GiB while it runs: 18.5 GiB of limits, over the runner's RAM before the OS and the
