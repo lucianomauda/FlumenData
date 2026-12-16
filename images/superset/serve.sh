@@ -5,8 +5,10 @@
 #   --timeout 120             a slow Trino query may keep a request open for a while; Superset's own
 #                             SQLLAB_TIMEOUT (90 s) and SUPERSET_WEBSERVER_TIMEOUT (100 s) in
 #                             conf/superset/superset_config.py stay below it
-#   --max-requests 1000       recycle a worker now and then (jitter: not both at once), which bounds
-#                             the slow growth of a long-lived Python process
+#   no --max-requests         (off in Superset's own run-server.sh too): when gunicorn 23's gthread
+#                             worker recycles itself, it drops a connection it has accepted but not
+#                             read yet, and that client gets "connection reset". A recycled worker also
+#                             forgets the failed logins it counted (superset_config.py)
 #   --worker-tmp-dir /dev/shm gunicorn's heartbeat files in memory (the root filesystem is read-only)
 #   --limit-request-*         the largest values gunicorn allows for the request line (8190): the
 #                             Explore view puts its state in the URL
@@ -16,7 +18,6 @@ exec gunicorn \
   --bind 0.0.0.0:8088 \
   --workers 2 --worker-class gthread --threads 4 \
   --timeout 120 --keep-alive 5 \
-  --max-requests 1000 --max-requests-jitter 100 \
   --worker-tmp-dir /dev/shm \
   --limit-request-line 8190 --limit-request-field_size 16380 \
   --error-logfile - \

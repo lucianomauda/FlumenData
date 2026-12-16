@@ -244,6 +244,7 @@ To be removed: `flumen`, `Makefile`, `scripts/flumendata/`, `scripts/render_conf
 ### Backlog (after 2.0)
 
 - Superset: `allow_multi_catalog` of the provisioned Trino connection (off today), so that one connection shows every catalog the user may read.
+- Superset: TCP keepalive on gunicorn's listener, so that a client that vanished does not keep a connection slot of a worker that is no longer recycled (see `images/superset/serve.sh`).
 - MLflow 3 (with the model registry in Unity Catalog, if the PoC is approved).
 - Delta Connect (Python `DeltaTable` API over Spark Connect): server jars on the Spark image plus a lock override for `delta-spark` (candidate jars listed in the compatibility page).
 - Slimmer images: replace the full AWS SDK v2 bundle with the modules S3A needs; prune heavy unused jars from the metastore image after the 1.7 catalog tests.

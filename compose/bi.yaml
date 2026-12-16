@@ -88,8 +88,8 @@ services:
       - "${BIND_ADDRESS:-127.0.0.1}:${SUPERSET_PORT:-8088}:8088"
     volumes:
       - ./conf/superset/superset_config.py:/app/pythonpath/superset_config.py:ro
-    # 2 processes x 4 threads: enough for one user and small enough for 1 GiB. --max-requests
-    # recycles a worker now and then, which bounds the slow growth of a long-lived Python process.
+    # 2 processes x 4 threads: enough for one user and small enough for 1 GiB. The workers are not
+    # recycled (images/superset/serve.sh says why).
     entrypoint: ["/opt/flumendata/serve.sh"]
     healthcheck:
       # /health answers "OK" once the application is up; the metadata database is checked by
