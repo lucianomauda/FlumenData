@@ -28,8 +28,8 @@ A stack precisa mostrar paralelismo no Spark, o que exige pelo menos dois worker
 ### O que as medições mostraram
 
 - Os limites do core da fase 1 somam cerca de 10,5 GiB (11,5 GiB com o JupyterLab, a partir da tarefa 2.1, e 12 GiB desde que o limite do RustFS passou de 512 MiB para 1 GiB, em 2026-12-15). O uso medido é de cerca de 2,2 a 2,5 GiB em repouso e de cerca de 7,1 GiB de picos por serviço durante o `just test`.
-- Um worker chega a cerca de 54 a 70% do seu limite nos testes; com `scale`, os dois workers dividem as tarefas.
-- O `spark-connect` é o mais apertado (cerca de 77 a 81% do limite de 2,75 GiB). Sua memória anônima crescia de uma execução de testes para a seguinte porque a glibc cria oito arenas de malloc por core de CPU; o `MALLOC_ARENA_MAX=2` em todo papel JVM (um template `jvm` compartilhado) a mantém estável. O limite foi aumentado apenas para acompanhar o pico medido.
+- Um worker chega a cerca de 54 a 70% do seu limite nos testes; com `scale`, os dois workers dividem as tarefas. Atualização de 2026-12-16: o teste de spill adicionado ao módulo `large` em 2026-12-15 leva o worker ao limite; a memória de processo chega a 89% dele (com o swap), e a maior parte do resto é cache de páginas (plano, seção 4.1).
+- O `spark-connect` era o mais apertado nas execuções da tarefa 1.7 (cerca de 77 a 81% do limite de 2,75 GiB); em 2026-12-16 o worker (acima) e o History Server (91%) chegaram mais perto dos deles. Sua memória anônima crescia de uma execução de testes para a seguinte porque a glibc cria oito arenas de malloc por core de CPU; o `MALLOC_ARENA_MAX=2` em todo papel JVM (um template `jvm` compartilhado) a mantém estável. O limite foi aumentado apenas para acompanhar o pico medido.
 - O master e os daemons dos workers rodam com metaspace, code cache e memória direct limitados, `ExitOnOutOfMemoryError` e `-XX:ActiveProcessorCount=2`, então seu consumo deixou de crescer com a quantidade de CPUs do host.
 
 ## Alternativas consideradas

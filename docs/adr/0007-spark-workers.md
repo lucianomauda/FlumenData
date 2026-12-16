@@ -28,8 +28,8 @@ The stack has to show Spark parallelism, which needs at least two workers, and a
 ### What the measurements showed
 
 - The phase 1 core's limits add up to about 10.5 GiB (11.5 GiB with JupyterLab from task 2.1, and 12 GiB since the RustFS limit went from 512 MiB to 1 GiB on 2026-12-15). Measured use is about 2.2 to 2.5 GiB idle and about 7.1 GiB of per-service peaks during `just test`.
-- A worker peaks at about 54 to 70% of its limit under the tests; with `scale`, the two workers share the tasks.
-- `spark-connect` is the tightest (about 77 to 81% of its 2.75 GiB limit). Its anonymous memory grew from one test run to the next because glibc creates eight malloc arenas per CPU core; `MALLOC_ARENA_MAX=2` on every JVM role (one shared `jvm` template) keeps it flat. The limit was raised only to match the measured peak.
+- A worker peaks at about 54 to 70% of its limit under the tests; with `scale`, the two workers share the tasks. Update of 2026-12-16: the spill test added to the `large` module on 2026-12-15 takes the worker to its limit; process memory reaches 89% of it (swap included), and most of the rest is page cache (plan, section 4.1).
+- `spark-connect` was the tightest in the task 1.7 runs (about 77 to 81% of its 2.75 GiB limit); on 2026-12-16 the worker (above) and the History Server (91%) came closer to theirs. Its anonymous memory grew from one test run to the next because glibc creates eight malloc arenas per CPU core; `MALLOC_ARENA_MAX=2` on every JVM role (one shared `jvm` template) keeps it flat. The limit was raised only to match the measured peak.
 - The master and the worker daemons run with capped metaspace, code cache and direct memory, `ExitOnOutOfMemoryError` and `-XX:ActiveProcessorCount=2`, so their footprint no longer grows with the host's CPU count.
 
 ## Alternatives considered
