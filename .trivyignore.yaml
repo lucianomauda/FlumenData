@@ -291,6 +291,13 @@ vulnerabilities:
       - "**/flumendata.local_superset_*.tar (debian 12.*)"
     statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 25, 29; conditions H8, H9): curl 8.14.1 (libcurl3t64-gnutls) in the jupyter image | curl 7.88.1 (curl, libcurl4) in the superset image"
     expired_at: 2027-03-11
+  - id: CVE-2026-137717
+    paths:
+      - "**/flumendata.local_airflow_*.tar (debian 13.*)"
+      - "**/flumendata.local_jupyter_*.tar (debian 13.*)"
+      - "**/flumendata.local_superset_*.tar (debian 12.*)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 40; conditions H10, H8, H9): MIT Kerberos 1.21.3 (jupyter, airflow) and 1.20.1 (superset), the s..."
+    expired_at: 2027-03-11
   - id: CVE-2026-137992
     paths:
       - "**/flumendata.local_airflow_*.tar (debian 13.*)"
