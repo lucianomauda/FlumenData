@@ -15,7 +15,7 @@ git --version
 openssl version
 ```
 
-`openssl` is used by `just init` to generate the secrets. Ports `9000`, `9001`, `8080`, `8888`, `15002` and `18080` must be free on the host, and so must `8082` (Trino, profiles `sql` and `bi`) and `8088` (Superset, profile `bi`) when you use those profiles; the variables in `.env` can move them (see [Environment Variables](../configuration/environment.md)).
+`openssl` is used by `just init` to generate the secrets. Ports `9000`, `9001`, `8080`, `8888`, `15002` and `18080` must be free on the host, and so must `8082` (Trino, profiles `sql` and `bi`), `8088` (Superset, profile `bi`) and `8085` (Airflow, profile `orchestration`) when you use those profiles; the variables in `.env` can move them (see [Environment Variables](../configuration/environment.md)).
 
 ## Get the code
 
@@ -43,7 +43,7 @@ just init
 
     `conf/` is world-readable by design, so never put a credential in it: secrets live in `.env`.
 
-2. Runs `scripts/gen-secrets.sh`, which creates `.env` from `.env.example` when `.env` does not exist, and fills every empty secret with a random value (PostgreSQL and RustFS passwords, the workload S3 key, the Spark RPC secret, Trino's internal shared secret, the JupyterLab password `JUPYTER_PASSWORD` and the secrets that later phases use). Values that are already set are never overwritten, so a password you chose stays, and `.env` is created with mode 600. It also writes `HOST_UID` and `HOST_GID`, the owner of the object and notebook files on disk and the user JupyterLab runs as. `.env` is git-ignored; never commit it.
+2. Runs `scripts/gen-secrets.sh`, which creates `.env` from `.env.example` when `.env` does not exist, and fills every empty secret with a random value (PostgreSQL and RustFS passwords, the workload S3 key, the Spark RPC secret, Trino's internal shared secret, the JupyterLab password `JUPYTER_PASSWORD` and the secrets of Superset and Airflow, including their `admin` passwords). Values that are already set are never overwritten, so a password you chose stays, and `.env` is created with mode 600. It also writes `HOST_UID` and `HOST_GID`, the owner of the object and notebook files on disk and the user JupyterLab runs as. `.env` is git-ignored; never commit it.
 3. Creates the data directory: `DATA_DIR` (default `./data`, set it in `.env`) with a `rustfs` subdirectory and a `notebooks` subdirectory for your own notebooks (both mode 700), and a marker file `.flumendata-data` that `just clean --data` requires before it deletes anything.
 4. Runs `scripts/check-pins.sh`, which refuses a configuration that overrides a pinned version, publishes an endpoint without authentication beyond loopback, or uses an image without a digest.
 
@@ -61,7 +61,7 @@ just up
 `just up` runs, in order:
 
 1. the same configuration and permission checks as `just init`;
-2. `scripts/ci/build-plan.sh ensure <images>`, which builds the locally built images of the services that Compose selects (`docker compose config --images`): `flumendata.local/hive`, `flumendata.local/spark` and `flumendata.local/jupyter` in the core, and `flumendata.local/superset` when the `bi` profile is active. It uses `docker buildx bake`, but only for the images whose local image is not current (it prints `build skipped` for the others). Every base image is pinned by digest and every JAR and binary is checksum-verified at build time. The first build downloads these inputs and takes several minutes; later runs skip an image whose inputs have not changed and finish in seconds;
+2. `scripts/ci/build-plan.sh ensure <images>`, which builds the locally built images of the services that Compose selects (`docker compose config --images`): `flumendata.local/hive`, `flumendata.local/spark` and `flumendata.local/jupyter` in the core, `flumendata.local/superset` when the `bi` profile is active and `flumendata.local/airflow` when `orchestration` is. It uses `docker buildx bake`, but only for the images whose local image is not current (it prints `build skipped` for the others). Every base image is pinned by digest and every JAR and binary is checksum-verified at build time. The first build downloads these inputs and takes several minutes; later runs skip an image whose inputs have not changed and finish in seconds;
 3. `docker compose up -d --wait`, which starts the services in dependency order and returns when every long-running service is healthy and the one-shot services (`postgres-init`, `storage-init`) have exited with status 0.
 
 The wait is limited to 300 seconds by default. On a slow host, raise it for that command (the limit covers the wait only, not the image build):
@@ -70,7 +70,7 @@ The wait is limited to 300 seconds by default. On a slow host, raise it for that
 WAIT_TIMEOUT=600 just up
 ```
 
-Optional components are profiles: `just up scale` also starts the second Spark worker (it needs about 4.5 GB more memory; see the [memory budget](host-setup.md#memory-and-profiles)). `just up sql` starts Trino, and `just up bi` starts Superset and, with it, Trino (it also builds the Superset image; Trino has a 3 GiB limit and Superset 1 GiB, see the [memory budget](host-setup.md#memory-and-profiles)). The `test` profile is refused here: it belongs to `just test`.
+Optional components are profiles: `just up scale` also starts the second Spark worker (it needs about 4.5 GB more memory; see the [memory budget](host-setup.md#memory-and-profiles)). `just up sql` starts Trino, and `just up bi` starts Superset and, with it, Trino (it also builds the Superset image; Trino has a 3 GiB limit and Superset 1 GiB, see the [memory budget](host-setup.md#memory-and-profiles)). `just up orchestration` starts Airflow, which builds its image on the first run and has a 1.5 GiB limit ([Airflow](../services/airflow.md)). The `test` profile is refused here: it belongs to `just test`.
 
 If `just up` reports an unhealthy service, look at the state and the logs:
 
@@ -86,7 +86,7 @@ just health
 just ps
 ```
 
-`just health` prints one line per service with its state and health. A healthy stack looks like this: `postgres`, `rustfs`, `hive-metastore`, `spark-master`, `spark-worker-1`, `spark-connect`, `spark-history` and `jupyterlab` are `running` and `healthy`; `postgres-init` and `storage-init` are `exited` with code 0, which is their normal final state. With `sql` or `bi`, `trino` is `running` and `healthy` too; with `bi`, so is `superset`, and `superset-init` has `exited` with code 0. `just ps` shows the same containers with their ports. The published endpoints are:
+`just health` prints one line per service with its state and health. A healthy stack looks like this: `postgres`, `rustfs`, `hive-metastore`, `spark-master`, `spark-worker-1`, `spark-connect`, `spark-history` and `jupyterlab` are `running` and `healthy`; `postgres-init` and `storage-init` are `exited` with code 0, which is their normal final state. With `sql` or `bi`, `trino` is `running` and `healthy` too; with `bi`, so is `superset`, and `superset-init` has `exited` with code 0; with `orchestration`, `airflow` is `running` and `healthy` (it needs up to about two minutes), so is `docker-socket-proxy`, and `airflow-init` has `exited` with code 0. `just ps` shows the same containers with their ports. The published endpoints are:
 
 | Endpoint | URL | Credentials |
 |---|---|---|
@@ -94,6 +94,7 @@ just ps
 | RustFS S3 API | `http://localhost:9000` | the workload key, `S3_ACCESS_KEY` and `S3_SECRET_KEY` |
 | JupyterLab | `http://localhost:8888` | `JUPYTER_PASSWORD` from `.env`; change it with `just jupyter-password` |
 | Superset (profile `bi`) | `http://localhost:8088` | user `admin` and `SUPERSET_ADMIN_PASSWORD` from `.env`; change it with `just superset-password` |
+| Airflow (profile `orchestration`) | `http://localhost:8085` | user `admin` and `AIRFLOW_ADMIN_PASSWORD` from `.env`; change it with `just airflow-password` |
 | Trino (profiles `sql`, `bi`) | `http://localhost:8082` | none (loopback only); `just trino` opens the CLI |
 | Spark master UI | `http://localhost:8080` | none (loopback only) |
 | Spark History Server | `http://localhost:18080` | none (loopback only) |
@@ -124,13 +125,13 @@ Nothing is specific to this host type: open the URLs above in a browser on the s
 
 ### Headless server on the LAN
 
-Run every command over SSH on the server. The stack publishes on `127.0.0.1` by default, so from your computer use an SSH tunnel to reach the UIs and Spark Connect; [Remote Access](remote-access.md) has the ready-made command and explains how to publish RustFS, JupyterLab and Superset on the LAN. The next section covers a server without internet access.
+Run every command over SSH on the server. The stack publishes on `127.0.0.1` by default, so from your computer use an SSH tunnel to reach the UIs and Spark Connect; [Remote Access](remote-access.md) has the ready-made command and explains how to publish RustFS, JupyterLab, Superset and Airflow on the LAN. The next section covers a server without internet access.
 
 ## A server without internet access
 
-The server needs the network only to get its inputs: the base images and files of the build, and the pulled images (PostgreSQL and RustFS for the core, Trino for `sql` and `bi`). Once the images are on the machine the stack starts offline: option 1 with `just up` while the images are current, option 2 with `just up` once the images match the checkout. There are two ways to get there.
+The server needs the network only to get its inputs: the base images and files of the build, and the pulled images (PostgreSQL and RustFS for the core, Trino for `sql` and `bi`, the Docker socket proxy for `orchestration`). Once the images are on the machine the stack starts offline: option 1 with `just up` while the images are current, option 2 with `just up` once the images match the checkout. There are two ways to get there.
 
-**Option 1: prepare the server while it is online.** Run the installation as above (`just init`, then `just up`) once, with internet access, and stop the stack. This builds `flumendata.local/hive`, `flumendata.local/spark` and `flumendata.local/jupyter` and pulls the pinned PostgreSQL and RustFS images. If you will use Trino or Superset, also run `just up bi` once while online: it pulls the pinned Trino image and builds the Superset image. After that, `just up` (and `just up bi`) is served from the local images and needs no network.
+**Option 1: prepare the server while it is online.** Run the installation as above (`just init`, then `just up`) once, with internet access, and stop the stack. This builds `flumendata.local/hive`, `flumendata.local/spark` and `flumendata.local/jupyter` and pulls the pinned PostgreSQL and RustFS images. If you will use Trino or Superset, also run `just up bi` once while online: it pulls the pinned Trino image and builds the Superset image. For Airflow, run `just up orchestration` once while online too: it builds the Airflow image and pulls the pinned socket proxy image. After that, `just up` (and `just up bi`, `just up orchestration`) is served from the local images and needs no network.
 
 An image is current when it exists, its `org.opencontainers.image.revision` label is the last commit that changed that image's inputs (the merge commit when a merge brought the change), and that revision is a clean commit. `just up` builds only the images that are not current. With the images present it needs neither the network nor the build cache, so `docker builder prune`, `docker system prune` or BuildKit's own garbage collection do not matter. It needs the network again only when an image has to be rebuilt: after a `git pull` that changed the inputs of the image, when those inputs have uncommitted changes (the revision ends in `-dirty`), in a copy without git history (revision `unknown`), or after the image was removed; a rebuild downloads the inputs again unless the cache still holds them. To check before you start, compare the revisions the checkout expects with the labels of the images, as in the server check of option 2 below; if they differ, `just up` rebuilds, and without network it stops. The Compose-only start described at the end of option 2 never builds, but it does not check the images against the checkout either, so use it only as a fallback.
 
@@ -140,7 +141,7 @@ An image is current when it exists, its `org.opencontainers.image.revision` labe
 - **The same CPU architecture** on both machines.
 - **The same commit** on both machines, with nothing modified. On both, `git rev-parse HEAD` must print the same value and `git status --porcelain` must print nothing. The source machine rebuilds right before `docker save`, so the images match its checkout, and the revision labels printed there (`org.opencontainers.image.revision`) must not end in `-dirty` or be `unknown` (checked below). Each label is the last commit that changed the inputs of that image, not `HEAD`: it is usually older than `HEAD`, and the two labels can differ; when a merge brought the change, that commit is the merge commit. The `-dirty` check differs from `git status --porcelain`: it looks only at `images/<image>`, `conf/<image>`, `docker-bake.hcl` and the `versions.env` values the image uses, and it also counts untracked and ignored files; `git status --porcelain --ignored --untracked-files=all -- images/<image> conf/<image> docker-bake.hcl` shows what makes an image dirty.
 
-The server needs five images for the core: the three built locally (hive, spark, jupyter) and the two pinned third-party images, all referenced from `versions.env`. With the `sql` or `bi` profile it also needs the pinned Trino image (`TRINO_IMAGE`, handled like the PostgreSQL and RustFS images below: `docker save` it, and after `docker load` give it its name back with `docker tag "${ref##*@}" "${ref%@*}"`), and with `bi` the locally built `flumendata.local/superset:<SUPERSET_VERSION>` (`just build superset`, then save it and check its revision label like the others). On the machine that has them, from the repository root:
+The server needs five images for the core: the three built locally (hive, spark, jupyter) and the two pinned third-party images, all referenced from `versions.env`. With the `sql` or `bi` profile it also needs the pinned Trino image (`TRINO_IMAGE`, handled like the PostgreSQL and RustFS images below: `docker save` it, and after `docker load` give it its name back with `docker tag "${ref##*@}" "${ref%@*}"`), with `bi` the locally built `flumendata.local/superset:<SUPERSET_VERSION>` (`just build superset`, then save it and check its revision label like the others), and with `orchestration` the locally built `flumendata.local/airflow:<AIRFLOW_VERSION>`, handled the same way (`just build airflow`), and the pinned `DOCKER_SOCKET_PROXY_IMAGE`, handled like the Trino image. On the machine that has them, from the repository root:
 
 ```bash
 hive="flumendata.local/hive:$(sed -n 's/^HIVE_VERSION=//p' versions.env)"
@@ -182,6 +183,8 @@ scripts/ci/build-plan.sh plan superset | cut -f1,3
 docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$superset"
 docker compose --profile bi config --images | xargs -r -n1 docker image inspect --format '{{.Id}}'
 ```
+
+For the `orchestration` profile do the same with the pinned socket proxy image and the Airflow image: in the commands above use `DOCKER_SOCKET_PROXY_IMAGE` where they say `TRINO_IMAGE`, `airflow` where they say `superset`, `AIRFLOW_VERSION` where they say `SUPERSET_VERSION` and `--profile orchestration` where they say `--profile bi`.
 
 Then, on the server, create the configuration. `docker load` restores the images you built under their names, but each pulled image arrives with an ID only, which is the digest of its pin in `versions.env`, so Compose would not find it and would try to pull. Give them their names back, check that this machine is at the same commit as the source and that every image Compose will use arrived (the last command prints an error for each missing image and exits with a non-zero status; it proves the load, not the commit):
 
@@ -235,7 +238,7 @@ scripts/ci/check-hms-log.sh
     It starts, and the test recipe above runs, whatever images are on the machine under those names, so after a `git pull` it can run images that no longer match the code. Use it only when you know the images are the right ones, and run `scripts/check-pins.sh` after any `.env` change (the `&&` does it for you).
 
 !!! warning "Updating an offline server needs the network when the images change"
-    `git pull` followed by `just up` rebuilds only the images whose inputs differ. The inputs of an image are `images/<image>`, `conf/<image>` (`images/hive` and `conf/hive`, `images/spark` and `conf/spark`, `images/jupyter` and `conf/jupyter`, `images/superset` and `conf/superset`), `docker-bake.hcl` and the values of the `versions.env` keys that image uses; untracked and ignored files under those directories count too. A change to one image, or to a key only another image uses, rebuilds only the image it concerns; an edited comment in `versions.env` rebuilds nothing; any change to `docker-bake.hcl`, even a comment, rebuilds every image. The rebuild downloads its inputs, so it needs internet access. A pull that only changes documentation, tests or other files leaves the images untouched. Run the update on a machine with network access, or copy the rebuilt images as in option 2.
+    `git pull` followed by `just up` rebuilds only the images whose inputs differ. The inputs of an image are `images/<image>`, `conf/<image>` (`images/hive` and `conf/hive`, `images/spark` and `conf/spark`, `images/jupyter` and `conf/jupyter`, `images/superset` and `conf/superset`, `images/airflow` and `conf/airflow`), `docker-bake.hcl` and the values of the `versions.env` keys that image uses; untracked and ignored files under those directories count too. A change to one image, or to a key only another image uses, rebuilds only the image it concerns; an edited comment in `versions.env` rebuilds nothing; any change to `docker-bake.hcl`, even a comment, rebuilds every image. The rebuild downloads its inputs, so it needs internet access. A pull that only changes documentation, tests or other files leaves the images untouched. Run the update on a machine with network access, or copy the rebuilt images as in option 2.
 
 ## Next steps {#next-steps}
 

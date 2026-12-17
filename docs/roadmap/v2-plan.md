@@ -332,7 +332,7 @@ Agents **never** commit, push or change versions outside `versions.env`.
 - [x] 2.6 Spark 4.3.0 + Delta 4.5.0
 - [x] 3.1 Airflow 3.4 image
 - [x] 3.2 Example DAGs
-- [ ] 3.3 Phase 3 docs
+- [x] 3.3 Phase 3 docs
 - [ ] 4.1 TPC-H data
 - [ ] 4.2 Harness + adapters
 - [ ] 4.3 Isolated runner + results

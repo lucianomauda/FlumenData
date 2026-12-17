@@ -1,6 +1,6 @@
 # PostgreSQL
 
-O PostgreSQL é o banco relacional da plataforma. Um único servidor abriga um banco e um role por serviço: o Hive Metastore, o Superset (profile `bi`) e, em uma fase posterior, o Airflow. A imagem é travada como `POSTGRES_IMAGE` no `versions.env` (versão na [página de compatibilidade](../reference/compatibility.md)).
+O PostgreSQL é o banco relacional da plataforma. Um único servidor abriga um banco e um role por serviço: o Hive Metastore, o Superset (profile `bi`) e o Airflow (profile `orchestration`). A imagem é travada como `POSTGRES_IMAGE` no `versions.env` (versão na [página de compatibilidade](../reference/compatibility.md)).
 
 ## Acesso
 
@@ -20,9 +20,9 @@ O `just psql` roda o `psql` dentro do container como o superusuário `POSTGRES_U
 |---|---|---|---|
 | `metastore` | `metastore` | `METASTORE_DB_PASSWORD` | Hive Metastore |
 | `superset` | `superset` | `SUPERSET_DB_PASSWORD` | [Superset](superset.md) (profile `bi`) |
-| `airflow` | `airflow` | `AIRFLOW_DB_PASSWORD` | Airflow (fase 3) |
+| `airflow` | `airflow` | `AIRFLOW_DB_PASSWORD` | [Airflow](airflow.md) (profile `orchestration`) |
 
-O one-shot `postgres-init` os cria e os mantém alinhados com o `.env`. Ele roda a **cada** `just up`, como superusuário, com o script `conf/postgres/init-databases.sql`, e é idempotente. Cria os roles e bancos que faltam, redefine a senha de cada role para o valor do `.env`, faz cada role dono do próprio banco e revoga o acesso dos demais a ele. Trocar uma senha no `.env` exige, portanto, só o `just up` (`just up bi` para a `SUPERSET_DB_PASSWORD`, porque um `just up` simples não recria o Superset; para a senha do superusuário, que é diferente, veja [Variáveis de ambiente](../configuration/environment.md)). As senhas dos serviços só são visíveis ao `postgres-init`, nunca ao container `postgres`. Os serviços que precisam de um banco esperam o one-shot com `condition: service_completed_successfully`.
+O one-shot `postgres-init` os cria e os mantém alinhados com o `.env`. Ele roda a **cada** `just up`, como superusuário, com o script `conf/postgres/init-databases.sql`, e é idempotente. Cria os roles e bancos que faltam, redefine a senha de cada role para o valor do `.env`, faz cada role dono do próprio banco e revoga o acesso dos demais a ele. Trocar uma senha no `.env` exige, portanto, só o `just up` (`just up bi` para a `SUPERSET_DB_PASSWORD` e `just up orchestration` para a `AIRFLOW_DB_PASSWORD`, porque um `just up` simples não recria o Superset nem o Airflow; para a senha do superusuário, que é diferente, veja [Variáveis de ambiente](../configuration/environment.md)). As senhas dos serviços só são visíveis ao `postgres-init`, nunca ao container `postgres`. Os serviços que precisam de um banco esperam o one-shot com `condition: service_completed_successfully`.
 
 ## Armazenamento
 
@@ -69,3 +69,22 @@ just up bi
 ```
 
 O `--clean` substitui todas as tabelas do banco, então o que você mudou no Superset depois do dump se perde. Use um dump feito na mesma versão do FlumenData, pelo motivo dado acima para o metastore.
+
+Se você usa o Airflow, o banco `airflow` guarda os usuários, as conexões, as variáveis e o histórico de cada execução. Os arquivos de DAG ficam em `dags/` e não fazem parte dele. Faça o dump do mesmo jeito, com `airflow` no lugar de `metastore`:
+
+```bash
+(umask 077; mkdir -p ~/flumendata-backup
+ docker compose exec -T postgres sh -c 'exec pg_dump -U "$POSTGRES_USER" -Fc airflow' > ~/flumendata-backup/airflow.dump)
+```
+
+O dump guarda hashes de senha e as senhas das conexões e as variáveis, criptografadas com a `AIRFLOW_FERNET_KEY`, então mantenha-o tão privado quanto o `.env` (e guarde a chave: sem ela os valores criptografados não podem ser lidos). O `airflow db migrate` roda a cada `just up orchestration` e não tem volta: faça este dump antes de passar para uma versão mais nova do FlumenData ([Airflow](airflow.md#upgrade)).
+
+Para restaurá-lo, pare o Airflow, o único serviço que usa este banco, carregue o dump como o role dono e suba de novo:
+
+```bash
+docker compose --profile orchestration stop airflow
+docker compose exec -T postgres sh -c 'exec pg_restore -U airflow -d airflow --clean --if-exists --no-owner --exit-on-error' < ~/flumendata-backup/airflow.dump
+just up orchestration
+```
+
+O `--clean` substitui todas as tabelas do banco, então o que você mudou no Airflow depois do dump se perde. Use um dump feito na mesma versão do FlumenData, pelo motivo dado acima para o metastore.

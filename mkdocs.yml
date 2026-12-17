@@ -75,6 +75,7 @@ plugins:
             Architecture Decisions: Decisões de Arquitetura
             Overview: Visão geral
             ADR-003 Spark and Delta: ADR-003 Spark e Delta
+            ADR-004 Airflow orchestration: ADR-004 Orquestração com Airflow
             ADR-005 Compose and just: ADR-005 Compose e just
             ADR-006 Reproducibility: ADR-006 Reprodutibilidade
             ADR-007 Spark workers: ADR-007 Workers do Spark
@@ -149,6 +150,7 @@ nav:
       - JupyterLab: services/jupyterlab.md
       - Trino: services/trino.md
       - Superset: services/superset.md
+      - Airflow: services/airflow.md
   - Configuration:
       - Environment Variables: configuration/environment.md
       - Commands: configuration/commands.md
@@ -166,6 +168,7 @@ nav:
       - ADR-001 RustFS: adr/0001-rustfs-object-storage.md
       - ADR-002 Hive Metastore: adr/0002-hive-metastore-catalog.md
       - ADR-003 Spark and Delta: adr/0003-spark-delta-connect.md
+      - ADR-004 Airflow orchestration: adr/0004-airflow-orchestration.md
       - ADR-005 Compose and just: adr/0005-compose-include-profiles.md
       - ADR-006 Reproducibility: adr/0006-reproducibility.md
       - ADR-007 Spark workers: adr/0007-spark-workers.md

@@ -11,18 +11,18 @@
 </div>
 
 !!! info "Status: o FlumenData 2.0 está em andamento"
-    As fases 1 e 2 do [plano FlumenData 2.0](roadmap/v2-plan.md) entregam um núcleo reprodutível e as ferramentas construídas sobre ele, que você já pode rodar: notebooks, pipelines, SQL e BI. Orquestração, o laboratório de benchmark de engines e o gateway autenticado chegam nas próximas fases. Vindo da 1.x? Leia [Atualizando da 1.x](getting-started/upgrade-from-1x.md).
+    As fases 1 e 2 do [plano FlumenData 2.0](roadmap/v2-plan.md) entregam um núcleo reprodutível e as ferramentas construídas sobre ele, que você já pode rodar: notebooks, pipelines, SQL e BI. A fase 3 acrescenta a orquestração com o Airflow (`just up orchestration`) e quatro DAGs de exemplo: um job PySpark, o pipeline medallion, a manutenção do Delta e um gatilho de benchmark. O laboratório de benchmark de engines e o gateway autenticado chegam nas próximas fases. Vindo da 1.x? Leia [Atualizando da 1.x](getting-started/upgrade-from-1x.md).
 
 ## O que é o FlumenData
 
 O FlumenData é um homelab de lakehouse: os blocos de uma plataforma de dados gerenciada, rodando em uma máquina sob o seu controle. As tabelas são tabelas Delta Lake guardadas como arquivos em um armazenamento de objetos compatível com S3, um metastore mantém o catálogo e o Apache Spark executa as consultas. Tudo sobe com receitas `just` sobre um único projeto Docker Compose, e tudo é travado em versão: imagens de container por digest, JARs e binários por checksum, dependências Python por lockfile. O mesmo repositório roda sem alterações no WSL2, no Linux instalado direto no PC e em um servidor Linux headless na sua rede local.
 
-## O que as fases 1 e 2 entregam
+## O que você já pode rodar
 
 | Componente | Papel |
 |---|---|
 | RustFS | Armazenamento de objetos compatível com S3; guarda as tabelas, os logs de eventos e os buckets |
-| PostgreSQL | Backend do Hive Metastore e do Superset (um banco e uma role por serviço) |
+| PostgreSQL | Backend do Hive Metastore, do Superset e do Airflow (um banco e uma role por serviço) |
 | Hive Metastore | O catálogo: bancos e tabelas, no formato `banco.tabela` |
 | Spark master e worker | O cluster Spark standalone (Spark 4.3.0 com Delta Lake 4.5.0); um segundo worker fica disponível no profile `scale` |
 | Spark Connect | A porta de entrada única para os clientes (`sc://localhost:15002`) e o driver por onde os clientes escrevem nas tabelas Delta compartilhadas |
@@ -31,17 +31,20 @@ O FlumenData é um homelab de lakehouse: os blocos de uma plataforma de dados ge
 | Spark Declarative Pipelines | Um exemplo medalhão (bronze, silver, gold) executado com `just pipeline-run` |
 | Trino | SQL sobre as mesmas tabelas Delta, com leitura e escrita, iniciado com `just up sql` |
 | Superset | Dashboards e SQL Lab sobre o Trino, somente leitura, iniciado com `just up bi` |
-| Smoke tests | Uma suíte pytest, executada com `just test`, que exercita o armazenamento, o Delta, o catálogo, o cluster, o JupyterLab, os pipelines, o Trino e o Superset |
+| Airflow | Orquestração: DAGs que rodam de forma agendada ou sob demanda e alcançam o Spark pelo Spark Connect, com login por senha, iniciado com `just up orchestration`; quatro DAGs de exemplo rodam com `just dag-run` |
+| Smoke tests | Uma suíte pytest, executada com `just test`, que exercita o armazenamento, o Delta, o catálogo, o cluster, o JupyterLab, os pipelines, o Trino, o Superset e o Airflow |
 | CI | Lint, build das imagens, a stack completa com seus smoke tests, verificação de paridade bilíngue da documentação e varredura das imagens |
 
 ## Como os serviços se conectam
 
 ```mermaid
 graph TB
-    subgraph tools["Notebooks, pipelines e BI"]
+    subgraph tools["Notebooks, pipelines, BI e orquestração"]
         PIPE["Declarative Pipelines<br/>just pipeline-run"]
         JUPYTER["JupyterLab<br/>notebooks"]
         SUPERSET["Superset<br/>dashboards · profile bi"]
+        AIRFLOW["Airflow<br/>jobs agendados · profile orchestration"]
+        PROXY["Proxy do socket do Docker<br/>profile orchestration"]
     end
 
     subgraph engines["Engines"]
@@ -65,6 +68,9 @@ graph TB
     JUPYTER -->|S3| RUSTFS
     SUPERSET -->|SQL, somente leitura| TRINO
     SUPERSET --> POSTGRES
+    AIRFLOW -->|Spark Connect| CONNECT
+    AIRFLOW --> POSTGRES
+    AIRFLOW -->|API do Docker, 4 chamadas| PROXY
     CONNECT -->|pede executores| MASTER
     MASTER --> WORKERS
     CONNECT <-->|tarefas, resultados| WORKERS
@@ -85,7 +91,7 @@ graph TB
     classDef layer fill:#9CA3AF14,stroke:#9CA3AF
     classDef group fill:#00D2C414,stroke:#008497
     class JUPYTER,CONNECT,MASTER,WORKERS,HISTORY,HIVE core
-    class PIPE,SUPERSET,TRINO optional
+    class PIPE,SUPERSET,AIRFLOW,PROXY,TRINO optional
     class POSTGRES,RUSTFS store
     class tools,engines,foundation layer
     class spark group
@@ -97,7 +103,6 @@ Os serviços em verde-azulado são o núcleo e os cinza guardam os dados; o `jus
 
 | Fase | Acrescenta |
 |---|---|
-| 3 | Apache Airflow para orquestração |
 | 4 | O laboratório de benchmark de engines (a mesma carga em Spark, Polars, DuckDB e outras) |
 | 5 | Um gateway com autenticação para o acesso remoto, e uma prova de conceito do Unity Catalog |
 
@@ -111,7 +116,7 @@ graph TB
     subgraph tools["Notebooks, pipelines, BI e orquestração"]
         PIPE["Declarative Pipelines"]
         JUPYTER["JupyterLab"]
-        AIRFLOW["Airflow<br/>jobs agendados<br/>fase 3"]
+        AIRFLOW["Airflow<br/>jobs agendados"]
         SUPERSET["Superset"]
     end
 
@@ -157,9 +162,9 @@ graph TB
     classDef planned fill:#7B2CBF40,stroke:#A467ED,stroke-width:2px,stroke-dasharray:5 3
     classDef layer fill:#9CA3AF14,stroke:#9CA3AF
     class JUPYTER,SPARK,HIVE core
-    class PIPE,SUPERSET,TRINO optional
+    class PIPE,SUPERSET,AIRFLOW,TRINO optional
     class POSTGRES,RUSTFS store
-    class GATEWAY,AIRFLOW,BENCH,UNITY planned
+    class GATEWAY,BENCH,UNITY planned
     class tools,engines,foundation,USERS layer
 ```
 
@@ -173,14 +178,14 @@ As tarefas, as decisões e os critérios de aceite de cada fase estão no [plano
 2. [Instalação](getting-started/installation.md): clone o repositório, rode `just init` e `just up`.
 3. [Início Rápido](getting-started/quickstart.md): abra uma sessão Spark Connect e crie a sua primeira tabela Delta.
 
-Depois abra o [JupyterLab](services/jupyterlab.md) e rode os [notebooks de exemplo](guides/example-notebooks.md) (ou [use o VS Code](guides/vscode.md) como editor), consulte as tabelas com o [Trino](services/trino.md) e faça gráficos no [Superset](services/superset.md). Leia a [Arquitetura](getting-started/architecture.md), configure o [Acesso remoto](getting-started/remote-access.md) se a stack rodar em outra máquina, e deixe as páginas de [Comandos](configuration/commands.md) e de [Limitações conhecidas](reference/known-limitations.md) à mão.
+Depois abra o [JupyterLab](services/jupyterlab.md) e rode os [notebooks de exemplo](guides/example-notebooks.md) (ou [use o VS Code](guides/vscode.md) como editor), consulte as tabelas com o [Trino](services/trino.md), faça gráficos no [Superset](services/superset.md) e agende jobs com o [Airflow](services/airflow.md). Leia a [Arquitetura](getting-started/architecture.md), configure o [Acesso remoto](getting-started/remote-access.md) se a stack rodar em outra máquina, e deixe as páginas de [Comandos](configuration/commands.md) e de [Limitações conhecidas](reference/known-limitations.md) à mão.
 
 ## Mapa da documentação
 
 | Seção | O que você encontra |
 |---|---|
 | Começando | Preparação do host, instalação, início rápido, arquitetura, acesso remoto e a atualização da 1.x |
-| Serviços | RustFS, PostgreSQL, Hive Metastore, Apache Spark, JupyterLab, Trino e Superset: portas, credenciais, dados e ajustes |
+| Serviços | RustFS, PostgreSQL, Hive Metastore, Apache Spark, JupyterLab, Trino, Superset e Airflow: portas, credenciais, dados e ajustes |
 | Configuração | Todas as variáveis do `.env` e todas as receitas `just` |
 | Guias | Os notebooks de exemplo, o uso do VS Code, e como o tamanho do cluster e dos dados muda o tempo |
 | Desenvolvimento | Os smoke tests e o pipeline de CI |

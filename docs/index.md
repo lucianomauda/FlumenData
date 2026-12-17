@@ -11,18 +11,18 @@
 </div>
 
 !!! info "Status: FlumenData 2.0 is in progress"
-    Phases 1 and 2 of the [FlumenData 2.0 plan](roadmap/v2-plan.md) deliver a reproducible core and the tools on top of it, which you can run today: notebooks, pipelines, SQL and BI. Orchestration, the engine benchmark lab and the authenticated gateway arrive in later phases. Coming from 1.x? Read [Upgrading from 1.x](getting-started/upgrade-from-1x.md).
+    Phases 1 and 2 of the [FlumenData 2.0 plan](roadmap/v2-plan.md) deliver a reproducible core and the tools on top of it, which you can run today: notebooks, pipelines, SQL and BI. Phase 3 adds orchestration with Airflow (`just up orchestration`) and four example DAGs: a PySpark job, the medallion pipeline, Delta maintenance and a benchmark trigger. The engine benchmark lab and the authenticated gateway arrive in later phases. Coming from 1.x? Read [Upgrading from 1.x](getting-started/upgrade-from-1x.md).
 
 ## What FlumenData is
 
 FlumenData is a lakehouse homelab: the building blocks of a managed data platform, running on one machine you control. Tables are Delta Lake tables stored as files in S3-compatible object storage, a metastore keeps the catalog, and Apache Spark runs the queries. Everything is started with `just` recipes on top of a single Docker Compose project, and everything is pinned: container images by digest, JARs and binaries by checksum, Python dependencies by lockfile. The same repository runs unchanged on WSL2, on Linux installed directly on a PC and on a headless Linux server on your local network.
 
-## What phases 1 and 2 deliver
+## What you can run today
 
 | Component | Role |
 |---|---|
 | RustFS | S3-compatible object storage; holds the tables, the event logs and the buckets |
-| PostgreSQL | Backend of the Hive Metastore and of Superset (one database and one role per service) |
+| PostgreSQL | Backend of the Hive Metastore, of Superset and of Airflow (one database and one role per service) |
 | Hive Metastore | The catalog: databases and tables, `database.table` namespace |
 | Spark master and worker | The Spark standalone cluster (Spark 4.3.0 with Delta Lake 4.5.0); a second worker is available behind the `scale` profile |
 | Spark Connect | The single entry point for clients (`sc://localhost:15002`) and the driver through which clients write shared Delta tables |
@@ -31,17 +31,20 @@ FlumenData is a lakehouse homelab: the building blocks of a managed data platfor
 | Spark Declarative Pipelines | A medallion example (bronze, silver, gold) run with `just pipeline-run` |
 | Trino | SQL over the same Delta tables, read and write, started with `just up sql` |
 | Superset | Dashboards and SQL Lab over Trino, read-only, started with `just up bi` |
-| Smoke tests | A pytest suite, run with `just test`, that exercises storage, Delta, the catalog, the cluster, JupyterLab, pipelines, Trino and Superset |
+| Airflow | Orchestration: DAGs that run on a schedule or on demand and reach Spark through Spark Connect, with a password login, started with `just up orchestration`; four example DAGs run with `just dag-run` |
+| Smoke tests | A pytest suite, run with `just test`, that exercises storage, Delta, the catalog, the cluster, JupyterLab, pipelines, Trino, Superset and Airflow |
 | CI | Lint, image builds, the full stack with its smoke tests, bilingual documentation checks and image scans |
 
 ## How the services connect
 
 ```mermaid
 graph TB
-    subgraph tools["Notebooks, pipelines and BI"]
+    subgraph tools["Notebooks, pipelines, BI and orchestration"]
         PIPE["Declarative Pipelines<br/>just pipeline-run"]
         JUPYTER["JupyterLab<br/>notebooks"]
         SUPERSET["Superset<br/>dashboards · profile bi"]
+        AIRFLOW["Airflow<br/>scheduled jobs · profile orchestration"]
+        PROXY["Docker socket proxy<br/>profile orchestration"]
     end
 
     subgraph engines["Engines"]
@@ -65,6 +68,9 @@ graph TB
     JUPYTER -->|S3| RUSTFS
     SUPERSET -->|SQL, read only| TRINO
     SUPERSET --> POSTGRES
+    AIRFLOW -->|Spark Connect| CONNECT
+    AIRFLOW --> POSTGRES
+    AIRFLOW -->|Docker API, 4 calls| PROXY
     CONNECT -->|asks for executors| MASTER
     MASTER --> WORKERS
     CONNECT <-->|tasks, results| WORKERS
@@ -85,7 +91,7 @@ graph TB
     classDef layer fill:#9CA3AF14,stroke:#9CA3AF
     classDef group fill:#00D2C414,stroke:#008497
     class JUPYTER,CONNECT,MASTER,WORKERS,HISTORY,HIVE core
-    class PIPE,SUPERSET,TRINO optional
+    class PIPE,SUPERSET,AIRFLOW,PROXY,TRINO optional
     class POSTGRES,RUSTFS store
     class tools,engines,foundation layer
     class spark group
@@ -97,7 +103,6 @@ Green-blue services are the core and grey ones store the data; `just up` always 
 
 | Phase | Adds |
 |---|---|
-| 3 | Apache Airflow for orchestration |
 | 4 | The engine benchmark lab (the same workload on Spark, Polars, DuckDB and others) |
 | 5 | A gateway with authentication for remote access, and a Unity Catalog proof of concept |
 
@@ -111,7 +116,7 @@ graph TB
     subgraph tools["Notebooks, pipelines, BI and orchestration"]
         PIPE["Declarative Pipelines"]
         JUPYTER["JupyterLab"]
-        AIRFLOW["Airflow<br/>scheduled jobs<br/>phase 3"]
+        AIRFLOW["Airflow<br/>scheduled jobs"]
         SUPERSET["Superset"]
     end
 
@@ -157,9 +162,9 @@ graph TB
     classDef planned fill:#7B2CBF40,stroke:#A467ED,stroke-width:2px,stroke-dasharray:5 3
     classDef layer fill:#9CA3AF14,stroke:#9CA3AF
     class JUPYTER,SPARK,HIVE core
-    class PIPE,SUPERSET,TRINO optional
+    class PIPE,SUPERSET,AIRFLOW,TRINO optional
     class POSTGRES,RUSTFS store
-    class GATEWAY,AIRFLOW,BENCH,UNITY planned
+    class GATEWAY,BENCH,UNITY planned
     class tools,engines,foundation,USERS layer
 ```
 
@@ -173,14 +178,14 @@ The tasks, decisions and acceptance criteria of every phase are in the [FlumenDa
 2. [Installation](getting-started/installation.md): clone the repository, run `just init` and `just up`.
 3. [Quick Start](getting-started/quickstart.md): open a Spark Connect session and create your first Delta table.
 
-Then open [JupyterLab](services/jupyterlab.md) and run the [example notebooks](guides/example-notebooks.md) (or [use VS Code](guides/vscode.md) as the editor), query the tables with [Trino](services/trino.md) and chart them in [Superset](services/superset.md). Read the [Architecture](getting-started/architecture.md), set up [Remote Access](getting-started/remote-access.md) if the stack runs on another machine, and keep the [Commands](configuration/commands.md) and [Known Limitations](reference/known-limitations.md) pages at hand.
+Then open [JupyterLab](services/jupyterlab.md) and run the [example notebooks](guides/example-notebooks.md) (or [use VS Code](guides/vscode.md) as the editor), query the tables with [Trino](services/trino.md), chart them in [Superset](services/superset.md) and schedule jobs with [Airflow](services/airflow.md). Read the [Architecture](getting-started/architecture.md), set up [Remote Access](getting-started/remote-access.md) if the stack runs on another machine, and keep the [Commands](configuration/commands.md) and [Known Limitations](reference/known-limitations.md) pages at hand.
 
 ## Documentation map
 
 | Section | What you find there |
 |---|---|
 | Getting Started | Host setup, installation, quick start, architecture, remote access and the upgrade from 1.x |
-| Services | RustFS, PostgreSQL, Hive Metastore, Apache Spark, JupyterLab, Trino and Superset: ports, credentials, data and tuning |
+| Services | RustFS, PostgreSQL, Hive Metastore, Apache Spark, JupyterLab, Trino, Superset and Airflow: ports, credentials, data and tuning |
 | Configuration | Every variable of `.env` and every `just` recipe |
 | Guides | The example notebooks, using VS Code, and how the cluster size and the data size change the time |
 | Development | The smoke tests and the CI pipeline |
