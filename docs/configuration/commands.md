@@ -21,6 +21,9 @@ The `justfile` in the repository root is the command-line interface of FlumenDat
 | `just test-notebooks [name...]` | Runs the example notebooks headless in the `jupyterlab` container |
 | `just jupyter-password` | Chooses or changes the JupyterLab password; recreates only `jupyterlab` |
 | `just superset-password` | Chooses or changes the Superset `admin` password, in Superset and in `.env` |
+| `just airflow-password` | Chooses or changes the Airflow `admin` password, in Airflow's database and in `.env` |
+| `just dag-run <dag_id> [--timeout <s>]` | Runs one Airflow DAG to the end and prints the result |
+| `just bench-create` | Creates the benchmark runner container, for the benchmark DAG to start |
 | `just clean [--yes] [--data]` | Removes containers and networks, and with `--data` also the data |
 | `just lint [check...]` | Runs the CI lint and consistency checks |
 | `just pins-remote [checksums] [images] [constraints]` | Checks `versions.env` against the internet |
@@ -39,7 +42,7 @@ just init
 
 First-time setup, safe to repeat. It checks that `conf/`, `tests/`, `notebooks/`, `pipelines/` and `dags/` are world-readable (the containers run as other uids; a umask 027 or 077 checkout fails here with the fix `chmod -R a+rX conf tests notebooks pipelines dags`; for the same reason never put a credential in `conf/`, which is world-readable by design: secrets live in `.env`), runs `scripts/gen-secrets.sh`, creates `$DATA_DIR/rustfs` and `$DATA_DIR/notebooks` with mode 700 and the marker `$DATA_DIR/.flumendata-data`, prints the resolved data directory and runs `scripts/check-pins.sh`.
 
-`scripts/gen-secrets.sh` creates `.env` from `.env.example` only when `.env` does not exist, fills every empty secret with a random value, sets `HOST_UID` and `HOST_GID`, and never overwrites a value that is already set (so a `JUPYTER_PASSWORD` you chose stays). `scripts/gen-secrets.sh --set KEY` writes one key from standard input into `.env`, atomically and keeping `.env` a symlink if it is one; `just jupyter-password` and `just superset-password` use it. Run it again after an upgrade to add keys a newer version needs: an older `.env` lacks keys such as `SPARK_AUTH_SECRET`, `JUPYTER_PASSWORD`, `TRINO_SHARED_SECRET` and the Superset ones, and because Compose reads them even for profiles that are off, every recipe stops with a message to run `just init` until they exist. It does not run as root.
+`scripts/gen-secrets.sh` creates `.env` from `.env.example` only when `.env` does not exist, fills every empty secret with a random value, sets `HOST_UID` and `HOST_GID`, and never overwrites a value that is already set (so a `JUPYTER_PASSWORD` you chose stays). `scripts/gen-secrets.sh --set KEY` writes one key from standard input into `.env`, atomically and keeping `.env` a symlink if it is one; `just jupyter-password`, `just superset-password` and `just airflow-password` use it. Run it again after an upgrade to add keys a newer version needs: an older `.env` lacks keys such as `SPARK_AUTH_SECRET`, `JUPYTER_PASSWORD`, `TRINO_SHARED_SECRET` and the Superset and Airflow ones, and because Compose reads them even for profiles that are off, every recipe stops with a message to run `just init` until they exist. It does not run as root.
 
 ### up
 
@@ -49,7 +52,7 @@ just up scale
 WAIT_TIMEOUT=900 just up scale
 ```
 
-Starts the core plus the profiles you name, in this order: the permissions check, `scripts/check-pins.sh`, `scripts/ci/build-plan.sh ensure <images>` (the locally built images, `flumendata.local/<name>`, of the services that Compose selects with the profiles you name and `COMPOSE_PROFILES`, from `docker compose config --images`; it builds an image only when the local one is not current), then `docker compose up -d --wait --wait-timeout "${WAIT_TIMEOUT:-300}"`. `--wait` returns only when every long-running service is healthy and every one-shot (`postgres-init`, `storage-init`) has exited 0, so when `just up` finishes the stack is ready. The first run builds the images and takes a while. Later runs skip every image whose local copy carries the revision of its inputs (a clean commit; see [build](#build)), so they need neither internet access nor the build cache, and print `build-plan: <target>: up to date (<first 12 characters of the revision>), build skipped`; an image whose inputs changed, or have uncommitted changes, is rebuilt first. Profiles can also be set permanently with `COMPOSE_PROFILES` in `.env`; `scale`, `sql` and `bi` exist now (`just up bi` also starts Trino and builds the Superset image), the others arrive with their phases. `just up test` is refused: the `test` profile belongs to `just test`. Raise the timeout with `WAIT_TIMEOUT=900 just up` (see [Environment variables](environment.md)).
+Starts the core plus the profiles you name, in this order: the permissions check, `scripts/check-pins.sh`, `scripts/ci/build-plan.sh ensure <images>` (the locally built images, `flumendata.local/<name>`, of the services that Compose selects with the profiles you name and `COMPOSE_PROFILES`, from `docker compose config --images`; it builds an image only when the local one is not current), then `docker compose up -d --wait --wait-timeout "${WAIT_TIMEOUT:-300}"`. `--wait` returns only when every long-running service is healthy and every one-shot (`postgres-init`, `storage-init`) has exited 0, so when `just up` finishes the stack is ready. The first run builds the images and takes a while. Later runs skip every image whose local copy carries the revision of its inputs (a clean commit; see [build](#build)), so they need neither internet access nor the build cache, and print `build-plan: <target>: up to date (<first 12 characters of the revision>), build skipped`; an image whose inputs changed, or have uncommitted changes, is rebuilt first. Profiles can also be set permanently with `COMPOSE_PROFILES` in `.env`; `scale`, `sql`, `bi` and `orchestration` exist now (`just up bi` also starts Trino and builds the Superset image; `just up orchestration` starts Airflow and builds its image), the others arrive with their phases. `just up test` is refused: the `test` profile belongs to `just test`. So is `just up bench`: the runner container is created by `just bench-create` and started by the benchmark DAG. Raise the timeout with `WAIT_TIMEOUT=900 just up` (see [Environment variables](environment.md)).
 
 ### down
 
@@ -57,7 +60,7 @@ Starts the core plus the profiles you name, in this order: the permissions check
 just down
 ```
 
-Runs `docker compose --profile '*' down --remove-orphans`: stops and removes every container (all profiles) and the two networks. Named volumes (PostgreSQL, Spark work directories) and `DATA_DIR` stay, so `just up` brings the same data back.
+Runs `docker compose --profile '*' down --remove-orphans`: stops and removes every container (all profiles, the benchmark runner included) and the networks. Named volumes (PostgreSQL, Spark work directories, Airflow task logs) and `DATA_DIR` stay, so `just up` brings the same data back.
 
 ### ps
 
@@ -140,6 +143,40 @@ just superset-password
 
 Needs Superset running (`just up bi`). Asks twice, with a hidden prompt, for the new password of the Superset user `admin` (same rules as `jupyter-password`: at least 12 characters, no spaces, no quotes, `$`, `#`, backslash or backtick). It sets the password inside the running application through Superset's own security manager, then writes it to `.env` as `SUPERSET_ADMIN_PASSWORD`, because the smoke tests log in with that value. The password travels on standard input only and is never printed. The change is immediate and needs no restart; open sessions stay valid. The Superset UI (the **Settings** menu, top right, then **Info** under **User**, then "Reset my password") changes the password too, but leaves `.env` with the old value.
 
+### airflow-password
+
+```bash
+just airflow-password
+```
+
+Needs PostgreSQL running (any `just up`), not Airflow itself. Asks twice, with a hidden prompt, for the new password of the Airflow user `admin` (same rules as `jupyter-password`: at least 12 characters, no spaces, no quotes, `$`, `#`, backslash or backtick). It builds the Airflow image if the local one is not current, sets the password in Airflow's database through the FAB security manager in a short-lived container of `airflow-init`, then writes it to `.env` as `AIRFLOW_ADMIN_PASSWORD`, because the smoke tests log in with that value. The password travels on standard input only and is never printed. The new password works at once; every browser session and API token issued before it ends within about 2 seconds. The Airflow UI (the user menu, "Reset my password") changes the password too, but leaves `.env` with the old value. More in [Airflow](../services/airflow.md#password).
+
+## Airflow DAGs
+
+### dag-run
+
+```bash
+just dag-run example_pyspark_job
+just dag-run example_delta_maintenance --timeout 900
+```
+
+Needs `just up orchestration` (otherwise it stops with exit code 1 and says so). Runs one DAG to the end: it unpauses the DAG if it is paused (a run of a paused DAG does not start), triggers one run, waits, prints each task as it changes state and the result, and puts the pause back as it found it, also on failure and on Ctrl-C. Everything happens in one process, in a short-lived container of `airflow-init` that signs in as `admin` with the password of `.env` (so a password changed only in the Airflow UI makes it fail: use `just airflow-password`); the `airflow` command-line tool is not used, because every call to it would cost about 146 MiB inside the 1.5 GiB of the service. The only option is `--timeout <seconds>` (default 3600). The DAGs are in [Airflow](../services/airflow.md#example-dags).
+
+| Exit code | Meaning |
+|---|---|
+| `0` | The run succeeded: every task succeeded |
+| `1` | A task failed (the tail of its log is printed), or Airflow is not running |
+| `2` | The recipe could not do its job: unknown DAG, an import error in the DAG file, a sign-in or API error (an unknown DAG gives it only after two minutes, because the recipe waits for the file to be read), or the run did not end within `--timeout` (then the DAG stays unpaused, because the run goes on; the message says how to pause it) |
+| `3` | Nothing failed, but a task was skipped: the DAG did not do its work (for example `example_benchmark_trigger` before `just bench-create`) |
+
+### bench-create
+
+```bash
+just bench-create
+```
+
+Creates the container of the benchmark runner (service `bench-runner`, profile `bench`) without starting it, because Airflow does not create containers: the benchmark DAG starts it through the [socket proxy](../services/airflow.md#docker-proxy). Run it after `just up orchestration` and again after every `just down`, which removes the container. It prints `bench-runner: created` or `bench-runner: already up to date`; a container whose image or configuration changed is replaced, and one that is running is never touched (the recipe stops with exit code 1: wait for the round to end, or stop it). It takes no arguments. Today the runner is a placeholder that prints a line a second for 20 seconds and exits with 0; `BENCH_PLACEHOLDER_SECONDS` and `BENCH_PLACEHOLDER_EXIT`, read from the environment of the recipe, change that (for example `BENCH_PLACEHOLDER_EXIT=3 just bench-create`). Phase 4 replaces the placeholder with the real runner. More in [Airflow](../services/airflow.md#benchmark).
+
 ## Spark workers
 
 ### scale-on and scale-off
@@ -186,7 +223,7 @@ just clean --yes
 just clean --data
 ```
 
-Without flags it asks you to type `yes`, then does what `just down` does. `--yes` skips the question. `--data` is the destructive one: it also removes **every named volume of the project** (PostgreSQL with the metastore, the Spark work directories) `$DATA_DIR/rustfs` (all RustFS objects) and `$DATA_DIR/notebooks` (**your own notebooks**; the examples in `notebooks/examples` are part of the repository and stay). Before deleting anything it checks that `DATA_DIR` is not `/`, your home, the repository or a parent of it, that the directory contains the `.flumendata-data` marker written by `just init`, and then makes you type the full path of `DATA_DIR`. `--data` is never skippable, and `--yes` does not apply to it. Images are kept either way.
+Without flags it asks you to type `yes`, then does what `just down` does. `--yes` skips the question. `--data` is the destructive one: it also removes **every named volume of the project** (PostgreSQL with the metastore, the Spark work directories, Airflow task logs) `$DATA_DIR/rustfs` (all RustFS objects) and `$DATA_DIR/notebooks` (**your own notebooks**; the examples in `notebooks/examples` are part of the repository and stay). Before deleting anything it checks that `DATA_DIR` is not `/`, your home, the repository or a parent of it, that the directory contains the `.flumendata-data` marker written by `just init`, and then makes you type the full path of `DATA_DIR`. `--data` is never skippable, and `--yes` does not apply to it. Images are kept either way.
 
 ## Images and maintenance
 

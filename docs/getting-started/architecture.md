@@ -1,6 +1,6 @@
 # Architecture
 
-FlumenData is one Docker Compose project, `flumendata`. `compose.yaml` includes the fragments in `compose/` (database, storage, catalog, Spark, JupyterLab, pipelines, Trino, Superset and the smoke tests), shared settings live in `compose/_common.yaml`, and configuration files live in `conf/`. This page describes what runs today and how the parts connect. The full plan, including the services that arrive in later phases, is in the [FlumenData 2.0 plan](../roadmap/v2-plan.md).
+FlumenData is one Docker Compose project, `flumendata`. `compose.yaml` includes the fragments in `compose/` (database, storage, catalog, Spark, JupyterLab, pipelines, Trino, Superset, Airflow and the smoke tests), shared settings live in `compose/_common.yaml`, and configuration files live in `conf/`. This page describes what runs today and how the parts connect. The full plan, including the services that arrive in later phases, is in the [FlumenData 2.0 plan](../roadmap/v2-plan.md).
 
 ## Overview
 
@@ -10,10 +10,12 @@ The first diagram is what runs today; the second is the plan.
 
 ```mermaid
 graph TB
-    subgraph tools["Notebooks, pipelines and BI"]
+    subgraph tools["Notebooks, pipelines, BI and orchestration"]
         PIPE["Declarative Pipelines<br/>just pipeline-run"]
         JUPYTER["JupyterLab<br/>notebooks"]
         SUPERSET["Superset<br/>dashboards · profile bi"]
+        AIRFLOW["Airflow<br/>scheduled jobs · profile orchestration"]
+        PROXY["Docker socket proxy<br/>profile orchestration"]
     end
 
     subgraph engines["Engines"]
@@ -37,6 +39,9 @@ graph TB
     JUPYTER -->|S3| RUSTFS
     SUPERSET -->|SQL, read only| TRINO
     SUPERSET --> POSTGRES
+    AIRFLOW -->|Spark Connect| CONNECT
+    AIRFLOW --> POSTGRES
+    AIRFLOW -->|Docker API, 4 calls| PROXY
     CONNECT -->|asks for executors| MASTER
     MASTER --> WORKERS
     CONNECT <-->|tasks, results| WORKERS
@@ -57,13 +62,13 @@ graph TB
     classDef layer fill:#9CA3AF14,stroke:#9CA3AF
     classDef group fill:#00D2C414,stroke:#008497
     class JUPYTER,CONNECT,MASTER,WORKERS,HISTORY,HIVE core
-    class PIPE,SUPERSET,TRINO optional
+    class PIPE,SUPERSET,AIRFLOW,PROXY,TRINO optional
     class POSTGRES,RUSTFS store
     class tools,engines,foundation layer
     class spark group
 ```
 
-Green-blue services are the core and grey ones store the data; `just up` always starts both. Blue ones are optional. An arrow goes from the service that makes a request to the one that serves it; Spark Connect and the workers talk in both directions. The initialization one-shots (`postgres-init`, `storage-init`, `superset-init`) and the tests container are left out; the [Components](#components) table lists them. The diagram in [Networks](#networks) shows the two networks and the main ports.
+Green-blue services are the core and grey ones store the data; `just up` always starts both. Blue ones are optional. An arrow goes from the service that makes a request to the one that serves it; Spark Connect and the workers talk in both directions. The initialization one-shots (`postgres-init`, `storage-init`, `superset-init`, `airflow-init`), the tests container and the placeholder `bench-runner` are left out; the [Components](#components) table lists them. The diagram in [Networks](#networks) shows the three networks and the main ports.
 
 ### Target: 2.0 complete
 
@@ -75,7 +80,7 @@ graph TB
     subgraph tools["Notebooks, pipelines, BI and orchestration"]
         PIPE["Declarative Pipelines"]
         JUPYTER["JupyterLab"]
-        AIRFLOW["Airflow<br/>scheduled jobs<br/>phase 3"]
+        AIRFLOW["Airflow<br/>scheduled jobs"]
         SUPERSET["Superset"]
     end
 
@@ -121,9 +126,9 @@ graph TB
     classDef planned fill:#7B2CBF40,stroke:#A467ED,stroke-width:2px,stroke-dasharray:5 3
     classDef layer fill:#9CA3AF14,stroke:#9CA3AF
     class JUPYTER,SPARK,HIVE core
-    class PIPE,SUPERSET,TRINO optional
+    class PIPE,SUPERSET,AIRFLOW,TRINO optional
     class POSTGRES,RUSTFS store
-    class GATEWAY,AIRFLOW,BENCH,UNITY planned
+    class GATEWAY,BENCH,UNITY planned
     class tools,engines,foundation,USERS layer
 ```
 
@@ -133,7 +138,7 @@ The colours are those of the diagram of today. Purple boxes with a dashed border
 
 | Service | What it does | Image |
 |---|---|---|
-| `postgres` | The relational store; it holds the Hive Metastore database and, with `bi`, Superset's. One database and one role per service | pulled, pinned by digest |
+| `postgres` | The relational store; it holds the Hive Metastore database and, with `bi`, Superset's and, with `orchestration`, Airflow's. One database and one role per service | pulled, pinned by digest |
 | `postgres-init` | One-shot: creates the missing roles and databases and sets the role passwords from `.env`, on every `just up` | the PostgreSQL image |
 | `rustfs` | S3-compatible object storage: Delta tables, Spark event logs and the buckets `lakehouse`, `storage`, `spark-events` and `bench` | pulled, pinned by digest |
 | `storage-init` | One-shot: creates the buckets and the least-privilege workload user that every other service uses instead of the RustFS root account | the RustFS image |
@@ -147,13 +152,16 @@ The colours are those of the diagram of today. Purple boxes with a dashed border
 | `pipeline` | One-shot, profile `pipeline`, run only by `just pipeline-run` and `just pipeline-dry-run`: the Spark Declarative Pipelines client, which talks to Spark Connect | built locally (the Spark image) |
 | `trino` | Profiles `sql` and `bi`: the SQL engine over the same Delta tables, through the metastore and RustFS; on both networks, published on `LOCAL_BIND_ADDRESS` ([Trino](../services/trino.md)) | pulled, pinned by digest |
 | `superset-init`, `superset` | Profile `bi`: the one-shot that prepares Superset's database and provisions the connection, and the BI server, which reads only through Trino's read-only catalogs; port on `BIND_ADDRESS` ([Superset](../services/superset.md)) | built locally |
+| `airflow-init`, `airflow` | Profile `orchestration`: the one-shot that migrates Airflow's database, creates the `admin` user and the pool `fd_writer`, and the orchestrator, one container with the api-server, scheduler, DAG processor and triggerer (LocalExecutor), which reaches Spark through Spark Connect; port on `BIND_ADDRESS` ([Airflow](../services/airflow.md)) | built locally |
+| `docker-socket-proxy` | Profile `orchestration`: the only service that mounts the Docker socket (read-only); it lets Airflow start, inspect, stop and read the log of one container, `flumendata-bench-runner-1`, and refuses everything else; on the `internal` network only, no published port ([Airflow](../services/airflow.md#docker-proxy)) | pulled, pinned by digest |
+| `bench-runner` | Profile `bench`, created by `just bench-create` and started by the benchmark DAG, never by `just up`: a placeholder container until phase 4 | built locally (the Airflow image) |
 | `tests` | The smoke tests, profile `test`, run on demand only by `just test`, its Compose equivalent or the [quickstart](quickstart.md) client, exactly as written | built locally |
 
 Spark Connect is where every client writes shared tables, and it stays the main writer. Delta 4.5 commits to S3 with a conditional create that RustFS enforces, so a colliding commit is refused and retried instead of lost, whether the other writer is a second Spark driver or Trino. A table written by Spark and Trino at the same time was tested and lost no commit; `UPDATE`, `DELETE` and `MERGE` can fail with a conflict error that you run again ([Apache Spark](../services/spark.md#two-rules), [ADR-003](../adr/0003-spark-delta-connect.md#amendment-2026-12-15)). Every writer other than Spark Connect and Trino, a second Spark driver included, writes a shared table only when nothing else writes it. The cost of the single entry point is that its memory is shared by every session; see [Known Limitations](../reference/known-limitations.md#local-data). The pinned version of every component is in the [compatibility matrix](../reference/compatibility.md).
 
 ## Networks
 
-The stack has two bridge networks. The split is a segmentation boundary: a client container cannot reach the metastore or Spark's internal RPC because it has no route to them, not because a firewall rule says no.
+The stack has two bridge networks, and a third one while the `orchestration` profile is up. The split is a segmentation boundary: a client container cannot reach the metastore or Spark's internal RPC because it has no route to them, not because a firewall rule says no.
 
 ```mermaid
 graph TB
@@ -176,14 +184,20 @@ graph TB
 
     JL[jupyterlab :8888 - client network]
     SS[superset :8088 - client network, profile bi]
+    AF[airflow :8085 - client network and internal network, profile orchestration]
+    PX[docker-socket-proxy - internal network only, profile orchestration]
 
     U -->|Spark Connect| SC
     U -->|S3 API| S3
     U -->|browser or VS Code, password| JL
     U -->|browser, password| SS
+    U -->|browser, password| AF
     U -->|SQL client, no password| TR
     JL -->|Spark Connect| SC
     JL -->|S3 API| S3
+    AF -->|Spark Connect| SC
+    AF --> PG
+    AF -->|4 calls on one container| PX
     SS -->|SQL, read only| TR
     SS --> PG
     TR --> HMS
@@ -204,16 +218,19 @@ graph TB
 
 | Network | Compose name | Who is on it | What travels on it |
 |---|---|---|---|
-| `default` | `flumendata_net` | `spark-connect`, `rustfs`, `postgres`, `trino`, the one-shots, and every client container (`jupyterlab`, `superset`, and `tests` and `pipeline` when they run) | Spark Connect (15002), the S3 API (9000), SQL to Trino (8080) and PostgreSQL logins |
+| `default` | `flumendata_net` | `spark-connect`, `rustfs`, `postgres`, `trino`, the one-shots, and every client container (`jupyterlab`, `superset`, `airflow`, and `tests` and `pipeline` when they run) | Spark Connect (15002), the S3 API (9000), SQL to Trino (8080) and PostgreSQL logins |
 | `cluster` | `flumendata_cluster` | `hive-metastore`, every Spark role, `trino`, `rustfs` and `postgres` | Hive Metastore Thrift (9083), Spark RPC (master 7077, workers, executors, the driver on 7078 and its block manager on 7079) and the Spark UIs |
+| `internal` | `flumendata_internal` | `airflow` and `docker-socket-proxy`, nothing else (profile `orchestration`) | The Docker API calls that the benchmark DAG sends through the proxy (port 2375, not published) |
 
 - `spark-connect` is the only Spark role on both networks. Clients reach it on `default`; the executors reach its driver on `cluster` through the alias `spark-driver`, to which the driver's RPC and block-manager ports are bound, so those ports are not reachable from the client side.
 - `rustfs` and `postgres` are on both networks because both sides use them (clients read S3 and log in to PostgreSQL; the metastore and Spark use them as backends).
 - `hive-metastore` is on `cluster` only and its port 9083 is never published. PostgreSQL's 5432 is never published either; use `just psql`.
+- `bench-runner` has no network (`network_mode: none`).
+- `internal` is a Compose `internal: true` network: it has no route to the internet, and only `airflow` and `docker-socket-proxy` are on it, so JupyterLab, Superset and your notebooks cannot reach the proxy ([Airflow](../services/airflow.md#docker-proxy)).
 - Only the endpoints in [Remote Access](remote-access.md) are published to the host.
 
-!!! warning "Both networks have outbound internet access"
-    Neither network is `internal`: Docker cannot publish a port from a container whose networks are all internal, and the Spark UIs publish one. Every container, including executors that run your code, can therefore open outbound connections. Nothing in the stack downloads anything at runtime, but the network does not prevent it. Closing that path means an egress filter on the host, which is outside the Compose files. There is no egress filter today, and none is planned.
+!!! warning "`default` and `cluster` have outbound internet access"
+    Neither of these two networks is `internal`: Docker cannot publish a port from a container whose networks are all internal, and the Spark UIs publish one. Every container on them, including executors that run your code, can therefore open outbound connections. Nothing in the stack downloads anything at runtime, but the network does not prevent it. Closing that path means an egress filter on the host, which is outside the Compose files. There is no egress filter today, and none is planned.
 
 ## Start-up order
 
@@ -226,6 +243,7 @@ graph TB
 5. `spark-connect` starts after the master, the worker, the metastore and `storage-init` are healthy or finished. `spark-history` needs `storage-init`.
 6. With `sql` or `bi`, `trino` starts once the metastore is healthy and `storage-init` has finished.
 7. With `bi`, `superset-init` runs after `postgres-init`, a healthy `postgres` and a healthy `trino`, and `superset` starts after it exits 0.
+8. With `orchestration`, `airflow-init` runs after `postgres-init` and a healthy `postgres`, and `airflow` starts after it exits 0 and after `docker-socket-proxy` has started (it does not wait for the proxy to be healthy: only the benchmark DAG needs it). Airflow does not wait for Spark Connect. `just up` returns when both are healthy, but right after a cold start a task that runs again by itself can start before Spark Connect is ready.
 
 `--wait` returns when every long-running service is healthy and every one-shot has exited with status 0, and fails otherwise (see `WAIT_TIMEOUT` in [Installation](installation.md)). Running `just up` again on a running stack re-runs the one-shots, which are idempotent. A Spark Connect session that exists while the master restarts loses its executors: after the master restarts for any reason, restart the driver too with `docker compose restart spark-connect`.
 
@@ -237,6 +255,7 @@ graph TB
 | Your notebooks (and JupyterLab's own state under `.jupyter-state/`) | `DATA_DIR/notebooks` on the host (bind mount) | Owned by `HOST_UID` and `HOST_GID`; mode 700; created by `just init`. The examples are in the repository (`notebooks/examples`), mounted read-only |
 | PostgreSQL cluster | Named volume `postgres-data` (`flumendata_postgres-data`) | Owned by the image's PostgreSQL user, so it is a volume and not a path under `DATA_DIR` |
 | Spark logs, worker directories, shuffle and spill (`spark.local.dir`), S3A upload buffers, Spark Connect upload staging | A named volume per Spark service on `/opt/spark/work-dir`: `spark-master-work`, `spark-worker-1-work`, `spark-worker-2-work`, `spark-connect-work` and `spark-history-work` | On disk, never on tmpfs; the Spark Connect staging directory is cleared at every start |
+| Airflow's task logs | Named volume `airflow-logs` (`flumendata_airflow-logs`) | Files older than `AIRFLOW_LOG_RETENTION_DAYS` are deleted; the history of the runs, the users and the connections are in the `airflow` database of PostgreSQL. Your DAG files are in `dags/` of the repository, mounted read-only |
 | Scratch space of each container | A size-capped `tmpfs` at `/tmp` | Gone when the container stops |
 | Hive Metastore | Nothing on disk | Stateless; its schema is in PostgreSQL |
 
@@ -252,7 +271,9 @@ A plain `just up` starts the core. Optional components are Compose profiles, lis
 | `pipeline` | The pipeline client, run by `just pipeline-run`. Never enabled for `up`: the recipe refuses it |
 | `test` | The smoke-test container. Never enabled for `up`: `just test`, its Compose equivalent or the quickstart client runs it on demand, exactly as written, with no extra `run` flags |
 | `sql`, `bi` | `sql`: Trino. `bi`: Superset (`superset-init`, `superset`), and it brings Trino by itself, the one service that lists two profiles (`just up bi`) |
-| `orchestration`, `bench`, `gateway`, `uc` | Reserved for later phases; no service uses them yet |
+| `orchestration` | Airflow (`airflow-init`, `airflow`) and `docker-socket-proxy`: `just up orchestration` |
+| `bench` | The benchmark runner container (`bench-runner`, a placeholder until phase 4). Never enabled for `up`: `just bench-create` creates it and the benchmark DAG starts it |
+| `gateway`, `uc` | Reserved for later phases; no service uses them yet |
 
 You can also set `COMPOSE_PROFILES` in `.env` to start a set of profiles with every `just up`.
 
@@ -260,13 +281,13 @@ You can also set `COMPOSE_PROFILES` in `.env` to start a set of profiles with ev
 
 The stack runs two kinds of images, and `compose.yaml` never uses a floating tag:
 
-- **Built locally** by `docker buildx bake` through `just build` (and by `just up` for the stack images, and `just test` for the tests image): `flumendata.local/hive`, `flumendata.local/spark`, `flumendata.local/jupyter`, `flumendata.local/superset` (profile `bi`) and `flumendata.local/tests`. Compose runs them with `pull_policy: never`, so it never looks for them in a registry. Their base images are pinned by digest, every JAR and binary is checksum-verified during the build, and Python dependencies come from `uv.lock` files with hashes.
-- **Pulled** from a registry by tag and digest, exactly as written in `versions.env`: PostgreSQL, RustFS and Trino (profiles `sql` and `bi`).
+- **Built locally** by `docker buildx bake` through `just build` (and by `just up` for the stack images, and `just test` for the tests image): `flumendata.local/hive`, `flumendata.local/spark`, `flumendata.local/jupyter`, `flumendata.local/superset` (profile `bi`), `flumendata.local/airflow` (profile `orchestration`) and `flumendata.local/tests`. Compose runs them with `pull_policy: never`, so it never looks for them in a registry. Their base images are pinned by digest, every JAR and binary is checksum-verified during the build, and Python dependencies come from `uv.lock` files with hashes.
+- **Pulled** from a registry by tag and digest, exactly as written in `versions.env`: PostgreSQL, RustFS, Trino (profiles `sql` and `bi`) and the Docker socket proxy (profile `orchestration`).
 
 Every version, digest and checksum lives only in `versions.env`; the [compatibility matrix](../reference/compatibility.md) lists them. See [ADR-005](../adr/0005-compose-include-profiles.md) for the Compose layout and [ADR-006](../adr/0006-reproducibility.md) for the pinning rules.
 
 ## Configuration and memory
 
-Configuration files under `conf/` (`conf/hive`, `conf/spark`, `conf/postgres`, `conf/jupyter`, `conf/trino`, `conf/superset`) are mounted read-only into the containers, so an edit takes effect when the service restarts (`docker compose restart <service>`), with no rebuild. The files must be world-readable; `just init` and `just up` check that. Settings that depend on the host (ports, memory, bind addresses) come from `.env`; secrets reach each service only as environment variables of that service.
+Configuration files under `conf/` (`conf/hive`, `conf/spark`, `conf/postgres`, `conf/jupyter`, `conf/trino`, `conf/superset`, `conf/airflow`) are mounted read-only into the containers, so an edit takes effect when the service restarts (`docker compose restart <service>`), with no rebuild. The files must be world-readable; `just init` and `just up` check that. Settings that depend on the host (ports, memory, bind addresses) come from `.env`; secrets reach each service only as environment variables of that service.
 
 Every service has a memory limit, and the default profile set fits a 16 GB host. The limits, the measured use and the recommended combinations are in [Host setup](host-setup.md#memory-and-profiles); the sizing rule for the Spark workers is in [Environment Variables](../configuration/environment.md) and [ADR-007](../adr/0007-spark-workers.md).

@@ -16,9 +16,9 @@ O `.env` é só `CHAVE=VALOR`, uma por linha: sem aspas, sem espaços em volta d
 
 | Variável | Padrão | Significado |
 |---|---|---|
-| `BIND_ADDRESS` | `127.0.0.1` | Endereço em que publicam os serviços com autenticação nativa: o RustFS (API e console), o JupyterLab e o Superset (profile `bi`) hoje (uma só variável publica todos), Airflow e o gateway depois. Use um endereço da LAN só em rede confiável: o tráfego é HTTP puro, então a senha root do RustFS, a senha do JupyterLab e a senha do Superset (com o cookie de sessão) atravessam a LAN em claro a cada login e todos os dados S3 ficam sem criptografia. Um túnel SSH evita isso ([Acesso remoto](../getting-started/remote-access.md)) |
+| `BIND_ADDRESS` | `127.0.0.1` | Endereço em que publicam os serviços com autenticação nativa: o RustFS (API e console), o JupyterLab, o Superset (profile `bi`) e o Airflow (profile `orchestration`) hoje (uma só variável publica todos), e o gateway depois. Use um endereço da LAN só em rede confiável: o tráfego é HTTP puro, então a senha root do RustFS, a senha do JupyterLab e as senhas do Superset e do Airflow (com os cookies de sessão) atravessam a LAN em claro a cada login e todos os dados S3 ficam sem criptografia. Um túnel SSH evita isso ([Acesso remoto](../getting-started/remote-access.md)) |
 | `LOCAL_BIND_ADDRESS` | `127.0.0.1` | Endereço dos endpoints sem autenticação: UI do Spark master, History Server, Spark Connect e Trino. Deve continuar em loopback: o `scripts/check-pins.sh` recusa qualquer outro, porque quem alcança o Spark Connect executa código. De outra máquina, use um túnel SSH |
-| `PUBLIC_HOST` | `localhost` | Nome de host que as pessoas digitam no navegador. Compõe a origem CORS padrão do console do RustFS. Use o nome DNS ou o IP da LAN do servidor quando a stack roda em outra máquina. É também o único nome de `Host` extra que o Superset aceita (além de `localhost`, `superset` e endereços IP). Não pode conter `*` |
+| `PUBLIC_HOST` | `localhost` | Nome de host que as pessoas digitam no navegador. Compõe a origem CORS padrão do console do RustFS. Use o nome DNS ou o IP da LAN do servidor quando a stack roda em outra máquina. É também o único nome de `Host` extra que o Superset e o Airflow aceitam (além de `localhost`, do nome do próprio serviço e de endereços IP). Não pode conter `*` |
 
 A justificativa e as receitas de acesso estão em [Acesso remoto](../getting-started/remote-access.md).
 
@@ -29,7 +29,7 @@ A justificativa e as receitas de acesso estão em [Acesso remoto](../getting-sta
 | `DATA_DIR` | `./data` | Onde o RustFS guarda os objetos (`$DATA_DIR/rustfs`) e onde o JupyterLab guarda os seus notebooks (`$DATA_DIR/notebooks`). Caminhos relativos partem da raiz do repositório. Mantenha no sistema de arquivos do Linux (ext4 ou xfs), não em `/mnt/c` no WSL2. O PostgreSQL não fica aqui: usa o volume nomeado `postgres-data`, e cada serviço do Spark tem seu próprio volume de work-dir |
 | `RUSTFS_MEM_LIMIT` | `1g` | Limite de memória do container do RustFS. Aumente quando um worker passar de 4 cores: veja [Memória para o armazenamento](#storage-memory) |
 | `HOST_UID`, `HOST_GID` | seu `id -u` e `id -g` | Dono dos arquivos do RustFS e dos notebooks em `DATA_DIR`, e o usuário e grupo com que o container do JupyterLab roda. O `just init` preenche; o `scripts/gen-secrets.sh` se recusa a rodar como root, a menos que `FLUMEN_ALLOW_ROOT=1` esteja definido |
-| `COMPOSE_PROFILES` | vazio | Profiles, separados por vírgula, que um `just up` ou `docker compose up` simples também sobe: `scale`, `sql`, `bi`, `orchestration`, `bench`, `gateway`, `uc`. Vazio significa só o core. `scale`, `sql` e `bi` existem hoje (o `bi` traz o Trino sozinho, e o `just up` constrói a imagem do Superset quando o `bi` está ativo); os demais chegam com suas fases ([plano](../roadmap/v2-plan.md)). Não coloque `test` aqui |
+| `COMPOSE_PROFILES` | vazio | Profiles, separados por vírgula, que um `just up` ou `docker compose up` simples também sobe: `scale`, `sql`, `bi`, `orchestration`, `gateway`, `uc`. Vazio significa só o core. `scale`, `sql`, `bi` e `orchestration` existem hoje (o `bi` traz o Trino sozinho, e o `just up` constrói a imagem do Superset quando o `bi` está ativo e a do Airflow quando o `orchestration` está); os demais chegam com suas fases ([plano](../roadmap/v2-plan.md)). Não coloque `test`, `pipeline` nem `bench` aqui: o `just test`, o `just pipeline-run` e o `just bench-create` cuidam deles |
 
 O `just init` cria `$DATA_DIR/rustfs` e `$DATA_DIR/notebooks` (modo 700) e um arquivo marcador, `$DATA_DIR/.flumendata-data`. O `just clean --data` se recusa a apagar qualquer coisa num diretório sem esse marcador; quando roda, apaga os seus notebooks junto com os objetos.
 
@@ -87,12 +87,20 @@ Quando o limite é baixo demais, o RustFS primeiro enche a memória e o swap del
 | `RUSTFS_CONSOLE_PORT` | `9001` | Console do RustFS | `BIND_ADDRESS` |
 | `JUPYTER_PORT` | `8888` | JupyterLab | `BIND_ADDRESS` |
 | `SUPERSET_PORT` | `8088` | Superset (profile `bi`; tem login próprio) | `BIND_ADDRESS` |
+| `AIRFLOW_PORT` | `8085` | Airflow (profile `orchestration`; tem login próprio) | `BIND_ADDRESS` |
 | `SPARK_MASTER_UI_PORT` | `8080` | UI do Spark master | `LOCAL_BIND_ADDRESS` |
 | `SPARK_CONNECT_PORT` | `15002` | Spark Connect | `LOCAL_BIND_ADDRESS` |
 | `SPARK_HISTORY_PORT` | `18080` | Spark History Server | `LOCAL_BIND_ADDRESS` |
 | `TRINO_PORT` | `8082` | Trino (profiles `sql` e `bi`; sem autenticação) | `LOCAL_BIND_ADDRESS` |
 
 O PostgreSQL (5432) e o Hive Metastore (9083) nunca são publicados, nem as portas de RPC do Spark. O `scripts/check-pins.sh` confere isso na configuração resolvida a cada `just up`.
+
+## Airflow
+
+| Variável | Padrão | Significado |
+|---|---|---|
+| `AIRFLOW_LOG_RETENTION_DAYS` | `14` (comentada no `.env.example`) | Dias de retenção dos logs de tarefa no volume `airflow-logs`: o container `airflow` apaga os arquivos mais antigos na partida e a cada hora. Deve ser um número inteiro; qualquer outra coisa faz o container sair na partida. Nada mais limita o tamanho dos logs ([Airflow](../services/airflow.md#logs)) |
+| `DOCKER_SOCKET` | `/var/run/docker.sock` (comentada no `.env.example`) | Caminho do socket do Docker no host, que só o `docker-socket-proxy` monta, somente leitura, para que a DAG de benchmark possa iniciar, parar e ler o log de um container. O padrão é onde um Docker rootful o tem; defina o caminho do seu quando estiver em outro lugar. O `scripts/check-pins.sh` aceita só um caminho absoluto terminado em `.sock`. O Docker rootless não é suportado ([Airflow](../services/airflow.md#docker-proxy)) |
 
 ## Armazenamento de objetos
 
@@ -112,7 +120,7 @@ Deixe-os vazios no `.env.example`: o `just init` preenche cada um que estiver va
 | `POSTGRES_PASSWORD` | PostgreSQL, `postgres-init` | Senha do superusuário, usada pelo `just psql` |
 | `METASTORE_DB_PASSWORD` | `postgres-init`, Hive Metastore | Senha do role `metastore` |
 | `SUPERSET_DB_PASSWORD` | `postgres-init`, Superset | Senha do role `superset` (o banco de metadados do Superset) |
-| `AIRFLOW_DB_PASSWORD` | `postgres-init` | Role e banco de um serviço de fase futura; já são criados agora |
+| `AIRFLOW_DB_PASSWORD` | `postgres-init`, Airflow | Senha do role `airflow` (o banco de metadados do Airflow) |
 | `RUSTFS_ROOT_PASSWORD` | RustFS, `storage-init` | Senha root. Só para administração: nenhum workload a recebe |
 | `S3_ACCESS_KEY`, `S3_SECRET_KEY` | Spark, Hive Metastore, testes, JupyterLab, Trino | Chave de workload com privilégio mínimo, limitada aos `S3_BUCKETS` pelo `storage-init`. A access key tem 20 caracteres |
 | `SPARK_AUTH_SECRET` | Spark master, workers, Spark Connect | Segredo compartilhado do RPC do próprio Spark (`spark.authenticate`) |
@@ -120,7 +128,10 @@ Deixe-os vazios no `.env.example`: o `just init` preenche cada um que estiver va
 | `TRINO_SHARED_SECRET` | Trino (profiles `sql` e `bi`) | `internal-communication.shared-secret` do Trino; exigido mesmo com um único nó |
 | `SUPERSET_SECRET_KEY` | Superset (profile `bi`) | `SECRET_KEY` do Flask: assina os cookies de sessão e cifra as senhas das conexões de banco guardadas no Superset |
 | `SUPERSET_ADMIN_PASSWORD` | `superset-init` do Superset, testes | Senha do usuário `admin` do Superset, em texto puro no `.env` (modo 600): usada para criá-lo na primeira vez que o `just up bi` roda, e nunca mais (um admin existente mantém a senha). Para escolher a sua, edite no `.env` antes disso, ou troque depois com `just superset-password`, que também atualiza o `.env`. No mínimo 12 caracteres imprimíveis, sem espaços, sem nenhum de `$ # ' " \` nem a crase; um valor menor faz o `superset-init` falhar. Não a esvazie |
-| `AIRFLOW_ADMIN_PASSWORD`, `AIRFLOW_FERNET_KEY`, `AIRFLOW_API_SECRET_KEY`, `AIRFLOW_JWT_SECRET` | Airflow (fase 3) | Senha inicial do admin, chave Fernet e segredos de assinatura |
+| `AIRFLOW_ADMIN_PASSWORD` | `airflow-init` do Airflow, testes | Senha do usuário `admin` do Airflow, em texto puro no `.env` (modo 600): usada para criá-lo na primeira vez que o `just up orchestration` roda, e nunca mais (um admin existente mantém a senha). Para escolher a sua, edite no `.env` antes disso, ou troque depois com `just airflow-password`, que também atualiza o `.env`. No mínimo 12 caracteres imprimíveis, sem espaços, sem nenhum de `$ # ' " \` nem a crase; um valor menor faz o `airflow-init` falhar. Não a esvazie |
+| `AIRFLOW_FERNET_KEY` | Airflow (profile `orchestration`) | Criptografa as senhas das conexões e as variáveis guardadas no banco do Airflow |
+| `AIRFLOW_API_SECRET_KEY` | Airflow (profile `orchestration`) | Assina a sessão do navegador |
+| `AIRFLOW_JWT_SECRET` | Airflow (profile `orchestration`) | Assina os tokens de API (o navegador também usa um) |
 
 O `just init` num `.env` existente acrescenta qualquer chave de segredo que esteja faltando, sem tocar no resto. Ele não acrescenta configurações não secretas que um `.env.example` mais novo tenha introduzido: os padrões do Compose cobrem essas, e você pode copiar à mão as linhas que quiser.
 
@@ -143,7 +154,8 @@ Esvazie o valor no `.env` (`KEY=`), rode `just init` e depois `just up`, a não 
 | Segredo | O que acontece | Passo extra |
 |---|---|---|
 | `SPARK_AUTH_SECRET` | O Compose recria o master, os workers e o Spark Connect juntos; consultas em andamento e sessões do Connect terminam. O History Server não faz RPC do Spark e continua rodando | Se o worker 2 estiver rodando, use `just up scale`: um `just up` simples não o recria, então ele ficaria com o segredo antigo e não conseguiria se registrar no master. Todos os demais precisam ter o mesmo valor, o que o `just up` garante |
-| `METASTORE_DB_PASSWORD`, `AIRFLOW_DB_PASSWORD` | O `postgres-init` roda a cada `just up` e ajusta a senha de cada role ao valor do `.env`; o serviço que a usa é recriado com ela | Nenhum |
+| `METASTORE_DB_PASSWORD` | O `postgres-init` roda a cada `just up` e ajusta a senha do role ao valor do `.env`; o Hive Metastore é recriado com ela | Nenhum |
+| `AIRFLOW_DB_PASSWORD` | O `postgres-init` ajusta a senha do role ao valor novo, mas um `airflow` em execução mantém a antiga no ambiente e as suas novas conexões ao banco falham na autenticação | Com o Airflow rodando, use `just up orchestration` (ou deixe `orchestration` no `COMPOSE_PROFILES`): um `just up` simples não toca no profile inativo, então o Airflow não seria recriado. Recriá-lo interrompe as tarefas em execução, que então rodam de novo |
 | `SUPERSET_DB_PASSWORD` | O `postgres-init` ajusta a senha do role ao valor novo, mas um `superset` em execução mantém a antiga no ambiente e as suas novas conexões ao banco falham na autenticação | Com o Superset rodando, use `just up bi` (ou deixe `bi` no `COMPOSE_PROFILES`): um `just up` simples não toca no profile inativo, então o Superset não seria recriado |
 | `TRINO_SHARED_SECRET` | O Trino é recriado com o valor novo | Com o Trino rodando, use `just up sql` ou `just up bi` |
 | `POSTGRES_PASSWORD` | O PostgreSQL só aplica esta variável quando cria um volume de dados novo, então o servidor em execução mantém a senha antiga até você mudá-la no banco, e o `postgres-init` entra com o valor do `.env` | Nesta ordem: (1) esvazie o valor e rode `just init`; o servidor ainda tem a senha antiga, e o `just psql` não precisa de senha; (2) mostre o valor novo com `sed -n 's/^POSTGRES_PASSWORD=//p' .env`, rode `just psql`, depois `\password postgres` (use o seu `POSTGRES_USER`) e digite-o duas vezes; (3) rode `just up`. Não rode `just up` entre (1) e (2): o `postgres-init` não conseguiria entrar |
@@ -153,7 +165,10 @@ Esvazie o valor no `.env` (`KEY=`), rode `just init` e depois `just up`, a não 
 | `JUPYTER_PASSWORD` | O `jupyterlab` é recriado; sessões e kernels abertos terminam | Use `just jupyter-password`: ele pede a nova senha num prompt oculto, grava no `.env` e recria só o `jupyterlab` |
 | `SUPERSET_SECRET_KEY` | `superset-init` e `superset` são recriados com a nova chave; todas as sessões e tokens de API terminam | Com o Superset rodando, use `just up bi` (um `just up` simples não toca no profile inativo). As senhas guardadas nas conexões de banco do próprio Superset são cifradas com a chave e não podem mais ser lidas depois da troca. **Antes** de trocar a chave, anote quais conexões têm senha e apague-as; troque a chave e rode `just up bi`; depois crie as conexões de novo (a conexão Trino provisionada não tem senha, então não precisa de nada) |
 | `SUPERSET_ADMIN_PASSWORD` | Esvaziá-la e rodar `just init` só gera um valor para o `.env`: um admin existente mantém a senha, porque o `superset-init` cria o usuário uma vez, e o teste de login falha até os dois voltarem a coincidir | Não a esvazie: use `just superset-password` para trocar a senha no Superset e no `.env` juntos |
-| Segredos do Airflow | Ainda não estão em uso | A página de cada serviço explica a rotação quando ele chegar |
+| `AIRFLOW_FERNET_KEY` | O `airflow-init` e o `airflow` são recriados com a chave nova. A chave criptografa as senhas das conexões e as variáveis guardadas no banco do Airflow, e o que foi guardado com a chave antiga deixa de poder ser lido | Com o Airflow rodando, use `just up orchestration` (um `just up` simples não toca no profile inativo). **Antes** de trocar a chave, anote quais conexões têm senha e quais variáveis você usa, e apague-as; troque a chave e rode `just up orchestration`; depois crie tudo de novo. Uma instalação nova não tem nada disso, então não perde nada |
+| `AIRFLOW_API_SECRET_KEY` | O `airflow-init` e o `airflow` são recriados; toda sessão do navegador termina | Com o Airflow rodando, use `just up orchestration` |
+| `AIRFLOW_JWT_SECRET` | O `airflow-init` e o `airflow` são recriados; todo token de API termina, e o navegador também usa um token desse tipo | Com o Airflow rodando, use `just up orchestration`. Depois de um vazamento suspeito, procure também usuários que você não criou ([Airflow](../services/airflow.md#security)) |
+| `AIRFLOW_ADMIN_PASSWORD` | Esvaziá-la e rodar `just init` só gera um valor para o `.env`: um admin existente mantém a senha, porque o `airflow-init` cria o usuário uma vez, e o teste de login falha até os dois voltarem a coincidir | Não a esvazie: use `just airflow-password` para trocar a senha no Airflow e no `.env` juntos |
 
 !!! warning "Os segredos aparecem no `docker inspect`"
     O Compose entrega os segredos aos containers como variáveis de ambiente, então quem consegue rodar `docker` no host (membro do grupo `docker`) consegue lê-los. A imagem do Spark mantém o `SPARK_AUTH_SECRET` fora das linhas de comando e fora do ambiente das JVMs dos daemons, e a imagem do JupyterLab faz o hash do `JUPYTER_PASSWORD` na partida e o remove do ambiente do servidor, mas o `docker inspect` ainda mostra os dois. O `just config` esconde os valores; o `just config --full` os imprime.

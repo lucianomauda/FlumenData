@@ -13,6 +13,7 @@ Comportamentos da stack que podem surpreender, com o motivo e o que fazer em cad
 | [Achados na imagem do JupyterLab](#jupyterlab-image-findings) | Scan de vulnerabilidades | Aceitos, com condições; não clone repositórios não confiáveis |
 | [Superset: a coluna de número de linha e os mapas](#superset-display) | A tabela de resultados do SQL Lab e gráficos sobre mapa | Cosmético: os dados não são afetados; nada a fazer |
 | [Achados na imagem do Superset](#superset-image-findings) | Scan de vulnerabilidades | Aceitos, com condições; mantenha as proteções do Superset e não adicione results backend nem tipos especiais de conexão |
+| [Achados na imagem do Airflow](#airflow-image-findings) | Scan de vulnerabilidades | Aceitos, com condições; mantenha a proteção de login, o container selado e as DAGs em que você confia |
 
 ## Dados locais pelo Spark Connect {#local-data}
 
@@ -132,3 +133,16 @@ O que isso pede de você, em palavras simples, porque adicionar qualquer item ab
 - **Não rode o container como root, não adicione capabilities nem monte o socket do Docker.**
 
 A imagem não tem compilador, `pip`, `uv` nem pacote `-dev`, e o build falha se sobrar um arquivo setuid ou o script `dpkg-source`, então não há nada para você remover.
+
+## Achados aceitos na imagem do Airflow {#airflow-image-findings}
+
+O scan de vulnerabilidades da imagem `airflow` (Debian 13, a base que a Apache publica) aponta 43 achados HIGH, nenhum CRITICAL, em 18 pacotes Debian que ainda não têm correção: as bibliotecas MIT Kerberos, util-linux, ncurses, SQLite, as bibliotecas do systemd, acl, dpkg, expat, `gpgv`, `perl-base` e mais alguns. O build já remove 85 pacotes de que nada aqui precisa (`git`, `curl`, `wget`, OpenSSH, `sudo`, a CLI do Docker, o GnuPG, os clientes de banco, compiladores e headers), o que levou o primeiro scan de 516 achados a estes. Eles são aceitos sob a condição rígida **H10**: a porta é publicada só porque toda requisição exige o login; o container roda como uid 50000 (nunca root) na rede de clientes e na `internal` (compartilhada só com o `docker-socket-proxy`), com sistema de arquivos raiz somente leitura, sem capabilities, com `no-new-privileges` e sem o socket do Docker; e a imagem não tem pip, uv nem arquivo setuid. As exceções valem só para essa imagem, e a tabela completa, com os identificadores e o motivo de cada linha, está na [página de compatibilidade](compatibility.md#achados-do-trivy-aceitos-nas-imagens-construidas).
+
+O que isso pede de você:
+
+- **Mantenha toda requisição autenticada, e mantenha a proteção de login.** O Airflow é publicado em `BIND_ADDRESS` só porque nenhuma página funciona sem login. Não troque pelo login padrão do Airflow 3 (ele guarda as senhas em texto puro), não adicione um papel anônimo e não edite `conf/airflow/flumendata_auth.py`: o serviço se recusa a iniciar sem ele.
+- **Quem pode adicionar uma DAG é administrador.** Uma DAG é código com os direitos do serviço e o ambiente do container (a senha do banco, a chave Fernet). Não passe entrada não confiável (bancos SQLite, XML, arquivos compactados) para código numa DAG: os achados em SQLite e expat supõem que ninguém o faça.
+- **Mantenha o container selado.** Não o rode como root, não adicione capabilities, não publique outra porta e não monte o socket do Docker.
+- **Não configure Kerberos, LDAP nem OAuth.** Os achados nas bibliotecas Kerberos supõem que ninguém as negocie.
+- **Mantenha desligada a configuração de cabeçalhos de proxy** enquanto a porta 8085 estiver publicada; só o gateway da fase 5 pode ser esse proxy, depois de uma revisão.
+- **Leia os avisos de segurança do Airflow à mão.** O scan vê pacotes Debian, não as bibliotecas Python do Airflow e dos providers, então uma vulnerabilidade publicada nelas só aparece na página de segurança do Apache Airflow (<https://security.apache.org/projects/airflow/>) e nos registros de CVE, antes de uma nova versão mover o lock.

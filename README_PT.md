@@ -18,11 +18,11 @@
 
 ## O que é o FlumenData?
 
-O FlumenData roda os blocos de uma plataforma de dados gerenciada em uma máquina sob o seu controle: Spark com Delta Lake, um catálogo, armazenamento de objetos compatível com S3, notebooks, SQL e BI e, nas próximas fases, orquestração e um laboratório de benchmark de engines. Tudo é travado em versão (imagens por digest, JARs por checksum, Python por lockfile) e roda sem alterações no WSL2, no Linux bare-metal e em um servidor Linux headless na sua rede local.
+O FlumenData roda os blocos de uma plataforma de dados gerenciada em uma máquina sob o seu controle: Spark com Delta Lake, um catálogo, armazenamento de objetos compatível com S3, notebooks, SQL, BI e orquestração e, nas próximas fases, um laboratório de benchmark de engines. Tudo é travado em versão (imagens por digest, JARs por checksum, Python por lockfile) e roda sem alterações no WSL2, no Linux bare-metal e em um servidor Linux headless na sua rede local.
 
 ## Status
 
-**O FlumenData 2.0 está em andamento** na branch `v2`. A fase 1, o núcleo reprodutível, entrega RustFS, PostgreSQL, Hive Metastore, Spark 4.3.0 com Delta Lake 4.5.0 (master, workers, Spark Connect, History Server), smoke tests e CI. A fase 2 acrescenta JupyterLab com notebooks de exemplo (também usável pelo VS Code), Spark Declarative Pipelines, Trino (`just up sql`) e Superset (`just up bi`). Airflow, o laboratório de benchmark e o gateway autenticado chegam nas próximas fases; veja o [plano](docs/roadmap/v2-plan.pt.md). Vindo da 1.x? Leia [Atualizando da 1.x](docs/getting-started/upgrade-from-1x.pt.md).
+**O FlumenData 2.0 está em andamento** na branch `v2`. A fase 1, o núcleo reprodutível, entrega RustFS, PostgreSQL, Hive Metastore, Spark 4.3.0 com Delta Lake 4.5.0 (master, workers, Spark Connect, History Server), smoke tests e CI. A fase 2 acrescenta JupyterLab com notebooks de exemplo (também usável pelo VS Code), Spark Declarative Pipelines, Trino (`just up sql`) e Superset (`just up bi`). A fase 3 acrescenta o Airflow (`just up orchestration`) com quatro DAGs de exemplo: um job PySpark, o pipeline medallion, a manutenção do Delta e um gatilho de benchmark. O laboratório de benchmark e o gateway autenticado chegam nas próximas fases; veja o [plano](docs/roadmap/v2-plan.pt.md). Vindo da 1.x? Leia [Atualizando da 1.x](docs/getting-started/upgrade-from-1x.pt.md).
 
 ## Arquitetura
 
@@ -32,10 +32,12 @@ Como os serviços se conectam entre si, hoje e quando a 2.0 estiver completa.
 
 ```mermaid
 graph TB
-    subgraph tools["Notebooks, pipelines e BI"]
+    subgraph tools["Notebooks, pipelines, BI e orquestração"]
         PIPE["Declarative Pipelines<br/>just pipeline-run"]
         JUPYTER["JupyterLab<br/>notebooks"]
         SUPERSET["Superset<br/>dashboards · profile bi"]
+        AIRFLOW["Airflow<br/>jobs agendados · profile orchestration"]
+        PROXY["Proxy do socket do Docker<br/>profile orchestration"]
     end
 
     subgraph engines["Engines"]
@@ -59,6 +61,9 @@ graph TB
     JUPYTER -->|S3| RUSTFS
     SUPERSET -->|SQL, somente leitura| TRINO
     SUPERSET --> POSTGRES
+    AIRFLOW -->|Spark Connect| CONNECT
+    AIRFLOW --> POSTGRES
+    AIRFLOW -->|API do Docker, 4 chamadas| PROXY
     CONNECT -->|pede executores| MASTER
     MASTER --> WORKERS
     CONNECT <-->|tarefas, resultados| WORKERS
@@ -79,7 +84,7 @@ graph TB
     classDef layer fill:#9CA3AF14,stroke:#9CA3AF
     classDef group fill:#00D2C414,stroke:#008497
     class JUPYTER,CONNECT,MASTER,WORKERS,HISTORY,HIVE core
-    class PIPE,SUPERSET,TRINO optional
+    class PIPE,SUPERSET,AIRFLOW,PROXY,TRINO optional
     class POSTGRES,RUSTFS store
     class tools,engines,foundation layer
     class spark group
@@ -97,7 +102,7 @@ graph TB
     subgraph tools["Notebooks, pipelines, BI e orquestração"]
         PIPE["Declarative Pipelines"]
         JUPYTER["JupyterLab"]
-        AIRFLOW["Airflow<br/>jobs agendados<br/>fase 3"]
+        AIRFLOW["Airflow<br/>jobs agendados"]
         SUPERSET["Superset"]
     end
 
@@ -143,9 +148,9 @@ graph TB
     classDef planned fill:#7B2CBF40,stroke:#A467ED,stroke-width:2px,stroke-dasharray:5 3
     classDef layer fill:#9CA3AF14,stroke:#9CA3AF
     class JUPYTER,SPARK,HIVE core
-    class PIPE,SUPERSET,TRINO optional
+    class PIPE,SUPERSET,AIRFLOW,TRINO optional
     class POSTGRES,RUSTFS store
-    class GATEWAY,AIRFLOW,BENCH,UNITY planned
+    class GATEWAY,BENCH,UNITY planned
     class tools,engines,foundation,USERS layer
 ```
 
@@ -178,7 +183,7 @@ A documentação da 2.0 está publicada em <https://lucianomauda.github.io/Flume
 - [Início Rápido](docs/getting-started/quickstart.pt.md)
 - [Arquitetura](docs/getting-started/architecture.pt.md)
 - [Acesso remoto](docs/getting-started/remote-access.pt.md)
-- [JupyterLab](docs/services/jupyterlab.pt.md), [Trino](docs/services/trino.pt.md) e [Superset](docs/services/superset.pt.md)
+- [JupyterLab](docs/services/jupyterlab.pt.md), [Trino](docs/services/trino.pt.md), [Superset](docs/services/superset.pt.md) e [Airflow](docs/services/airflow.pt.md)
 - [Comandos](docs/configuration/commands.pt.md)
 - [Limitações conhecidas](docs/reference/known-limitations.pt.md)
 
