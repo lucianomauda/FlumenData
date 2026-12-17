@@ -1,7 +1,10 @@
 # FlumenData
 
 <p align="center">
-  <img src="docs/assets/images/flumendata-logowithname.png" alt="FlumenData" width="360">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/images/flumendata-on-dark.svg">
+    <img src="docs/assets/images/flumendata-on-light.svg" alt="FlumenData" width="360">
+  </picture>
 </p>
 
 <p align="center"><strong>Um homelab de lakehouse no estilo Databricks: Spark, Delta Lake, catálogo Hive Metastore e armazenamento compatível com S3 sobre Docker Compose</strong></p>
@@ -70,11 +73,11 @@ graph TB
     WORKERS ~~~ HIVE
     MASTER ~~~ HISTORY
 
-    classDef core fill:#15798340,stroke:#157983,stroke-width:2px
-    classDef optional fill:#0082C840,stroke:#0082C8,stroke-width:2px
+    classDef core fill:#00D2C440,stroke:#008497,stroke-width:2px
+    classDef optional fill:#0066FF33,stroke:#0066FF,stroke-width:2px
     classDef store fill:#9CA3AF66,stroke:#6B7280,stroke-width:2px
     classDef layer fill:#9CA3AF14,stroke:#9CA3AF
-    classDef group fill:#15798314,stroke:#157983
+    classDef group fill:#00D2C414,stroke:#008497
     class JUPYTER,CONNECT,MASTER,WORKERS,HISTORY,HIVE core
     class PIPE,SUPERSET,TRINO optional
     class POSTGRES,RUSTFS store
@@ -134,19 +137,19 @@ graph TB
     AIRFLOW --> POSTGRES
     SUPERSET --> POSTGRES
 
-    classDef core fill:#15798340,stroke:#157983,stroke-width:2px
-    classDef optional fill:#0082C840,stroke:#0082C8,stroke-width:2px
+    classDef core fill:#00D2C440,stroke:#008497,stroke-width:2px
+    classDef optional fill:#0066FF33,stroke:#0066FF,stroke-width:2px
     classDef store fill:#9CA3AF66,stroke:#6B7280,stroke-width:2px
-    classDef planned fill:#FDA93140,stroke:#D97F00,stroke-width:2px,stroke-dasharray:5 3
+    classDef planned fill:#7B2CBF40,stroke:#A467ED,stroke-width:2px,stroke-dasharray:5 3
     classDef layer fill:#9CA3AF14,stroke:#9CA3AF
     class JUPYTER,SPARK,HIVE core
     class PIPE,SUPERSET,TRINO optional
     class POSTGRES,RUSTFS store
     class GATEWAY,AIRFLOW,BENCH,UNITY planned
-    class tools,engines,foundation layer
+    class tools,engines,foundation,USERS layer
 ```
 
-As cores são as do diagrama da situação atual. As caixas laranja com borda tracejada ainda não existem; cada uma mostra a fase que a traz, e elas também serão opcionais. O gateway também ficará na frente das UIs do Spark, do Spark Connect, do Trino e do RustFS. O Unity Catalog é uma prova de conceito que termina numa decisão: até lá, o catálogo continua sendo o Hive Metastore.
+As cores são as do diagrama da situação atual. As caixas roxas com borda tracejada ainda não existem; cada uma mostra a fase que a traz, e elas também serão opcionais. O gateway também ficará na frente das UIs do Spark, do Spark Connect, do Trino e do RustFS. O Unity Catalog é uma prova de conceito que termina numa decisão: até lá, o catálogo continua sendo o Hive Metastore.
 
 ## Requisitos
 

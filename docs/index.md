@@ -1,12 +1,12 @@
 # FlumenData
 
 <div class="fd-hero">
-  <img src="assets/images/flumendata-logowithname.png" alt="FlumenData logo">
+  <img src="assets/images/flumendata-vertical-on-dark.svg" alt="FlumenData logo">
   <p>A Databricks-like lakehouse for your own machine: Spark, Delta Lake, a Hive Metastore catalog and S3-compatible storage, on Docker Compose.</p>
   <div class="fd-tags">
-    <span class="fd-tag trino">Spark Connect</span>
-    <span class="fd-tag jupiter">Delta Lake</span>
-    <span class="fd-tag healthy">Reproducible</span>
+    <span class="fd-tag blue">Spark Connect</span>
+    <span class="fd-tag mint">Delta Lake</span>
+    <span class="fd-tag violet">Reproducible</span>
   </div>
 </div>
 
@@ -79,11 +79,11 @@ graph TB
     WORKERS ~~~ HIVE
     MASTER ~~~ HISTORY
 
-    classDef core fill:#15798340,stroke:#157983,stroke-width:2px
-    classDef optional fill:#0082C840,stroke:#0082C8,stroke-width:2px
+    classDef core fill:#00D2C440,stroke:#008497,stroke-width:2px
+    classDef optional fill:#0066FF33,stroke:#0066FF,stroke-width:2px
     classDef store fill:#9CA3AF66,stroke:#6B7280,stroke-width:2px
     classDef layer fill:#9CA3AF14,stroke:#9CA3AF
-    classDef group fill:#15798314,stroke:#157983
+    classDef group fill:#00D2C414,stroke:#008497
     class JUPYTER,CONNECT,MASTER,WORKERS,HISTORY,HIVE core
     class PIPE,SUPERSET,TRINO optional
     class POSTGRES,RUSTFS store
@@ -151,19 +151,19 @@ graph TB
     AIRFLOW --> POSTGRES
     SUPERSET --> POSTGRES
 
-    classDef core fill:#15798340,stroke:#157983,stroke-width:2px
-    classDef optional fill:#0082C840,stroke:#0082C8,stroke-width:2px
+    classDef core fill:#00D2C440,stroke:#008497,stroke-width:2px
+    classDef optional fill:#0066FF33,stroke:#0066FF,stroke-width:2px
     classDef store fill:#9CA3AF66,stroke:#6B7280,stroke-width:2px
-    classDef planned fill:#FDA93140,stroke:#D97F00,stroke-width:2px,stroke-dasharray:5 3
+    classDef planned fill:#7B2CBF40,stroke:#A467ED,stroke-width:2px,stroke-dasharray:5 3
     classDef layer fill:#9CA3AF14,stroke:#9CA3AF
     class JUPYTER,SPARK,HIVE core
     class PIPE,SUPERSET,TRINO optional
     class POSTGRES,RUSTFS store
     class GATEWAY,AIRFLOW,BENCH,UNITY planned
-    class tools,engines,foundation layer
+    class tools,engines,foundation,USERS layer
 ```
 
-The colours are those of the diagram of today. Orange boxes with a dashed border do not exist yet; each one shows the phase that brings it, and they will be optional too. The gateway will also front the Spark UIs, Spark Connect, Trino and RustFS. Unity Catalog is a proof of concept that ends in a decision: the Hive Metastore stays the catalog until then.
+The colours are those of the diagram of today. Purple boxes with a dashed border do not exist yet; each one shows the phase that brings it, and they will be optional too. The gateway will also front the Spark UIs, Spark Connect, Trino and RustFS. Unity Catalog is a proof of concept that ends in a decision: the Hive Metastore stays the catalog until then.
 
 The tasks, decisions and acceptance criteria of every phase are in the [FlumenData 2.0 plan](roadmap/v2-plan.md).
 

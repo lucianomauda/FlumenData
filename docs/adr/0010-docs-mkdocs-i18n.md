@@ -48,6 +48,7 @@ Negative:
 ## Implementation
 
 - `mkdocs.yml`: theme, `i18n` plugin (suffix), `nav_translations`, `validation`, Markdown extensions (`attr_list`, `admonition`, `toc`, Mermaid through `pymdownx.superfences`).
+- `docs/assets/styles/brand.css` and `docs/assets/images/`: the visual identity. The style sheet is the reference for the palette. The horizontal logo is for the header and the READMEs (one file for dark and one for light backgrounds), the vertical one for the home page; the symbol is never narrower than 48 px, and below that the simplified favicon is used.
 - `tools/ci/pyproject.toml` and `tools/ci/uv.lock`: the pinned toolchain; `scripts/ci/py.sh` and `scripts/ci/lint.sh mkdocs bilingual` run it.
 - `scripts/check-bilingual.py` and `scripts/ci/check-docs-versions.py`.
 - The `docs` job of `.github/workflows/ci.yml`.
