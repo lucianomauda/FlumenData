@@ -123,7 +123,7 @@ graph TB
 | superset-init | `bi` (one-shot) | 768 MB | — | 246 | `superset db upgrade`, admin, `superset init`, a conexão e os datasets do Trino provisionados, e então termina; o valor é o pico amostrado num banco já existente (o que o `just up bi` encontra em toda subida depois da primeira). Um banco novo é coberto por outra medição, não por esta: na sessão s3 da tarefa 2.4 um banco novo terminou dentro de 768 MiB com o conjunto de pacotes anterior (antes das atualizações dos pacotes da base), e toda execução `bi` da CI começa de um banco novo, então essa entrada prova de novo que ele termina dentro do limite |
 | airflow | `orchestration` | 1,5 GB | ≈ 778–826 | 953 | quatro processos em um container, LocalExecutor, no máximo duas tarefas por vez (`parallelism` 2). Depois de cada uma de três execuções completas seguidas do `just test` (3.4.1) a memória dos processos (`anon`) foi 883, 891 e 893 MiB, sem swap; o `memory.peak` do kernel foi 1239 MiB, 81% do limite, com o cache de páginas. Duas tarefas PySpark ao mesmo tempo levaram o `anon` a 1129 MiB e três a 1247 MiB, e por isso o `parallelism` é 2. O pico amostrado e os valores de tarefas em paralelo são da 3.4.0; tarefa 3.1 |
 | airflow-init | `orchestration` (one-shot) | 768 MB | — | 183 | `airflow db migrate` e o usuário admin, e então termina; o valor é o `memory.peak` do kernel num banco vazio (167 MiB num banco já existente), medido com a 3.4.0 |
-| docker-socket-proxy | `orchestration` | 64 MB | — | — | permite ao Airflow iniciar e acompanhar os containers de benchmark que o Compose criou, e nada mais |
+| docker-socket-proxy | `orchestration` | 64 MB | ≈ 3 | 7,1 | permite ao Airflow iniciar e acompanhar o container de benchmark que o Compose criou, e nada mais; amostrado com `docker stats` (2026-12-17, tarefa 3.2): 5,3 MiB durante uma rodada de benchmark, 7,1 MiB depois de duas execuções completas do `just test` |
 | bench runner | `bench` | igual ao recurso do cluster comparado | — | — | executado sob demanda |
 | caddy | `gateway` | 128 MB | — | — | |
 | unity-catalog | `uc` | 1 GB | — | — | só na prova de conceito |
@@ -331,7 +331,7 @@ Agentes **nunca** fazem commit, push ou alteram versões fora do `versions.env`.
 - [x] 2.5 Docs da fase 2
 - [x] 2.6 Spark 4.3.0 + Delta 4.5.0
 - [x] 3.1 Imagem Airflow 3.4
-- [ ] 3.2 DAGs de exemplo
+- [x] 3.2 DAGs de exemplo
 - [ ] 3.3 Docs da fase 3
 - [ ] 4.1 Dados TPC-H
 - [ ] 4.2 Harness + adapters
