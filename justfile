@@ -89,6 +89,11 @@ lock image *args:
     env "${pins[@]}" SOURCE_DATE_EPOCH="$(scripts/ci/build-plan.sh fallback-epoch)" GIT_REVISION="lock" \
       IMAGE_DIR="$image" UV_LOCK_ARGS="$uv_args" \
       docker buildx bake -f docker-bake.hcl lock
+    # The lock is exported with the build's constant SOURCE_DATE_EPOCH as its mtime, and BuildKit's local
+    # source decides "unchanged" by path, size and mtime, not by content. A new lock of the same size (for
+    # example `--upgrade-package` to a version with the same number of characters) would then be served from
+    # the old copy by the next build. Touching the file gives it a new mtime.
+    touch "images/$image/uv.lock"
 
 # Start the core plus the given profiles (and COMPOSE_PROFILES of .env): just up | just up bi | just up scale.
 # `bi` brings Trino. Builds the local images of the selected services when they are not at the revision of
@@ -295,7 +300,11 @@ test *args: _env
     workers="$(printf '%s\n' "$running" | grep -E '^spark-worker-[0-9]+$' | sort | paste -sd, -)" || true
     # Every running service, so a module of an optional profile (test_09 for trino) knows
     # it is expected to be up and fails, instead of skipping, when it is not reachable.
-    services="$(printf '%s\n' "$running" | sort | paste -sd, -)" || true
+    # A service that is restarting (a crash loop) is expected too: left out, its module would skip as "profile
+    # off" and the run would pass over a broken service. `running` above stays the Spark worker list.
+    present="$(docker compose --profile '*' ps --status running --status restarting --services)"
+    [ -n "$present" ] || { echo "No service is running or restarting: run 'just up' first." >&2; exit 1; }
+    services="$(printf '%s\n' "$present" | sort | paste -sd, -)" || true
     [ -n "$workers" ] || { echo "No Spark worker is running: run 'just up' (or 'just up scale') first." >&2; exit 1; }
     # Built only when the local image is not current; the tests image is built locally
     # (pull_policy: never).
