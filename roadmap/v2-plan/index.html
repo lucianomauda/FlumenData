@@ -2498,7 +2498,7 @@
 <td>ADR-004</td>
 <td><strong>Airflow 3.4</strong> (LocalExecutor, profile <code>orchestration</code>)</td>
 <td>Dagster, Prefect, Kestra</td>
-<td>User preference, market adoption and the analogy with Databricks Jobs. Runs in a single container (<code>airflow standalone</code>) to fit in memory; splitting the components is a documented option. Dagster is documented as a lightweight alternative</td>
+<td>User preference, market adoption and the analogy with Databricks Jobs. Runs in a single container under one memory limit, with the four processes (api-server, scheduler, dag-processor, triggerer) under a small supervisor, not with <code>airflow standalone</code>: in Airflow 3.4 that command only accepts the development login and keeps running when one of the processes dies. Splitting the components is a documented option. Dagster is documented as a lightweight alternative</td>
 </tr>
 <tr>
 <td>ADR-005</td>
@@ -2745,12 +2745,20 @@
 <td><code>superset db upgrade</code>, admin, <code>superset init</code>, the provisioned Trino connection and datasets, then exits; the figure is the sampled peak on an existing database (the one that <code>just up bi</code> finds on every start after the first). A new database is covered by another measurement, not this one: in task 2.4's session s3 a fresh database completed inside 768 MiB with the older package set (before the upgrades of the base packages), and every CI <code>bi</code> run starts from a fresh one, so that entry proves again that it completes inside the limit</td>
 </tr>
 <tr>
-<td>airflow (+ init)</td>
+<td>airflow</td>
 <td><code>orchestration</code></td>
 <td>1.5 GB</td>
+<td>≈ 778–826</td>
+<td>953</td>
+<td>four processes in one container, LocalExecutor, at most two tasks at a time (<code>parallelism</code> 2). After each of three full <code>just test</code> runs in a row (3.4.1) the process memory (<code>anon</code>) was 883, 891 and 893 MiB, with no swap; the kernel's <code>memory.peak</code> was 1239 MiB, 81% of the limit, page cache included. Two PySpark tasks at once took <code>anon</code> to 1129 MiB and three to 1247 MiB, which is why <code>parallelism</code> is 2. The sampled peak and the parallel-task figures are from 3.4.0; task 3.1</td>
+</tr>
+<tr>
+<td>airflow-init</td>
+<td><code>orchestration</code> (one-shot)</td>
+<td>768 MB</td>
 <td>—</td>
-<td>—</td>
-<td><code>airflow standalone</code>, LocalExecutor</td>
+<td>183</td>
+<td><code>airflow db migrate</code> and the admin user, then exits; the figure is the kernel's <code>memory.peak</code> on an empty database (167 MiB on an existing one), measured with 3.4.0</td>
 </tr>
 <tr>
 <td>docker-socket-proxy</td>
@@ -2758,7 +2766,7 @@
 <td>64 MB</td>
 <td>—</td>
 <td>—</td>
-<td>lets Airflow launch the benchmark containers with minimal permissions</td>
+<td>lets Airflow start and watch the benchmark containers that Compose created, and nothing else</td>
 </tr>
 <tr>
 <td>bench runner</td>
@@ -2798,6 +2806,7 @@
 <li><strong>Under <code>just test</code>:</strong> about 8.9 GiB used by the machine with one worker and about 10.5 GiB with two. These include about 1.7–1.8 GiB that the VM uses with no containers (1722 MiB with the core, 1864 MiB with <code>scale</code>), so the stack itself (tests container included) adds about 7.2 and 8.7 GiB. The sum of the per-service maxima in the table is about 7.1 GiB without the tests container; the machine figures were measured before the master was bounded (it used about 420 MiB then), so they are a slightly conservative upper bound, about 0.1–0.15 GiB high; every run green (73 passed, 1 skipped, 3 xfailed without <code>scale</code>; 74 passed, 3 xfailed with it), no restart, no OOM kill, no swap. With <code>scale</code> the two workers share the tasks: worker 2 peaks at 2011–2679 MiB sampled (up to 58% of its limit), and worker 1 stays within its 2453–3153 MiB range across both profiles.</li>
 <li><strong>Core + <code>sql</code> (task 2.3).</strong> QA ran the full <code>just test</code> (the <code>large</code> module included; 11 Trino tests, before the review fixes) under <code>scripts/ci/measure-memory.sh</code> on core + <code>sql</code>, one worker, without JupyterLab: 84 passed, 1 skipped, 3 xfailed. The sum of the per-service sampled peaks was 9006 MiB, tests container included; the machine's <code>used</code> peaked at 10143 MiB. No restart, no OOM kill. That run is an upper bound for <code>just test -m "not large"</code>, which CI runs for the <code>sql</code> entry; since task 2.4 that entry runs only on the weekly schedule and on manual runs, and the <code>bi</code> entry (which brings Trino too) runs on every push and pull request; after the fixes the <code>sql</code> run gave 82 passed, 1 skipped, 3 xfailed. Same host and method as above (WSL2, 24 GiB VM, 2026-12-14).</li>
 <li><strong>Core + <code>bi</code> (task 2.4).</strong> <code>just up bi</code> starts the core, Trino and Superset. Limits: core 12 GiB (JupyterLab included) + trino 3 GiB + superset 1 GiB = 16 GiB; 18 GiB with the tests container (2 GiB); the 0.75 GiB of <code>superset-init</code> is a one-shot that has exited by the time the tests run. Measured with <code>scripts/ci/measure-memory.sh</code> on 2026-12-15 (WSL2, 24 GiB VM, one worker, JupyterLab running): at rest 2326 MiB for the core alone and 4717 MiB for core + <code>bi</code> (superset 423, trino 1950; the stack's working set, 10 services). Under the full <code>just test</code> (the <code>large</code> module included; 149 tests, 144 passed, 1 skipped, 3 xfailed, 1 failed: a test that asked Trino for a path that does not exist in Trino 484, fixed afterwards) the sum of the sampled peaks was 9594 MiB, tests container included (597 MiB sampled): superset 454 MiB (the kernel's <code>memory.peak</code> 651 MiB, 64% of 1024), trino 2207 MiB (cgroup 2423 MiB, 79% of 3072), spark-worker-1 2410, spark-connect 2113. No restart, no OOM kill, swap 0, no flag of the script. The machine's own <code>used</code> was not sampled in that run: add the 1.7–1.8 GiB that the VM uses with no containers to read it against a host. <code>superset-init</code> was measured on an existing database (peak 246 MiB of 768); a fresh database completed inside 768 MiB in an earlier session of the task (s3, with the older package set), and every CI <code>bi</code> run starts from a fresh one, so that run is the evidence for a new database. The full <code>just test</code> was run again after the fix: 150 tests, 146 passed, 1 skipped, 3 xfailed, none failed; 4684 MiB at rest and 9651 MiB for the sum of the peaks, within 1% of the figures above. On 2026-12-16, with the spill test in the suite, three full runs on core + <code>bi</code> each gave 149 passed, 1 skipped, 3 xfailed: 5167–5334 MiB at rest on a fresh stack, 11949–12760 MiB for the sum of the peaks, and at most 12669 MiB (12.4 GiB, sampled) used by the whole VM, 6030–6496 MiB of it before a run on a fresh stack.</li>
+<li><strong>Core + <code>orchestration</code> (task 3.1).</strong> Limits: core 12 GiB (JupyterLab included) + airflow 1.5 GiB = 13.5 GiB; 15.5 GiB with the tests container; the 0.75 GiB of <code>airflow-init</code> is a one-shot that has exited by then. Measured on 2026-12-16 (Airflow 3.4.0, WSL2, 24 GiB VM, one worker) during the full <code>just test</code>, the <code>large</code> module included: the whole VM used 4607 MiB at rest and at most 10778 MiB (sampled). No restart, no OOM kill; the VM's swap went from 301 to 786 MiB.</li>
 <li><strong>spark-connect</strong> was the tightest in the task 1.7 runs (on 2026-12-16 the worker and the History Server came closer to their limits, see below): the driver keeps the heap and native memory it has taken, about 80% of its limit. After the suite it held 2495 MiB of anonymous memory plus 260 MiB of swap against the former 2.5 GiB limit (it hit the limit 4821 times, with no kill only because the host has swap). Root cause, measured with Native Memory Tracking over three consecutive <code>just test</code> runs (taken under a temporary 3.5 GiB limit, which is why the 2.9 to 3.1 GiB below is above the 2.5 GiB limit): NMT stayed flat (about 2.1 GiB committed) while the container's anonymous memory grew from 2.9 to 3.1 GiB and kept rising (threads 621 to 663; one 46 MiB Python process), so the growth is native <code>malloc</code> memory outside the JVM's accounting, kept by glibc's per-thread arenas (8 per CPU core, on the 32-CPU host it was measured on). <code>MALLOC_ARENA_MAX=2</code> flattens it. It is set on every JVM role (master, workers, Spark Connect, History Server and Hive Metastore) from one shared definition, and every current figure (the table and the after-fix values) was measured with it on. Spark Connect stays at 2.07, 2.10 and 2.13 GiB of anonymous memory after runs 1 to 3, and the limit is now <strong>2.75 GiB</strong>: the final runs peak at 2129–2176 MiB sampled (76–77%) and 2159–2283 MiB by the kernel's <code>memory.peak</code> (77–81%), with 0 swap. The same workers went from 3.1, 4.0 and 4.2 GiB of anonymous memory (peak at the 4.5 GiB limit) to 1.7, 2.3 and 2.3 GiB, so their limit stays. The diagnostic NMT flag was removed again.</li>
 <li><strong>spark-history and spark-master</strong> with a Connect application that ran 48,000 tasks (the rolled event log stays around 10–20 MB: the History Server compacts it, so a 100 MB log never accumulates) and whose page the History Server loaded: history peaks at 642 MiB sampled and 700 MiB by the kernel's <code>memory.peak</code>, of 768 (heap capped at 384 MiB, ceiling about 675 MiB). The master is now 263–284 MiB of working set (about 55–57% of 512 MiB; the kernel's <code>memory.peak</code> is at most 294 MiB), bounded by construction: the master and the worker daemons run with <code>-XX:+ExitOnOutOfMemoryError -XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=48m -XX:MaxDirectMemorySize=64m -XX:ActiveProcessorCount=2</code> (the <code>x-spark-daemon</code> block), caps about 3 to 6 times what the JVM uses (metaspace 41.5 MiB and code cache 8 MiB, measured with <code>jcmd</code>). Before the bound it was 300–430 MiB and its kernel <code>memory.peak</code> touched the limit once, with no OOM kill. The limits stay. <code>scripts/ci/measure-memory.sh</code> now reports restarts and OOM kills (<code>OOMKilled</code> and <code>memory.events</code> <code>oom_kill</code>) and flags any working set at or above 90% of its limit; the final runs showed none. On 2026-12-16 (Spark 4.3.0, full <code>just test</code> on core + <code>bi</code>) the master read 404 MiB at rest and its <code>memory.peak</code> reached the 512 MiB limit, because of page cache: <code>anon</code> was at most 298 MiB, 58% of the limit. The History Server read 680 MiB at rest and at most 700 MiB, 91% of its limit (flagged <code>NEAR LIMIT</code>), with a <code>memory.peak</code> of 757 MiB; what fills it was not measured. Neither had swap in use, a restart or an OOM kill.</li>
 <li><strong>spark-worker-N</strong> (after the <code>MALLOC_ARENA_MAX=2</code> fix) peaks vary between runs, at 2453–3153 MiB of working set and 2479–3216 MiB by the kernel's <code>memory.peak</code>, 54–70% of its 4.5 GiB limit; no swap, no kill. Those runs predate the spill test (<code>test_serialized_cache_larger_than_memory_spills_instead_of_killing_executors</code>, in the <code>large</code> module since 2026-12-15), which caches more data than the executor's storage memory holds, so Spark writes the rest to disk. With it, a full <code>just test</code> takes the container to its limit, and <code>scripts/ci/measure-memory.sh</code> can flag it <code>NEAR LIMIT</code>. What fills it was read from the cgroup's <code>memory.stat</code> about every half second on 2026-12-16 (core + <code>bi</code>): process memory (anonymous memory, <code>anon</code>) peaks at 3974 MiB, 86% of the limit, and most of the rest is page cache (cached files), which the kernel can take back when a process needs the space. A second full run on the same stack, with swap turned off for the container, passed too: <code>anon</code> reached 3882 MiB, plus 240 MiB that had gone to swap in the first run, 4122 MiB or 89% of the limit in all. Neither run had an OOM kill or a restart, and the worker's log has no executor that ended. With kernel memory added (about 120 MiB), the second run needed up to about 4240 MiB, which leaves about 365 MiB. By that sum the worker also fits its limit on a host without swap, but that was not tested: 240 MiB stayed in swap. Process memory (swap included) was also higher at the end of the second run than of the first, 4122 against 3996 MiB; whether it keeps growing over more runs was not measured. The worker daemon JVM itself is about 290 MiB (RSS), and the executor adds about 1.7 GiB while the tests run; the cores the worker registers stay at <code>SPARK_WORKER_CORES</code> (<code>--cores</code> is explicit, so <code>-XX:ActiveProcessorCount=2</code> does not change them). Before the fix it sat at the limit with 3.1, 4.0 and 4.2 GiB of anonymous memory (the same glibc arena growth, not page cache).</li>
@@ -3021,21 +3030,21 @@
 <tbody>
 <tr>
 <td>3.1</td>
-<td>Airflow 3.4.0 image with the official constraints + <code>uv.lock</code>, pinned providers, <code>pyspark-client</code>; profile <code>orchestration</code>, LocalExecutor, <code>airflow</code> database</td>
+<td>Airflow 3.4.1 image with the official constraints + <code>uv.lock</code>, pinned providers, <code>pyspark-client</code>; profile <code>orchestration</code>, LocalExecutor, <code>airflow</code> database</td>
 <td>OE</td>
 <td>RR, SR</td>
 <td>Authenticated UI; <code>airflow dags list</code> without errors</td>
 </tr>
 <tr>
 <td>3.2</td>
-<td>Example DAGs: medallion pipeline (SDP), PySpark job via Spark Connect, Delta maintenance (OPTIMIZE/VACUUM), benchmark trigger via DockerOperator + <code>docker-socket-proxy</code></td>
+<td>Example DAGs: medallion pipeline (SDP), PySpark job via Spark Connect, Delta maintenance (OPTIMIZE/VACUUM), benchmark trigger through <code>docker-socket-proxy</code> (Airflow starts a container that Compose created; it never creates one, because a container with any options equals root on the host)</td>
 <td>OE</td>
 <td>AR, SR</td>
-<td>The first 3 DAGs run successfully; the benchmark one is completed in phase 4; a DAG that writes Delta tables repeats only Delta conflict errors, a limited number of times (a task-level retry could write an <code>INSERT</code> twice), and the maintenance DAG runs <code>VACUUM</code> only while nothing else writes the table (ADR-003)</td>
+<td>The first 3 DAGs run successfully; the benchmark one is completed in phase 4; a DAG that writes Delta tables repeats only Delta conflict errors, a limited number of times (a task-level retry could write an <code>INSERT</code> twice); every write gives the same table when it runs twice, because Airflow runs a task again after a stop or a crash even with no retries; the maintenance DAG runs <code>VACUUM</code> only while nothing else writes the table (ADR-003); the socket proxy is on an internal network of its own, shared only with <code>airflow</code></td>
 </tr>
 <tr>
 <td>3.3</td>
-<td>EN/PT docs + ADR for the lightweight alternative (Dagster)</td>
+<td>EN/PT docs + ADR-004 (the login, the supervisor, the single memory limit and the lightweight alternative, Dagster)</td>
 <td>DW</td>
 <td>DR</td>
 <td>100% parity; in the README, the home page and the architecture page, Airflow is added to the diagram of today and is no longer orange in the target diagram</td>
@@ -3070,7 +3079,7 @@
 </tr>
 <tr>
 <td>4.3</td>
-<td>Isolated runner: <code>bench</code> image with identical CPU and memory limits ("1 worker" scenario = 4 CPU/4 GB; "2 workers" = 8 CPU/8 GB); collects time, CPU and peak memory (cgroup <code>memory.peak</code>); N repetitions, cold/warm runs; records versions and hardware; results → Delta table <code>bench.results</code> + CSV</td>
+<td>Isolated runner: <code>bench</code> image with identical CPU and memory limits ("1 worker" scenario = 4 CPU/4 GB; "2 workers" = 8 CPU/8 GB); collects time, CPU and peak memory (cgroup <code>memory.peak</code>); N repetitions, cold/warm runs; records versions and hardware; results → Delta table <code>bench.results</code> + CSV; a round is described by a file in the repository and its containers are created by Compose, because the Airflow DAG can only start them, without parameters</td>
 <td>BE</td>
 <td>AR, RR</td>
 <td>Full round reproducible via <code>just bench</code> and via the Airflow DAG</td>
@@ -3105,7 +3114,7 @@
 <tbody>
 <tr>
 <td>5.1</td>
-<td>Caddy gateway (<code>gateway</code>): single entry point, routing by path or hostname, basic auth on the UIs without authentication, TLS (required for Trino password auth), gRPC (h2c) proxying of Spark Connect with token authentication; Superset behind the gateway: <code>ProxyFix</code> (<code>ENABLE_PROXY_FIX</code>: the client address for the login throttle, the scheme and the host) is switched on only when the gateway is the only way to reach Superset (port 8088 not published), and the gateway must send a <code>Host</code> equal to <code>PUBLIC_HOST</code> (the Host guard of <code>conf/superset/superset_config.py</code> answers 400 to any other name).</td>
+<td>Caddy gateway (<code>gateway</code>): single entry point, routing by path or hostname, basic auth on the UIs without authentication, TLS (required for Trino password auth), gRPC (h2c) proxying of Spark Connect with token authentication; Superset behind the gateway: <code>ProxyFix</code> (<code>ENABLE_PROXY_FIX</code>: the client address for the login throttle, the scheme and the host) is switched on only when the gateway is the only way to reach Superset (port 8088 not published), and the gateway must send a <code>Host</code> equal to <code>PUBLIC_HOST</code> (the Host guard of <code>conf/superset/superset_config.py</code> answers 400 to any other name). Airflow behind the gateway: the gateway must send a <code>Host</code> equal to <code>PUBLIC_HOST</code> too (<code>conf/airflow/flumendata_auth.py</code>), <code>[api] base_url</code> is the public address while <code>[core] execution_api_server_url</code> stays on <code>localhost</code> (the tasks use it), and the api-server trusts proxy headers only when port 8085 is not published.</td>
 <td>PE</td>
 <td>SR, AR</td>
 <td>Access from another computer on the LAN with everything authenticated</td>
@@ -3266,7 +3275,7 @@
 </tr>
 <tr>
 <td>Airflow too heavy</td>
-<td><code>airflow standalone</code> in a single container; Dagster documented as an alternative</td>
+<td>all its processes in a single container, at most two tasks at a time; Dagster documented as an alternative</td>
 </tr>
 <tr>
 <td>Biased benchmark</td>
@@ -3303,7 +3312,7 @@
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled checked/><span class="task-list-indicator"></span></label> 2.4 Superset 6.1</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled checked/><span class="task-list-indicator"></span></label> 2.5 Phase 2 docs</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled checked/><span class="task-list-indicator"></span></label> 2.6 Spark 4.3.0 + Delta 4.5.0</li>
-<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> 3.1 Airflow 3.4 image</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled checked/><span class="task-list-indicator"></span></label> 3.1 Airflow 3.4 image</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> 3.2 Example DAGs</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> 3.3 Phase 3 docs</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> 4.1 TPC-H data</li>

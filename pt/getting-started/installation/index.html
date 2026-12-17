@@ -2285,8 +2285,8 @@
 <p>O <code>just init</code> prepara o host para a primeira subida. Pode ser executado de novo a qualquer momento sem risco:</p>
 <ol>
 <li>
-<p>Verifica se todos os arquivos em <code>conf/</code>, <code>tests/</code>, <code>notebooks/</code> e <code>pipelines/</code> são legíveis por outros usuários. Os containers rodam como usuários sem privilégio e leem esses diretórios por montagens somente leitura; um checkout feito com <code>umask 027</code> ou <code>077</code> faria os serviços falharem na partida. Se a verificação falhar, a receita lista os arquivos e a correção:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>chmod<span class="w"> </span>-R<span class="w"> </span>a+rX<span class="w"> </span>conf<span class="w"> </span>tests<span class="w"> </span>notebooks<span class="w"> </span>pipelines
+<p>Verifica se todos os arquivos em <code>conf/</code>, <code>tests/</code>, <code>notebooks/</code>, <code>pipelines/</code> e <code>dags/</code> são legíveis por outros usuários. Os containers rodam como usuários sem privilégio e leem esses diretórios por montagens somente leitura; um checkout feito com <code>umask 027</code> ou <code>077</code> faria os serviços falharem na partida. Se a verificação falhar, a receita lista os arquivos e a correção:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>chmod<span class="w"> </span>-R<span class="w"> </span>a+rX<span class="w"> </span>conf<span class="w"> </span>tests<span class="w"> </span>notebooks<span class="w"> </span>pipelines<span class="w"> </span>dags
 </code></pre></div>
 <p>O <code>conf/</code> é legível por todos por projeto, então nunca coloque uma credencial nele: os segredos ficam no <code>.env</code>.</p>
 </li>
