@@ -370,8 +370,21 @@
         "needs-version-researcher"
       ],
       "prBodyNotes": [
-        "**Do not merge as is.** Renovate cannot compute the checksums, the apt revisions or the derived pins of `versions.env`. The version-researcher re-derives the whole chain from primary sources and pushes the result to this branch (docs/reference/compatibility.md, 'Upgrade procedure'); merge only when CI and the smoke tests pass."
+        "**Do not merge as is. A new Airflow release is a task, not a version bump.** One release changes eight things, and none of them may be left out: (1) `AIRFLOW_VERSION` and `AIRFLOW_IMAGE` in `versions.env` (tag and digest, the version-researcher); (2) set the `==` pins of `apache-airflow` and of the providers in `images/airflow/pyproject.toml` to the versions of the release's constraints file, and raise `exclude-newer` to a time after the release's last upload (the pin comes first: `gen-constraints.py` reads the release from it); (3) download the official `constraints-<version>/constraints-<Python minor>.txt` for the release and run `python3 images/airflow/gen-constraints.py <file>` (it writes the release and the sha256 into the pyproject, `scripts/ci/lint-versions.py` compares them with `AIRFLOW_VERSION`, and `scripts/ci/check-pins-remote.sh constraints` compares the sha256 with the published file); (4) `just lock airflow` (it touches the lock so that BuildKit sees it); (5) the purge list `images/airflow/purge-packages.txt` and the `--only-upgrade` list of `images/airflow/Dockerfile` for the new base (`apt-get -s purge` must print exactly the list: the build checks it); (6) the Trivy scan and the accepted rows of `docs/reference/compatibility.md` (EN and PT), then `just trivyignore`; also read the Airflow security advisories by hand, because Trivy does not report them; (7) `just test` with the `orchestration` profile, twice in a row; (8) the migration is one-way: take a dump of the `airflow` database before the first `just up orchestration` with the new image. Minor and major releases need approval on the Dependency Dashboard."
       ]
+    },
+    {
+      "description": "Airflow minor and major releases need approval on the Dependency Dashboard (a migration is one-way, the constraints, purge list and accepted rows change)",
+      "matchPackageNames": [
+        "apache/airflow",
+        "docker.io/apache/airflow",
+        "apache-airflow"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "major"
+      ],
+      "dependencyDashboardApproval": true
     },
     {
       "description": "SUPERSET_VERSION and SUPERSET_IMAGE are one version; a bump also regenerates images/superset (base-packages.txt, constraints, uv.lock)",
@@ -519,6 +532,38 @@
       ],
       "prBodyNotes": [
         "**Do not merge as is.** The dependencies and `[tool.flumendata] upgrades` of `images/superset/pyproject.toml` are two lists that must change together: edit both lists, raise `exclude-newer` in the same file to a date after the new release (the lock refuses a version published later), run `python3 images/superset/list-packages.py --write-constraints`, then `just lock superset`. The two drivers (`trino`, `psycopg2-binary`) are pinned with `==` in `dependencies` only and follow the same steps. An upgrade must stay newer than the base image's version (`scripts/ci/lint-versions.py`, `verify-build.sh`), and a package that Superset 6.1.0 declares a range for needs the smoke test of `verify-build.sh` to still pass."
+      ]
+    },
+    {
+      "description": "The Airflow image's packages are the ones of Airflow's official constraints file for the release: never merge a bump of images/airflow/pyproject.toml alone",
+      "matchManagers": [
+        "pep621"
+      ],
+      "matchFileNames": [
+        "images/airflow/pyproject.toml"
+      ],
+      "groupName": "airflow-python",
+      "addLabels": [
+        "needs-version-researcher"
+      ],
+      "prBodyNotes": [
+        "**Do not merge as is.** The dependencies and the `constraint-dependencies` of `images/airflow/pyproject.toml` are the exact versions that the Apache Airflow project publishes for AIRFLOW_VERSION and the Python minor (`constraints-<AIRFLOW_VERSION>/constraints-<Python minor>.txt`); a provider or library moves only with a new Airflow release. The version-researcher downloads that file for the new `AIRFLOW_VERSION`, runs `python3 images/airflow/gen-constraints.py <file>` (it records the file's sha256 and applies the documented overrides, today pandas < 3 for PySpark), updates the `==` pins of `dependencies` to the same file, raises `exclude-newer` to a date after the release, then runs `just lock airflow` and `just build airflow` (verify-build.sh compares the installed packages with the lock). pyspark-client moves with SPARK_VERSION (see the spark-stack group)."
+      ]
+    },
+    {
+      "description": "apache-airflow in images/airflow/pyproject.toml is the same release as AIRFLOW_VERSION: it belongs to the airflow group, so that one pull request carries the whole change",
+      "matchManagers": [
+        "pep621"
+      ],
+      "matchFileNames": [
+        "images/airflow/pyproject.toml"
+      ],
+      "matchPackageNames": [
+        "apache-airflow"
+      ],
+      "groupName": "airflow",
+      "addLabels": [
+        "needs-version-researcher"
       ]
     },
     {

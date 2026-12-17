@@ -42,7 +42,7 @@ INPUT_KEY_RE = re.compile(
     r"^(SPARK_IMAGE|SPARK_VERSION|HIVE_IMAGE|HIVE_VERSION|HIVE_RUNTIME_BASE_IMAGE|UBUNTU_SNAPSHOT|DEBIAN_SNAPSHOT|PYTHON_SLIM_IMAGE"
     r"|HADOOP_[A-Z_0-9]+|HIVE_HADOOP_[A-Z_0-9]+|HIVE_AWS_SDK_[A-Z_0-9]+|AWS_SDK_[A-Z_0-9]+"
     r"|ANALYTICS_ACCELERATOR_[A-Z_0-9]+|DELTA_[A-Z_0-9]+|JACKSON_[A-Z_0-9]+|POSTGRES_JDBC_[A-Z_0-9]+"
-    r"|PYTHON_STANDALONE_[A-Z_0-9]+|SUPERSET_IMAGE|SUPERSET_VERSION)$"
+    r"|PYTHON_STANDALONE_[A-Z_0-9]+|SUPERSET_IMAGE|SUPERSET_VERSION|AIRFLOW_IMAGE|AIRFLOW_VERSION)$"
 )
 
 
@@ -129,7 +129,8 @@ def render(table_rows: list[dict], until: dt.date, inputs: dict[str, str]) -> st
         "# The versions.env inputs the table was written against follow; when one changes the",
         "# check fails: review the table (the 'next Spark or Hive bump' recheck trigger, which also",
         "# covers a PYTHON_SLIM_IMAGE or DEBIAN_SNAPSHOT bump: the tests and jupyter images; a",
-        "# SUPERSET_IMAGE bump: the superset image), then regenerate with scripts/ci/gen-trivyignore.sh.",
+        "# SUPERSET_IMAGE bump: the superset image; an AIRFLOW_IMAGE bump: the airflow image), then regenerate",
+        "# with scripts/ci/gen-trivyignore.sh.",
     ]
     lines += [f"# input {k}={v}" for k, v in sorted(inputs.items())]
     lines.append("vulnerabilities:")

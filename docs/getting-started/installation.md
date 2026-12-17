@@ -35,10 +35,10 @@ just init
 
 `just init` prepares the host for the first start. It is safe to run again at any time:
 
-1. Checks that every file under `conf/`, `tests/`, `notebooks/` and `pipelines/` is readable by other users. The containers run as unprivileged users and read these directories through read-only mounts; a checkout made with `umask 027` or `077` would make the services fail at start. If the check fails, the recipe lists the files and the fix:
+1. Checks that every file under `conf/`, `tests/`, `notebooks/`, `pipelines/` and `dags/` is readable by other users. The containers run as unprivileged users and read these directories through read-only mounts; a checkout made with `umask 027` or `077` would make the services fail at start. If the check fails, the recipe lists the files and the fix:
 
     ```bash
-    chmod -R a+rX conf tests notebooks pipelines
+    chmod -R a+rX conf tests notebooks pipelines dags
     ```
 
     `conf/` is world-readable by design, so never put a credential in it: secrets live in `.env`.

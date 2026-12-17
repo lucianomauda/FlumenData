@@ -1,0 +1,111 @@
+# Debian packages of the pinned AIRFLOW_IMAGE base that the FlumenData Airflow image removes (task 3.1).
+# ONE list, two readers: the first RUN of the Dockerfile and verify-build.sh.
+#   * Dockerfile: before purging, `apt-get -s purge` of exactly these names must print exactly these names
+#     as `Purg` lines (no more: apt must not remove something nobody listed; no fewer: every name must be
+#     installed). Any difference fails the build.
+#   * verify-build.sh: after the build, every name here must be absent. "Absent" means dpkg's status
+#     abbreviation does not match `?i*` (so a package on hold, `hi`, counts as installed).
+# One name per line; text after # is a comment. Sorted by reason, then by name. The reasons are the
+# H10 conditions of docs/reference/compatibility.md. Regenerate the list for a new base image with
+# `apt-get -s purge` (see the header of the Dockerfile), never by hand.
+
+# Compile-only packages: the image compiles nothing (linux-libc-dev alone carried 283 CVEs).
+libc-dev-bin
+libc6-dev
+libcrypt-dev
+libexpat1-dev
+libgeos-dev
+libpython-3.13-dev
+linux-libc-dev
+python-3.13-dev
+rpcsvc-proto
+zlib1g-dev
+
+# Network, remote-access and container tools: nothing in the image downloads or logs in anywhere.
+curl
+docker-ce-cli
+git
+iputils-ping
+ldap-utils
+libcurl4t64
+netcat-openbsd
+openssh-client
+rsync
+sasl2-bin
+sudo
+wget
+
+# Leftovers of the tools above (libraries nothing else links; checked with ldd over the whole file system).
+libapparmor1
+libcbor0.10
+libedit2
+libfido2-1
+libnghttp2-14
+libnghttp3-9
+libpcre2-posix3
+libpopt0
+libpsl5t64
+librtmp1
+libssh2-1t64
+
+# GnuPG: nothing verifies a signature at run time (gpgv, apt's verifier, stays).
+dirmngr
+gnupg
+gnupg-l10n
+gnupg2
+gpg
+gpg-agent
+gpgconf
+gpgsm
+libassuan9
+libksba8
+libnpth0t64
+pinentry-curses
+
+# Database shells, clients and ODBC/FreeTDS drivers: the metadata database is reached by psycopg2 from Python.
+db-util
+db5.3-util
+freetds-bin
+freetds-common
+libgeos-c1t64
+libgeos3.13.1
+libltdl7
+libmariadb3
+libmariadb3-compat
+libodbc2
+libodbcinst2
+libpq5
+libsybdb5
+mariadb-client
+mariadb-client-compat
+mariadb-client-core
+msodbcsql18
+odbcinst
+postgresql-client-18
+postgresql-client-19
+sqlite3
+tdsodbc
+unixodbc
+unixodbc-common
+
+# Kerberos command-line tools and administration libraries (the four client libraries stay: see the upgrade list).
+krb5-user
+libgssrpc4t64
+libkadm5clnt-mit12
+libkadm5srv-mit12
+libkdb5-10t64
+libss2
+
+# Perl (perl-base is essential and stays) and what only it needed.
+liberror-perl
+libconfig-inifiles-perl
+libncurses6
+libperl5.40
+perl
+perl-modules-5.40
+
+# XML-signature libraries and libxml2: nothing links them (wheels bundle their own).
+libxml2
+libxmlsec1t64
+libxmlsec1t64-openssl
+libxslt1.1

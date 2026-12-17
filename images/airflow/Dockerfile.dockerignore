@@ -1,0 +1,13 @@
+# The build context is the repository root; send only what the Dockerfile uses.
+*
+!images/airflow/pyproject.toml
+!images/airflow/uv.lock
+!images/airflow/verify-build.sh
+!images/airflow/init.sh
+!images/airflow/serve.sh
+!images/airflow/healthcheck.py
+!images/airflow/provision.py
+!images/airflow/set-password.py
+!images/airflow/purge-packages.txt
+!images/airflow/guard-selftest.py
+!conf/airflow/flumendata_auth.py

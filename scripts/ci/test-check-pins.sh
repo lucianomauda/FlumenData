@@ -279,6 +279,15 @@ else
     && real_case "superset image with an unpinned tag" fail
   reset_real; mutate_compose bi.yaml 's|^    restart: "no"|    restart: "no"\n    ports: ["127.0.0.1:18088:8088"]|' '    restart: "no"' \
     && real_case "superset-init publishing a port" fail
+  # Airflow (profile orchestration): its own login lets `airflow` publish on the LAN address; the image is
+  # the locally built one with the exact AIRFLOW_VERSION tag; the one-shot `airflow-init` publishes nothing.
+  reset_real; set_env BIND_ADDRESS=192.168.1.10
+  mutate_compose orchestration.yaml 's|^    mem_limit: 1536m|    mem_limit: 1536m|' '    mem_limit: 1536m' \
+    && real_case "Airflow on the LAN BIND_ADDRESS (it has native authentication)" pass
+  reset_real; mutate_compose orchestration.yaml 's|^    image: flumendata.local/airflow:.*|    image: flumendata.local/airflow:latest|' '    image: flumendata.local/airflow:' \
+    && real_case "airflow image with an unpinned tag" fail
+  reset_real; mutate_compose orchestration.yaml 's|^    restart: "no"|    restart: "no"\n    ports: ["127.0.0.1:18085:8080"]|' '    restart: "no"' \
+    && real_case "airflow-init publishing a port" fail
   # network_mode host: every listener is exposed with no ports entry (the networks key is
   # renamed away, because Compose refuses the two together).
   reset_real; mutate_compose catalog.yaml 's|^    networks:$|    network_mode: host\n    x-was-networks:|' '    networks:' \

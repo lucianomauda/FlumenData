@@ -26,6 +26,15 @@ if [ "${#ids[@]}" -gt 0 ]; then
   docker inspect --format '{{.Name}} {{.State.Status}} exit={{.State.ExitCode}} oom={{.State.OOMKilled}} health={{if .State.Health}}{{.State.Health.Status}}{{end}}' \
     "${ids[@]}" >"$out/states.txt" 2>&1
 fi
+# Airflow (profile orchestration): the logs of the tasks, the DAG processor and the scheduler's runs live in
+# the airflow-logs volume (/opt/airflow/logs), not in the container log, and are what explains a failed DAG
+# run. `docker cp` works on a stopped container too; the volume is pruned to 14 days by serve.sh, so the copy
+# is small. Redacted below with everything else.
+airflow_id="$(docker compose --profile '*' ps -a -q airflow 2>/dev/null | head -n 1)"
+if [ -n "$airflow_id" ]; then
+  mkdir -p "$out/airflow-task-logs"
+  docker cp "$airflow_id:/opt/airflow/logs/." "$out/airflow-task-logs/" >"$out/airflow-task-logs.txt" 2>&1
+fi
 # Artifacts are not masked by GitHub: remove every generated secret from what was collected.
 # Fail closed: if redaction fails, nothing is left to upload.
 if [ -f .env ]; then

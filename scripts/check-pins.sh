@@ -17,7 +17,8 @@
 #       exact tags flumendata.local/hive:<HIVE_VERSION> and
 #       flumendata.local/spark:<SPARK_VERSION>, flumendata.local/tests:<SPARK_VERSION> and
 #       flumendata.local/jupyter:<SPARK_VERSION> and
-#       flumendata.local/superset:<SUPERSET_VERSION> (values from versions.env);
+#       flumendata.local/superset:<SUPERSET_VERSION> and
+#       flumendata.local/airflow:<AIRFLOW_VERSION> (values from versions.env);
 #   (c) LOCAL_BIND_ADDRESS is not a loopback address (it publishes endpoints
 #       that have no authentication), or RUSTFS_CORS_ORIGINS / PUBLIC_HOST
 #       contains "*"; .env has a byte-order mark or a non-breaking space (forms
@@ -142,11 +143,12 @@ esac
 # Natively authenticated services: the only ones that may publish on BIND_ADDRESS (LAN).
 # Everything else is a no-authentication endpoint and may only publish on loopback.
 # Extend this list when a service with its own login joins the stack (jupyterlab, superset,
-# airflow, the Caddy gateway). Superset (`superset`) may publish on BIND_ADDRESS; its one-shot
-# `superset-init` publishes nothing (NEVER_SERVICES below).
-AUTH_SERVICES="rustfs,jupyterlab,superset,airflow-apiserver,caddy,gateway"
+# airflow, the Caddy gateway). Superset (`superset`) and Airflow (`airflow`: one container with the
+# api-server, scheduler, dag-processor and triggerer) may publish on BIND_ADDRESS; their one-shots
+# `superset-init` and `airflow-init` publish nothing (NEVER_SERVICES below).
+AUTH_SERVICES="rustfs,jupyterlab,superset,airflow,caddy,gateway"
 # Never published, whatever the host_ip: services (regex) and ports.
-NEVER_SERVICES='^(postgres|postgres-init|hive-metastore|storage-init|superset-init|tests|pipeline|spark-worker-[0-9]+)$'
+NEVER_SERVICES='^(postgres|postgres-init|hive-metastore|storage-init|superset-init|airflow-init|tests|pipeline|spark-worker-[0-9]+)$'
 NEVER_PORTS="5432 9083 7077 6066 8081 7078 7079 4040"
 
 # Verdicts on the resolved configuration; prints "service: problem" lines, never values.
@@ -240,13 +242,15 @@ if [ -f .env ]; then
   hive_v="$(sed -n 's/^HIVE_VERSION=//p' versions.env | head -n 1)"
   spark_v="$(sed -n 's/^SPARK_VERSION=//p' versions.env | head -n 1)"
   superset_v="$(sed -n 's/^SUPERSET_VERSION=//p' versions.env | head -n 1)"
+  airflow_v="$(sed -n 's/^AIRFLOW_VERSION=//p' versions.env | head -n 1)"
   images="$(docker compose --profile '*' config --images)" \
     || { echo "check-pins: docker compose config failed" >&2; exit 1; }
   while IFS= read -r img; do
     [ -n "$img" ] || continue
     if [ "$img" = "flumendata.local/hive:$hive_v" ] || [ "$img" = "flumendata.local/spark:$spark_v" ] \
       || [ "$img" = "flumendata.local/tests:$spark_v" ] || [ "$img" = "flumendata.local/jupyter:$spark_v" ] \
-      || { [ -n "$superset_v" ] && [ "$img" = "flumendata.local/superset:$superset_v" ]; }; then
+      || { [ -n "$superset_v" ] && [ "$img" = "flumendata.local/superset:$superset_v" ]; } \
+      || { [ -n "$airflow_v" ] && [ "$img" = "flumendata.local/airflow:$airflow_v" ]; }; then
       continue
     fi
     case "$img" in
