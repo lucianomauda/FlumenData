@@ -134,7 +134,19 @@ def main() -> int:
                     path = f"{dag}/dagRuns/{run_id}/taskInstances/{task_id}/logs/{tries or 1}"
                     _, log = call("GET", path, token=token)
                     content = log.get("content", []) if isinstance(log, dict) else []
-                    lines = [c if isinstance(c, str) else str(c.get("event", c)) for c in content]
+                    lines = []
+                    for c in content:
+                        if not isinstance(c, dict):
+                            lines.append(str(c))
+                            continue
+                        lines.append(str(c.get("event", c)))
+                        # Airflow keeps the exception of a failed task beside the text ("Task failed with exception"):
+                        # without it the reason would be missing from the tail printed here.
+                        errors = c.get("error_detail")
+                        for err in errors if isinstance(errors, list) else []:
+                            if isinstance(err, dict):
+                                text = f"{err.get('exc_type', 'error')}: {err.get('exc_value', '')}"
+                                lines.extend(text.splitlines()[:10])
                     print(f"dag-run: log of the failed task {task_id} (last 25 lines):")
                     for line in lines[-25:]:
                         print("  | " + line)
