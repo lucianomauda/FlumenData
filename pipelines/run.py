@@ -17,14 +17,24 @@ so pipelines keep the default place, the warehouse (s3a://lakehouse/warehouse/<n
 This guards against mistakes in a pipeline you wrote; it is not a security boundary (the
 Spark Connect session can run any SQL).
 
-pyspark is the one of the Spark image (/opt/spark/python): this script puts it and the
-py4j zip on sys.path itself, so no version number is written in the compose file. The CLI
-is `pyspark.pipelines.cli`, the module bin/spark-pipelines starts, without the JVM launcher
-in front of it: the Connect server does the work.
+pyspark comes from one of two places, so that no version number is written in a compose file:
+  * the Spark image (/opt/spark/python), when that directory exists (the `pipeline` container):
+    this script puts it and the py4j zip on sys.path itself;
+  * otherwise the pyspark that is installed in this interpreter (the Airflow image, which has
+    `pyspark-client`, the same version as the server).
+If neither exists the script stops. The CLI is `pyspark.pipelines.cli`, the module
+bin/spark-pipelines starts, without the JVM launcher in front of it: the Connect server does the work.
+
+SPARK_REMOTE may carry a `;session_id=<uuid>` parameter (the Airflow DAG sets one, so that the next writer
+can cancel what this one left running on the server). The CLI uses it as it is, and
+stops its session at the end; the setup statements use a connection of their own, without the
+parameter, so that stopping it does not close the session id.
 """
 
 import argparse
 import glob
+import importlib.util
+import os
 import re
 import sys
 from pathlib import Path
@@ -33,6 +43,10 @@ SPARK_PYTHON = "/opt/spark/python"
 
 
 def _setup_path() -> None:
+    if not Path(SPARK_PYTHON).is_dir():
+        if importlib.util.find_spec("pyspark") is None:
+            sys.exit(f"neither {SPARK_PYTHON} nor an installed pyspark found")
+        return  # the installed pyspark (pyspark-client of the Airflow image)
     zips = glob.glob(f"{SPARK_PYTHON}/lib/py4j-*-src.zip")
     if len(zips) != 1:
         sys.exit(f"expected exactly one {SPARK_PYTHON}/lib/py4j-*-src.zip, found {zips}")
@@ -41,6 +55,7 @@ def _setup_path() -> None:
 
 _setup_path()
 
+import pyspark  # noqa: E402
 from pyspark.pipelines.cli import main  # noqa: E402
 from pyspark.sql import SparkSession  # noqa: E402
 
@@ -58,17 +73,26 @@ def statements(path: Path) -> list[str]:
 
 def prepare(spec: Path) -> None:
     setup = spec.parent / "setup.sql"
-    if not setup.is_file():
-        return
-    todo = statements(setup)
+    todo = statements(setup) if setup.is_file() else []
     for statement in todo:
         if not ALLOWED.match(" ".join(statement.split())):
             sys.exit(
                 f"{setup}: refused: {statement!r} "
                 "(only CREATE DATABASE IF NOT EXISTS <name> [COMMENT '...'], never a LOCATION)"
             )
-    spark = SparkSession.builder.getOrCreate()
+    # A connection of its own: without a session_id, because spark.stop() below closes the session and the
+    # server never accepts a closed session id again (the CLI that follows needs it).
+    builder = SparkSession.builder
+    remote = os.environ.get("SPARK_REMOTE", "")
+    if ";session_id=" in remote:
+        builder = builder.remote(re.sub(r";session_id=[^;]*", "", remote))
+    spark = builder.getOrCreate()
     try:
+        if pyspark.__version__ != spark.version:
+            sys.exit(
+                f"run.py: pyspark {pyspark.__version__} here is not the Spark {spark.version} of the Connect server: "
+                "rebuild the image (`just build`) and recreate the containers"
+            )
         for statement in todo:
             print(f"setup: {' '.join(statement.split())}", flush=True)
             spark.sql(statement)

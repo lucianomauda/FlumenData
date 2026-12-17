@@ -115,7 +115,6 @@ assert not (extra or missing or wrong), f"installed != uv.lock: extra {extra}, m
 print(f"ok: {len(installed)} installed packages are exactly the {len(required)} of uv.lock")
 
 # What the service and the DAGs import.
-import airflow.providers.docker.operators.docker  # noqa: E402,F401
 import airflow.providers.fab.auth_manager.fab_auth_manager  # noqa: E402,F401
 import airflow.providers.postgres.hooks.postgres  # noqa: E402,F401
 import grpc  # noqa: E402,F401
@@ -127,7 +126,16 @@ import pyspark.sql.connect.session  # noqa: E402,F401
 assert int(pandas.__version__.split(".")[0]) < 3, f"pandas {pandas.__version__}: PySpark {spark_version} documents pandas < 3"
 table = pyarrow.Table.from_pandas(pandas.DataFrame({"a": [1, 2], "b": ["x", "y"]}))  # the Arrow path of toPandas()
 assert table.to_pandas().shape == (2, 2)
-print(f"ok: imports (FAB auth manager, DockerOperator, PostgresHook, pyspark.sql.connect, pandas {pandas.__version__})")
+print(f"ok: imports (FAB auth manager, PostgresHook, pyspark.sql.connect, pandas {pandas.__version__})")
+# Airflow creates no container (the benchmark DAG calls docker-socket-proxy over HTTP): neither the Docker provider
+# nor the Docker SDK may be here. (The providers check above already fails on the provider; this names the SDK.)
+for name in ("docker", "apache-airflow-providers-docker"):
+    try:
+        md.version(name)
+    except md.PackageNotFoundError:
+        continue
+    sys.exit(f"{name} is installed: Airflow must not carry a Docker client")
+print("ok: no Docker provider, no Docker SDK")
 EOF
 UV_LOCK="$UV_LOCK" PYPROJECT="$PYPROJECT" REQUIREMENTS="$REQUIREMENTS" py -I "$check" || fail "package checks"
 rm -f "$check"
@@ -144,7 +152,7 @@ cli="$VENV/bin/airflow"
 py -I -c '
 import json, sys
 names = {p["package_name"] for p in json.load(open(sys.argv[1]))}
-need = {"apache-airflow-providers-" + n for n in ("docker", "fab", "postgres", "standard", "common-sql")}
+need = {"apache-airflow-providers-" + n for n in ("fab", "postgres", "standard", "common-sql")}
 assert need <= names, f"providers not loaded by Airflow: {sorted(need - names)}"
 ' "$AIRFLOW_HOME/providers.json" || fail "providers are not loaded by 'airflow providers list'"
 rm -rf "$AIRFLOW_HOME"

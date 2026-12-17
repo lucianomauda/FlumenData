@@ -28,8 +28,9 @@
 #
 # Profiles (optional components; no profile = core, always on)
 #   scale, sql, bi, orchestration, bench, gateway, uc, test, pipeline
-#   (test = the smoke-test container, pipeline = the Declarative Pipelines client: never
-#   enable either for `up`; `just test` and `just pipeline-run` run them)
+#   (test = the smoke-test container, pipeline = the Declarative Pipelines client, bench = the benchmark
+#   runner (a placeholder until task 4.3): never enable them for `up`; `just test`, `just pipeline-run`
+#   and `just bench-create` handle them)
 #   Enable with `just up <profile>...`, COMPOSE_PROFILES in .env, or
 #   `docker compose --profile <name> up -d`.
 # =============================================================================
@@ -71,7 +72,8 @@ include:
   - path: compose/bi.yaml
     project_directory: .
     env_file: *env-files
-  # Airflow (profile orchestration): image images/airflow, configuration in conf/airflow, DAGs in dags/.
+  # Airflow (profile orchestration): image images/airflow, configuration in conf/airflow, DAGs in dags/;
+  # also docker-socket-proxy and the placeholder benchmark runner (profile bench).
   - path: compose/orchestration.yaml
     project_directory: .
     env_file: *env-files
@@ -97,6 +99,12 @@ include:
 #             on `default` has no route to this network, so HMS and Spark RPC are
 #             unreachable from it by construction, not by firewall rule.
 #
+#   internal  "flumendata_internal" (profile orchestration): `internal: true`, so no route to the internet (the
+#             host can still reach the address of a container on it: the proxy's `-allowfrom` refuses every
+#             client but airflow). Joined ONLY by airflow and docker-socket-proxy: the one path from Airflow to
+#             the Docker API, through a proxy that allows four calls on one container name. It is separate from
+#             `default` so that no other client (JupyterLab, Superset, a notebook) can reach the proxy.
+#
 #   Only spark-connect is on both networks as a Spark role: clients reach it on
 #   `default`, the executors reach its driver on `cluster` through the alias
 #   spark-driver (its RPC and block-manager sockets are bound to that address only).
@@ -112,3 +120,6 @@ networks:
     name: flumendata_net
   cluster:
     name: flumendata_cluster
+  internal:
+    name: flumendata_internal
+    internal: true

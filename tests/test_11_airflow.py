@@ -248,8 +248,15 @@ def test_airflows_example_dags_are_absent(token):
     _wait_until_parsed(token)
     status, body = call("GET", "/api/v2/dags?limit=100", token=token)
     assert status == 200
-    ids = [d["dag_id"] for d in body["dags"]]
-    assert not [i for i in ids if i.startswith("example_") or i.startswith("tutorial")], ids
+    # The DAGs of this stack are named example_* too (dags/, tag `example`, task 3.2): what must be absent is the
+    # code of Airflow's own example DAGs (airflow/example_dags/..., plus the tutorial ones).
+    foreign = [
+        (d["dag_id"], d["fileloc"])
+        for d in body["dags"]
+        if not d["fileloc"].startswith(("/opt/airflow/dags/", "/opt/airflow/dags-smoke/"))
+    ]
+    assert not foreign, foreign
+    assert not [d["dag_id"] for d in body["dags"] if d["dag_id"].startswith("tutorial")]
 
 
 def _wait_for(predicate, what: str, seconds: float, step: float = 2.0):
@@ -286,6 +293,7 @@ def test_a_dag_run_succeeds_and_reaches_spark_connect(token, spark):
         if isinstance(value, str):
             value = json.loads(value.replace("'", '"'))
         assert value["spark_version"] == spark.version, value
+        assert value["client_version"] == spark.version, f"the image's pyspark-client is not the server's: {value}"
         assert value["sum_1_to_10"] == 55 and value["pandas_rows"] == 3, value
         # The task log is readable and does not hold the admin password.
         status, log = call("GET", f"{instance}/logs/1", token=token)

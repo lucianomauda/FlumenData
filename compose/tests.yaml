@@ -12,7 +12,7 @@
 # the isolation tests assert that. It publishes no port.
 #
 # The tests (tests/) are mounted read-only: editing a test needs no image rebuild. The
-# image (images/tests) holds only the locked client libraries.
+# image (images/tests) holds only the locked client libraries. dags/ is mounted read-only too (below).
 #
 # Credentials: the workload identity S3_ACCESS_KEY / S3_SECRET_KEY, never the root
 # account (the same least-privilege key every workload gets, see compose/storage.yaml).
@@ -56,6 +56,9 @@ services:
       JUPYTER_PASSWORD: ${JUPYTER_PASSWORD:?run "just init" to generate secrets in .env}
       # The Hive client shim the server's Spark was built with (versions.env); test_02 asserts it.
       SPARK_HIVE_METASTORE_SHIM: ${SPARK_HIVE_METASTORE_SHIM:?SPARK_HIVE_METASTORE_SHIM is defined in versions.env}
+      # The Delta Lake version of the server: tests/test_12_retry_helper.py fails when the list of Delta conflict
+      # errors of dags/fd_lib/spark.py was read from another one.
+      DELTA_VERSION: ${DELTA_VERSION:?DELTA_VERSION is defined in versions.env}
       # Comma-separated Spark worker hostnames that are running: set by `just test` from
       # `docker compose ps` (one without the "scale" profile, two with it).
       EXPECTED_WORKERS: ${TEST_EXPECTED_WORKERS:-spark-worker-1}
@@ -86,4 +89,8 @@ services:
       AIRFLOW_ADMIN_PASSWORD: ${AIRFLOW_ADMIN_PASSWORD:?run "just init" to generate secrets in .env}
     volumes:
       - ./tests:/tests:ro
+      # The DAG helpers (dags/fd_lib) are imported by tests/test_12_retry_helper.py: read-only, and nothing else of dags/
+      # is run (the DAG processor of Airflow reads dags/, so no test file lives there). scripts/check-pins.sh allows
+      # exactly this second mount.
+      - ./dags:/dags:ro
     command: ["pytest"]

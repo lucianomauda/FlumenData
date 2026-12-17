@@ -123,7 +123,7 @@ graph TB
 | superset-init | `bi` (one-shot) | 768 MB | — | 246 | `superset db upgrade`, admin, `superset init`, the provisioned Trino connection and datasets, then exits; the figure is the sampled peak on an existing database (the one that `just up bi` finds on every start after the first). A new database is covered by another measurement, not this one: in task 2.4's session s3 a fresh database completed inside 768 MiB with the older package set (before the upgrades of the base packages), and every CI `bi` run starts from a fresh one, so that entry proves again that it completes inside the limit |
 | airflow | `orchestration` | 1.5 GB | ≈ 778–826 | 953 | four processes in one container, LocalExecutor, at most two tasks at a time (`parallelism` 2). After each of three full `just test` runs in a row (3.4.1) the process memory (`anon`) was 883, 891 and 893 MiB, with no swap; the kernel's `memory.peak` was 1239 MiB, 81% of the limit, page cache included. Two PySpark tasks at once took `anon` to 1129 MiB and three to 1247 MiB, which is why `parallelism` is 2. The sampled peak and the parallel-task figures are from 3.4.0; task 3.1 |
 | airflow-init | `orchestration` (one-shot) | 768 MB | — | 183 | `airflow db migrate` and the admin user, then exits; the figure is the kernel's `memory.peak` on an empty database (167 MiB on an existing one), measured with 3.4.0 |
-| docker-socket-proxy | `orchestration` | 64 MB | — | — | lets Airflow start and watch the benchmark containers that Compose created, and nothing else |
+| docker-socket-proxy | `orchestration` | 64 MB | ≈ 3 | 7.1 | lets Airflow start and watch the benchmark container that Compose created, and nothing else; sampled with `docker stats` (2026-12-17, task 3.2): 5.3 MiB during a benchmark round, 7.1 MiB after two full `just test` runs |
 | bench runner | `bench` | same as the resources of the cluster being compared | — | — | run on demand |
 | caddy | `gateway` | 128 MB | — | — | |
 | unity-catalog | `uc` | 1 GB | — | — | proof of concept only |
@@ -331,7 +331,7 @@ Agents **never** commit, push or change versions outside `versions.env`.
 - [x] 2.5 Phase 2 docs
 - [x] 2.6 Spark 4.3.0 + Delta 4.5.0
 - [x] 3.1 Airflow 3.4 image
-- [ ] 3.2 Example DAGs
+- [x] 3.2 Example DAGs
 - [ ] 3.3 Phase 3 docs
 - [ ] 4.1 TPC-H data
 - [ ] 4.2 Harness + adapters

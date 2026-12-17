@@ -104,6 +104,7 @@ up *profiles: _env
     for p in "$@"; do
       [ "$p" != test ] || { echo "the test profile is run by 'just test'" >&2; exit 1; }
       [ "$p" != pipeline ] || { echo "the pipeline profile is run by 'just pipeline-run'" >&2; exit 1; }
+      [ "$p" != bench ] || { echo "the bench profile is created by 'just bench-create' and started by the benchmark DAG" >&2; exit 1; }
     done
     just _conf_perms
     scripts/check-pins.sh
@@ -252,6 +253,43 @@ pipeline-run name="medallion" *args:
 # runs the pipeline's setup.sql, so it creates the (empty) databases.
 pipeline-dry-run name="medallion":
     just _pipeline dry-run "$@"
+
+# Runs one Airflow DAG to the end (needs `just up orchestration`): unpauses it if it is paused, triggers a run,
+# waits, prints each task state and the result, and pauses it again. One process (images/airflow/dag_run.py,
+# in a one-off container of the airflow-init service, which has the admin password of .env): the `airflow` CLI
+# would cost about 146 MiB per call inside the 1.5 GiB of the service. Options go to the script: --timeout <seconds>
+# (default 3600). Exit status: 0 the run succeeded; 1 a task failed (the tail of its log is printed); 3 nothing
+# failed but a task was SKIPPED (the DAG did not do its work: for example example_benchmark_trigger before
+# `just bench-create`); 2 the recipe could not do its job (unknown DAG, import error, login error, timeout).
+#   just dag-run example_pyspark_job
+dag-run dag_id *args: _env
+    #!/usr/bin/env bash
+    set -euo pipefail
+    scripts/check-pins.sh
+    docker compose --profile orchestration ps --status running --services | grep -qx airflow \
+      || { echo "Airflow is not running: start it with 'just up orchestration' first." >&2; exit 1; }
+    scripts/ci/build-plan.sh ensure airflow
+    docker compose --profile orchestration run --rm --no-deps -T --entrypoint python airflow-init -u /opt/flumendata/dag_run.py "$@"
+
+# Creates the benchmark runner container (service bench-runner of the profile bench; today a placeholder that
+# task 4.3 replaces) WITHOUT starting it: the benchmark DAG starts it, because Airflow does not create
+# containers. Run it after `just up orchestration`, and again after every `just down` (which removes the
+# container). If the container exists and its image or configuration changed, it is replaced; one that is
+# up to date is left alone; one that is running is never touched (stop it first). The placeholder reads
+# BENCH_PLACEHOLDER_SECONDS (default 20) and BENCH_PLACEHOLDER_EXIT (default 0) from the environment of this recipe.
+bench-create: _env
+    #!/usr/bin/env bash
+    set -euo pipefail
+    scripts/check-pins.sh
+    scripts/ci/build-plan.sh ensure airflow
+    if [ -n "$(docker compose --profile bench ps -q --status running bench-runner)" ]; then
+      echo "The benchmark runner is running: wait for the round to end, or stop it, then run this again." >&2
+      exit 1
+    fi
+    before="$(docker compose --profile bench ps -a -q bench-runner)"
+    docker compose --profile bench create bench-runner
+    after="$(docker compose --profile bench ps -a -q bench-runner)"
+    if [ "$before" = "$after" ]; then echo "bench-runner: already up to date"; else echo "bench-runner: created"; fi
 
 # Private helper of the password recipes: prompts twice (hidden input; the prompts go to stderr) for
 # "New $1 password", applies the rules (12 or more printable characters, no spaces, none of
