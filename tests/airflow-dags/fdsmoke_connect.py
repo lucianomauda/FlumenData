@@ -30,6 +30,7 @@ from airflow.sdk import dag, task
 def fdsmoke_connect():
     @task
     def spark_connect() -> dict:
+        import pyspark
         from pyspark.sql import SparkSession
 
         spark = SparkSession.builder.remote(os.environ.get("SPARK_REMOTE", "sc://spark-connect:15002")).getOrCreate()
@@ -37,7 +38,13 @@ def fdsmoke_connect():
             total = spark.range(1, 11).selectExpr("sum(id) AS total").collect()[0]["total"]
             # toPandas() uses Arrow and pandas: the path a PySpark DAG takes for a small result.
             frame = spark.range(3).toPandas()
-            return {"spark_version": spark.version, "sum_1_to_10": int(total), "pandas_rows": len(frame)}
+            # spark_version is the SERVER's; client_version is the pyspark-client installed in the Airflow image.
+            return {
+                "spark_version": spark.version,
+                "client_version": pyspark.__version__,
+                "sum_1_to_10": int(total),
+                "pandas_rows": len(frame),
+            }
         finally:
             spark.stop()
 
