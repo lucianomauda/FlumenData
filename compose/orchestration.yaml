@@ -1,0 +1,150 @@
+# Orchestration (profile `orchestration`): Apache Airflow 3.4, LocalExecutor. Image: flumendata.local/airflow
+# (images/airflow), the pinned slim apache/airflow image plus the FAB, PostgreSQL and Docker providers and
+# pyspark-client from a lock file. Static configuration: conf/airflow (airflow.cfg, webserver_config.py and the
+# login guard flumendata_auth.py), mounted read-only. The DAGs are in dags/, mounted read-only
+# (tests/airflow-dags holds the one DAG of the smoke tests).
+#
+# - airflow-init: one-shot, runs on EVERY `up`, idempotent, exits 0 when done; `airflow` starts only after
+#   it succeeded (`condition: service_completed_successfully`, which is what lets `docker compose up --wait`
+#   work). It runs `airflow db migrate` (which also creates the tables of the FAB auth manager), then
+#   provision.py: the admin user, created ONLY if it does not exist (an existing admin's password is never
+#   touched, so a password chosen with `just airflow-password` survives every `just up`). A migration is
+#   one-way: before moving to a newer Airflow image, take a dump of the `airflow` database.
+# - airflow: ONE container with the four processes of a single-node install: api-server (UI and API),
+#   scheduler, dag-processor and triggerer, started by images/airflow/serve.sh. If one of them exits, the
+#   others are stopped (the scheduler first, with a limit, so that the container ends inside the grace period)
+#   and Docker restarts the container; if one stops heartbeating, the health check turns the container
+#   unhealthy (Docker does not restart an unhealthy container). The health check reads the real state:
+#   GET /api/v2/monitor/health must report the metadata database, the scheduler, the DAG processor and the
+#   triggerer as healthy, with heartbeats newer than the start of the container.
+#   Splitting the processes into one container each (the same image, command `airflow api-server`, `airflow
+#   scheduler`, ...) is a documented option, not the default: each container would need its own memory limit
+#   with its own headroom, while one shared limit lets the four processes and the tasks share what is free;
+#   the 16 GB budget has room for the one limit, not for four.
+# - Stop: `stop_grace_period` is 30 s (from `base`). serve.sh stops the scheduler first (up to 18 s, the tasks
+#   that are running may finish and report to the api-server, which is still up), then the rest, then KILL. A
+#   task that is not finished after that is killed with the container; the scheduler then runs it again from the
+#   beginning as a new try (running again 22 s after a clean stop; after a KILL of the scheduler the task waits
+#   for `[scheduler] orphaned_tasks_check_interval`, 60 s), so a task must be idempotent.
+# - Executor: LocalExecutor. No Celery, no Redis, no Kubernetes. Tasks are child processes of the scheduler,
+#   so they run in this container with its memory limit; `parallelism` is 2 (conf/airflow/airflow.cfg).
+# - Authentication: the FAB auth manager behind the FlumenData login guard (conf/airflow/flumendata_auth.py:
+#   Host check, throttle on every route that takes a password, two security headers; the service does not start
+#   without that file). The users are rows of the `airflow` database with salted scrypt password hashes.
+#   AIRFLOW_ADMIN_PASSWORD (.env) is the INITIAL password of the user `admin`, read only by airflow-init when it
+#   creates the user (the running service never sees it). Choose your own before the first
+#   `just up orchestration`, or change it later with `just airflow-password` (hidden prompt; it also updates
+#   .env, which the smoke tests read). PUBLIC_HOST (.env) is the name of this server that the guard accepts.
+# - Secrets: the database password, the Fernet key (encrypts connection passwords and variables), the API
+#   secret key (signs the UI session) and the JWT secret (signs API tokens) come from .env by environment
+#   variable; none is in a file of the repository. Tasks are child processes and inherit them: a DAG is
+#   code run by the admin with the rights of the service (condition H10 of docs/reference/compatibility.md).
+# - Database connection: `gssencmode=disable&require_auth=scram-sha-256`, as the Superset connection has, so that
+#   the driver never negotiates Kerberos and refuses every authentication method but SCRAM (the psycopg2 wheel
+#   bundles its own libpq with MIT Kerberos). Airflow derives its async URL (psycopg_async) from this one, with
+#   the same options, so there is no separate async setting.
+# - Networks: the client network (`default`) only: PostgreSQL (the `airflow` role and database postgres-init
+#   creates) and Spark Connect (sc://spark-connect:15002) are reachable there. Airflow never joins
+#   `cluster`, and never gets the Docker socket (the benchmark DAG of task 3.2 will reach Docker through a
+#   restricted socket proxy, not through a mount).
+# - Port: Airflow has its own login, so it publishes on BIND_ADDRESS (host AIRFLOW_PORT, default 8085).
+#   airflow-init publishes nothing. Inside the container the api-server listens on 8080; the scheduler and the
+#   triggerer start with --skip-serve-logs, so they open no log server (8793 and 8794 of a default start).
+# - Hardening: no-new-privileges + cap_drop ALL (from `hardened`), the image's non-root `airflow` user
+#   (uid 50000), read-only root filesystem. Writable: /tmp (size-capped tmpfs: the DAG bundle copy and the
+#   scratch of the tasks) and /opt/airflow/logs (a named volume: the task logs, pruned by serve.sh).
+# - AIRFLOW__CORE__LOAD_EXAMPLES=false: the base image sets it too, and an environment variable wins over
+#   airflow.cfg, so this is the one place where Airflow's own example DAGs are switched off for good.
+#
+# Memory: `airflow` mem_limit 1.5 GiB (plan 4.1), the four processes plus the tasks under one limit. airflow-init
+# imports the whole application once and gets 768 MiB; it exits before `airflow` starts.
+services:
+  airflow-init:
+    extends:
+      file: compose/_common.yaml
+      service: hardened
+    profiles: [orchestration]
+    image: flumendata.local/airflow:${AIRFLOW_VERSION:?AIRFLOW_VERSION is defined in versions.env}
+    pull_policy: never
+    restart: "no"
+    mem_limit: 768m
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+      - /opt/airflow/logs:size=16m,uid=50000,gid=0,mode=0775
+    networks:
+      - default
+    depends_on:
+      postgres-init:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+    environment:
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:${AIRFLOW_DB_PASSWORD:?run "just init"}@postgres:5432/airflow?gssencmode=disable&require_auth=scram-sha-256
+      AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW_FERNET_KEY:?run "just init" to generate secrets in .env}
+      AIRFLOW__API__SECRET_KEY: ${AIRFLOW_API_SECRET_KEY:?run "just init" to generate secrets in .env}
+      AIRFLOW__API_AUTH__JWT_SECRET: ${AIRFLOW_JWT_SECRET:?run "just init" to generate secrets in .env}
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      # The INITIAL admin password: read by provision.py only to create the admin user when it does not
+      # exist yet.
+      AIRFLOW_ADMIN_PASSWORD: ${AIRFLOW_ADMIN_PASSWORD:?run "just init" to generate secrets in .env}
+      AIRFLOW_ADMIN_USER: admin
+    entrypoint: ["/opt/flumendata/init.sh"]
+    volumes:
+      - ./conf/airflow/airflow.cfg:/opt/airflow/airflow.cfg:ro
+      - ./conf/airflow/webserver_config.py:/opt/airflow/webserver_config.py:ro
+      # The login guard is the auth manager of the configuration: every airflow command needs it.
+      - ./conf/airflow/flumendata_auth.py:/opt/airflow/config/flumendata_auth.py:ro
+
+  airflow:
+    extends:
+      file: compose/_common.yaml
+      service: hardened
+    profiles: [orchestration]
+    image: flumendata.local/airflow:${AIRFLOW_VERSION:?AIRFLOW_VERSION is defined in versions.env}
+    pull_policy: never
+    mem_limit: 1536m
+    read_only: true
+    stop_grace_period: 30s
+    tmpfs:
+      - /tmp:size=128m,mode=1777
+    networks:
+      - default
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+    environment:
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:${AIRFLOW_DB_PASSWORD:?run "just init"}@postgres:5432/airflow?gssencmode=disable&require_auth=scram-sha-256
+      AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW_FERNET_KEY:?run "just init" to generate secrets in .env}
+      AIRFLOW__API__SECRET_KEY: ${AIRFLOW_API_SECRET_KEY:?run "just init" to generate secrets in .env}
+      AIRFLOW__API_AUTH__JWT_SECRET: ${AIRFLOW_JWT_SECRET:?run "just init" to generate secrets in .env}
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      # Extra Host header accepted by the login guard (conf/airflow/flumendata_auth.py): the name this server
+      # is reached by on the LAN. Empty: only localhost, airflow and IP addresses.
+      PUBLIC_HOST: ${PUBLIC_HOST:-}
+      # Where the DAGs find Spark: the same Spark Connect endpoint as JupyterLab.
+      SPARK_REMOTE: sc://spark-connect:15002
+      # Task logs older than this many days are deleted (serve.sh); nothing else bounds them.
+      AIRFLOW_LOG_RETENTION_DAYS: ${AIRFLOW_LOG_RETENTION_DAYS:-14}
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${AIRFLOW_PORT:-8085}:8080"
+    volumes:
+      - ./conf/airflow/airflow.cfg:/opt/airflow/airflow.cfg:ro
+      - ./conf/airflow/webserver_config.py:/opt/airflow/webserver_config.py:ro
+      - ./conf/airflow/flumendata_auth.py:/opt/airflow/config/flumendata_auth.py:ro
+      - ./dags:/opt/airflow/dags:ro
+      - ./tests/airflow-dags:/opt/airflow/dags-smoke:ro
+      - airflow-logs:/opt/airflow/logs
+    entrypoint: ["/opt/flumendata/serve.sh"]
+    healthcheck:
+      # The API server answers AND the metadata database, scheduler, DAG processor and triggerer are all
+      # healthy (heartbeats newer than the start of the container): see images/airflow/healthcheck.py.
+      test: ["CMD", "python", "/opt/flumendata/healthcheck.py"]
+      interval: 15s
+      timeout: 10s
+      retries: 4
+      start_period: 120s
+      start_interval: 5s
+
+volumes:
+  airflow-logs:

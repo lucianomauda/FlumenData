@@ -309,6 +309,21 @@ def check_locks(values: dict[str, str], errors: list[str]) -> None:
                     dep.replace(" ", "") == f"pyspark-client=={values.get('SPARK_VERSION')}",
                     f"{rel}: {dep!r} must be pyspark-client=={values.get('SPARK_VERSION')} (SPARK_VERSION)",
                 )
+        if pyproject.parent.name == "airflow":
+            # The Airflow image installs Airflow's own release, resolved against that release's official
+            # constraints (images/airflow/gen-constraints.py): the pin, the constraints block and AIRFLOW_VERSION
+            # must be one release, or a bump that forgot the block would pass every other check.
+            want = f"apache-airflow=={values.get('AIRFLOW_VERSION')}"
+            deps = [d.replace(" ", "") for d in data.get("project", {}).get("dependencies", [])]
+            expect(errors, want in deps, f"{rel}: dependencies must contain {want} (AIRFLOW_VERSION)")
+            block = pyproject.read_text(encoding="utf-8")
+            m = re.search(r"^# source: \S*/constraints-([0-9.]+)/constraints-([0-9.]+)\.txt$", block, re.M)
+            expect(
+                errors,
+                bool(m) and m.group(1) == values.get("AIRFLOW_VERSION") and m.group(2) == py_minor,
+                f"{rel}: the constraints block is for {m.groups() if m else None}, expected "
+                f"({values.get('AIRFLOW_VERSION')}, {py_minor}): run python3 images/airflow/gen-constraints.py",
+            )
         lock = pyproject.with_name("uv.lock")
         if lock.is_file():
             text = lock.read_text(encoding="utf-8")

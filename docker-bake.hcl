@@ -85,6 +85,18 @@ variable "SUPERSET_VERSION" {
     error_message = "SUPERSET_VERSION is not set: build through 'just build' (see the header)."
   }
 }
+variable "AIRFLOW_IMAGE" {
+  validation {
+    condition     = AIRFLOW_IMAGE != null && AIRFLOW_IMAGE != ""
+    error_message = "AIRFLOW_IMAGE is not set: build through 'just build' (see the header)."
+  }
+}
+variable "AIRFLOW_VERSION" {
+  validation {
+    condition     = AIRFLOW_VERSION != null && AIRFLOW_VERSION != ""
+    error_message = "AIRFLOW_VERSION is not set: build through 'just build' (see the header)."
+  }
+}
 variable "SCALA_BINARY_VERSION" {
   validation {
     condition     = SCALA_BINARY_VERSION != null && SCALA_BINARY_VERSION != ""
@@ -334,11 +346,11 @@ variable "UV_LOCK_ARGS" {
 # ---- targets --------------------------------------------------------------------
 # Every image: what CI builds, scans, records and checks for reproducibility.
 group "default" {
-  targets = ["hive", "spark", "tests", "jupyter", "superset"]
+  targets = ["hive", "spark", "tests", "jupyter", "superset", "airflow"]
 }
 
 # The images of the core stack (`just build stack`); the tests image is built by `just test`.
-# Superset is not here: it belongs to the optional `bi` profile. `just up` builds the images of
+# Superset and Airflow are not here: they belong to the optional `bi` and `orchestration` profiles. `just up` builds the images of
 # the services Compose selects (docker compose config --images), whatever the profiles.
 group "stack" {
   targets = ["hive", "spark", "jupyter"]
@@ -512,6 +524,34 @@ target "superset" {
     SUPERSET_IMAGE    = SUPERSET_IMAGE
     SUPERSET_VERSION  = SUPERSET_VERSION
     UV_IMAGE          = UV_IMAGE
+    DEBIAN_SNAPSHOT   = DEBIAN_SNAPSHOT
+  }
+}
+
+# Airflow (task 3.1): the pinned slim apache/airflow image plus the FAB, PostgreSQL and Docker providers
+# and pyspark-client, installed from images/airflow/uv.lock (resolved with Airflow's official constraints
+# for this release). The configuration (conf/airflow) and the DAGs (dags/) are mounted by compose. The
+# image's Python has the minor of PYTHON_VERSION (the AIRFLOW_IMAGE tag says python3.13; verify-build.sh checks the minor, and the image carries no label with a patch version that may differ from it) and
+# pyspark-client is SPARK_VERSION, so the DAGs run the same client as JupyterLab and the tests.
+target "airflow" {
+  inherits   = ["_common"]
+  dockerfile = "images/airflow/Dockerfile"
+  tags       = ["flumendata.local/airflow:${AIRFLOW_VERSION}"]
+  output     = ["type=docker,rewrite-timestamp=true"]
+  labels = {
+    "org.opencontainers.image.title"    = "FlumenData Airflow"
+    "org.opencontainers.image.version"  = AIRFLOW_VERSION
+    "org.opencontainers.image.revision" = GIT_REVISION
+    "io.flumendata.component.airflow"   = AIRFLOW_VERSION
+    "io.flumendata.component.spark"     = SPARK_VERSION
+  }
+  args = {
+    SOURCE_DATE_EPOCH = SOURCE_DATE_EPOCH
+    AIRFLOW_IMAGE     = AIRFLOW_IMAGE
+    AIRFLOW_VERSION   = AIRFLOW_VERSION
+    UV_IMAGE          = UV_IMAGE
+    SPARK_VERSION     = SPARK_VERSION
+    PYTHON_VERSION    = PYTHON_VERSION
     DEBIAN_SNAPSHOT   = DEBIAN_SNAPSHOT
   }
 }

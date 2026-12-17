@@ -71,11 +71,15 @@ include:
   - path: compose/bi.yaml
     project_directory: .
     env_file: *env-files
+  # Airflow (profile orchestration): image images/airflow, configuration in conf/airflow, DAGs in dags/.
+  - path: compose/orchestration.yaml
+    project_directory: .
+    env_file: *env-files
   # Smoke tests (images/tests, tests/): one-shot behind the "test" profile, run by `just test`.
   - path: compose/tests.yaml
     project_directory: .
     env_file: *env-files
-  # Later phases add: orchestration, bench, gateway, uc.
+  # Later phases add: bench, gateway, uc.
 
 # Networks (segmentation, plan condition H1)
 #

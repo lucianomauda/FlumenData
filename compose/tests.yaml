@@ -78,6 +78,12 @@ services:
       SUPERSET_URL: http://superset:8088
       SUPERSET_ADMIN_USER: admin
       SUPERSET_ADMIN_PASSWORD: ${SUPERSET_ADMIN_PASSWORD:?run "just init" to generate secrets in .env}
+      # Airflow (tests/test_11_airflow.py, runs only with the `orchestration` profile): it logs in as the
+      # admin with the password of .env (`just airflow-password` keeps that file in step with the
+      # database). Same client-network rule as the other users of these passwords.
+      AIRFLOW_URL: http://airflow:8080
+      AIRFLOW_ADMIN_USER: admin
+      AIRFLOW_ADMIN_PASSWORD: ${AIRFLOW_ADMIN_PASSWORD:?run "just init" to generate secrets in .env}
     volumes:
       - ./tests:/tests:ro
     command: ["pytest"]

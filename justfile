@@ -22,18 +22,18 @@ default:
 
 # Private guard: the containers read conf/ (mounted read-only) as uid 10001/10002 (and 1000,
 # the trino user of the upstream Trino image), tests/ as uid 10003, notebooks/ as the host user
-# (JupyterLab) and pipelines/ as uid 10002 (the pipeline container), so every file there must be
-# world-readable and every directory searchable (a umask 027 or 077 checkout would make the
-# services fail at start with a permission error).
+# (JupyterLab), pipelines/ as uid 10002 (the pipeline container) and dags/ as uid 50000 (Airflow), so
+# every file there must be world-readable and every directory searchable (a umask 027 or 077 checkout
+# would make the services fail at start with a permission error).
 [private]
 _conf_perms:
     #!/usr/bin/env bash
     set -euo pipefail
-    bad="$(find conf tests notebooks pipelines \( -type f ! -perm -o=r \) -o \( -type d ! -perm -o=rx \))"
+    bad="$(find conf tests notebooks pipelines dags \( -type f ! -perm -o=r \) -o \( -type d ! -perm -o=rx \))"
     if [ -n "$bad" ]; then
       echo "These files are not world-readable, so the containers cannot read them:" >&2
       echo "$bad" >&2
-      echo "Fix with: chmod -R a+rX conf tests notebooks pipelines" >&2
+      echo "Fix with: chmod -R a+rX conf tests notebooks pipelines dags" >&2
       exit 1
     fi
 
@@ -89,8 +89,13 @@ lock image *args:
     env "${pins[@]}" SOURCE_DATE_EPOCH="$(scripts/ci/build-plan.sh fallback-epoch)" GIT_REVISION="lock" \
       IMAGE_DIR="$image" UV_LOCK_ARGS="$uv_args" \
       docker buildx bake -f docker-bake.hcl lock
+    # The lock is exported with the build's constant SOURCE_DATE_EPOCH as its mtime, and BuildKit's local
+    # source decides "unchanged" by path, size and mtime, not by content. A new lock of the same size (for
+    # example `--upgrade-package` to a version with the same number of characters) would then be served from
+    # the old copy by the next build. Touching the file gives it a new mtime.
+    touch "images/$image/uv.lock"
 
-# Start the core plus the given profiles (and COMPOSE_PROFILES of .env): just up | just up bi | just up scale.
+# Start the core plus the given profiles (and COMPOSE_PROFILES of .env): just up | just up bi | just up orchestration | just up scale.
 # `bi` brings Trino. Builds the local images of the selected services when they are not at the revision of
 # their inputs. Waits until services are healthy and one-shots exited 0.
 up *profiles: _env
@@ -182,6 +187,35 @@ superset-password: _env
     host="$(sed -n 's/^PUBLIC_HOST=//p' .env | tail -n 1)"; host="${host:-localhost}"
     port="$(sed -n 's/^SUPERSET_PORT=//p' .env | tail -n 1)"; port="${port:-8088}"
     echo "Superset admin password changed: http://$host:$port/ (user admin)"
+
+# Prompts twice (hidden input), sets the password of the Airflow user `admin` in the metadata database with
+# the FAB security manager (the password travels on stdin only: never on a command line, never printed;
+# the database stores a salted scrypt hash), then records it in .env as AIRFLOW_ADMIN_PASSWORD with
+# `scripts/gen-secrets.sh --set` (atomic, mode 600, a symlinked .env stays one), because the smoke tests
+# log in with that value. It runs in a short-lived container of the airflow-init service, so it needs only
+# PostgreSQL (the core), not the running `airflow` service. The new password works at once. Tokens and browser
+# sessions issued before the change end within about 2 seconds, not at once (tested in task 3.1 with this recipe's
+# script: the api-server caches a user for `[fab] cache_ttl` = 1 s and checks the token's generation against the
+# cached user). Allowed: 12 or more printable characters, no spaces and none of $ # ' " \ and the backtick
+# (they are special in .env files and Compose). The same can be done in the Airflow UI (user menu,
+# "Reset my password"), but then .env keeps the old value: update it by hand.
+# Choose or change the Airflow admin password (hidden prompt; PostgreSQL must be running).
+airflow-password: _env
+    #!/usr/bin/env bash
+    set -euo pipefail
+    scripts/check-pins.sh
+    docker compose ps --status running --services | grep -qx postgres \
+      || { echo "PostgreSQL is not running: start the stack with 'just up orchestration' first." >&2; exit 1; }
+    scripts/ci/build-plan.sh ensure airflow
+    p1="$(just _ask-password "Airflow admin")"
+    printf '%s\n' "$p1" | docker compose --profile orchestration run --rm --no-deps -T --entrypoint python \
+      airflow-init /opt/flumendata/set-password.py
+    # --set writes .env atomically and fails (non-zero) if it cannot: the smoke tests read it.
+    printf '%s\n' "$p1" | scripts/gen-secrets.sh --set AIRFLOW_ADMIN_PASSWORD
+    unset p1
+    host="$(sed -n 's/^PUBLIC_HOST=//p' .env | tail -n 1)"; host="${host:-localhost}"
+    port="$(sed -n 's/^AIRFLOW_PORT=//p' .env | tail -n 1)"; port="${port:-8085}"
+    echo "Airflow admin password changed: http://$host:$port/ (user admin)"
 
 # Start Spark worker 2 (profile "scale"); needs about 4.5 GB more memory.
 scale-on: _env
@@ -295,7 +329,11 @@ test *args: _env
     workers="$(printf '%s\n' "$running" | grep -E '^spark-worker-[0-9]+$' | sort | paste -sd, -)" || true
     # Every running service, so a module of an optional profile (test_09 for trino) knows
     # it is expected to be up and fails, instead of skipping, when it is not reachable.
-    services="$(printf '%s\n' "$running" | sort | paste -sd, -)" || true
+    # A service that is restarting (a crash loop) is expected too: left out, its module would skip as "profile
+    # off" and the run would pass over a broken service. `running` above stays the Spark worker list.
+    present="$(docker compose --profile '*' ps --status running --status restarting --services)"
+    [ -n "$present" ] || { echo "No service is running or restarting: run 'just up' first." >&2; exit 1; }
+    services="$(printf '%s\n' "$present" | sort | paste -sd, -)" || true
     [ -n "$workers" ] || { echo "No Spark worker is running: run 'just up' (or 'just up scale') first." >&2; exit 1; }
     # Built only when the local image is not current; the tests image is built locally
     # (pull_policy: never).
@@ -307,6 +345,9 @@ test *args: _env
     TEST_EXPECTED_WORKERS="$workers" TEST_RUNNING_SERVICES="$services" docker compose --profile test run --rm --no-deps tests pytest "$@" || rc=$?
     # The metastore log is checked even when a test failed: it explains some failures.
     scripts/ci/check-hms-log.sh || rc=$?
+    # Airflow (profile orchestration): its container log must hold no credential (nothing in a test reads
+    # that log, so the check is here, like the Hive Metastore one).
+    if printf '%s\n' "$present" | grep -qx airflow; then scripts/ci/check-airflow-log.sh || rc=$?; fi
     exit "$rc"
 
 # Remove containers and networks; data is kept. Asks first (skip with --yes).

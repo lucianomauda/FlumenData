@@ -35,10 +35,10 @@ just init
 
 O `just init` prepara o host para a primeira subida. Pode ser executado de novo a qualquer momento sem risco:
 
-1. Verifica se todos os arquivos em `conf/`, `tests/`, `notebooks/` e `pipelines/` são legíveis por outros usuários. Os containers rodam como usuários sem privilégio e leem esses diretórios por montagens somente leitura; um checkout feito com `umask 027` ou `077` faria os serviços falharem na partida. Se a verificação falhar, a receita lista os arquivos e a correção:
+1. Verifica se todos os arquivos em `conf/`, `tests/`, `notebooks/`, `pipelines/` e `dags/` são legíveis por outros usuários. Os containers rodam como usuários sem privilégio e leem esses diretórios por montagens somente leitura; um checkout feito com `umask 027` ou `077` faria os serviços falharem na partida. Se a verificação falhar, a receita lista os arquivos e a correção:
 
     ```bash
-    chmod -R a+rX conf tests notebooks pipelines
+    chmod -R a+rX conf tests notebooks pipelines dags
     ```
 
     O `conf/` é legível por todos por projeto, então nunca coloque uma credencial nele: os segredos ficam no `.env`.

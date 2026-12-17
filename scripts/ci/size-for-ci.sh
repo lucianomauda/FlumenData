@@ -14,7 +14,9 @@
 # second entry of the CI `stack` job: 18 GiB of limits, about 8.8 GiB of measured use for
 # core + sql under the full `just test` before JupyterLab joined the core (sum of the
 # per-service peaks, 9006 MiB; the whole VM used at most about 9.9 GiB) plus Superset's half
-# GiB, and no override.
+# GiB, and no override. The `orchestration` profile (Airflow 1.5 GiB, and its init one-shot, 0.75
+# GiB, only while it starts) is the third entry: 12 + 1.5 + 2 = 15.5 GiB of limits with the tests
+# container, about 1 GiB of measured use for Airflow (task 3.1), and no override either.
 # SPARK_EXECUTOR_MEMORY drives both the memory the worker offers and the executor heap;
 # SPARK_WORKER_MEMORY no longer exists.
 #

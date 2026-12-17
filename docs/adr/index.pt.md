@@ -4,7 +4,7 @@ Um Architecture Decision Record (ADR) é um documento curto que registra uma dec
 
 Todo ADR segue o mesmo formato: uma tabela com o status, a data e as tarefas do plano que o implementam, seguida das seções Contexto, Decisão, Alternativas consideradas, Consequências (positivas e negativas), Implementação (onde a decisão vive no repositório) e Referências (fontes primárias).
 
-Um ADR não é reescrito quando a stack muda. Uma nova decisão que substitui uma antiga ganha seu próprio ADR, e o antigo é marcado como substituído. Quando só algumas decisões de um ADR mudam e o resto continua valendo, como no ADR-003, o ADR mantém o texto original e ganha uma seção de emenda datada. A tabela-resumo das decisões está na seção 3 do [plano 2.0](../roadmap/v2-plan.md); os arquivos abaixo são os textos completos. Os ADRs das fases 0 e 1 são escritos na tarefa 1.9. Os demais são escritos junto com a tarefa que os implementa.
+Um ADR não é reescrito quando a stack muda. Uma nova decisão que substitui uma antiga ganha seu próprio ADR, e o antigo é marcado como substituído. Quando só algumas decisões de um ADR mudam e o resto continua valendo, como no ADR-003, o ADR mantém o texto original e ganha uma seção de emenda datada. A tabela-resumo das decisões está na seção 3 do [plano 2.0](../roadmap/v2-plan.md); os arquivos abaixo são os textos completos. Os ADRs das fases 0 e 1 são escritos na tarefa 1.9. Os demais são escritos junto com a tarefa que os implementa, exceto o ADR-004, que é escrito na tarefa 3.3, depois da tarefa que o implementa.
 
 ## Todas as decisões
 
@@ -13,7 +13,7 @@ Um ADR não é reescrito quando a stack muda. Uma nova decisão que substitui um
 | [ADR-001](0001-rustfs-object-storage.md) | RustFS substitui o MinIO como armazenamento compatível com S3 | Aceito |
 | [ADR-002](0002-hive-metastore-catalog.md) | O Hive Metastore é o catálogo nas fases 1 a 4; o Unity Catalog é uma prova de conceito na fase 5 | Aceito |
 | [ADR-003](0003-spark-delta-connect.md) | Spark e Delta Lake com Spark Connect como porta de entrada; desde 2026-12-15 Spark 4.3.0 e Delta 4.5.0 com commits por escrita condicional | Aceito, emendado em 2026-12-15 (decisão 5 substituída; decisão 2 mantida, com outro motivo; o Trino pode escrever numa tabela que o Spark também escreve, depois de um teste de corrida) |
-| ADR-004 | Apache Airflow para orquestração | Proposto — escrito com a tarefa 3.1 ([plano](../roadmap/v2-plan.md)) |
+| ADR-004 | Apache Airflow para orquestração | Aceito, implementado na tarefa 3.1; será escrito na tarefa 3.3 ([plano](../roadmap/v2-plan.md)) |
 | [ADR-005](0005-compose-include-profiles.md) | Um único `compose.yaml` com `include` e profiles, `just` como linha de comando | Aceito |
 | [ADR-006](0006-reproducibility.md) | Reprodutibilidade: um arquivo de versões, digests, checksums, lockfiles | Aceito |
 | [ADR-007](0007-spark-workers.md) | Dois workers Spark de 4 GB, o segundo atrás do profile `scale` | Aceito |

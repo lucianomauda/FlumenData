@@ -55,6 +55,7 @@ hadolint_ignores() {
     images/tests/Dockerfile) echo "DL3008" ;;
     images/jupyter/Dockerfile) echo "DL3008" ;;
     images/superset/Dockerfile) echo "DL3008" ;;
+    images/airflow/Dockerfile) echo "DL3008" ;;
     *) echo "" ;;
   esac
 }

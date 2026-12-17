@@ -25,6 +25,9 @@ justfile text eol=lf
 Dockerfile text eol=lf
 *.Dockerfile text eol=lf
 
+# DAGs: Airflow's DAG processor and the shell/SQL files a DAG ships are read inside Linux containers.
+dags/** text eol=lf
+
 # Documentation
 *.md text eol=lf
 *.txt text eol=lf
