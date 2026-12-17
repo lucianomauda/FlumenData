@@ -977,6 +977,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../services/airflow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Airflow
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1447,6 +1475,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#airflow-cutoff" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Airflow cut-off scenarios
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1782,6 +1821,34 @@
     
   
     ADR-003 Spark and Delta
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0004-airflow-orchestration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-004 Airflow orchestration
   
 
     
@@ -2163,6 +2230,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#airflow-cutoff" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Airflow cut-off scenarios
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2289,6 +2367,14 @@
 <td>Airflow (profile <code>orchestration</code>), skipped as a whole when <code>airflow</code> is not among the running services (and failing, not skipping, when it is listed, running or restarting, and does not answer): the health endpoint reports the metadata database, scheduler, DAG processor and triggerer healthy; anonymous calls and a wrong password are refused; the admin logs in through the API and through the browser's login form (HttpOnly cookies); no import errors and no example DAGs; the interactive API documentation is off; a DAG run (the paused DAG <code>fdsmoke_connect</code> of <code>tests/airflow-dags</code>) succeeds and reaches Spark Connect, with the admin password in neither the task log nor the container log (<code>scripts/ci/check-airflow-log.sh</code>, run by <code>just test</code> after pytest); the login guard of <code>conf/airflow/flumendata_auth.py</code> answers an unknown <code>Host</code> with 400, the four API documentation pages with 404, sets <code>X-Frame-Options</code> and <code>X-Content-Type-Options</code> on every answer, and allows at most four password checks at once (each of the four password routes answers 429 after FAB's limit of five attempts per 40 seconds, a burst of 60 wrong passwords gets about ten guesses through at most, a forged <code>X-Forwarded-For</code> changes nothing, the lock expires on its own); a token and a browser cookie issued before a password change, and a cookie after the logout, are refused (a temporary user that the test creates and deletes: the admin's password is never changed). The tests that lock the address come last and wait for the lock to expire, so a second <code>just test</code> right after the first passes.</td>
 </tr>
 <tr>
+<td><code>test_12_dags.py</code></td>
+<td>The example DAGs and the Docker socket proxy (profile <code>orchestration</code>), skipped as a whole when <code>airflow</code> is not running: the four DAGs are parsed without an import error, created paused and tagged <code>example</code>, every writing task is in the pool <code>fd_writer</code> (one slot) with no Airflow retry; the tables they write are checked when they exist; the proxy refuses every call that is not inspect, logs, start or stop of <code>flumendata-bench-runner-1</code>, and cannot be reached from the client network; the benchmark DAG goes through the proxy to the placeholder runner (after <code>just bench-create</code>) or is skipped without it</td>
+</tr>
+<tr>
+<td><code>test_12_retry_helper.py</code></td>
+<td>The helpers of the DAGs (<code>dags/fd_lib/spark.py</code>) without Airflow: only Delta conflicts are repeated, at most three times, and the writer's session is released and waited for</td>
+</tr>
+<tr>
 <td><code>test_90_large_data.py</code></td>
 <td>Large payloads through the shared Connect driver: a 56 MB upload works, an upload above the limit is rejected cleanly, a 256 MB <code>toPandas()</code> and a million-row <code>collect()</code>; and a serialized cache of about 2.9 GB, larger than the executor's storage memory, spills to disk without losing an executor (it fills that memory, so it is <code>large</code> too)</td>
 </tr>
@@ -2300,19 +2386,19 @@
 <li><code>scale</code> marks the test that needs the second worker; it is skipped unless <code>spark-worker-2</code> is running.</li>
 </ul>
 <p><code>tests/pytest.ini</code> also sets <code>--tb=short</code>: the default long traceback prints the arguments of every frame, which would show the Superset admin password (the login helpers of <code>test_10</code> receive it) in a failure log. A single run can ask for a longer one knowingly: <code>just test --tb=long</code>.</p>
-<p>A healthy run on the core stack, after <code>just pipeline-run</code> has run once, ends with everything passed except the skipped tests (<code>scale</code>; the whole Trino module when neither <code>sql</code> nor <code>bi</code> is up; the whole Superset module when <code>bi</code> is not up, even with <code>sql</code> up; the whole Airflow module when <code>orchestration</code> is not up; with <code>bi</code> and <code>orchestration</code> up, only the <code>scale</code> test skips) and three <code>xfailed</code> tests. Without <code>just pipeline-run</code>, the five medallion tests of <code>test_08</code> are skipped too. The <code>xfail</code> markers are <strong>strict</strong>: if the stack ever fixes the limitation, the test starts passing and the run fails until the marker (and the <a href="../../reference/known-limitations/#explicit-location">known-limitations</a> entry) is removed. A single test may take up to 10 minutes before pytest gives up, because Spark waits for executors to start.</p>
+<p>A healthy run on the core stack, after <code>just pipeline-run</code> has run once, ends with everything passed except the skipped tests (<code>scale</code>; the whole Trino module when neither <code>sql</code> nor <code>bi</code> is up; the whole Superset module when <code>bi</code> is not up, even with <code>sql</code> up; the two Airflow modules (<code>test_11_airflow.py</code> and <code>test_12_dags.py</code>) when <code>orchestration</code> is not up; with <code>bi</code> and <code>orchestration</code> up, only the <code>scale</code> test skips, and the table test of <code>example_pyspark_job</code> too, until that DAG has run) and three <code>xfailed</code> tests. Without <code>just pipeline-run</code>, the five medallion tests of <code>test_08</code> are skipped too. The <code>xfail</code> markers are <strong>strict</strong>: if the stack ever fixes the limitation, the test starts passing and the run fails until the marker (and the <a href="../../reference/known-limitations/#explicit-location">known-limitations</a> entry) is removed. A single test may take up to 10 minutes before pytest gives up, because Spark waits for executors to start.</p>
 <h3 id="safety-on-a-stack-with-your-data">Safety on a stack with your data<a class="headerlink" href="#safety-on-a-stack-with-your-data" title="Permanent link">&para;</a></h3>
-<p>Every object a test creates lives in a database named <code>fdsmoke_&lt;8 hex&gt;</code> (at <code>s3a://lakehouse/fdsmoke/&lt;run id&gt;/</code> or in the warehouse) or under the S3 prefix <code>fdsmoke/&lt;run id&gt;/</code>, and teardown removes only those. The Airflow module also creates temporary <code>fdsmoke_*</code> users and a DAG run in Airflow: it removes them, but nothing cleans them after a crashed run. Leftovers of a crashed earlier run are removed only when they match the strict name pattern, carry the marker database property <code>flumendata.smoke</code> and are over an hour old. Run it on an idle stack or with <code>-m "not large"</code> (<a href="../../reference/known-limitations/#busy-stack-tests">why</a>). <code>just pipeline-run</code>, which CI runs before the tests, is not a test: it writes the example's three <code>medallion_*</code> databases and keeps them, outside <code>fdsmoke_*</code>.</p>
+<p>Every object a test creates lives in a database named <code>fdsmoke_&lt;8 hex&gt;</code> (at <code>s3a://lakehouse/fdsmoke/&lt;run id&gt;/</code> or in the warehouse) or under the S3 prefix <code>fdsmoke/&lt;run id&gt;/</code>, and teardown removes only those. The Airflow module also creates temporary <code>fdsmoke_*</code> users and a DAG run in Airflow: it removes them, but nothing cleans them after a crashed run. <code>just test</code> also runs the probe DAG <code>fdsmoke_proxy</code> and <code>example_benchmark_trigger</code>, and leaves the latter paused even if it was on. Leftovers of a crashed earlier run are removed only when they match the strict name pattern, carry the marker database property <code>flumendata.smoke</code> and are over an hour old. Run it on an idle stack or with <code>-m "not large"</code> (<a href="../../reference/known-limitations/#busy-stack-tests">why</a>). <code>just pipeline-run</code>, which CI runs before the tests, is not a test: it writes the example's three <code>medallion_*</code> databases and keeps them, outside <code>fdsmoke_*</code>.</p>
 <h3 id="the-tests-container">The tests container<a class="headerlink" href="#the-tests-container" title="Permanent link">&para;</a></h3>
 <p><code>just test</code> builds the image <code>flumendata.local/tests:&lt;SPARK_VERSION&gt;</code> when the local one is not current (locked client libraries only) and runs <code>docker compose --profile test run --rm --no-deps tests pytest ...</code>. The container is a one-shot that exists only while the tests run, and it is built to be a plain client:</p>
 <ul>
 <li>profile <code>test</code> (never started by <code>just up</code>, which refuses it), client network only, no published port, so the engine network is unreachable from it by construction;</li>
 <li>a non-root user (uid 10003), read-only root filesystem, a 256 MB <code>/tmp</code>, <code>cap_drop: ALL</code>, <code>no-new-privileges</code>, a 2 GiB limit;</li>
-<li><code>tests/</code> mounted read-only, so editing a test needs no rebuild;</li>
+<li><code>tests/</code> and <code>dags/</code> mounted read-only, so editing a test needs no rebuild;</li>
 <li>the workload S3 key, never the root account; the server is <code>sc://spark-connect:15002</code> (and <code>http://trino:8080</code> when <code>sql</code> or <code>bi</code> is up);</li>
 <li><code>JUPYTER_URL</code> (<code>http://jupyterlab:8888</code>) and <code>JUPYTER_PASSWORD</code>, for <code>test_07_jupyter.py</code> only: the password is passed to this container's environment so the tests can log in, as the user would;</li>
 <li><code>SUPERSET_URL</code> (<code>http://superset:8088</code>), <code>SUPERSET_ADMIN_USER</code> and <code>SUPERSET_ADMIN_PASSWORD</code>, for <code>test_10_superset.py</code> only, for the same reason. The password is the value of <code>.env</code>: a password changed only in the Superset UI fails the login test, so use <code>just superset-password</code>.</li>
-<li><code>AIRFLOW_URL</code> (<code>http://airflow:8080</code>), <code>AIRFLOW_ADMIN_USER</code> and <code>AIRFLOW_ADMIN_PASSWORD</code>, for <code>test_11_airflow.py</code> only, for the same reason. The password is the value of <code>.env</code>: a password changed only in the Airflow UI fails the login tests, so use <code>just airflow-password</code>.</li>
+<li><code>AIRFLOW_URL</code> (<code>http://airflow:8080</code>), <code>AIRFLOW_ADMIN_USER</code> and <code>AIRFLOW_ADMIN_PASSWORD</code>, for <code>test_11_airflow.py</code> and <code>test_12_dags.py</code>, for the same reason. The password is the value of <code>.env</code>: a password changed only in the Airflow UI fails the login tests, so use <code>just airflow-password</code>.</li>
 </ul>
 <p>Run the container only through its Compose service <code>tests</code>, in one of three ways: <code>just test</code>; its Compose equivalent (<a href="../../getting-started/installation/">installation</a>, offline option 2); or the quickstart client exactly as written. Never add <code>-p</code>/<code>--service-ports</code>, <code>-v</code>/<code>--mount</code>, <code>--user</code>, <code>--cap-add</code>, <code>--privileged</code> or <code>--network</code> to <code>run</code>. An interactive session runs only your own code, which must not feed untrusted input to <code>sqlite3</code>, <code>infocmp</code> or Perl.</p>
 <p>These conditions are hard condition <strong>H7</strong> of the <a href="../../reference/compatibility/">compatibility page</a>: the scanner's accepted findings for this image hold only while they are kept (<a href="../../reference/known-limitations/#tests-image-findings">known limitations</a>).</p>
@@ -2337,9 +2423,16 @@
 <a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>scripts/ci/measure-memory.sh<span class="w"> </span>run<span class="w"> </span>--<span class="w"> </span>just<span class="w"> </span><span class="nb">test</span>
 </code></pre></div>
 <p><code>snapshot</code> is one reading (idle, once the stack settled). <code>run</code> samples every 2 seconds while the command runs and prints, for each service: idle, peak, the kernel's high-water mark (<code>cgroup</code>), swap, the limit, container restarts and OOM kills. A service whose peak is at or above 90% of its limit is flagged <code>NEAR LIMIT</code>, and restarts and OOM kills are listed under the table as <code>ATTENTION</code>. A full <code>just test</code> can flag <code>spark-worker-1</code>: the spill test of the <code>large</code> module fills its limit (see <code>spark-worker-N</code> in the <a href="../../roadmap/v2-plan/">plan</a>). A last line, <code>HOST</code>, has the highest sampled memory and swap in use on the whole machine while the command ran. In GitHub Actions the <code>HOST</code> and <code>ATTENTION</code> lines are annotations of the job too, which can be read without a login. The exit status is the command's. The memory figures in the <a href="../../roadmap/v2-plan/">plan</a> and in <a href="../../getting-started/host-setup/">Host setup</a> come from it.</p>
+<h3 id="airflow-cutoff">Airflow cut-off scenarios<a class="headerlink" href="#airflow-cutoff" title="Permanent link">&para;</a></h3>
+<p><code>just test</code> cannot stop or kill the <code>airflow</code> container (the tests container has no Compose and no Docker), so what happens when a task or a benchmark round is cut off is checked by hand, on a running stack, by a script that is not part of CI:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>just<span class="w"> </span>up<span class="w"> </span>orchestration<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>just<span class="w"> </span>bench-create
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>scripts/ci/airflow-cutoff.sh<span class="w">          </span><span class="c1"># pipeline, benchmark or all (the default)</span>
+</code></pre></div>
+<p>It takes about 35 minutes (<code>pipeline</code> about 20, <code>benchmark</code> about 15; the argument runs only that part). It cuts the medallion pipeline while it writes, three ways (<code>docker kill</code> of <code>airflow</code>, <code>docker compose stop</code> of it, and "mark the task failed and trigger a new run at once"). It also marks a run failed while it waits for the writer before it: that run must never start its pipeline. A case passes only when no commit of the old run lands after the new run started, there is one row per key and the row counts of <code>test_08_pipelines.py</code> still hold, the Variable <code>fd_writer_session</code> is gone after the clean run, and the 30 s wait shows in the log. The <code>stop</code> case usually shows that a stop cuts nothing short: the scheduler gives running tasks 18 s, a pipeline on a warm cluster ends inside them, and the script prints <code>NOTE</code>. <code>kill</code> and "mark failed" are the cases that cut. A FAIL on "the old run was really cut" means that the run ended before the cut: run it again. For the benchmark it stops and kills <code>airflow</code> in the middle of a round (the new try attaches to the running runner, and one round only runs), lets a round end while <code>airflow</code> is down, marks the task failed or clears it, passes the time limit, makes the runner exit with 3, removes the container in the middle, and stops the proxy for a minute. It prints <code>PASS</code> or <code>FAIL</code> for every check and leaves the stack as it found it, except the Variable <code>fd_writer_session</code>, which an interrupted script leaves on purpose for the next writer. It writes only the tables of <code>example_medallion_pipeline</code>, which its own scenarios rebuild, so run it on a stack where those tables hold nothing you need.</p>
+<p>Run it after a bump of Spark, Delta or Airflow (the cut-off behaviour depends on how Airflow resets a task and on what Spark Connect does with an interrupted write), and after a change to <code>dags/fd_lib/</code> or to the Docker proxy.</p>
 <h2 id="static-checks">Static checks<a class="headerlink" href="#static-checks" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong><code>scripts/check-pins.sh</code></strong> guards the single source of versions and secure defaults on every <code>just init</code>, <code>just up</code>, <code>just config</code>, <code>just scale-on</code>, <code>just pipeline-run</code>, <code>just pipeline-dry-run</code>, <code>just jupyter-password</code>, <code>just superset-password</code>, <code>just airflow-password</code> and <code>just test</code>. It fails when <code>.env</code> or the shell defines a key that <code>versions.env</code> owns, when an image of the resolved configuration is not pinned by digest, when <code>LOCAL_BIND_ADDRESS</code> is not loopback, when <code>PUBLIC_HOST</code> or the CORS origins contain <code>*</code>, and when the resolved configuration publishes a port wrongly (an unauthenticated service on a non-loopback address, or any of PostgreSQL, the metastore or the Spark RPC ports at all). It prints keys and verdicts, never values.</li>
+<li><strong><code>scripts/check-pins.sh</code></strong> guards the single source of versions and secure defaults on every <code>just init</code>, <code>just up</code>, <code>just config</code>, <code>just scale-on</code>, <code>just pipeline-run</code>, <code>just pipeline-dry-run</code>, <code>just jupyter-password</code>, <code>just superset-password</code>, <code>just airflow-password</code>, <code>just dag-run</code>, <code>just bench-create</code> and <code>just test</code>. It fails when <code>.env</code> or the shell defines a key that <code>versions.env</code> owns, when an image of the resolved configuration is not pinned by digest, when <code>LOCAL_BIND_ADDRESS</code> is not loopback, when <code>PUBLIC_HOST</code> or the CORS origins contain <code>*</code>, when the resolved configuration publishes a port wrongly (an unauthenticated service on a non-loopback address, or any of PostgreSQL, the metastore or the Spark RPC ports at all), when a bind mount comes from outside the repository and <code>DATA_DIR</code>, when a service other than <code>docker-socket-proxy</code> names the Docker socket, and when the proxy's command, its one mount (<code>DOCKER_SOCKET</code>: an absolute path ending in <code>.sock</code>), its <code>internal</code> network or its dropped capabilities differ from what the repository declares. It prints keys and verdicts, never values.</li>
 <li><strong><code>scripts/check-bilingual.py [root]</code></strong> checks that every <code>docs/**/*.md</code> has its <code>.pt.md</code> twin (and <code>README.md</code> its <code>README_PT.md</code>) with the same structure: heading levels, table sizes, code block languages and lengths, and links. It uses only the standard library.</li>
 <li><strong><code>scripts/ci/lint.sh [check...]</code></strong> runs the lint and consistency checks in pinned tool containers: <code>hadolint</code>, <code>shellcheck</code>, <code>yamllint</code>, <code>ruff</code>, <code>actionlint</code>, <code>dockerfile-epoch</code> (every stage of an image Dockerfile that has a <code>RUN</code> declares <code>ARG SOURCE_DATE_EPOCH</code> before it, and in every stage no <code>COPY --from</code> of a stage that has a <code>RUN</code> (directly or through the stages it is built from or copies from) comes before the stage's own first <code>RUN</code>; <code>COPY --link --from</code> is rejected, as are <code>RUN --mount=type=cache</code>, a <code># syntax=</code> directive and a heredoc that is never terminated (a heredoc starts only at a word beginning with <code>&lt;&lt;</code>); a <code>$</code> reference in <code>FROM</code> or <code>COPY --from</code> is checked against every local stage it could match, so it fails closed; and the Dockerfiles checked are those of the bake targets. A cached build then cannot keep the file times of an older build. <code>scripts/ci/check-dockerfile-epoch.sh</code> points at the line; it is a cheap guard that cannot see everything, and the weekly stale-cache test is the final authority), <code>versions</code> (format and cross-checks of <code>versions.env</code>), <code>docs-versions</code> (the compatibility page agrees with <code>versions.env</code>), <code>bilingual</code>, <code>trivyignore</code>, <code>renovate</code>, <code>pins</code> (tests of <code>check-pins.sh</code>), <code>conf</code> (no runtime-download settings in <code>conf/</code>), <code>relock</code> (every <code>uv.lock</code> reproduces) and <code>mkdocs</code> (<code>mkdocs build --strict</code>, with anchor validation). No argument runs them all.</li>
 </ul>
@@ -2485,8 +2578,12 @@
 <td>The metastore log check (see above)</td>
 </tr>
 <tr>
+<td><code>airflow-cutoff.sh</code></td>
+<td>By hand, never in CI: the cut-off scenarios of the example DAGs on a running stack, with its helpers <code>airflow-api.py</code> and <code>airflow-cutoff-hist.py</code> (<a href="#airflow-cutoff">Airflow cut-off scenarios</a>)</td>
+</tr>
+<tr>
 <td><code>check-airflow-log.sh</code></td>
-<td>The Airflow log check: neither the <code>airflow</code> nor the <code>airflow-init</code> log holds a credential of <code>.env</code> (<code>just test</code> runs it when <code>airflow</code> is up)</td>
+<td>The Airflow log check: neither the <code>airflow</code> nor the <code>airflow-init</code> log holds a credential of <code>.env</code>, and neither do the task logs (<code>just test</code> runs it when <code>airflow</code> is up)</td>
 </tr>
 <tr>
 <td><code>collect-logs.sh</code></td>
@@ -2542,14 +2639,14 @@
 </tr>
 <tr>
 <td><code>stack</code></td>
-<td><code>just init</code>, <code>just up</code>, <code>just pipeline-run</code> twice (the medallion example: the second run checks idempotency, and its tests then run instead of skipping), <code>just test</code> and <code>just test-notebooks</code> (the example notebooks run from scratch) on a runner, with memory measured around both, and <code>just down</code>. Matrix: <code>core</code>, <code>core + bi</code> (<code>just up bi</code> brings Trino and Superset, so that their tests run instead of being skipped; this entry runs <code>just test</code> without the <code>large</code> module and skips <code>just test-notebooks</code>, which the <code>core</code> entry runs) and <code>core + orchestration</code> (<code>just up orchestration</code> brings Airflow, so that <code>test_11_airflow.py</code> runs instead of being skipped; same two conditions as <code>bi</code>) on every run, each on its own runner in parallel; <code>core + sql</code> (Trino alone, where the Superset module skips) and <code>core + scale</code> (two workers, executors shrunk to fit a hosted runner) on the weekly and manual runs only</td>
+<td><code>just init</code>, <code>just up</code>, <code>just pipeline-run</code> twice (the medallion example: the second run checks idempotency, and its tests then run instead of skipping), <code>just test</code> and <code>just test-notebooks</code> (the example notebooks run from scratch) on a runner, with memory measured around both, and <code>just down</code>. Matrix: <code>core</code>, <code>core + bi</code> (<code>just up bi</code> brings Trino and Superset, so that their tests run instead of being skipped; this entry runs <code>just test</code> without the <code>large</code> module and skips <code>just test-notebooks</code>, which the <code>core</code> entry runs) and <code>core + orchestration</code> (<code>just up orchestration</code> brings Airflow, so that <code>test_11_airflow.py</code> runs instead of being skipped; same two conditions as <code>bi</code>; after the two <code>just pipeline-run</code>, this entry also runs <code>just dag-run example_pyspark_job</code> twice, <code>example_medallion_pipeline</code> and <code>example_delta_maintenance</code>, and <code>just bench-create</code>, so that the table and benchmark tests of <code>test_12_dags.py</code> run instead of being skipped: any DAG run that does not end with exit code 0 fails the job) on every run, each on its own runner in parallel; <code>core + sql</code> (Trino alone, where the Superset module skips) and <code>core + scale</code> (two workers, executors shrunk to fit a hosted runner) on the weekly and manual runs only</td>
 </tr>
 </tbody>
 </table>
 <p>The <code>scan</code> and <code>stack</code> jobs rebuild the images from the bake job's cache and check that their digests equal the recorded ones, so the images scanned and the stack under test are the ones that were built. When <code>just test</code> or <code>just test-notebooks</code> fails, an annotation shows the failed tests or the last lines of the output (it can be read without a login). When a stack job fails, it uploads the logs of every service as an artifact.</p>
 <p>On the weekly and manual runs two checks make sure the build cache hides nothing. At the end of the <code>bake</code> job, <code>repro-check.sh</code> rebuilds with <code>--no-cache</code> and compares the digests with the cached build of the same commit. The <code>stale-cache</code> job, a separate job with no <code>needs:</code> that runs in parallel with <code>bake</code> and allows 120 minutes, runs <code>stale-cache-check.sh</code>, which covers what that cannot see, because the cache is only dangerous across commits: for each image it builds without cache at an old epoch, then builds again with the cache at a new epoch, then without cache at the same new epoch, and requires the last two digests to be equal. That is what a commit that changes one input of an image does to a cache made by an older commit. Right after the first build, a probe re-runs it at the same epoch and revision with <code>output=type=cacheonly</code> (nothing is exported) and requires every <code>RUN</code> and <code>COPY</code> step to come from the cache; otherwise the test fails with "cache not exercised (build 1's cache is not present)", because a comparison that never used the cache proves nothing. It takes three builds and a cache-only probe per image (about 11 minutes on a developer machine with the downloads cached), and it writes the images to temporary tar files instead of loading them, so the images you built stay untouched. The <code>bake</code> job allows 120 minutes. The build cache of the CI jobs is saved under the key prefix <code>buildx-r2-</code>, hashed over <code>images/**</code>, <code>conf/**</code>, <code>versions.env</code> and <code>docker-bake.hcl</code>; the prefix is raised whenever the caches saved so far must never be restored again (<code>r2</code> dropped the ones made before the Dockerfile cache rule was fixed). To run the check by hand, on a machine with Docker and <code>just</code>, one image or all of them:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>scripts/ci/stale-cache-check.sh<span class="w"> </span>hive
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>scripts/ci/stale-cache-check.sh
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>scripts/ci/stale-cache-check.sh<span class="w"> </span>hive
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>scripts/ci/stale-cache-check.sh
 </code></pre></div>
 <p>It uses the builder's own cache (do not point it at an external one) and needs no git history, because it forces its own epoch and revision.</p>
 <h2 id="running-the-same-checks-locally">Running the same checks locally<a class="headerlink" href="#running-the-same-checks-locally" title="Permanent link">&para;</a></h2>
@@ -2593,10 +2690,10 @@
 </table>
 <p>To run the <code>bi</code> entry as CI does, no shrinking is needed: <code>just up bi</code>, then <code>just test -m "not large"</code> (the <code>large</code> module runs in the <code>core</code> entry, with <code>sql</code> and <code>bi</code> stopped). The <code>sql</code> entry is the same with <code>just up sql</code>, and the <code>orchestration</code> entry with <code>just up orchestration</code>.</p>
 <p>To run the <code>scale</code> entry as CI does, shrink the executors first. The script edits <code>.env</code> in place, so use a throw-away checkout or revert the two lines afterwards:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nv">CI_ENV_OVERRIDES</span><span class="o">=</span><span class="s2">"SPARK_EXECUTOR_MEMORY=2g SPARK_WORKER_MEM_LIMIT=3584m"</span><span class="w"> </span>scripts/ci/size-for-ci.sh
-<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>just<span class="w"> </span>up<span class="w"> </span>scale
-<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>just<span class="w"> </span><span class="nb">test</span>
-<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>just<span class="w"> </span>test-notebooks
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="nv">CI_ENV_OVERRIDES</span><span class="o">=</span><span class="s2">"SPARK_EXECUTOR_MEMORY=2g SPARK_WORKER_MEM_LIMIT=3584m"</span><span class="w"> </span>scripts/ci/size-for-ci.sh
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>just<span class="w"> </span>up<span class="w"> </span>scale
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>just<span class="w"> </span><span class="nb">test</span>
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>just<span class="w"> </span>test-notebooks
 </code></pre></div>
 
 

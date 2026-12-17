@@ -1165,6 +1165,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../services/airflow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Airflow
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1813,6 +1841,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../adr/0004-airflow-orchestration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-004 Orquestração com Airflow
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../adr/0005-compose-include-profiles/" class="md-nav__link">
         
   
@@ -2264,7 +2320,7 @@
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>git<span class="w"> </span>--version
 <a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>openssl<span class="w"> </span>version
 </code></pre></div>
-<p>O <code>openssl</code> é usado pelo <code>just init</code> para gerar os segredos. As portas <code>9000</code>, <code>9001</code>, <code>8080</code>, <code>8888</code>, <code>15002</code> e <code>18080</code> precisam estar livres no host, e também a <code>8082</code> (Trino, profiles <code>sql</code> e <code>bi</code>) e a <code>8088</code> (Superset, profile <code>bi</code>) quando você usa esses profiles; as variáveis do <code>.env</code> permitem trocá-las (veja <a href="../../configuration/environment/">Variáveis de Ambiente</a>).</p>
+<p>O <code>openssl</code> é usado pelo <code>just init</code> para gerar os segredos. As portas <code>9000</code>, <code>9001</code>, <code>8080</code>, <code>8888</code>, <code>15002</code> e <code>18080</code> precisam estar livres no host, e também a <code>8082</code> (Trino, profiles <code>sql</code> e <code>bi</code>), a <code>8088</code> (Superset, profile <code>bi</code>) e a <code>8085</code> (Airflow, profile <code>orchestration</code>) quando você usa esses profiles; as variáveis do <code>.env</code> permitem trocá-las (veja <a href="../../configuration/environment/">Variáveis de Ambiente</a>).</p>
 <h2 id="baixe-o-codigo">Baixe o código<a class="headerlink" href="#baixe-o-codigo" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/lucianomauda/FlumenData.git
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="nb">cd</span><span class="w"> </span>FlumenData
@@ -2285,7 +2341,7 @@
 <p>O <code>conf/</code> é legível por todos por projeto, então nunca coloque uma credencial nele: os segredos ficam no <code>.env</code>.</p>
 </li>
 <li>
-<p>Executa o <code>scripts/gen-secrets.sh</code>, que cria o <code>.env</code> a partir do <code>.env.example</code> quando o <code>.env</code> não existe e preenche cada segredo vazio com um valor aleatório (senhas do PostgreSQL e do RustFS, a chave S3 das cargas de trabalho, o segredo de RPC do Spark, o segredo compartilhado interno do Trino, a senha do JupyterLab <code>JUPYTER_PASSWORD</code> e os segredos que as fases seguintes usam). Valores já definidos nunca são sobrescritos, então uma senha que você escolheu permanece, e o <code>.env</code> é criado com modo 600. Ele também grava <code>HOST_UID</code> e <code>HOST_GID</code>, o dono dos arquivos de objetos e de notebooks em disco e o usuário com que o JupyterLab roda. O <code>.env</code> é ignorado pelo git; nunca o versione.</p>
+<p>Executa o <code>scripts/gen-secrets.sh</code>, que cria o <code>.env</code> a partir do <code>.env.example</code> quando o <code>.env</code> não existe e preenche cada segredo vazio com um valor aleatório (senhas do PostgreSQL e do RustFS, a chave S3 das cargas de trabalho, o segredo de RPC do Spark, o segredo compartilhado interno do Trino, a senha do JupyterLab <code>JUPYTER_PASSWORD</code> e os segredos do Superset e do Airflow, incluindo as senhas dos <code>admin</code> deles). Valores já definidos nunca são sobrescritos, então uma senha que você escolheu permanece, e o <code>.env</code> é criado com modo 600. Ele também grava <code>HOST_UID</code> e <code>HOST_GID</code>, o dono dos arquivos de objetos e de notebooks em disco e o usuário com que o JupyterLab roda. O <code>.env</code> é ignorado pelo git; nunca o versione.</p>
 </li>
 <li>Cria o diretório de dados: <code>DATA_DIR</code> (padrão <code>./data</code>, ajustável no <code>.env</code>) com um subdiretório <code>rustfs</code> e um subdiretório <code>notebooks</code> para os seus notebooks (ambos modo 700) e um arquivo marcador <code>.flumendata-data</code>, que o <code>just clean --data</code> exige antes de apagar qualquer coisa.</li>
 <li>Executa o <code>scripts/check-pins.sh</code>, que recusa uma configuração que sobrescreva uma versão travada, publique fora do loopback um endpoint sem autenticação ou use uma imagem sem digest.</li>
@@ -2301,13 +2357,13 @@
 <p>O <code>just up</code> executa, em ordem:</p>
 <ol>
 <li>as mesmas verificações de configuração e de permissões do <code>just init</code>;</li>
-<li><code>scripts/ci/build-plan.sh ensure &lt;imagens&gt;</code>, que constrói as imagens locais dos serviços que o Compose seleciona (<code>docker compose config --images</code>): <code>flumendata.local/hive</code>, <code>flumendata.local/spark</code> e <code>flumendata.local/jupyter</code> no core, e <code>flumendata.local/superset</code> quando o profile <code>bi</code> está ativo. Ele usa o <code>docker buildx bake</code>, mas só para as imagens cuja imagem local não está atual (para as demais ele imprime <code>build skipped</code>). Toda imagem base é travada por digest e todo JAR e binário tem o checksum verificado no build. O primeiro build baixa essas entradas e leva vários minutos; as seguintes pulam a imagem cujas entradas não mudaram e terminam em segundos;</li>
+<li><code>scripts/ci/build-plan.sh ensure &lt;imagens&gt;</code>, que constrói as imagens locais dos serviços que o Compose seleciona (<code>docker compose config --images</code>): <code>flumendata.local/hive</code>, <code>flumendata.local/spark</code> e <code>flumendata.local/jupyter</code> no core, <code>flumendata.local/superset</code> quando o profile <code>bi</code> está ativo e <code>flumendata.local/airflow</code> quando o <code>orchestration</code> está. Ele usa o <code>docker buildx bake</code>, mas só para as imagens cuja imagem local não está atual (para as demais ele imprime <code>build skipped</code>). Toda imagem base é travada por digest e todo JAR e binário tem o checksum verificado no build. O primeiro build baixa essas entradas e leva vários minutos; as seguintes pulam a imagem cujas entradas não mudaram e terminam em segundos;</li>
 <li><code>docker compose up -d --wait</code>, que sobe os serviços na ordem das dependências e só retorna quando todo serviço de longa duração está healthy e os serviços one-shot (<code>postgres-init</code>, <code>storage-init</code>) terminaram com status 0.</li>
 </ol>
 <p>A espera é limitada a 300 segundos por padrão. Em um host lento, aumente o limite só para esse comando (ele vale para a espera, não para o build das imagens):</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="nv">WAIT_TIMEOUT</span><span class="o">=</span><span class="m">600</span><span class="w"> </span>just<span class="w"> </span>up
 </code></pre></div>
-<p>Os componentes opcionais são profiles: <code>just up scale</code> sobe também o segundo worker do Spark (ele precisa de cerca de 4,5 GB a mais de memória; veja o <a href="../host-setup/#memory-and-profiles">orçamento de memória</a>). O <code>just up sql</code> sobe o Trino, e o <code>just up bi</code> sobe o Superset e, com ele, o Trino (também constrói a imagem do Superset; o Trino tem limite de 3 GiB e o Superset de 1 GiB, veja o <a href="../host-setup/#memory-and-profiles">orçamento de memória</a>). O profile <code>test</code> é recusado aqui: ele pertence ao <code>just test</code>.</p>
+<p>Os componentes opcionais são profiles: <code>just up scale</code> sobe também o segundo worker do Spark (ele precisa de cerca de 4,5 GB a mais de memória; veja o <a href="../host-setup/#memory-and-profiles">orçamento de memória</a>). O <code>just up sql</code> sobe o Trino, e o <code>just up bi</code> sobe o Superset e, com ele, o Trino (também constrói a imagem do Superset; o Trino tem limite de 3 GiB e o Superset de 1 GiB, veja o <a href="../host-setup/#memory-and-profiles">orçamento de memória</a>). O <code>just up orchestration</code> sobe o Airflow, que constrói a imagem dele na primeira vez e tem limite de 1,5 GiB (<a href="../../services/airflow/">Airflow</a>). O profile <code>test</code> é recusado aqui: ele pertence ao <code>just test</code>.</p>
 <p>Se o <code>just up</code> apontar um serviço não saudável, veja o estado e os logs:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>just<span class="w"> </span>ps
 <a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>just<span class="w"> </span>logs<span class="w"> </span>hive-metastore
@@ -2316,7 +2372,7 @@
 <div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>just<span class="w"> </span>health
 <a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>just<span class="w"> </span>ps
 </code></pre></div>
-<p>O <code>just health</code> mostra uma linha por serviço com o estado e a saúde. Uma stack saudável tem <code>postgres</code>, <code>rustfs</code>, <code>hive-metastore</code>, <code>spark-master</code>, <code>spark-worker-1</code>, <code>spark-connect</code>, <code>spark-history</code> e <code>jupyterlab</code> em <code>running</code> e <code>healthy</code>; <code>postgres-init</code> e <code>storage-init</code> aparecem como <code>exited</code> com código 0, que é o estado final normal deles. Com <code>sql</code> ou <code>bi</code>, o <code>trino</code> também fica <code>running</code> e <code>healthy</code>; com <code>bi</code>, o <code>superset</code> também, e o <code>superset-init</code> aparece como <code>exited</code> com código 0. O <code>just ps</code> mostra os mesmos containers com as portas. Os endpoints publicados são:</p>
+<p>O <code>just health</code> mostra uma linha por serviço com o estado e a saúde. Uma stack saudável tem <code>postgres</code>, <code>rustfs</code>, <code>hive-metastore</code>, <code>spark-master</code>, <code>spark-worker-1</code>, <code>spark-connect</code>, <code>spark-history</code> e <code>jupyterlab</code> em <code>running</code> e <code>healthy</code>; <code>postgres-init</code> e <code>storage-init</code> aparecem como <code>exited</code> com código 0, que é o estado final normal deles. Com <code>sql</code> ou <code>bi</code>, o <code>trino</code> também fica <code>running</code> e <code>healthy</code>; com <code>bi</code>, o <code>superset</code> também, e o <code>superset-init</code> aparece como <code>exited</code> com código 0; com <code>orchestration</code>, o <code>airflow</code> fica <code>running</code> e <code>healthy</code> (pode levar até cerca de dois minutos), o <code>docker-socket-proxy</code> também, e o <code>airflow-init</code> aparece como <code>exited</code> com código 0. O <code>just ps</code> mostra os mesmos containers com as portas. Os endpoints publicados são:</p>
 <table>
 <thead>
 <tr>
@@ -2345,6 +2401,11 @@
 <td>Superset (profile <code>bi</code>)</td>
 <td><code>http://localhost:8088</code></td>
 <td>usuário <code>admin</code> e <code>SUPERSET_ADMIN_PASSWORD</code> do <code>.env</code>; troque com <code>just superset-password</code></td>
+</tr>
+<tr>
+<td>Airflow (profile <code>orchestration</code>)</td>
+<td><code>http://localhost:8085</code></td>
+<td>usuário <code>admin</code> e <code>AIRFLOW_ADMIN_PASSWORD</code> do <code>.env</code>; troque com <code>just airflow-password</code></td>
 </tr>
 <tr>
 <td>Trino (profiles <code>sql</code>, <code>bi</code>)</td>
@@ -2384,10 +2445,10 @@
 <h3 id="linux-bare-metal">Linux bare-metal<a class="headerlink" href="#linux-bare-metal" title="Permanent link">&para;</a></h3>
 <p>Nada é específico deste tipo de host: abra as URLs acima em um navegador na mesma máquina.</p>
 <h3 id="servidor-headless-na-rede-local">Servidor headless na rede local<a class="headerlink" href="#servidor-headless-na-rede-local" title="Permanent link">&para;</a></h3>
-<p>Execute todos os comandos por SSH no servidor. A stack publica em <code>127.0.0.1</code> por padrão, então, a partir do seu computador, use um túnel SSH para chegar às interfaces e ao Spark Connect; o <a href="../remote-access/">Acesso remoto</a> traz o comando pronto e explica como publicar o RustFS, o JupyterLab e o Superset na rede local. A próxima seção trata de um servidor sem acesso à internet.</p>
+<p>Execute todos os comandos por SSH no servidor. A stack publica em <code>127.0.0.1</code> por padrão, então, a partir do seu computador, use um túnel SSH para chegar às interfaces e ao Spark Connect; o <a href="../remote-access/">Acesso remoto</a> traz o comando pronto e explica como publicar o RustFS, o JupyterLab, o Superset e o Airflow na rede local. A próxima seção trata de um servidor sem acesso à internet.</p>
 <h2 id="um-servidor-sem-acesso-a-internet">Um servidor sem acesso à internet<a class="headerlink" href="#um-servidor-sem-acesso-a-internet" title="Permanent link">&para;</a></h2>
-<p>O servidor só precisa de rede para obter as entradas: as imagens base e os arquivos do build, e as imagens baixadas prontas (PostgreSQL e RustFS para o núcleo, Trino para <code>sql</code> e <code>bi</code>). Com as imagens na máquina, a stack sobe offline: a opção 1 com o <code>just up</code> enquanto as imagens estiverem atuais, a opção 2 com o <code>just up</code> quando as imagens conferem com o checkout. Há dois caminhos até lá.</p>
-<p><strong>Opção 1: preparar o servidor enquanto ele está online.</strong> Faça a instalação como acima (<code>just init</code> e depois <code>just up</code>) uma vez, com acesso à internet, e pare a stack. Isso constrói <code>flumendata.local/hive</code>, <code>flumendata.local/spark</code> e <code>flumendata.local/jupyter</code> e baixa as imagens travadas do PostgreSQL e do RustFS. Se for usar o Trino ou o Superset, rode também <code>just up bi</code> uma vez, enquanto está online: ele baixa a imagem travada do Trino e constrói a imagem do Superset. Depois disso, o <code>just up</code> (e o <code>just up bi</code>) é atendido pelas imagens locais e não precisa de rede.</p>
+<p>O servidor só precisa de rede para obter as entradas: as imagens base e os arquivos do build, e as imagens baixadas prontas (PostgreSQL e RustFS para o núcleo, Trino para <code>sql</code> e <code>bi</code>, o proxy do socket do Docker para <code>orchestration</code>). Com as imagens na máquina, a stack sobe offline: a opção 1 com o <code>just up</code> enquanto as imagens estiverem atuais, a opção 2 com o <code>just up</code> quando as imagens conferem com o checkout. Há dois caminhos até lá.</p>
+<p><strong>Opção 1: preparar o servidor enquanto ele está online.</strong> Faça a instalação como acima (<code>just init</code> e depois <code>just up</code>) uma vez, com acesso à internet, e pare a stack. Isso constrói <code>flumendata.local/hive</code>, <code>flumendata.local/spark</code> e <code>flumendata.local/jupyter</code> e baixa as imagens travadas do PostgreSQL e do RustFS. Se for usar o Trino ou o Superset, rode também <code>just up bi</code> uma vez, enquanto está online: ele baixa a imagem travada do Trino e constrói a imagem do Superset. Para o Airflow, rode também <code>just up orchestration</code> uma vez, enquanto está online: ele constrói a imagem do Airflow e baixa a imagem travada do proxy do socket. Depois disso, o <code>just up</code> (e o <code>just up bi</code>, o <code>just up orchestration</code>) é atendido pelas imagens locais e não precisa de rede.</p>
 <p>Uma imagem está atual quando existe, o label <code>org.opencontainers.image.revision</code> dela é o último commit que mudou as entradas dessa imagem (o commit do merge quando um merge trouxe a mudança), e essa revisão é um commit limpo. O <code>just up</code> constrói apenas as imagens que não estão atuais. Com as imagens presentes, ele não precisa de rede nem do cache de build, então <code>docker builder prune</code>, <code>docker system prune</code> ou a coleta de lixo do próprio BuildKit não importam. Ele só precisa de rede de novo quando uma imagem tem de ser reconstruída: depois de um <code>git pull</code> que mudou as entradas dela, quando essas entradas têm alterações não commitadas (a revisão termina em <code>-dirty</code>), em uma cópia sem histórico git (revisão <code>unknown</code>) ou depois de a imagem ser removida; a reconstrução baixa as entradas de novo, a menos que o cache ainda as tenha. Para conferir antes de subir, compare as revisões que o checkout espera com os labels das imagens, como na verificação do servidor da opção 2 abaixo; se forem diferentes, o <code>just up</code> reconstrói e, sem rede, para. A subida só com o Compose, descrita no fim da opção 2, nunca constrói, mas também não confere as imagens com o checkout, então use-a apenas como plano B.</p>
 <p><strong>Opção 2: copiar as imagens de outra máquina</strong> que já as construiu. Ela tem três pré-requisitos; se um falhar, use a opção 1:</p>
 <ul>
@@ -2395,7 +2456,7 @@
 <li><strong>A mesma arquitetura de CPU</strong> nas duas máquinas.</li>
 <li><strong>O mesmo commit</strong> nas duas máquinas, sem nada modificado. Nas duas, <code>git rev-parse HEAD</code> precisa imprimir o mesmo valor e <code>git status --porcelain</code> não pode imprimir nada. A máquina de origem reconstrói logo antes do <code>docker save</code>, então as imagens correspondem ao checkout dela, e os labels de revisão impressos lá (<code>org.opencontainers.image.revision</code>) não podem terminar em <code>-dirty</code> nem ser <code>unknown</code> (a verificação está abaixo). Cada label é o último commit que mudou as entradas daquela imagem, e não o <code>HEAD</code>: em geral ele é mais antigo que o <code>HEAD</code>, e os dois labels podem ser diferentes; quando um merge trouxe a mudança, esse commit é o commit do merge. A verificação de <code>-dirty</code> é diferente do <code>git status --porcelain</code>: ela olha só <code>images/&lt;imagem&gt;</code>, <code>conf/&lt;imagem&gt;</code>, <code>docker-bake.hcl</code> e os valores do <code>versions.env</code> que a imagem usa, e também conta arquivos não rastreados e ignorados; o <code>git status --porcelain --ignored --untracked-files=all -- images/&lt;imagem&gt; conf/&lt;imagem&gt; docker-bake.hcl</code> mostra o que deixa uma imagem suja.</li>
 </ul>
-<p>O servidor precisa de cinco imagens para o core: as três construídas localmente (hive, spark, jupyter) e as duas imagens de terceiros travadas, todas referenciadas no <code>versions.env</code>. Com o profile <code>sql</code> ou <code>bi</code> ele precisa também da imagem travada do Trino (<code>TRINO_IMAGE</code>, tratada como as imagens do PostgreSQL e do RustFS abaixo: <code>docker save</code> nela e, depois do <code>docker load</code>, devolva o nome com <code>docker tag "${ref##*@}" "${ref%@*}"</code>), e com o <code>bi</code> da imagem construída localmente <code>flumendata.local/superset:&lt;SUPERSET_VERSION&gt;</code> (<code>just build superset</code>, depois salve-a e confira o label de revisão como as outras). Na máquina que as tem, a partir da raiz do repositório:</p>
+<p>O servidor precisa de cinco imagens para o core: as três construídas localmente (hive, spark, jupyter) e as duas imagens de terceiros travadas, todas referenciadas no <code>versions.env</code>. Com o profile <code>sql</code> ou <code>bi</code> ele precisa também da imagem travada do Trino (<code>TRINO_IMAGE</code>, tratada como as imagens do PostgreSQL e do RustFS abaixo: <code>docker save</code> nela e, depois do <code>docker load</code>, devolva o nome com <code>docker tag "${ref##*@}" "${ref%@*}"</code>), com o <code>bi</code> da imagem construída localmente <code>flumendata.local/superset:&lt;SUPERSET_VERSION&gt;</code> (<code>just build superset</code>, depois salve-a e confira o label de revisão como as outras) e, com o <code>orchestration</code>, da imagem construída localmente <code>flumendata.local/airflow:&lt;AIRFLOW_VERSION&gt;</code>, tratada do mesmo modo (<code>just build airflow</code>), e da <code>DOCKER_SOCKET_PROXY_IMAGE</code> travada, tratada como a imagem do Trino. Na máquina que as tem, a partir da raiz do repositório:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="nv">hive</span><span class="o">=</span><span class="s2">"flumendata.local/hive:</span><span class="k">$(</span>sed<span class="w"> </span>-n<span class="w"> </span><span class="s1">'s/^HIVE_VERSION=//p'</span><span class="w"> </span>versions.env<span class="k">)</span><span class="s2">"</span>
 <a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="nv">spark</span><span class="o">=</span><span class="s2">"flumendata.local/spark:</span><span class="k">$(</span>sed<span class="w"> </span>-n<span class="w"> </span><span class="s1">'s/^SPARK_VERSION=//p'</span><span class="w"> </span>versions.env<span class="k">)</span><span class="s2">"</span>
 <a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="nv">jupyter</span><span class="o">=</span><span class="s2">"flumendata.local/jupyter:</span><span class="k">$(</span>sed<span class="w"> </span>-n<span class="w"> </span><span class="s1">'s/^SPARK_VERSION=//p'</span><span class="w"> </span>versions.env<span class="k">)</span><span class="s2">"</span>
@@ -2429,6 +2490,7 @@
 <a id="__codelineno-11-9" name="__codelineno-11-9" href="#__codelineno-11-9"></a>docker<span class="w"> </span>image<span class="w"> </span>inspect<span class="w"> </span>--format<span class="w"> </span><span class="s1">'{{index .Config.Labels "org.opencontainers.image.revision"}}'</span><span class="w"> </span><span class="s2">"</span><span class="nv">$superset</span><span class="s2">"</span>
 <a id="__codelineno-11-10" name="__codelineno-11-10" href="#__codelineno-11-10"></a>docker<span class="w"> </span>compose<span class="w"> </span>--profile<span class="w"> </span>bi<span class="w"> </span>config<span class="w"> </span>--images<span class="w"> </span><span class="p">|</span><span class="w"> </span>xargs<span class="w"> </span>-r<span class="w"> </span>-n1<span class="w"> </span>docker<span class="w"> </span>image<span class="w"> </span>inspect<span class="w"> </span>--format<span class="w"> </span><span class="s1">'{{.Id}}'</span>
 </code></pre></div>
+<p>Para o profile <code>orchestration</code>, faça o mesmo com a imagem travada do proxy do socket e a imagem do Airflow: nos comandos acima use <code>DOCKER_SOCKET_PROXY_IMAGE</code> onde está <code>TRINO_IMAGE</code>, <code>airflow</code> onde está <code>superset</code>, <code>AIRFLOW_VERSION</code> onde está <code>SUPERSET_VERSION</code> e <code>--profile orchestration</code> onde está <code>--profile bi</code>.</p>
 <p>Depois, no servidor, crie a configuração. O <code>docker load</code> restaura as imagens que você construiu com os nomes delas, mas cada imagem baixada chega só com o ID, que é o digest do pin dela em <code>versions.env</code>; por isso o Compose não a encontraria e tentaria baixá-la. Devolva os nomes a elas, confira que esta máquina está no mesmo commit da origem e que toda imagem que o Compose vai usar chegou (o último comando imprime um erro para cada imagem que faltar e termina com status diferente de zero; ele prova o carregamento, não o commit):</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>just<span class="w"> </span>init
 <a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a><span class="nv">hive</span><span class="o">=</span><span class="s2">"flumendata.local/hive:</span><span class="k">$(</span>sed<span class="w"> </span>-n<span class="w"> </span><span class="s1">'s/^HIVE_VERSION=//p'</span><span class="w"> </span>versions.env<span class="k">)</span><span class="s2">"</span>
@@ -2470,7 +2532,7 @@
 </div>
 <div class="admonition warning">
 <p class="admonition-title">Atualizar um servidor offline exige rede quando as imagens mudam</p>
-<p>Um <code>git pull</code> seguido de <code>just up</code> reconstrói apenas as imagens cujas entradas diferem. As entradas de uma imagem são <code>images/&lt;imagem&gt;</code>, <code>conf/&lt;imagem&gt;</code> (<code>images/hive</code> e <code>conf/hive</code>, <code>images/spark</code> e <code>conf/spark</code>, <code>images/jupyter</code> e <code>conf/jupyter</code>, <code>images/superset</code> e <code>conf/superset</code>), <code>docker-bake.hcl</code> e os valores das chaves do <code>versions.env</code> que essa imagem usa; arquivos não rastreados e ignorados nesses diretórios também contam. A mudança em uma imagem, ou em uma chave que só outra imagem usa, reconstrói apenas a imagem afetada; um comentário editado no <code>versions.env</code> não reconstrói nada; qualquer mudança no <code>docker-bake.hcl</code>, até um comentário, reconstrói todas as imagens. A reconstrução baixa as entradas, então precisa de acesso à internet. Um pull que só altera documentação, testes ou outros arquivos deixa as imagens intactas. Faça a atualização em uma máquina com rede, ou copie as imagens reconstruídas como na opção 2.</p>
+<p>Um <code>git pull</code> seguido de <code>just up</code> reconstrói apenas as imagens cujas entradas diferem. As entradas de uma imagem são <code>images/&lt;imagem&gt;</code>, <code>conf/&lt;imagem&gt;</code> (<code>images/hive</code> e <code>conf/hive</code>, <code>images/spark</code> e <code>conf/spark</code>, <code>images/jupyter</code> e <code>conf/jupyter</code>, <code>images/superset</code> e <code>conf/superset</code>, <code>images/airflow</code> e <code>conf/airflow</code>), <code>docker-bake.hcl</code> e os valores das chaves do <code>versions.env</code> que essa imagem usa; arquivos não rastreados e ignorados nesses diretórios também contam. A mudança em uma imagem, ou em uma chave que só outra imagem usa, reconstrói apenas a imagem afetada; um comentário editado no <code>versions.env</code> não reconstrói nada; qualquer mudança no <code>docker-bake.hcl</code>, até um comentário, reconstrói todas as imagens. A reconstrução baixa as entradas, então precisa de acesso à internet. Um pull que só altera documentação, testes ou outros arquivos deixa as imagens intactas. Faça a atualização em uma máquina com rede, ou copie as imagens reconstruídas como na opção 2.</p>
 </div>
 <h2 id="next-steps">Próximos passos<a class="headerlink" href="#next-steps" title="Permanent link">&para;</a></h2>
 <ul>

@@ -977,6 +977,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../services/airflow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Airflow
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1686,6 +1714,34 @@
   
   
     <li class="md-nav__item">
+      <a href="0004-airflow-orchestration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-004 Orquestração com Airflow
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="0005-compose-include-profiles/" class="md-nav__link">
         
   
@@ -2003,7 +2059,7 @@
 <h1 id="registros-de-decisoes-de-arquitetura">Registros de Decisões de Arquitetura<a class="headerlink" href="#registros-de-decisoes-de-arquitetura" title="Permanent link">&para;</a></h1>
 <p>Um Architecture Decision Record (ADR) é um documento curto que registra uma decisão que moldou o FlumenData 2.0: o contexto que obrigou a escolher, o que foi decidido, quais alternativas foram descartadas e quanto a decisão custa. ADRs não são guias de uso. Eles explicam <em>por que</em> o repositório é como é, para que uma mudança futura parta das razões em vez de tentar adivinhá-las.</p>
 <p>Todo ADR segue o mesmo formato: uma tabela com o status, a data e as tarefas do plano que o implementam, seguida das seções Contexto, Decisão, Alternativas consideradas, Consequências (positivas e negativas), Implementação (onde a decisão vive no repositório) e Referências (fontes primárias).</p>
-<p>Um ADR não é reescrito quando a stack muda. Uma nova decisão que substitui uma antiga ganha seu próprio ADR, e o antigo é marcado como substituído. Quando só algumas decisões de um ADR mudam e o resto continua valendo, como no ADR-003, o ADR mantém o texto original e ganha uma seção de emenda datada. A tabela-resumo das decisões está na seção 3 do <a href="../roadmap/v2-plan/">plano 2.0</a>; os arquivos abaixo são os textos completos. Os ADRs das fases 0 e 1 são escritos na tarefa 1.9. Os demais são escritos junto com a tarefa que os implementa, exceto o ADR-004, que é escrito na tarefa 3.3, depois da tarefa que o implementa.</p>
+<p>Um ADR não é reescrito quando a stack muda. Uma nova decisão que substitui uma antiga ganha seu próprio ADR, e o antigo é marcado como substituído. Quando só algumas decisões de um ADR mudam e o resto continua valendo, como no ADR-003, o ADR mantém o texto original e ganha uma seção de emenda datada. A tabela-resumo das decisões está na seção 3 do <a href="../roadmap/v2-plan/">plano 2.0</a>; os arquivos abaixo são os textos completos. Os ADRs das fases 0 e 1 são escritos na tarefa 1.9. Os demais são escritos junto com a tarefa que os implementa, exceto o ADR-004, que foi escrito na tarefa 3.3, depois da tarefa que o implementou.</p>
 <h2 id="todas-as-decisoes">Todas as decisões<a class="headerlink" href="#todas-as-decisoes" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -2030,9 +2086,9 @@
 <td>Aceito, emendado em 2026-12-15 (decisão 5 substituída; decisão 2 mantida, com outro motivo; o Trino pode escrever numa tabela que o Spark também escreve, depois de um teste de corrida)</td>
 </tr>
 <tr>
-<td>ADR-004</td>
-<td>Apache Airflow para orquestração</td>
-<td>Aceito, implementado na tarefa 3.1; será escrito na tarefa 3.3 (<a href="../roadmap/v2-plan/">plano</a>)</td>
+<td><a href="0004-airflow-orchestration/">ADR-004</a></td>
+<td>Apache Airflow para orquestração: o LocalExecutor, o login FAB, um container com um pequeno supervisor e um único limite de memória, e um proxy de socket como único caminho até o Docker</td>
+<td>Aceito, implementado nas tarefas 3.1 e 3.2</td>
 </tr>
 <tr>
 <td><a href="0005-compose-include-profiles/">ADR-005</a></td>

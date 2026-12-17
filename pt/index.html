@@ -547,10 +547,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#o-que-as-fases-1-e-2-entregam" class="md-nav__link">
+  <a href="#o-que-voce-ja-pode-rodar" class="md-nav__link">
     <span class="md-ellipsis">
       
-        O que as fases 1 e 2 entregam
+        O que você já pode rodar
       
     </span>
   </a>
@@ -1075,6 +1075,34 @@
     
   
     Superset
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="services/airflow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Airflow
   
 
     
@@ -1736,6 +1764,34 @@
   
   
     <li class="md-nav__item">
+      <a href="adr/0004-airflow-orchestration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-004 Orquestração com Airflow
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="adr/0005-compose-include-profiles/" class="md-nav__link">
         
   
@@ -2031,10 +2087,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#o-que-as-fases-1-e-2-entregam" class="md-nav__link">
+  <a href="#o-que-voce-ja-pode-rodar" class="md-nav__link">
     <span class="md-ellipsis">
       
-        O que as fases 1 e 2 entregam
+        O que você já pode rodar
       
     </span>
   </a>
@@ -2118,11 +2174,11 @@
 
 <div class="admonition info">
 <p class="admonition-title">Status: o FlumenData 2.0 está em andamento</p>
-<p>As fases 1 e 2 do <a href="roadmap/v2-plan/">plano FlumenData 2.0</a> entregam um núcleo reprodutível e as ferramentas construídas sobre ele, que você já pode rodar: notebooks, pipelines, SQL e BI. Orquestração, o laboratório de benchmark de engines e o gateway autenticado chegam nas próximas fases. Vindo da 1.x? Leia <a href="getting-started/upgrade-from-1x/">Atualizando da 1.x</a>.</p>
+<p>As fases 1 e 2 do <a href="roadmap/v2-plan/">plano FlumenData 2.0</a> entregam um núcleo reprodutível e as ferramentas construídas sobre ele, que você já pode rodar: notebooks, pipelines, SQL e BI. A fase 3 acrescenta a orquestração com o Airflow (<code>just up orchestration</code>) e quatro DAGs de exemplo: um job PySpark, o pipeline medallion, a manutenção do Delta e um gatilho de benchmark. O laboratório de benchmark de engines e o gateway autenticado chegam nas próximas fases. Vindo da 1.x? Leia <a href="getting-started/upgrade-from-1x/">Atualizando da 1.x</a>.</p>
 </div>
 <h2 id="o-que-e-o-flumendata">O que é o FlumenData<a class="headerlink" href="#o-que-e-o-flumendata" title="Permanent link">&para;</a></h2>
 <p>O FlumenData é um homelab de lakehouse: os blocos de uma plataforma de dados gerenciada, rodando em uma máquina sob o seu controle. As tabelas são tabelas Delta Lake guardadas como arquivos em um armazenamento de objetos compatível com S3, um metastore mantém o catálogo e o Apache Spark executa as consultas. Tudo sobe com receitas <code>just</code> sobre um único projeto Docker Compose, e tudo é travado em versão: imagens de container por digest, JARs e binários por checksum, dependências Python por lockfile. O mesmo repositório roda sem alterações no WSL2, no Linux instalado direto no PC e em um servidor Linux headless na sua rede local.</p>
-<h2 id="o-que-as-fases-1-e-2-entregam">O que as fases 1 e 2 entregam<a class="headerlink" href="#o-que-as-fases-1-e-2-entregam" title="Permanent link">&para;</a></h2>
+<h2 id="o-que-voce-ja-pode-rodar">O que você já pode rodar<a class="headerlink" href="#o-que-voce-ja-pode-rodar" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
 <tr>
@@ -2137,7 +2193,7 @@
 </tr>
 <tr>
 <td>PostgreSQL</td>
-<td>Backend do Hive Metastore e do Superset (um banco e uma role por serviço)</td>
+<td>Backend do Hive Metastore, do Superset e do Airflow (um banco e uma role por serviço)</td>
 </tr>
 <tr>
 <td>Hive Metastore</td>
@@ -2172,8 +2228,12 @@
 <td>Dashboards e SQL Lab sobre o Trino, somente leitura, iniciado com <code>just up bi</code></td>
 </tr>
 <tr>
+<td>Airflow</td>
+<td>Orquestração: DAGs que rodam de forma agendada ou sob demanda e alcançam o Spark pelo Spark Connect, com login por senha, iniciado com <code>just up orchestration</code>; quatro DAGs de exemplo rodam com <code>just dag-run</code></td>
+</tr>
+<tr>
 <td>Smoke tests</td>
-<td>Uma suíte pytest, executada com <code>just test</code>, que exercita o armazenamento, o Delta, o catálogo, o cluster, o JupyterLab, os pipelines, o Trino e o Superset</td>
+<td>Uma suíte pytest, executada com <code>just test</code>, que exercita o armazenamento, o Delta, o catálogo, o cluster, o JupyterLab, os pipelines, o Trino, o Superset e o Airflow</td>
 </tr>
 <tr>
 <td>CI</td>
@@ -2183,10 +2243,12 @@
 </table>
 <h2 id="como-os-servicos-se-conectam">Como os serviços se conectam<a class="headerlink" href="#como-os-servicos-se-conectam" title="Permanent link">&para;</a></h2>
 <pre class="mermaid"><code>graph TB
-    subgraph tools["Notebooks, pipelines e BI"]
+    subgraph tools["Notebooks, pipelines, BI e orquestração"]
         PIPE["Declarative Pipelines&lt;br/&gt;just pipeline-run"]
         JUPYTER["JupyterLab&lt;br/&gt;notebooks"]
         SUPERSET["Superset&lt;br/&gt;dashboards · profile bi"]
+        AIRFLOW["Airflow&lt;br/&gt;jobs agendados · profile orchestration"]
+        PROXY["Proxy do socket do Docker&lt;br/&gt;profile orchestration"]
     end
 
     subgraph engines["Engines"]
@@ -2210,6 +2272,9 @@
     JUPYTER --&gt;|S3| RUSTFS
     SUPERSET --&gt;|SQL, somente leitura| TRINO
     SUPERSET --&gt; POSTGRES
+    AIRFLOW --&gt;|Spark Connect| CONNECT
+    AIRFLOW --&gt; POSTGRES
+    AIRFLOW --&gt;|API do Docker, 4 chamadas| PROXY
     CONNECT --&gt;|pede executores| MASTER
     MASTER --&gt; WORKERS
     CONNECT &lt;--&gt;|tarefas, resultados| WORKERS
@@ -2230,7 +2295,7 @@
     classDef layer fill:#9CA3AF14,stroke:#9CA3AF
     classDef group fill:#00D2C414,stroke:#008497
     class JUPYTER,CONNECT,MASTER,WORKERS,HISTORY,HIVE core
-    class PIPE,SUPERSET,TRINO optional
+    class PIPE,SUPERSET,AIRFLOW,PROXY,TRINO optional
     class POSTGRES,RUSTFS store
     class tools,engines,foundation layer
     class spark group</code></pre>
@@ -2244,10 +2309,6 @@
 </tr>
 </thead>
 <tbody>
-<tr>
-<td>3</td>
-<td>Apache Airflow para orquestração</td>
-</tr>
 <tr>
 <td>4</td>
 <td>O laboratório de benchmark de engines (a mesma carga em Spark, Polars, DuckDB e outras)</td>
@@ -2266,7 +2327,7 @@
     subgraph tools["Notebooks, pipelines, BI e orquestração"]
         PIPE["Declarative Pipelines"]
         JUPYTER["JupyterLab"]
-        AIRFLOW["Airflow&lt;br/&gt;jobs agendados&lt;br/&gt;fase 3"]
+        AIRFLOW["Airflow&lt;br/&gt;jobs agendados"]
         SUPERSET["Superset"]
     end
 
@@ -2312,9 +2373,9 @@
     classDef planned fill:#7B2CBF40,stroke:#A467ED,stroke-width:2px,stroke-dasharray:5 3
     classDef layer fill:#9CA3AF14,stroke:#9CA3AF
     class JUPYTER,SPARK,HIVE core
-    class PIPE,SUPERSET,TRINO optional
+    class PIPE,SUPERSET,AIRFLOW,TRINO optional
     class POSTGRES,RUSTFS store
-    class GATEWAY,AIRFLOW,BENCH,UNITY planned
+    class GATEWAY,BENCH,UNITY planned
     class tools,engines,foundation,USERS layer</code></pre>
 <p>As cores são as do diagrama da situação atual. As caixas roxas com borda tracejada ainda não existem; cada uma mostra a fase que a traz, e elas também serão opcionais. O gateway também ficará na frente das UIs do Spark, do Spark Connect, do Trino e do RustFS. O Unity Catalog é uma prova de conceito que termina numa decisão: até lá, o catálogo continua sendo o Hive Metastore.</p>
 <p>As tarefas, as decisões e os critérios de aceite de cada fase estão no <a href="roadmap/v2-plan/">plano FlumenData 2.0</a>.</p>
@@ -2324,7 +2385,7 @@
 <li><a href="getting-started/installation/">Instalação</a>: clone o repositório, rode <code>just init</code> e <code>just up</code>.</li>
 <li><a href="getting-started/quickstart/">Início Rápido</a>: abra uma sessão Spark Connect e crie a sua primeira tabela Delta.</li>
 </ol>
-<p>Depois abra o <a href="services/jupyterlab/">JupyterLab</a> e rode os <a href="guides/example-notebooks/">notebooks de exemplo</a> (ou <a href="guides/vscode/">use o VS Code</a> como editor), consulte as tabelas com o <a href="services/trino/">Trino</a> e faça gráficos no <a href="services/superset/">Superset</a>. Leia a <a href="getting-started/architecture/">Arquitetura</a>, configure o <a href="getting-started/remote-access/">Acesso remoto</a> se a stack rodar em outra máquina, e deixe as páginas de <a href="configuration/commands/">Comandos</a> e de <a href="reference/known-limitations/">Limitações conhecidas</a> à mão.</p>
+<p>Depois abra o <a href="services/jupyterlab/">JupyterLab</a> e rode os <a href="guides/example-notebooks/">notebooks de exemplo</a> (ou <a href="guides/vscode/">use o VS Code</a> como editor), consulte as tabelas com o <a href="services/trino/">Trino</a>, faça gráficos no <a href="services/superset/">Superset</a> e agende jobs com o <a href="services/airflow/">Airflow</a>. Leia a <a href="getting-started/architecture/">Arquitetura</a>, configure o <a href="getting-started/remote-access/">Acesso remoto</a> se a stack rodar em outra máquina, e deixe as páginas de <a href="configuration/commands/">Comandos</a> e de <a href="reference/known-limitations/">Limitações conhecidas</a> à mão.</p>
 <h2 id="mapa-da-documentacao">Mapa da documentação<a class="headerlink" href="#mapa-da-documentacao" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -2340,7 +2401,7 @@
 </tr>
 <tr>
 <td>Serviços</td>
-<td>RustFS, PostgreSQL, Hive Metastore, Apache Spark, JupyterLab, Trino e Superset: portas, credenciais, dados e ajustes</td>
+<td>RustFS, PostgreSQL, Hive Metastore, Apache Spark, JupyterLab, Trino, Superset e Airflow: portas, credenciais, dados e ajustes</td>
 </tr>
 <tr>
 <td>Configuração</td>

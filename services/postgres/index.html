@@ -1071,6 +1071,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../airflow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Airflow
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1719,6 +1747,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../adr/0004-airflow-orchestration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-004 Airflow orchestration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../adr/0005-compose-include-profiles/" class="md-nav__link">
         
   
@@ -2067,7 +2123,7 @@
 
 
 <h1 id="postgresql">PostgreSQL<a class="headerlink" href="#postgresql" title="Permanent link">&para;</a></h1>
-<p>PostgreSQL is the relational database of the platform. One server hosts one database and one role per service: the Hive Metastore, Superset (profile <code>bi</code>) and, in a later phase, Airflow. The image is pinned as <code>POSTGRES_IMAGE</code> in <code>versions.env</code> (version on the <a href="../../reference/compatibility/">compatibility page</a>).</p>
+<p>PostgreSQL is the relational database of the platform. One server hosts one database and one role per service: the Hive Metastore, Superset (profile <code>bi</code>) and Airflow (profile <code>orchestration</code>). The image is pinned as <code>POSTGRES_IMAGE</code> in <code>versions.env</code> (version on the <a href="../../reference/compatibility/">compatibility page</a>).</p>
 <h2 id="access">Access<a class="headerlink" href="#access" title="Permanent link">&para;</a></h2>
 <p>PostgreSQL is <strong>never published</strong> to the host. Other containers reach it as <code>postgres:5432</code> on the stack networks, each logging in as its own role with a scram-sha-256 password. People use <code>just psql</code>:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>just<span class="w"> </span>psql
@@ -2102,11 +2158,11 @@
 <td><code>airflow</code></td>
 <td><code>airflow</code></td>
 <td><code>AIRFLOW_DB_PASSWORD</code></td>
-<td>Airflow (phase 3)</td>
+<td><a href="../airflow/">Airflow</a> (profile <code>orchestration</code>)</td>
 </tr>
 </tbody>
 </table>
-<p>The one-shot <code>postgres-init</code> creates them and keeps them in line with <code>.env</code>. It runs on <strong>every</strong> <code>just up</code>, as the superuser, with the script <code>conf/postgres/init-databases.sql</code>, and is idempotent. It creates missing roles and databases, resets each role's password to the value in <code>.env</code>, makes each role the owner of its own database and revokes access to it from everyone else. A password change in <code>.env</code> therefore needs only <code>just up</code> (<code>just up bi</code> for <code>SUPERSET_DB_PASSWORD</code>, because a plain <code>just up</code> does not recreate Superset; see <a href="../../configuration/environment/">Environment variables</a> for the superuser's password, which is different). The service passwords are visible only to <code>postgres-init</code>, never to the <code>postgres</code> container. The services that need a database wait for the one-shot with <code>condition: service_completed_successfully</code>.</p>
+<p>The one-shot <code>postgres-init</code> creates them and keeps them in line with <code>.env</code>. It runs on <strong>every</strong> <code>just up</code>, as the superuser, with the script <code>conf/postgres/init-databases.sql</code>, and is idempotent. It creates missing roles and databases, resets each role's password to the value in <code>.env</code>, makes each role the owner of its own database and revokes access to it from everyone else. A password change in <code>.env</code> therefore needs only <code>just up</code> (<code>just up bi</code> for <code>SUPERSET_DB_PASSWORD</code> and <code>just up orchestration</code> for <code>AIRFLOW_DB_PASSWORD</code>, because a plain <code>just up</code> does not recreate Superset or Airflow; see <a href="../../configuration/environment/">Environment variables</a> for the superuser's password, which is different). The service passwords are visible only to <code>postgres-init</code>, never to the <code>postgres</code> container. The services that need a database wait for the one-shot with <code>condition: service_completed_successfully</code>.</p>
 <h2 id="storage">Storage<a class="headerlink" href="#storage" title="Permanent link">&para;</a></h2>
 <p>The data lives in the named volume <code>postgres-data</code>, mounted at <code>/var/lib/postgresql</code>. It is a volume, not a folder under <code>DATA_DIR</code>, because the files belong to the image's <code>postgres</code> user and a bind mount would leave files in <code>DATA_DIR</code> that your user cannot delete. <code>just down</code> keeps it; <code>just clean --data</code> deletes it, together with the metastore.</p>
 <p>The container has a 512 MiB limit and the server is tuned to it (<code>shared_buffers=128MB</code>, <code>max_connections=100</code>). The root filesystem is read-only. The healthcheck connects over TCP on purpose: during its first-start initialization the entrypoint runs a temporary server that listens on the socket only, and that must not count as healthy.</p>
@@ -2133,6 +2189,17 @@
 <a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>just<span class="w"> </span>up<span class="w"> </span>bi
 </code></pre></div>
 <p><code>--clean</code> replaces every table of the database, so what you changed in Superset after the dump is lost. Use a dump taken from the same FlumenData release, for the reason given for the metastore above.</p>
+<p>If you use Airflow, its <code>airflow</code> database holds the users, the connections, the variables and the history of every run. DAG files are in <code>dags/</code> and are not part of it. Dump it the same way, with <code>airflow</code> in place of <code>metastore</code>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="o">(</span><span class="nb">umask</span><span class="w"> </span><span class="m">077</span><span class="p">;</span><span class="w"> </span>mkdir<span class="w"> </span>-p<span class="w"> </span>~/flumendata-backup
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w"> </span>docker<span class="w"> </span>compose<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-T<span class="w"> </span>postgres<span class="w"> </span>sh<span class="w"> </span>-c<span class="w"> </span><span class="s1">'exec pg_dump -U "$POSTGRES_USER" -Fc airflow'</span><span class="w"> </span>&gt;<span class="w"> </span>~/flumendata-backup/airflow.dump<span class="o">)</span>
+</code></pre></div>
+<p>The dump holds password hashes and the passwords of connections and the variables, encrypted with <code>AIRFLOW_FERNET_KEY</code>, so keep it as private as <code>.env</code> (and keep the key: without it the encrypted values cannot be read). <code>airflow db migrate</code> runs at every <code>just up orchestration</code> and cannot be undone: take this dump before you move to a newer FlumenData release (<a href="../airflow/#upgrade">Airflow</a>).</p>
+<p>To restore it, stop Airflow, the only service that uses this database, load the dump as the owner role and start it again:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>docker<span class="w"> </span>compose<span class="w"> </span>--profile<span class="w"> </span>orchestration<span class="w"> </span>stop<span class="w"> </span>airflow
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>docker<span class="w"> </span>compose<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-T<span class="w"> </span>postgres<span class="w"> </span>sh<span class="w"> </span>-c<span class="w"> </span><span class="s1">'exec pg_restore -U airflow -d airflow --clean --if-exists --no-owner --exit-on-error'</span><span class="w"> </span>&lt;<span class="w"> </span>~/flumendata-backup/airflow.dump
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>just<span class="w"> </span>up<span class="w"> </span>orchestration
+</code></pre></div>
+<p><code>--clean</code> replaces every table of the database, so what you changed in Airflow after the dump is lost. Use a dump taken from the same FlumenData release, for the reason given for the metastore above.</p>
 
 
 

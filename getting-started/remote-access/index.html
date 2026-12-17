@@ -770,7 +770,7 @@
   <a href="#lan" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Publishing RustFS, JupyterLab and Superset on the LAN
+        Publishing RustFS, JupyterLab, Superset and Airflow on the LAN
       
     </span>
   </a>
@@ -1119,6 +1119,34 @@
     
   
     Superset
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../services/airflow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Airflow
   
 
     
@@ -1780,6 +1808,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../adr/0004-airflow-orchestration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-004 Airflow orchestration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../adr/0005-compose-include-profiles/" class="md-nav__link">
         
   
@@ -2100,7 +2156,7 @@
   <a href="#lan" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Publishing RustFS, JupyterLab and Superset on the LAN
+        Publishing RustFS, JupyterLab, Superset and Airflow on the LAN
       
     </span>
   </a>
@@ -2204,7 +2260,7 @@
 <tr>
 <td><code>BIND_ADDRESS</code></td>
 <td><code>127.0.0.1</code></td>
-<td>The address on which services with their own authentication are published: RustFS and JupyterLab, and Superset when the <code>bi</code> profile is up (one variable publishes all of them together); Airflow and the gateway in later phases. Set it to the server's LAN address to serve them on the network</td>
+<td>The address on which services with their own authentication are published: RustFS and JupyterLab, Superset when the <code>bi</code> profile is up and Airflow when the <code>orchestration</code> profile is up (one variable publishes all of them together); the gateway in a later phase. Set it to the server's LAN address to serve them on the network</td>
 </tr>
 <tr>
 <td><code>LOCAL_BIND_ADDRESS</code></td>
@@ -2214,7 +2270,7 @@
 <tr>
 <td><code>PUBLIC_HOST</code></td>
 <td><code>localhost</code></td>
-<td>The host name that users type in the browser. It builds the default CORS origin of the RustFS console, it is the name that Superset's Host check accepts besides <code>localhost</code> (any other name gets a 400; an IP address always works) and, in later phases, redirects. Use the server's DNS name or LAN IP when the stack runs on another machine</td>
+<td>The host name that users type in the browser. It builds the default CORS origin of the RustFS console, it is the name that the Host checks of Superset and Airflow accept besides <code>localhost</code> (any other name gets a 400; an IP address always works) and, in later phases, redirects. Use the server's DNS name or LAN IP when the stack runs on another machine</td>
 </tr>
 </tbody>
 </table>
@@ -2277,6 +2333,12 @@
 <td><code>BIND_ADDRESS</code></td>
 <td>User <code>admin</code> and password (<code>SUPERSET_ADMIN_PASSWORD</code> in <code>.env</code>)</td>
 </tr>
+<tr>
+<td>Airflow (profile <code>orchestration</code>)</td>
+<td>8085 (<code>AIRFLOW_PORT</code>)</td>
+<td><code>BIND_ADDRESS</code></td>
+<td>User <code>admin</code> and password (<code>AIRFLOW_ADMIN_PASSWORD</code> in <code>.env</code>)</td>
+</tr>
 </tbody>
 </table>
 <p>Spark Connect has no authentication: whoever reaches it can run code with the workload's S3 key. That code runs in executors, which reach the Hive Metastore without authentication (full control of the catalog), receive the Spark RPC secret and have outbound internet access. The Spark UIs have no login either, and neither has Trino: whoever reaches it reads every table and writes the writable catalogs. That is why they never listen on <code>BIND_ADDRESS</code>; in phase 5 they become reachable on the network only through the Caddy gateway, which authenticates every request.</p>
@@ -2298,16 +2360,20 @@
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>ssh<span class="w"> </span>-N<span class="w"> </span>-L<span class="w"> </span><span class="m">127</span>.0.0.1:8082:127.0.0.1:8082<span class="w"> </span>-L<span class="w"> </span><span class="m">127</span>.0.0.1:8088:127.0.0.1:8088<span class="w"> </span>user@server
 </code></pre></div>
 <p><code>http://localhost:8088</code> is then Superset (sign in as <code>admin</code> with <code>SUPERSET_ADMIN_PASSWORD</code>; the name <code>localhost</code> is one that its Host check accepts) and <code>localhost:8082</code> is Trino, for a client on your computer.</p>
+<p>With the <code>orchestration</code> profile up, Airflow listens on <code>BIND_ADDRESS</code> too, so one more forward reaches it:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>ssh<span class="w"> </span>-N<span class="w"> </span>-L<span class="w"> </span><span class="m">127</span>.0.0.1:8085:127.0.0.1:8085<span class="w"> </span>user@server
+</code></pre></div>
+<p><code>http://localhost:8085</code> is then Airflow (sign in as <code>admin</code> with <code>AIRFLOW_ADMIN_PASSWORD</code>; <code>localhost</code> is a name that its Host check accepts).</p>
 <p>The RustFS console and S3 API listen on <code>BIND_ADDRESS</code>, which is also loopback by default, so they use the same kind of tunnel:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>ssh<span class="w"> </span>-N<span class="w"> </span>-L<span class="w"> </span><span class="m">127</span>.0.0.1:9001:127.0.0.1:9001<span class="w"> </span>-L<span class="w"> </span><span class="m">127</span>.0.0.1:9000:127.0.0.1:9000<span class="w"> </span>user@server
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>ssh<span class="w"> </span>-N<span class="w"> </span>-L<span class="w"> </span><span class="m">127</span>.0.0.1:9001:127.0.0.1:9001<span class="w"> </span>-L<span class="w"> </span><span class="m">127</span>.0.0.1:9000:127.0.0.1:9000<span class="w"> </span>user@server
 </code></pre></div>
 <p>Keep the console on port 9001 on your computer. The console only accepts browser requests from the origin in its CORS setting, which defaults to <code>http://&lt;PUBLIC_HOST&gt;:&lt;RUSTFS_CONSOLE_PORT&gt;</code>, that is <code>http://localhost:9001</code> with the defaults. If you use another local port, set <code>RUSTFS_CORS_ORIGINS</code> in the server's <code>.env</code> to the origin you really type, for example <code>RUSTFS_CORS_ORIGINS=http://localhost:19001</code>, then run <code>just up</code>.</p>
-<h2 id="lan">Publishing RustFS, JupyterLab and Superset on the LAN<a class="headerlink" href="#lan" title="Permanent link">&para;</a></h2>
-<p>RustFS, JupyterLab and Superset have their own authentication, so they are the services you can serve on the network today. <code>BIND_ADDRESS</code> publishes all of them together (Superset only when the <code>bi</code> profile is up); there is no separate switch for one of them. On the server, set the server's own LAN address and name in <code>.env</code>:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nv">BIND_ADDRESS</span><span class="o">=</span><span class="m">192</span>.168.1.20
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="nv">PUBLIC_HOST</span><span class="o">=</span>storage.example.lan
+<h2 id="lan">Publishing RustFS, JupyterLab, Superset and Airflow on the LAN<a class="headerlink" href="#lan" title="Permanent link">&para;</a></h2>
+<p>RustFS, JupyterLab, Superset and Airflow have their own authentication, so they are the services you can serve on the network today. <code>BIND_ADDRESS</code> publishes all of them together (Superset only when the <code>bi</code> profile is up, Airflow only when <code>orchestration</code> is); there is no separate switch for one of them. On the server, set the server's own LAN address and name in <code>.env</code>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nv">BIND_ADDRESS</span><span class="o">=</span><span class="m">192</span>.168.1.20
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="nv">PUBLIC_HOST</span><span class="o">=</span>storage.example.lan
 </code></pre></div>
-<p>Then run <code>just up</code>, or <code>just up bi</code> if you use Superset (a plain <code>just up</code> does not touch it). The console is at <code>http://storage.example.lan:9001</code>, because its CORS origin follows <code>PUBLIC_HOST</code>, JupyterLab at <code>http://storage.example.lan:8888</code> and Superset at <code>http://storage.example.lan:8088</code> (its Host check accepts that name because it is <code>PUBLIC_HOST</code>; by IP address it works too); to allow several console names, list them (comma-separated) in <code>RUSTFS_CORS_ORIGINS</code>. <strong>The traffic is plain HTTP:</strong> the RustFS root password, the JupyterLab password and the Superset password cross the LAN in clear at every sign-in (and so do the Superset session cookie and the queries you run), the JupyterLab session cookie and everything you type in a notebook or terminal are readable by anyone on the path (a notebook can run any code as the container user), and all S3 data is unencrypted. Until TLS arrives with the gateway of phase 5, the SSH tunnel above is the recommended default even on a LAN; publish them this way only on a network you fully trust. The Spark endpoints stay on loopback whatever you set here.</p>
+<p>Then run <code>just up</code>, or <code>just up bi</code> if you use Superset and <code>just up orchestration</code> if you use Airflow (a plain <code>just up</code> does not touch them). The console is at <code>http://storage.example.lan:9001</code>, because its CORS origin follows <code>PUBLIC_HOST</code>, JupyterLab at <code>http://storage.example.lan:8888</code>, Superset at <code>http://storage.example.lan:8088</code> and Airflow at <code>http://storage.example.lan:8085</code> (their Host checks accept that name because it is <code>PUBLIC_HOST</code>; by IP address they work too); to allow several console names, list them (comma-separated) in <code>RUSTFS_CORS_ORIGINS</code>. <strong>The traffic is plain HTTP:</strong> the RustFS root password, the JupyterLab password and the Superset and Airflow passwords cross the LAN in clear at every sign-in (and so do the Superset and Airflow session cookies, the Airflow API tokens and the queries you run), the JupyterLab session cookie and everything you type in a notebook or terminal are readable by anyone on the path (a notebook can run any code as the container user), and all S3 data is unencrypted. Until TLS arrives with the gateway of phase 5, the SSH tunnel above is the recommended default even on a LAN; publish them this way only on a network you fully trust. The Spark endpoints stay on loopback whatever you set here.</p>
 <h2 id="notes-per-host">Notes per host<a class="headerlink" href="#notes-per-host" title="Permanent link">&para;</a></h2>
 <h3 id="wsl2">WSL2<a class="headerlink" href="#wsl2" title="Permanent link">&para;</a></h3>
 <ul>
@@ -2318,7 +2384,7 @@
 <h3 id="bare-metal-linux">Bare-metal Linux<a class="headerlink" href="#bare-metal-linux" title="Permanent link">&para;</a></h3>
 <p>Nothing is specific to this host type. Use <code>localhost</code> on the machine itself, or the server procedure above when you reach it from another computer.</p>
 <h3 id="headless-server-on-the-lan">Headless server on the LAN<a class="headerlink" href="#headless-server-on-the-lan" title="Permanent link">&para;</a></h3>
-<p>Keep <code>LOCAL_BIND_ADDRESS</code> and <code>BIND_ADDRESS</code> on loopback and use the SSH tunnels above, or publish RustFS, JupyterLab and Superset as described, on a trusted network. Commands for the stack run in an SSH session on the server (see <a href="../installation/">Installation</a>).</p>
+<p>Keep <code>LOCAL_BIND_ADDRESS</code> and <code>BIND_ADDRESS</code> on loopback and use the SSH tunnels above, or publish RustFS, JupyterLab, Superset and Airflow as described, on a trusted network. Commands for the stack run in an SSH session on the server (see <a href="../installation/">Installation</a>).</p>
 <h2 id="next-steps">Next steps<a class="headerlink" href="#next-steps" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../architecture/">Architecture</a>: the networks and what each service exposes.</li>

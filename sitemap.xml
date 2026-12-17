@@ -36,6 +36,13 @@
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/adr/0003-spark-delta-connect/"/>
     </url>
     <url>
+        <loc>https://lucianomauda.github.io/FlumenData/adr/0004-airflow-orchestration/</loc>
+        <lastmod>2026-12-17</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/adr/0004-airflow-orchestration/"/>
+        <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/adr/0004-airflow-orchestration/"/>
+    </url>
+    <url>
         <loc>https://lucianomauda.github.io/FlumenData/adr/0005-compose-include-profiles/</loc>
         <lastmod>2026-12-17</lastmod>
         <changefreq>daily</changefreq>
@@ -183,6 +190,13 @@
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/roadmap/v2-plan/"/>
     </url>
     <url>
+        <loc>https://lucianomauda.github.io/FlumenData/services/airflow/</loc>
+        <lastmod>2026-12-17</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/services/airflow/"/>
+        <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/services/airflow/"/>
+    </url>
+    <url>
         <loc>https://lucianomauda.github.io/FlumenData/services/hive/</loc>
         <lastmod>2026-12-17</lastmod>
         <changefreq>daily</changefreq>
@@ -265,6 +279,13 @@
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/adr/0003-spark-delta-connect/"/>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/adr/0003-spark-delta-connect/"/>
+    </url>
+    <url>
+        <loc>https://lucianomauda.github.io/FlumenData/pt/adr/0004-airflow-orchestration/</loc>
+        <lastmod>2026-12-17</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/adr/0004-airflow-orchestration/"/>
+        <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/adr/0004-airflow-orchestration/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/pt/adr/0005-compose-include-profiles/</loc>
@@ -412,6 +433,13 @@
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/roadmap/v2-plan/"/>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/roadmap/v2-plan/"/>
+    </url>
+    <url>
+        <loc>https://lucianomauda.github.io/FlumenData/pt/services/airflow/</loc>
+        <lastmod>2026-12-17</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/services/airflow/"/>
+        <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/services/airflow/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/pt/services/hive/</loc>

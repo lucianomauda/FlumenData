@@ -975,6 +975,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../services/airflow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Airflow
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1603,6 +1631,34 @@
     
   
     ADR-003 Spark e Delta
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0004-airflow-orchestration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-004 Orquestração com Airflow
   
 
     
@@ -2758,9 +2814,9 @@
 <td>docker-socket-proxy</td>
 <td><code>orchestration</code></td>
 <td>64 MB</td>
-<td>—</td>
-<td>—</td>
-<td>permite ao Airflow iniciar e acompanhar os containers de benchmark que o Compose criou, e nada mais</td>
+<td>≈ 3</td>
+<td>7,1</td>
+<td>permite ao Airflow iniciar e acompanhar o container de benchmark que o Compose criou, e nada mais; amostrado com <code>docker stats</code> (2026-12-17, tarefa 3.2): 5,3 MiB durante uma rodada de benchmark, 7,1 MiB depois de duas execuções completas do <code>just test</code></td>
 </tr>
 <tr>
 <td>bench runner</td>
@@ -3307,8 +3363,8 @@
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled checked/><span class="task-list-indicator"></span></label> 2.5 Docs da fase 2</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled checked/><span class="task-list-indicator"></span></label> 2.6 Spark 4.3.0 + Delta 4.5.0</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled checked/><span class="task-list-indicator"></span></label> 3.1 Imagem Airflow 3.4</li>
-<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> 3.2 DAGs de exemplo</li>
-<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> 3.3 Docs da fase 3</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled checked/><span class="task-list-indicator"></span></label> 3.2 DAGs de exemplo</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled checked/><span class="task-list-indicator"></span></label> 3.3 Docs da fase 3</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> 4.1 Dados TPC-H</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> 4.2 Harness + adapters</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> 4.3 Runner isolado + resultados</li>

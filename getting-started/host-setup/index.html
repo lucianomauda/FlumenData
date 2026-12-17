@@ -1343,6 +1343,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../services/airflow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Airflow
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1971,6 +1999,34 @@
     
   
     ADR-003 Spark and Delta
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0004-airflow-orchestration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-004 Airflow orchestration
   
 
     
@@ -2667,7 +2723,7 @@
 </tr>
 </tbody>
 </table>
-<p>The core plus <code>sql</code> and <code>bi</code> adds up to about 16 GiB of limits (12288 + 3072 + 1024 MiB), or about 16.1 GiB with <code>caddy</code>. That sum takes the core at 12 GiB, JupyterLab included. <code>just up bi</code> starts Trino too, so core + <code>bi</code> is the same 16 GiB (the 768 MiB <code>superset-init</code> one-shot has exited by the time the tests run). <code>just test</code> adds 2 GiB for the tests container, so core + <code>sql</code> + tests is 17 GiB of limits and core + <code>bi</code> + tests is 18 GiB. The measured use is far lower (the table below), and core + <code>bi</code> fits a 16 GB host: CI starts it on a 16 GB runner with the default limits and runs the example pipeline and <code>just test -m "not large"</code> (green since 2026-12-16, at most 9588 of the runner's 15983 MiB in use (sampled) and no swap; that entry skips the <code>large</code> module and the example notebooks). By limits nothing is left for <code>orchestration</code> or <code>scale</code>, so do not add either next to <code>bi</code> on such a host.</p>
+<p>The core plus <code>sql</code> and <code>bi</code> adds up to about 16 GiB of limits (12288 + 3072 + 1024 MiB), or about 16.1 GiB with <code>caddy</code>. That sum takes the core at 12 GiB, JupyterLab included. <code>just up bi</code> starts Trino too, so core + <code>bi</code> is the same 16 GiB (the 768 MiB <code>superset-init</code> one-shot has exited by the time the tests run). <code>just test</code> adds 2 GiB for the tests container, so core + <code>sql</code> + tests is 17 GiB of limits and core + <code>bi</code> + tests is 18 GiB. The measured use is far lower (the table below), and core + <code>bi</code> fits a 16 GB host: CI starts it on a 16 GB runner with the default limits and runs the example pipeline and <code>just test -m "not large"</code> (green since 2026-12-16, at most 9588 of the runner's 15983 MiB in use (sampled) and no swap; that entry skips the <code>large</code> module and the example notebooks). By limits nothing is left for <code>orchestration</code> or <code>scale</code>, so do not add either next to <code>bi</code> on such a host. Core + <code>orchestration</code> adds up to about 13.6 GiB of limits (the 12 GiB core plus 1.5 GiB for <code>airflow</code> and 64 MiB for <code>docker-socket-proxy</code>; the 768 MiB <code>airflow-init</code> one-shot has exited by the time the tests run), or 15.6 GiB with the tests container, and the measured peak (the table below) fits a 16 GB host as well.</p>
 <p>The kernel keeps part of the RAM for itself, so a 16 GB host reports about 15.5 GiB; the script allows for that when it picks the class. The limits come from the plan; the real use was measured on WSL2 (<code>scripts/ci/measure-memory.sh</code>), before JupyterLab joined the core (it adds about 0.25 GiB during <code>just test</code> and about 0.8 GiB while the example notebooks run):</p>
 <table>
 <thead>
@@ -2696,6 +2752,12 @@
 <td>about 4.6–5.2 GiB (4717–5334 MiB)</td>
 <td>about 12.4 GiB used by the WSL VM (12669 MiB, the highest sample of three full runs on 2026-12-16); the sum of the per-service peaks was at most 12760 MiB, tests container included</td>
 <td>16 GiB (+ 2 GiB for the tests container)</td>
+</tr>
+<tr>
+<td>Core + <code>orchestration</code> (one Spark worker, with Airflow, JupyterLab running)</td>
+<td>not measured as the stack's working set; the whole WSL VM used 4607 MiB at rest</td>
+<td>about 10.5 GiB used by the WSL VM (10778 MiB, the highest sample of one full run on 2026-12-16, <code>large</code> module included, Airflow 3.4.0, 24 GiB VM); no restart, no OOM kill</td>
+<td>13.6 GiB (12 GiB + 1.5 GiB for <code>airflow</code> + 64 MiB for the proxy; + 2 GiB for the tests container)</td>
 </tr>
 </tbody>
 </table>

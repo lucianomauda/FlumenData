@@ -1143,6 +1143,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../services/airflow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Airflow
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1791,6 +1819,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../adr/0004-airflow-orchestration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-004 Airflow orchestration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../adr/0005-compose-include-profiles/" class="md-nav__link">
         
   
@@ -2211,15 +2267,17 @@
 
 
 <h1 id="architecture">Architecture<a class="headerlink" href="#architecture" title="Permanent link">&para;</a></h1>
-<p>FlumenData is one Docker Compose project, <code>flumendata</code>. <code>compose.yaml</code> includes the fragments in <code>compose/</code> (database, storage, catalog, Spark, JupyterLab, pipelines, Trino, Superset and the smoke tests), shared settings live in <code>compose/_common.yaml</code>, and configuration files live in <code>conf/</code>. This page describes what runs today and how the parts connect. The full plan, including the services that arrive in later phases, is in the <a href="../../roadmap/v2-plan/">FlumenData 2.0 plan</a>.</p>
+<p>FlumenData is one Docker Compose project, <code>flumendata</code>. <code>compose.yaml</code> includes the fragments in <code>compose/</code> (database, storage, catalog, Spark, JupyterLab, pipelines, Trino, Superset, Airflow and the smoke tests), shared settings live in <code>compose/_common.yaml</code>, and configuration files live in <code>conf/</code>. This page describes what runs today and how the parts connect. The full plan, including the services that arrive in later phases, is in the <a href="../../roadmap/v2-plan/">FlumenData 2.0 plan</a>.</p>
 <h2 id="overview">Overview<a class="headerlink" href="#overview" title="Permanent link">&para;</a></h2>
 <p>The first diagram is what runs today; the second is the plan.</p>
 <h3 id="today">Today<a class="headerlink" href="#today" title="Permanent link">&para;</a></h3>
 <pre class="mermaid"><code>graph TB
-    subgraph tools["Notebooks, pipelines and BI"]
+    subgraph tools["Notebooks, pipelines, BI and orchestration"]
         PIPE["Declarative Pipelines&lt;br/&gt;just pipeline-run"]
         JUPYTER["JupyterLab&lt;br/&gt;notebooks"]
         SUPERSET["Superset&lt;br/&gt;dashboards · profile bi"]
+        AIRFLOW["Airflow&lt;br/&gt;scheduled jobs · profile orchestration"]
+        PROXY["Docker socket proxy&lt;br/&gt;profile orchestration"]
     end
 
     subgraph engines["Engines"]
@@ -2243,6 +2301,9 @@
     JUPYTER --&gt;|S3| RUSTFS
     SUPERSET --&gt;|SQL, read only| TRINO
     SUPERSET --&gt; POSTGRES
+    AIRFLOW --&gt;|Spark Connect| CONNECT
+    AIRFLOW --&gt; POSTGRES
+    AIRFLOW --&gt;|Docker API, 4 calls| PROXY
     CONNECT --&gt;|asks for executors| MASTER
     MASTER --&gt; WORKERS
     CONNECT &lt;--&gt;|tasks, results| WORKERS
@@ -2263,11 +2324,11 @@
     classDef layer fill:#9CA3AF14,stroke:#9CA3AF
     classDef group fill:#00D2C414,stroke:#008497
     class JUPYTER,CONNECT,MASTER,WORKERS,HISTORY,HIVE core
-    class PIPE,SUPERSET,TRINO optional
+    class PIPE,SUPERSET,AIRFLOW,PROXY,TRINO optional
     class POSTGRES,RUSTFS store
     class tools,engines,foundation layer
     class spark group</code></pre>
-<p>Green-blue services are the core and grey ones store the data; <code>just up</code> always starts both. Blue ones are optional. An arrow goes from the service that makes a request to the one that serves it; Spark Connect and the workers talk in both directions. The initialization one-shots (<code>postgres-init</code>, <code>storage-init</code>, <code>superset-init</code>) and the tests container are left out; the <a href="#components">Components</a> table lists them. The diagram in <a href="#networks">Networks</a> shows the two networks and the main ports.</p>
+<p>Green-blue services are the core and grey ones store the data; <code>just up</code> always starts both. Blue ones are optional. An arrow goes from the service that makes a request to the one that serves it; Spark Connect and the workers talk in both directions. The initialization one-shots (<code>postgres-init</code>, <code>storage-init</code>, <code>superset-init</code>, <code>airflow-init</code>), the tests container and the placeholder <code>bench-runner</code> are left out; the <a href="#components">Components</a> table lists them. The diagram in <a href="#networks">Networks</a> shows the three networks and the main ports.</p>
 <h3 id="target-20-complete">Target: 2.0 complete<a class="headerlink" href="#target-20-complete" title="Permanent link">&para;</a></h3>
 <pre class="mermaid"><code>graph TB
     USERS["Browser on the LAN"]
@@ -2276,7 +2337,7 @@
     subgraph tools["Notebooks, pipelines, BI and orchestration"]
         PIPE["Declarative Pipelines"]
         JUPYTER["JupyterLab"]
-        AIRFLOW["Airflow&lt;br/&gt;scheduled jobs&lt;br/&gt;phase 3"]
+        AIRFLOW["Airflow&lt;br/&gt;scheduled jobs"]
         SUPERSET["Superset"]
     end
 
@@ -2322,9 +2383,9 @@
     classDef planned fill:#7B2CBF40,stroke:#A467ED,stroke-width:2px,stroke-dasharray:5 3
     classDef layer fill:#9CA3AF14,stroke:#9CA3AF
     class JUPYTER,SPARK,HIVE core
-    class PIPE,SUPERSET,TRINO optional
+    class PIPE,SUPERSET,AIRFLOW,TRINO optional
     class POSTGRES,RUSTFS store
-    class GATEWAY,AIRFLOW,BENCH,UNITY planned
+    class GATEWAY,BENCH,UNITY planned
     class tools,engines,foundation,USERS layer</code></pre>
 <p>The colours are those of the diagram of today. Purple boxes with a dashed border do not exist yet; each one shows the phase that brings it, and they will be optional too. The gateway will also front the Spark UIs, Spark Connect, Trino and RustFS. Unity Catalog is a proof of concept that ends in a decision: the Hive Metastore stays the catalog until then.</p>
 <h2 id="components">Components<a class="headerlink" href="#components" title="Permanent link">&para;</a></h2>
@@ -2339,7 +2400,7 @@
 <tbody>
 <tr>
 <td><code>postgres</code></td>
-<td>The relational store; it holds the Hive Metastore database and, with <code>bi</code>, Superset's. One database and one role per service</td>
+<td>The relational store; it holds the Hive Metastore database and, with <code>bi</code>, Superset's and, with <code>orchestration</code>, Airflow's. One database and one role per service</td>
 <td>pulled, pinned by digest</td>
 </tr>
 <tr>
@@ -2408,6 +2469,21 @@
 <td>built locally</td>
 </tr>
 <tr>
+<td><code>airflow-init</code>, <code>airflow</code></td>
+<td>Profile <code>orchestration</code>: the one-shot that migrates Airflow's database, creates the <code>admin</code> user and the pool <code>fd_writer</code>, and the orchestrator, one container with the api-server, scheduler, DAG processor and triggerer (LocalExecutor), which reaches Spark through Spark Connect; port on <code>BIND_ADDRESS</code> (<a href="../../services/airflow/">Airflow</a>)</td>
+<td>built locally</td>
+</tr>
+<tr>
+<td><code>docker-socket-proxy</code></td>
+<td>Profile <code>orchestration</code>: the only service that mounts the Docker socket (read-only); it lets Airflow start, inspect, stop and read the log of one container, <code>flumendata-bench-runner-1</code>, and refuses everything else; on the <code>internal</code> network only, no published port (<a href="../../services/airflow/#docker-proxy">Airflow</a>)</td>
+<td>pulled, pinned by digest</td>
+</tr>
+<tr>
+<td><code>bench-runner</code></td>
+<td>Profile <code>bench</code>, created by <code>just bench-create</code> and started by the benchmark DAG, never by <code>just up</code>: a placeholder container until phase 4</td>
+<td>built locally (the Airflow image)</td>
+</tr>
+<tr>
 <td><code>tests</code></td>
 <td>The smoke tests, profile <code>test</code>, run on demand only by <code>just test</code>, its Compose equivalent or the <a href="../quickstart/">quickstart</a> client, exactly as written</td>
 <td>built locally</td>
@@ -2416,7 +2492,7 @@
 </table>
 <p>Spark Connect is where every client writes shared tables, and it stays the main writer. Delta 4.5 commits to S3 with a conditional create that RustFS enforces, so a colliding commit is refused and retried instead of lost, whether the other writer is a second Spark driver or Trino. A table written by Spark and Trino at the same time was tested and lost no commit; <code>UPDATE</code>, <code>DELETE</code> and <code>MERGE</code> can fail with a conflict error that you run again (<a href="../../services/spark/#two-rules">Apache Spark</a>, <a href="../../adr/0003-spark-delta-connect/#amendment-2026-12-15">ADR-003</a>). Every writer other than Spark Connect and Trino, a second Spark driver included, writes a shared table only when nothing else writes it. The cost of the single entry point is that its memory is shared by every session; see <a href="../../reference/known-limitations/#local-data">Known Limitations</a>. The pinned version of every component is in the <a href="../../reference/compatibility/">compatibility matrix</a>.</p>
 <h2 id="networks">Networks<a class="headerlink" href="#networks" title="Permanent link">&para;</a></h2>
-<p>The stack has two bridge networks. The split is a segmentation boundary: a client container cannot reach the metastore or Spark's internal RPC because it has no route to them, not because a firewall rule says no.</p>
+<p>The stack has two bridge networks, and a third one while the <code>orchestration</code> profile is up. The split is a segmentation boundary: a client container cannot reach the metastore or Spark's internal RPC because it has no route to them, not because a firewall rule says no.</p>
 <pre class="mermaid"><code>graph TB
     U[Client: PySpark shell, tests, browser]
 
@@ -2437,14 +2513,20 @@
 
     JL[jupyterlab :8888 - client network]
     SS[superset :8088 - client network, profile bi]
+    AF[airflow :8085 - client network and internal network, profile orchestration]
+    PX[docker-socket-proxy - internal network only, profile orchestration]
 
     U --&gt;|Spark Connect| SC
     U --&gt;|S3 API| S3
     U --&gt;|browser or VS Code, password| JL
     U --&gt;|browser, password| SS
+    U --&gt;|browser, password| AF
     U --&gt;|SQL client, no password| TR
     JL --&gt;|Spark Connect| SC
     JL --&gt;|S3 API| S3
+    AF --&gt;|Spark Connect| SC
+    AF --&gt; PG
+    AF --&gt;|4 calls on one container| PX
     SS --&gt;|SQL, read only| TR
     SS --&gt; PG
     TR --&gt; HMS
@@ -2474,7 +2556,7 @@
 <tr>
 <td><code>default</code></td>
 <td><code>flumendata_net</code></td>
-<td><code>spark-connect</code>, <code>rustfs</code>, <code>postgres</code>, <code>trino</code>, the one-shots, and every client container (<code>jupyterlab</code>, <code>superset</code>, and <code>tests</code> and <code>pipeline</code> when they run)</td>
+<td><code>spark-connect</code>, <code>rustfs</code>, <code>postgres</code>, <code>trino</code>, the one-shots, and every client container (<code>jupyterlab</code>, <code>superset</code>, <code>airflow</code>, and <code>tests</code> and <code>pipeline</code> when they run)</td>
 <td>Spark Connect (15002), the S3 API (9000), SQL to Trino (8080) and PostgreSQL logins</td>
 </tr>
 <tr>
@@ -2483,17 +2565,25 @@
 <td><code>hive-metastore</code>, every Spark role, <code>trino</code>, <code>rustfs</code> and <code>postgres</code></td>
 <td>Hive Metastore Thrift (9083), Spark RPC (master 7077, workers, executors, the driver on 7078 and its block manager on 7079) and the Spark UIs</td>
 </tr>
+<tr>
+<td><code>internal</code></td>
+<td><code>flumendata_internal</code></td>
+<td><code>airflow</code> and <code>docker-socket-proxy</code>, nothing else (profile <code>orchestration</code>)</td>
+<td>The Docker API calls that the benchmark DAG sends through the proxy (port 2375, not published)</td>
+</tr>
 </tbody>
 </table>
 <ul>
 <li><code>spark-connect</code> is the only Spark role on both networks. Clients reach it on <code>default</code>; the executors reach its driver on <code>cluster</code> through the alias <code>spark-driver</code>, to which the driver's RPC and block-manager ports are bound, so those ports are not reachable from the client side.</li>
 <li><code>rustfs</code> and <code>postgres</code> are on both networks because both sides use them (clients read S3 and log in to PostgreSQL; the metastore and Spark use them as backends).</li>
 <li><code>hive-metastore</code> is on <code>cluster</code> only and its port 9083 is never published. PostgreSQL's 5432 is never published either; use <code>just psql</code>.</li>
+<li><code>bench-runner</code> has no network (<code>network_mode: none</code>).</li>
+<li><code>internal</code> is a Compose <code>internal: true</code> network: it has no route to the internet, and only <code>airflow</code> and <code>docker-socket-proxy</code> are on it, so JupyterLab, Superset and your notebooks cannot reach the proxy (<a href="../../services/airflow/#docker-proxy">Airflow</a>).</li>
 <li>Only the endpoints in <a href="../remote-access/">Remote Access</a> are published to the host.</li>
 </ul>
 <div class="admonition warning">
-<p class="admonition-title">Both networks have outbound internet access</p>
-<p>Neither network is <code>internal</code>: Docker cannot publish a port from a container whose networks are all internal, and the Spark UIs publish one. Every container, including executors that run your code, can therefore open outbound connections. Nothing in the stack downloads anything at runtime, but the network does not prevent it. Closing that path means an egress filter on the host, which is outside the Compose files. There is no egress filter today, and none is planned.</p>
+<p class="admonition-title"><code>default</code> and <code>cluster</code> have outbound internet access</p>
+<p>Neither of these two networks is <code>internal</code>: Docker cannot publish a port from a container whose networks are all internal, and the Spark UIs publish one. Every container on them, including executors that run your code, can therefore open outbound connections. Nothing in the stack downloads anything at runtime, but the network does not prevent it. Closing that path means an egress filter on the host, which is outside the Compose files. There is no egress filter today, and none is planned.</p>
 </div>
 <h2 id="start-up-order">Start-up order<a class="headerlink" href="#start-up-order" title="Permanent link">&para;</a></h2>
 <p><code>just up</code> ends with <code>docker compose up -d --wait</code>. Compose can only wait for a stack that expresses readiness, so every long-running service has a healthcheck that reports real readiness, and the initialization work is done by one-shot services that other services depend on with <code>condition: service_completed_successfully</code>:</p>
@@ -2505,6 +2595,7 @@
 <li><code>spark-connect</code> starts after the master, the worker, the metastore and <code>storage-init</code> are healthy or finished. <code>spark-history</code> needs <code>storage-init</code>.</li>
 <li>With <code>sql</code> or <code>bi</code>, <code>trino</code> starts once the metastore is healthy and <code>storage-init</code> has finished.</li>
 <li>With <code>bi</code>, <code>superset-init</code> runs after <code>postgres-init</code>, a healthy <code>postgres</code> and a healthy <code>trino</code>, and <code>superset</code> starts after it exits 0.</li>
+<li>With <code>orchestration</code>, <code>airflow-init</code> runs after <code>postgres-init</code> and a healthy <code>postgres</code>, and <code>airflow</code> starts after it exits 0 and after <code>docker-socket-proxy</code> has started (it does not wait for the proxy to be healthy: only the benchmark DAG needs it). Airflow does not wait for Spark Connect. <code>just up</code> returns when both are healthy, but right after a cold start a task that runs again by itself can start before Spark Connect is ready.</li>
 </ol>
 <p><code>--wait</code> returns when every long-running service is healthy and every one-shot has exited with status 0, and fails otherwise (see <code>WAIT_TIMEOUT</code> in <a href="../installation/">Installation</a>). Running <code>just up</code> again on a running stack re-runs the one-shots, which are idempotent. A Spark Connect session that exists while the master restarts loses its executors: after the master restarts for any reason, restart the driver too with <code>docker compose restart spark-connect</code>.</p>
 <h2 id="where-the-data-lives">Where the data lives<a class="headerlink" href="#where-the-data-lives" title="Permanent link">&para;</a></h2>
@@ -2536,6 +2627,11 @@
 <td>Spark logs, worker directories, shuffle and spill (<code>spark.local.dir</code>), S3A upload buffers, Spark Connect upload staging</td>
 <td>A named volume per Spark service on <code>/opt/spark/work-dir</code>: <code>spark-master-work</code>, <code>spark-worker-1-work</code>, <code>spark-worker-2-work</code>, <code>spark-connect-work</code> and <code>spark-history-work</code></td>
 <td>On disk, never on tmpfs; the Spark Connect staging directory is cleared at every start</td>
+</tr>
+<tr>
+<td>Airflow's task logs</td>
+<td>Named volume <code>airflow-logs</code> (<code>flumendata_airflow-logs</code>)</td>
+<td>Files older than <code>AIRFLOW_LOG_RETENTION_DAYS</code> are deleted; the history of the runs, the users and the connections are in the <code>airflow</code> database of PostgreSQL. Your DAG files are in <code>dags/</code> of the repository, mounted read-only</td>
 </tr>
 <tr>
 <td>Scratch space of each container</td>
@@ -2577,7 +2673,15 @@
 <td><code>sql</code>: Trino. <code>bi</code>: Superset (<code>superset-init</code>, <code>superset</code>), and it brings Trino by itself, the one service that lists two profiles (<code>just up bi</code>)</td>
 </tr>
 <tr>
-<td><code>orchestration</code>, <code>bench</code>, <code>gateway</code>, <code>uc</code></td>
+<td><code>orchestration</code></td>
+<td>Airflow (<code>airflow-init</code>, <code>airflow</code>) and <code>docker-socket-proxy</code>: <code>just up orchestration</code></td>
+</tr>
+<tr>
+<td><code>bench</code></td>
+<td>The benchmark runner container (<code>bench-runner</code>, a placeholder until phase 4). Never enabled for <code>up</code>: <code>just bench-create</code> creates it and the benchmark DAG starts it</td>
+</tr>
+<tr>
+<td><code>gateway</code>, <code>uc</code></td>
 <td>Reserved for later phases; no service uses them yet</td>
 </tr>
 </tbody>
@@ -2586,12 +2690,12 @@
 <h2 id="images">Images<a class="headerlink" href="#images" title="Permanent link">&para;</a></h2>
 <p>The stack runs two kinds of images, and <code>compose.yaml</code> never uses a floating tag:</p>
 <ul>
-<li><strong>Built locally</strong> by <code>docker buildx bake</code> through <code>just build</code> (and by <code>just up</code> for the stack images, and <code>just test</code> for the tests image): <code>flumendata.local/hive</code>, <code>flumendata.local/spark</code>, <code>flumendata.local/jupyter</code>, <code>flumendata.local/superset</code> (profile <code>bi</code>) and <code>flumendata.local/tests</code>. Compose runs them with <code>pull_policy: never</code>, so it never looks for them in a registry. Their base images are pinned by digest, every JAR and binary is checksum-verified during the build, and Python dependencies come from <code>uv.lock</code> files with hashes.</li>
-<li><strong>Pulled</strong> from a registry by tag and digest, exactly as written in <code>versions.env</code>: PostgreSQL, RustFS and Trino (profiles <code>sql</code> and <code>bi</code>).</li>
+<li><strong>Built locally</strong> by <code>docker buildx bake</code> through <code>just build</code> (and by <code>just up</code> for the stack images, and <code>just test</code> for the tests image): <code>flumendata.local/hive</code>, <code>flumendata.local/spark</code>, <code>flumendata.local/jupyter</code>, <code>flumendata.local/superset</code> (profile <code>bi</code>), <code>flumendata.local/airflow</code> (profile <code>orchestration</code>) and <code>flumendata.local/tests</code>. Compose runs them with <code>pull_policy: never</code>, so it never looks for them in a registry. Their base images are pinned by digest, every JAR and binary is checksum-verified during the build, and Python dependencies come from <code>uv.lock</code> files with hashes.</li>
+<li><strong>Pulled</strong> from a registry by tag and digest, exactly as written in <code>versions.env</code>: PostgreSQL, RustFS, Trino (profiles <code>sql</code> and <code>bi</code>) and the Docker socket proxy (profile <code>orchestration</code>).</li>
 </ul>
 <p>Every version, digest and checksum lives only in <code>versions.env</code>; the <a href="../../reference/compatibility/">compatibility matrix</a> lists them. See <a href="../../adr/0005-compose-include-profiles/">ADR-005</a> for the Compose layout and <a href="../../adr/0006-reproducibility/">ADR-006</a> for the pinning rules.</p>
 <h2 id="configuration-and-memory">Configuration and memory<a class="headerlink" href="#configuration-and-memory" title="Permanent link">&para;</a></h2>
-<p>Configuration files under <code>conf/</code> (<code>conf/hive</code>, <code>conf/spark</code>, <code>conf/postgres</code>, <code>conf/jupyter</code>, <code>conf/trino</code>, <code>conf/superset</code>) are mounted read-only into the containers, so an edit takes effect when the service restarts (<code>docker compose restart &lt;service&gt;</code>), with no rebuild. The files must be world-readable; <code>just init</code> and <code>just up</code> check that. Settings that depend on the host (ports, memory, bind addresses) come from <code>.env</code>; secrets reach each service only as environment variables of that service.</p>
+<p>Configuration files under <code>conf/</code> (<code>conf/hive</code>, <code>conf/spark</code>, <code>conf/postgres</code>, <code>conf/jupyter</code>, <code>conf/trino</code>, <code>conf/superset</code>, <code>conf/airflow</code>) are mounted read-only into the containers, so an edit takes effect when the service restarts (<code>docker compose restart &lt;service&gt;</code>), with no rebuild. The files must be world-readable; <code>just init</code> and <code>just up</code> check that. Settings that depend on the host (ports, memory, bind addresses) come from <code>.env</code>; secrets reach each service only as environment variables of that service.</p>
 <p>Every service has a memory limit, and the default profile set fits a 16 GB host. The limits, the measured use and the recommended combinations are in <a href="../host-setup/#memory-and-profiles">Host setup</a>; the sizing rule for the Spark workers is in <a href="../../configuration/environment/">Environment Variables</a> and <a href="../../adr/0007-spark-workers/">ADR-007</a>.</p>
 
 

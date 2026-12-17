@@ -977,6 +977,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../services/airflow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Airflow
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1613,6 +1641,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#airflow-image-findings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Accepted findings in the Airflow image
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1782,6 +1821,34 @@
     
   
     ADR-003 Spark and Delta
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0004-airflow-orchestration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-004 Airflow orchestration
   
 
     
@@ -2212,6 +2279,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#airflow-image-findings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Accepted findings in the Airflow image
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -2287,6 +2365,11 @@
 <td><a href="#superset-image-findings">Findings in the Superset image</a></td>
 <td>Vulnerability scan</td>
 <td>Accepted, with conditions; keep the guards of Superset and add no results backend or special connection kinds</td>
+</tr>
+<tr>
+<td><a href="#airflow-image-findings">Findings in the Airflow image</a></td>
+<td>Vulnerability scan</td>
+<td>Accepted, with conditions; keep the login guard, the sealed container and the DAGs you trust</td>
 </tr>
 </tbody>
 </table>
@@ -2390,6 +2473,17 @@
 <li><strong>Do not run the container as root, add a capability, or mount the Docker socket.</strong></li>
 </ul>
 <p>The image has no compiler, no <code>pip</code>, no <code>uv</code> and no <code>-dev</code> package, and the build fails if a setuid file or the <code>dpkg-source</code> script is left in it, so there is nothing for you to remove.</p>
+<h2 id="airflow-image-findings">Accepted findings in the Airflow image<a class="headerlink" href="#airflow-image-findings" title="Permanent link">&para;</a></h2>
+<p>The vulnerability scan of the <code>airflow</code> image (Debian 13, the base that Apache publishes) reports 43 HIGH findings, none CRITICAL, in 18 Debian packages that have no fix yet: the MIT Kerberos libraries, util-linux, ncurses, SQLite, systemd libraries, acl, dpkg, expat, <code>gpgv</code>, <code>perl-base</code> and a few more. The build already removes 85 packages that nothing here needs (<code>git</code>, <code>curl</code>, <code>wget</code>, OpenSSH, <code>sudo</code>, the Docker CLI, GnuPG, the database clients, compilers and headers), which took the first scan from 516 findings to these. They are accepted under hard condition <strong>H10</strong>: the port is published only because every request needs the login; the container runs as uid 50000 (never root) on the client network and on <code>internal</code> (shared only with <code>docker-socket-proxy</code>), with a read-only root filesystem, no capabilities, <code>no-new-privileges</code> and no Docker socket; and the image has no pip, no uv and no setuid file. The exceptions are scoped to that image, and the full table with the identifiers and the reason for each row is on the <a href="../compatibility/#accepted-trivy-findings-in-the-built-images">compatibility page</a>.</p>
+<p>What this asks of you:</p>
+<ul>
+<li><strong>Keep every request authenticated, and keep the login guard.</strong> Airflow is published on <code>BIND_ADDRESS</code> only because no page works without a login. Do not switch to the default login of Airflow 3 (it keeps passwords in plain text), do not add an anonymous role, and do not edit <code>conf/airflow/flumendata_auth.py</code>: the service refuses to start without it.</li>
+<li><strong>Whoever can add a DAG is an administrator.</strong> A DAG is code with the rights of the service and the environment of the container (the database password, the Fernet key). Do not feed untrusted input (SQLite databases, XML, archives) to code in a DAG: the findings in SQLite and expat assume nobody does.</li>
+<li><strong>Keep the container sealed.</strong> Do not run it as root, add a capability, publish another port or mount the Docker socket.</li>
+<li><strong>Do not configure Kerberos, LDAP or OAuth.</strong> The findings in the Kerberos libraries assume nobody negotiates them.</li>
+<li><strong>Keep the proxy-header setting off</strong> while port 8085 is published; only the gateway of phase 5 may be that proxy, after a review.</li>
+<li><strong>Read the security advisories of Airflow by hand.</strong> The scan sees Debian packages, not the Python libraries of Airflow and its providers, so a published vulnerability in them shows up only in the Apache Airflow security page (<a href="https://security.apache.org/projects/airflow/">https://security.apache.org/projects/airflow/</a>) and in the CVE records, before a new release moves the lock.</li>
+</ul>
 
 
 

@@ -15,7 +15,7 @@
         <link rel="canonical" href="https://lucianomauda.github.io/FlumenData/configuration/environment/">
       
       
-        <link rel="prev" href="../../services/superset/">
+        <link rel="prev" href="../../services/airflow/">
       
       
         <link rel="next" href="../commands/">
@@ -977,6 +977,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../services/airflow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Airflow
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1162,6 +1190,17 @@
     <span class="md-ellipsis">
       
         Ports
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#airflow" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Airflow
       
     </span>
   </a>
@@ -1791,6 +1830,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../adr/0004-airflow-orchestration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-004 Airflow orchestration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../adr/0005-compose-include-profiles/" class="md-nav__link">
         
   
@@ -2136,6 +2203,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#airflow" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Airflow
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#object-storage" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2257,7 +2335,7 @@
 <tr>
 <td><code>BIND_ADDRESS</code></td>
 <td><code>127.0.0.1</code></td>
-<td>Address that services with native authentication publish on: RustFS (API and console), JupyterLab and Superset (profile <code>bi</code>) now (one variable publishes all of them), Airflow and the gateway later. Set a LAN address only on a trusted network: the traffic is plain HTTP, so the RustFS root password, the JupyterLab password and the Superset password (with its session cookie) cross the LAN in clear at every sign-in and all S3 data is unencrypted. An SSH tunnel avoids that (<a href="../../getting-started/remote-access/">Remote access</a>)</td>
+<td>Address that services with native authentication publish on: RustFS (API and console), JupyterLab, Superset (profile <code>bi</code>) and Airflow (profile <code>orchestration</code>) now (one variable publishes all of them), and the gateway later. Set a LAN address only on a trusted network: the traffic is plain HTTP, so the RustFS root password, the JupyterLab password and the Superset and Airflow passwords (with their session cookies) cross the LAN in clear at every sign-in and all S3 data is unencrypted. An SSH tunnel avoids that (<a href="../../getting-started/remote-access/">Remote access</a>)</td>
 </tr>
 <tr>
 <td><code>LOCAL_BIND_ADDRESS</code></td>
@@ -2267,7 +2345,7 @@
 <tr>
 <td><code>PUBLIC_HOST</code></td>
 <td><code>localhost</code></td>
-<td>Host name people type in the browser. It builds the default CORS origin of the RustFS console. Use the server's DNS name or LAN IP when the stack runs on another machine. It is also the one extra <code>Host</code> name that Superset accepts (besides <code>localhost</code>, <code>superset</code> and IP addresses). It must not contain <code>*</code></td>
+<td>Host name people type in the browser. It builds the default CORS origin of the RustFS console. Use the server's DNS name or LAN IP when the stack runs on another machine. It is also the one extra <code>Host</code> name that Superset and Airflow accept (besides <code>localhost</code>, the service's own name and IP addresses). It must not contain <code>*</code></td>
 </tr>
 </tbody>
 </table>
@@ -2300,7 +2378,7 @@
 <tr>
 <td><code>COMPOSE_PROFILES</code></td>
 <td>empty</td>
-<td>Comma-separated profiles that a plain <code>just up</code> or <code>docker compose up</code> also starts: <code>scale</code>, <code>sql</code>, <code>bi</code>, <code>orchestration</code>, <code>bench</code>, <code>gateway</code>, <code>uc</code>. Empty means the core only. <code>scale</code>, <code>sql</code> and <code>bi</code> exist now (<code>bi</code> brings Trino by itself, and <code>just up</code> builds the Superset image when <code>bi</code> is active); the others arrive with their phases (<a href="../../roadmap/v2-plan/">plan</a>). Do not put <code>test</code> here</td>
+<td>Comma-separated profiles that a plain <code>just up</code> or <code>docker compose up</code> also starts: <code>scale</code>, <code>sql</code>, <code>bi</code>, <code>orchestration</code>, <code>gateway</code>, <code>uc</code>. Empty means the core only. <code>scale</code>, <code>sql</code>, <code>bi</code> and <code>orchestration</code> exist now (<code>bi</code> brings Trino by itself, and <code>just up</code> builds the Superset image when <code>bi</code> is active and the Airflow image when <code>orchestration</code> is); the others arrive with their phases (<a href="../../roadmap/v2-plan/">plan</a>). Do not put <code>test</code>, <code>pipeline</code> or <code>bench</code> here: <code>just test</code>, <code>just pipeline-run</code> and <code>just bench-create</code> handle them</td>
 </tr>
 </tbody>
 </table>
@@ -2469,6 +2547,12 @@
 <td><code>BIND_ADDRESS</code></td>
 </tr>
 <tr>
+<td><code>AIRFLOW_PORT</code></td>
+<td><code>8085</code></td>
+<td>Airflow (profile <code>orchestration</code>; has its own login)</td>
+<td><code>BIND_ADDRESS</code></td>
+</tr>
+<tr>
 <td><code>SPARK_MASTER_UI_PORT</code></td>
 <td><code>8080</code></td>
 <td>Spark master UI</td>
@@ -2495,6 +2579,28 @@
 </tbody>
 </table>
 <p>PostgreSQL (5432) and the Hive Metastore (9083) are never published, and neither are the Spark RPC ports. <code>scripts/check-pins.sh</code> checks the resolved configuration for this on every <code>just up</code>.</p>
+<h2 id="airflow">Airflow<a class="headerlink" href="#airflow" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>AIRFLOW_LOG_RETENTION_DAYS</code></td>
+<td><code>14</code> (commented out in <code>.env.example</code>)</td>
+<td>Days to keep the task logs in the <code>airflow-logs</code> volume: the <code>airflow</code> container deletes older files at start and every hour. It must be a whole number; anything else makes the container exit at start. Nothing else bounds the size of the logs (<a href="../../services/airflow/#logs">Airflow</a>)</td>
+</tr>
+<tr>
+<td><code>DOCKER_SOCKET</code></td>
+<td><code>/var/run/docker.sock</code> (commented out in <code>.env.example</code>)</td>
+<td>Path of the Docker socket on the host, which only <code>docker-socket-proxy</code> mounts, read-only, so that the benchmark DAG can start, stop and read the log of one container. The default is where a rootful Docker has it; set the path of yours when it is elsewhere. <code>scripts/check-pins.sh</code> accepts only an absolute path that ends in <code>.sock</code>. A rootless Docker is not supported (<a href="../../services/airflow/#docker-proxy">Airflow</a>)</td>
+</tr>
+</tbody>
+</table>
 <h2 id="object-storage">Object storage<a class="headerlink" href="#object-storage" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -2555,8 +2661,8 @@
 </tr>
 <tr>
 <td><code>AIRFLOW_DB_PASSWORD</code></td>
-<td><code>postgres-init</code></td>
-<td>Role and database for a service of a later phase; created now</td>
+<td><code>postgres-init</code>, Airflow</td>
+<td>Password of the <code>airflow</code> role (Airflow's metadata database)</td>
 </tr>
 <tr>
 <td><code>RUSTFS_ROOT_PASSWORD</code></td>
@@ -2594,9 +2700,24 @@
 <td>Password of the Superset user <code>admin</code>, in plain text in <code>.env</code> (mode 600): used to create it the first time <code>just up bi</code> runs, and never again (an existing admin keeps its password). To choose your own, edit it in <code>.env</code> before that, or change it later with <code>just superset-password</code>, which also updates <code>.env</code>. At least 12 printable characters, no spaces, none of <code>$ # ' " \</code> or the backtick; a shorter value makes <code>superset-init</code> fail. Do not empty it</td>
 </tr>
 <tr>
-<td><code>AIRFLOW_ADMIN_PASSWORD</code>, <code>AIRFLOW_FERNET_KEY</code>, <code>AIRFLOW_API_SECRET_KEY</code>, <code>AIRFLOW_JWT_SECRET</code></td>
-<td>Airflow (phase 3)</td>
-<td>Initial admin password, Fernet key and signing secrets</td>
+<td><code>AIRFLOW_ADMIN_PASSWORD</code></td>
+<td>Airflow <code>airflow-init</code>, tests</td>
+<td>Password of the Airflow user <code>admin</code>, in plain text in <code>.env</code> (mode 600): used to create it the first time <code>just up orchestration</code> runs, and never again (an existing admin keeps its password). To choose your own, edit it in <code>.env</code> before that, or change it later with <code>just airflow-password</code>, which also updates <code>.env</code>. At least 12 printable characters, no spaces, none of <code>$ # ' " \</code> or the backtick; a shorter value makes <code>airflow-init</code> fail. Do not empty it</td>
+</tr>
+<tr>
+<td><code>AIRFLOW_FERNET_KEY</code></td>
+<td>Airflow (profile <code>orchestration</code>)</td>
+<td>Encrypts the passwords of connections and the variables stored in Airflow's database</td>
+</tr>
+<tr>
+<td><code>AIRFLOW_API_SECRET_KEY</code></td>
+<td>Airflow (profile <code>orchestration</code>)</td>
+<td>Signs the browser session</td>
+</tr>
+<tr>
+<td><code>AIRFLOW_JWT_SECRET</code></td>
+<td>Airflow (profile <code>orchestration</code>)</td>
+<td>Signs the API tokens (the browser uses one too)</td>
 </tr>
 </tbody>
 </table>
@@ -2638,9 +2759,14 @@
 <td>If worker 2 runs, use <code>just up scale</code>: a plain <code>just up</code> does not recreate it, so it would keep the old secret and could not register with the master. All the others must hold the same value, which <code>just up</code> guarantees</td>
 </tr>
 <tr>
-<td><code>METASTORE_DB_PASSWORD</code>, <code>AIRFLOW_DB_PASSWORD</code></td>
-<td><code>postgres-init</code> runs on every <code>just up</code> and sets each role's password to the value in <code>.env</code>; the service that uses it is recreated with it</td>
+<td><code>METASTORE_DB_PASSWORD</code></td>
+<td><code>postgres-init</code> runs on every <code>just up</code> and sets the role's password to the value in <code>.env</code>; the Hive Metastore is recreated with it</td>
 <td>None</td>
+</tr>
+<tr>
+<td><code>AIRFLOW_DB_PASSWORD</code></td>
+<td><code>postgres-init</code> sets the role's password to the new value, but a running <code>airflow</code> keeps the old one in its environment and its new database connections fail to authenticate</td>
+<td>With Airflow running, use <code>just up orchestration</code> (or have <code>orchestration</code> in <code>COMPOSE_PROFILES</code>): a plain <code>just up</code> does not touch the inactive profile, so Airflow would not be recreated. Recreating it cuts off the running tasks, which then run again</td>
 </tr>
 <tr>
 <td><code>SUPERSET_DB_PASSWORD</code></td>
@@ -2688,9 +2814,24 @@
 <td>Do not empty it: use <code>just superset-password</code> to change the password in Superset and in <code>.env</code> together</td>
 </tr>
 <tr>
-<td>Airflow secrets</td>
-<td>Not in use yet</td>
-<td>Each service's page explains its rotation when the service arrives</td>
+<td><code>AIRFLOW_FERNET_KEY</code></td>
+<td><code>airflow-init</code> and <code>airflow</code> are recreated with the new key. The key encrypts the passwords of the connections and the variables stored in Airflow's database, and what was stored with the old key can no longer be read</td>
+<td>With Airflow running, use <code>just up orchestration</code> (a plain <code>just up</code> does not touch the inactive profile). <strong>Before</strong> you change the key, note which connections have a password and which variables you use, and delete them; change the key and run <code>just up orchestration</code>; then create them again. A fresh install has none, so it loses nothing</td>
+</tr>
+<tr>
+<td><code>AIRFLOW_API_SECRET_KEY</code></td>
+<td><code>airflow-init</code> and <code>airflow</code> are recreated; every browser session ends</td>
+<td>With Airflow running, use <code>just up orchestration</code></td>
+</tr>
+<tr>
+<td><code>AIRFLOW_JWT_SECRET</code></td>
+<td><code>airflow-init</code> and <code>airflow</code> are recreated; every API token ends, and the browser uses a token of this kind too</td>
+<td>With Airflow running, use <code>just up orchestration</code>. After a suspected leak, also look for users you did not create (<a href="../../services/airflow/#security">Airflow</a>)</td>
+</tr>
+<tr>
+<td><code>AIRFLOW_ADMIN_PASSWORD</code></td>
+<td>Emptying it and running <code>just init</code> only generates a value for <code>.env</code>: an existing admin keeps its password, because <code>airflow-init</code> creates the user once, and the login test fails until the two agree</td>
+<td>Do not empty it: use <code>just airflow-password</code> to change the password in Airflow and in <code>.env</code> together</td>
 </tr>
 </tbody>
 </table>

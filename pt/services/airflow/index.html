@@ -1,0 +1,2885 @@
+
+<!doctype html>
+<html lang="pt" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Open Source Lakehouse Platform with Spark, Hive Metastore, and Delta Lake">
+      
+      
+        <meta name="author" content="Luciano Mauda Junior">
+      
+      
+        <link rel="canonical" href="https://lucianomauda.github.io/FlumenData/pt/services/airflow/">
+      
+      
+        <link rel="prev" href="../superset/">
+      
+      
+        <link rel="next" href="../../configuration/environment/">
+      
+      
+        
+          <link rel="alternate" href="../../../services/airflow/" hreflang="en">
+        
+          <link rel="alternate" href="./" hreflang="pt">
+        
+      
+      
+      <link rel="icon" href="../../../assets/images/flumendata-favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Airflow - FlumenData</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/styles/brand.css">
+    
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#airflow" class="md-skip">
+          Ir para o conteúdo
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Cabeçalho">
+    <a href="../../" title="FlumenData" class="md-header__button md-logo" aria-label="FlumenData" data-md-component="logo">
+      
+  <img src="../../../assets/images/flumendata-on-dark.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            FlumenData
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Airflow
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Selecione o idioma">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m12.87 15.07-2.54-2.51.03-.03A17.5 17.5 0 0 0 14.07 6H17V4h-7V2H8v2H1v2h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2zm-2.62 7 1.62-4.33L19.12 17z"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="../../../services/airflow/" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="./" hreflang="pt" class="md-select__link">
+              Português
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Buscar" placeholder="Buscar" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Pesquisar">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Limpar" aria-label="Limpar" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Inicializando a pesquisa
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/lucianomauda/FlumenData" title="Ir ao repositório" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    lucianomauda/FlumenData
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Abas" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Início
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../getting-started/host-setup/" class="md-tabs__link">
+          
+  
+  
+  Começando
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../rustfs/" class="md-tabs__link">
+          
+  
+  
+  Serviços
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../configuration/environment/" class="md-tabs__link">
+          
+  
+  
+  Configuração
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../guides/example-notebooks/" class="md-tabs__link">
+          
+  
+  
+  Guias
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../development/testing/" class="md-tabs__link">
+          
+  
+  
+  Desenvolvimento
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../reference/compatibility/" class="md-tabs__link">
+          
+  
+  
+  Referência
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../adr/" class="md-tabs__link">
+          
+  
+  
+  Decisões de Arquitetura
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../roadmap/v2-plan/" class="md-tabs__link">
+          
+  
+  
+  Roteiro
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navegação" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../" title="FlumenData" class="md-nav__button md-logo" aria-label="FlumenData" data-md-component="logo">
+      
+  <img src="../../../assets/images/flumendata-on-dark.svg" alt="logo">
+
+    </a>
+    FlumenData
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/lucianomauda/FlumenData" title="Ir ao repositório" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    lucianomauda/FlumenData
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Início
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Começando
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Começando
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/host-setup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Preparação do host
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/installation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Instalação
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Início Rápido
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Arquitetura
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/remote-access/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Acesso remoto
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/upgrade-from-1x/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Atualizando da 1.x
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Serviços
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Serviços
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rustfs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    RustFS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../postgres/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PostgreSQL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hive/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hive Metastore
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../spark/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Apache Spark
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../jupyterlab/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    JupyterLab
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../trino/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Trino
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../superset/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Superset
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Airflow
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Airflow
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Índice">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Índice
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#starting" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Iniciando
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#password" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Login e senha
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#dags" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Suas DAGs
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Suas DAGs">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#example-dags" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        As DAGs de exemplo
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#rerun" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Por que toda escrita pode rodar de novo
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#own-dag" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A sua própria DAG a partir de um exemplo
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#benchmark" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        O gatilho do benchmark
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#docker-proxy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Docker pelo proxy do socket
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#logs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Logs e retenção
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#processes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        O que roda dentro do container
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#failure" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Quando um processo morre, e quando o container para
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#lan" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Uso pela rede local
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#secrets" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Antes de trocar os segredos do Airflow
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#memory" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Memória
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#upgrade" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Atualizando o Airflow
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#problems" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Problemas e soluções
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#security" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Notas de segurança
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuração
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Configuração
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/environment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Variáveis de Ambiente
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Comandos
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guias
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guias
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/example-notebooks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Notebooks de exemplo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/vscode/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Usando o VS Code
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/cluster-size/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tamanho do cluster e crescimento dos dados
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Desenvolvimento
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Desenvolvimento
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/testing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Testes e CI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Referência
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Referência
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/compatibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compatibilidade
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/known-limitations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Limitações conhecidas
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Decisões de Arquitetura
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Decisões de Arquitetura
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Visão geral
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0001-rustfs-object-storage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-001 RustFS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0002-hive-metastore-catalog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-002 Hive Metastore
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0003-spark-delta-connect/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-003 Spark e Delta
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0004-airflow-orchestration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-004 Orquestração com Airflow
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0005-compose-include-profiles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-005 Compose e just
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0006-reproducibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-006 Reprodutibilidade
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0007-spark-workers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-007 Workers do Spark
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0008-remote-access/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-008 Acesso remoto
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0010-docs-mkdocs-i18n/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-010 Documentação
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0011-python-313/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-011 Python 3.13
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Roteiro
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Roteiro
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../roadmap/v2-plan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Plano FlumenData 2.0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Índice">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Índice
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#starting" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Iniciando
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#password" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Login e senha
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#dags" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Suas DAGs
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Suas DAGs">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#example-dags" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        As DAGs de exemplo
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#rerun" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Por que toda escrita pode rodar de novo
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#own-dag" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A sua própria DAG a partir de um exemplo
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#benchmark" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        O gatilho do benchmark
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#docker-proxy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Docker pelo proxy do socket
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#logs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Logs e retenção
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#processes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        O que roda dentro do container
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#failure" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Quando um processo morre, e quando o container para
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#lan" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Uso pela rede local
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#secrets" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Antes de trocar os segredos do Airflow
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#memory" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Memória
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#upgrade" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Atualizando o Airflow
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#problems" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Problemas e soluções
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#security" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Notas de segurança
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="airflow">Airflow<a class="headerlink" href="#airflow" title="Permanent link">&para;</a></h1>
+<p>O Apache Airflow é o orquestrador da stack: ele executa seus jobs de forma agendada ou sob demanda, na ordem que você declarar, e mostra cada execução, seus logs e suas falhas numa página web. Um job é uma DAG, um arquivo Python que lista as tarefas e qual tarefa espera por qual. Aqui as tarefas conversam com o Spark pelo <a href="../spark/">Spark Connect</a>, a mesma porta de entrada que o <a href="../jupyterlab/">JupyterLab</a> e os pipelines usam. Uma única imagem, <code>flumendata.local/airflow:&lt;AIRFLOW_VERSION&gt;</code>, construída pelo <code>just up orchestration</code> a partir de <code>images/airflow</code>, o executa: a imagem oficial slim fixada (Airflow 3.4.1, veja a <a href="../../reference/compatibility/">página de compatibilidade</a>) mais os providers FAB, PostgreSQL e standard e o cliente Spark Connect do PySpark, tudo vindo de um arquivo de lock. Quatro DAGs de exemplo acompanham a stack (<a href="#dags">Suas DAGs</a>). As razões desse formato estão no <a href="../../adr/0004-airflow-orchestration/">ADR-004</a>; a decisão de exposição está no <a href="../../adr/0008-remote-access/">ADR-008</a>.</p>
+<h2 id="starting">Iniciando<a class="headerlink" href="#starting" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>just<span class="w"> </span>up<span class="w"> </span>orchestration
+</code></pre></div>
+<p>Na primeira vez, o build da imagem do Airflow acontece junto. Depois o <code>airflow-init</code>, um one-shot que roda a cada <code>just up orchestration</code> e sai quando conclui o trabalho, migra o banco do próprio Airflow (<code>airflow db migrate</code>, que também cria as tabelas do login) e cria o usuário <code>admin</code> se ele não existir. O <code>airflow</code> só inicia depois que ele terminou com sucesso. Uma migração não pode ser desfeita, e isso importa ao atualizar (<a href="#upgrade">Atualizando o Airflow</a>).</p>
+<table>
+<thead>
+<tr>
+<th>Aspecto</th>
+<th>Valor</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>URL</td>
+<td><code>http://localhost:8085</code> na máquina que roda a stack</td>
+</tr>
+<tr>
+<td>Porta</td>
+<td>8085 (<code>AIRFLOW_PORT</code>); o servidor web escuta na 8080 dentro do container</td>
+</tr>
+<tr>
+<td>Publicado em</td>
+<td><code>BIND_ADDRESS</code> (<code>127.0.0.1</code> por padrão): o Airflow autentica sozinho, então segue a regra dos serviços com autenticação nativa</td>
+</tr>
+<tr>
+<td>Redes</td>
+<td>A rede de clientes, onde alcança o PostgreSQL (o próprio banco <code>airflow</code>) e o Spark Connect, e a rede <code>internal</code>, compartilhada só com o <code>docker-socket-proxy</code>. Não tem rota até o metastore nem até o RPC do Spark e nunca recebe o socket do Docker: alcança o Docker só pelo proxy (<a href="#docker-proxy">Docker pelo proxy do socket</a>)</td>
+</tr>
+<tr>
+<td>Memória</td>
+<td>Limite de 1,5 GiB para o <code>airflow</code> (os quatro processos e as tarefas o dividem); 768 MiB para o one-shot <code>airflow-init</code>; 64 MiB para o <code>docker-socket-proxy</code></td>
+</tr>
+<tr>
+<td>Healthcheck</td>
+<td>Saudável só quando o servidor web responde e o banco, o scheduler, o processador de DAGs e o triggerer reportam saudável, com um heartbeat mais novo que a partida do container</td>
+</tr>
+</tbody>
+</table>
+<p>Conte com cerca de dois minutos num host lento: o healthcheck tem um período de partida de 120 segundos, e o <code>just up</code> espera por ele. No host de desenvolvimento (tarefa 3.1), o <code>just up orchestration</code> levou cerca de um minuto com a imagem já construída.</p>
+<h2 id="password">Login e senha<a class="headerlink" href="#password" title="Permanent link">&para;</a></h2>
+<p>Abra <code>http://localhost:8085</code> e entre como <code>admin</code>. A primeira senha é o valor de <code>AIRFLOW_ADMIN_PASSWORD</code> no <code>.env</code>, que o <code>just init</code> gerou de forma aleatória. Para escolher a sua <strong>antes</strong> do primeiro <code>just up orchestration</code>, escreva-a você mesmo no <code>.env</code> (12 ou mais caracteres imprimíveis, sem espaços e sem nenhum de <code>$ # ' " \</code> nem o acento grave). Um valor mais curto faz o <code>airflow-init</code> falhar.</p>
+<p>O <code>airflow-init</code> cria o usuário <code>admin</code> só quando ele não existe e nunca mexe na senha de um que já existe. Então o valor do <code>.env</code> é apenas a senha inicial: uma troca que você fizer depois sobrevive a todo <code>just up</code>.</p>
+<p>Para trocar a senha depois:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>just<span class="w"> </span>airflow-password
+</code></pre></div>
+<p>Ele pede duas vezes, com prompt oculto, a nova senha, define-a no banco do Airflow e a grava no <code>.env</code> como <code>AIRFLOW_ADMIN_PASSWORD</code>. Precisa do PostgreSQL rodando (qualquer <code>just up</code>), não do próprio Airflow, e não pede a senha antiga, então também recupera uma senha esquecida. A nova senha vale na hora, e toda sessão do navegador e todo token de API emitidos antes dela terminam em cerca de 2 segundos. A troca dentro do Airflow (o menu do usuário, "Reset my password") também funciona, mas o <code>.env</code> fica com o valor antigo, que os smoke tests usam para entrar: atualize-o à mão. As regras e a receita estão em <a href="../../configuration/commands/#airflow-password">Comandos</a>.</p>
+<p>Um login, no navegador ou pela API, dura 12 horas. O auto-registro está desligado e nenhuma página é pública. Os outros usuários são gerenciados pelo gerenciador de autenticação FAB do Airflow (<a href="https://airflow.apache.org/docs/apache-airflow-providers-fab/stable/auth-manager/access-control.html">a documentação dele</a> explica os papéis); o <code>admin</code> tem o papel <code>Admin</code>.</p>
+<h2 id="dags">Suas DAGs<a class="headerlink" href="#dags" title="Permanent link">&para;</a></h2>
+<p>Os arquivos de DAG ficam na pasta <code>dags/</code> do repositório, que o container enxerga somente leitura em <code>/opt/airflow/dags</code>. O Airflow procura arquivos novos e alterados a cada 30 segundos, então um arquivo salvo aparece na lista de DAGs em até um minuto, sem reiniciar nada. Os arquivos precisam ser legíveis por outros usuários (o <code>just init</code> e o <code>just up</code> conferem isso, e o <code>chmod -R a+rX dags</code> corrige), porque o container roda como uid 50000.</p>
+<p>Uma primeira DAG, salva como <code>dags/hello.py</code>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">pendulum</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">airflow.sdk</span><span class="w"> </span><span class="kn">import</span> <span class="n">dag</span><span class="p">,</span> <span class="n">task</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="nd">@dag</span><span class="p">(</span><span class="n">schedule</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">start_date</span><span class="o">=</span><span class="n">pendulum</span><span class="o">.</span><span class="n">datetime</span><span class="p">(</span><span class="mi">2026</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">tz</span><span class="o">=</span><span class="s2">"UTC"</span><span class="p">),</span> <span class="n">catchup</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="k">def</span><span class="w"> </span><span class="nf">hello</span><span class="p">():</span>
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a>    <span class="nd">@task</span>
+<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">say</span><span class="p">():</span>
+<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a>        <span class="nb">print</span><span class="p">(</span><span class="s2">"hello from Airflow"</span><span class="p">)</span>
+<a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a>
+<a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a>    <span class="n">say</span><span class="p">()</span>
+<a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a>
+<a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a>
+<a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a><span class="n">hello</span><span class="p">()</span>
+</code></pre></div>
+<p>Na UI a DAG <code>hello</code> aparece na lista de DAGs. Ligue-a, dispare-a com o botão de executar e abra a execução para ver o estado de cada tarefa e o seu log. <code>schedule=None</code> significa que ela só roda quando você a dispara; uma expressão cron como <code>"0 6 * * *"</code> a executa todo dia às 06:00 UTC (o <code>default_timezone</code> é <code>utc</code>).</p>
+<p>A lista de DAGs também tem as DAGs com a tag <code>fdsmoke</code> (a <code>fdsmoke_connect</code> e outras), vindas de <code>tests/airflow-dags</code>. Elas são fixtures do <code>just test</code> (uma tarefa que executa uma consulta trivial no Spark Connect, sondas do proxy do Docker), não exemplos: deixe-as pausadas. Os exemplos que acompanham a stack são as quatro DAGs com a tag <code>example</code> (<a href="#example-dags">abaixo</a>).</p>
+<p>Para chegar ao Spark a partir de uma tarefa, abra uma sessão Spark Connect no endpoint que o container já tem em <code>SPARK_REMOTE</code>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">pyspark.sql</span><span class="w"> </span><span class="kn">import</span> <span class="n">SparkSession</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="n">spark</span> <span class="o">=</span> <span class="n">SparkSession</span><span class="o">.</span><span class="n">builder</span><span class="o">.</span><span class="n">remote</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">[</span><span class="s2">"SPARK_REMOTE"</span><span class="p">])</span><span class="o">.</span><span class="n">getOrCreate</span><span class="p">()</span>
+</code></pre></div>
+<p>O <code>SPARK_REMOTE</code> é <code>sc://spark-connect:15002</code>. A imagem tem o cliente PySpark (a versão de <code>SPARK_VERSION</code>), sem Java e sem distribuição do Spark, então o trabalho roda no cluster. Três regras para uma tarefa:</p>
+<ul>
+<li><strong>Faça-a idempotente.</strong> O Airflow executa uma tarefa de novo, desde o começo, quando uma parada ou uma falha a interrompe, mesmo com <code>retries=0</code> (<a href="#failure">o que acontece quando o container para</a>, e <a href="#rerun">por que toda escrita dos exemplos pode rodar de novo</a>). Rodá-la duas vezes tem de dar as mesmas tabelas que rodá-la uma vez.</li>
+<li><strong>Escreva tabelas Delta compartilhadas só pelo Spark Connect</strong>, como explica o <a href="../spark/#two-rules">Apache Spark</a>, e nunca crie um schema com <code>LOCATION</code> explícito. Se uma tarefa escreve com <code>UPDATE</code>, <code>DELETE</code> ou <code>MERGE</code>, repita só em erros de conflito do Delta, um número limitado de vezes: um retry no nível da tarefa repete toda falha.</li>
+<li><strong>Não conte com instalar pacotes.</strong> A imagem não tem pip nem uv, então o <code>PythonVirtualenvOperator</code> não consegue montar o seu ambiente. O provider do Spark (um invólucro do <code>spark-submit</code>) também não está instalado, porque a stack não tem caminho de <code>spark-submit</code>: use o Spark Connect. O provider do Docker também não está instalado: o Airflow não cria containers, e a única DAG que toca o Docker passa por <a href="#docker-proxy">um proxy restrito</a>.</li>
+</ul>
+<p>O <code>parallelism</code> é 2, então no máximo duas tarefas rodam ao mesmo tempo (<code>max_active_tasks_per_dag</code> e <code>max_active_runs_per_dag</code> também são 2). Uma terceira espera. As DAGs de exemplo do próprio Airflow estão desligadas.</p>
+<h3 id="example-dags">As DAGs de exemplo<a class="headerlink" href="#example-dags" title="Permanent link">&para;</a></h3>
+<p>Quatro DAGs em <code>dags/</code> estão prontas para rodar. Cada uma é criada pausada, não tem agenda e leva a tag <code>example</code>; a documentação dela (o "Docs" da DAG na UI, o <code>doc_md</code> no arquivo) tem os detalhes. Os tempos são de uma execução no host de desenvolvimento (WSL2, tarefa 3.2), iniciada com <code>just dag-run</code>.</p>
+<table>
+<thead>
+<tr>
+<th>DAG</th>
+<th>O que faz</th>
+<th>O que escreve</th>
+<th>Tempo</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>example_pyspark_job</code></td>
+<td>Gera 70.000 linhas pelo Spark Connect, escreve uma tabela Delta particionada por dia e confere a contagem de linhas</td>
+<td><code>example_pyspark.daily_events</code></td>
+<td>33 s</td>
+</tr>
+<tr>
+<td><code>example_medallion_pipeline</code></td>
+<td>Executa o pipeline medallion de <code>pipelines/medallion</code>, o mesmo que o <code>just pipeline-run</code> executa, e depois confere as tabelas</td>
+<td>Os bancos <code>medallion_bronze</code>, <code>medallion_silver</code> e <code>medallion_gold</code></td>
+<td>43 s</td>
+</tr>
+<tr>
+<td><code>example_delta_maintenance</code></td>
+<td><code>OPTIMIZE</code> e depois <code>VACUUM</code> com a retenção padrão de 7 dias, nas tabelas das duas DAGs acima; registra os arquivos e os bytes antes e depois</td>
+<td>Compacta arquivos e apaga os antigos sem uso; nenhum dado muda. Uma tabela que não existe é ignorada, então rode as outras duas antes</td>
+<td>77 s</td>
+</tr>
+<tr>
+<td><code>example_benchmark_trigger</code></td>
+<td>Inicia o container do runner de benchmark e o acompanha até o fim (<a href="#benchmark">O gatilho do benchmark</a>)</td>
+<td>Nada ainda: o runner é um placeholder até a fase 4</td>
+<td>47 s</td>
+</tr>
+</tbody>
+</table>
+<p>Para rodar uma até o fim e ver o resultado no terminal, com o <code>just up orchestration</code> no ar:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>just<span class="w"> </span>dag-run<span class="w"> </span>example_pyspark_job
+</code></pre></div>
+<p>A receita tira a DAG da pausa se ela estiver pausada, dispara uma execução, espera, imprime o estado de cada tarefa e devolve a pausa. Os códigos de saída estão em <a href="../../configuration/commands/#dag-run">Comandos</a>. Na UI é o mesmo: ligue a DAG, aperte o botão de executar, abra a execução. Para rodar uma DAG de forma agendada, troque o <code>None</code> da linha <code>schedule=None</code> do arquivo dela, por exemplo por <code>"@daily"</code>, e ligue a DAG.</p>
+<h3 id="rerun">Por que toda escrita pode rodar de novo<a class="headerlink" href="#rerun" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Toda escrita é um overwrite ou um <code>MERGE</code>.</strong> Uma tarefa que uma parada ou uma falha interrompeu roda de novo sozinha na partida seguinte, mesmo com <code>retries=0</code> (<a href="#failure">acima</a>), então rodar uma tarefa duas vezes tem de deixar as mesmas tabelas que rodá-la uma vez. Os exemplos nunca fazem append.</li>
+<li><strong>Um escritor por vez: o pool <code>fd_writer</code>.</strong> Ele tem um slot (o <code>airflow-init</code> o define a cada <code>just up orchestration</code> e o devolve a um slot se alguém o mudou). Toda tarefa que escreve tabelas, o <code>VACUUM</code> e o gatilho do benchmark rodam nele, então o Airflow não inicia dois deles juntos. A sua própria DAG só fica protegida se a tarefa que escreve tiver <code>pool=POOL</code>. Um notebook, o <code>just pipeline-run</code> e o Trino ficam fora do pool: um notebook ou um <code>just pipeline-run</code> que escreve as mesmas tabelas ao mesmo tempo é responsabilidade sua. Depois de uma falha do Airflow o slot pode estar livre enquanto o trabalho antigo ainda roda.</li>
+<li><strong>Depois de uma tarefa de escrita que falhou ou foi interrompida, o próximo escritor espera 30 segundos.</strong> A Variable <code>fd_writer_session</code> marca isso (não a apague à mão). O próximo escritor cancela o que a sessão antiga deixou rodando no Spark Connect, a libera e espera 30 s para que uma escrita já em andamento termine. O limite, em palavras simples: um fluxo que precisa de mais tempo que isso ainda pode gravar um commit depois que a nova execução começou. Só a DAG medallion verifica isso: o <code>check_gold</code> falha por chave repetida em silver ou gold, e rodar a DAG de novo repara as tabelas.</li>
+<li><strong>Um pipeline interrompido pode deixar uma tabela gold vazia</strong> até a próxima execução: o Spark reconstrói uma tabela em dois commits, <code>TRUNCATE</code> e depois um append, e um leitor que olhe entre eles não vê nada.</li>
+<li><strong>O <code>VACUUM</code> deixa duas linhas no histórico de cada tabela</strong> (<code>VACUUM START</code> e <code>VACUUM END</code>), porque a tarefa as pede: é dali que vem o número de arquivos apagados no log dela.</li>
+</ul>
+<h3 id="own-dag">A sua própria DAG a partir de um exemplo<a class="headerlink" href="#own-dag" title="Permanent link">&para;</a></h3>
+<p>Copie <code>dags/example_pyspark_job.py</code> para um novo nome em <code>dags/</code> e mude o <code>dag_id</code>, o banco e a tabela, e as linhas. Mantenha o formato: a tarefa tem <code>pool=POOL</code> e <code>retries=0</code>, abre a sessão com <code>spark_session(writer=True)</code>, escreve por overwrite ou <code>MERGE</code> dentro de <code>retry_on_delta_conflict</code> e termina com <code>finish_writer(spark)</code>. Os helpers estão em <code>dags/fd_lib/</code> (o Airflow não lê essa pasta como DAGs). Dê ao arquivo as mesmas permissões dos outros (<code>chmod -R a+rX dags</code>). A pasta <code>pipelines/</code> é montada somente leitura no container para a DAG medallion e é tão sensível quanto <code>dags/</code> (<a href="#security">Notas de segurança</a>).</p>
+<h2 id="benchmark">O gatilho do benchmark<a class="headerlink" href="#benchmark" title="Permanent link">&para;</a></h2>
+<p>A <code>example_benchmark_trigger</code> inicia o runner de benchmark, o observa, copia o log dele para o log da tarefa e falha com o código de saída dele. A fase 4 coloca o benchmark de verdade atrás dela; hoje o runner é um placeholder que imprime uma linha por segundo durante 20 segundos e sai com 0, sem rede, sem credencial e sem mount. A DAG não tem parâmetros: nada num disparo muda o que uma rodada faz, porque a fase 4 descreverá uma rodada num arquivo do repositório.</p>
+<p>O Airflow não cria containers, então o Compose cria o runner e a DAG apenas o inicia:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>just<span class="w"> </span>up<span class="w"> </span>orchestration
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>just<span class="w"> </span>bench-create
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>just<span class="w"> </span>dag-run<span class="w"> </span>example_benchmark_trigger
+</code></pre></div>
+<p>Rode <code>just bench-create</code> depois de <code>just up orchestration</code> e de novo depois de todo <code>just down</code>, que remove o container. Sem o container, a tarefa é ignorada (skipped), não falha, com uma mensagem que cita a receita (e o <code>just dag-run</code> sai com 3). O limite de tempo de uma rodada é o argumento <code>timeout_seconds</code> do operador no arquivo da DAG (6 horas); quando ele passa, a tarefa para o runner e falha.</p>
+<p>O runner não é filho do Airflow. Se o Airflow para ou cai durante uma rodada, o runner continua; a tarefa roda de novo sozinha e se anexa ao container em execução, em vez de iniciar uma segunda rodada. Marcar a tarefa como falha faz com que ela pare o runner; limpá-la (clear) para o runner e inicia uma nova rodada. Se o container for removido durante uma rodada (um <code>just down</code>), a tarefa falha com "the round was lost"; ela não é ignorada.</p>
+<h2 id="docker-proxy">Docker pelo proxy do socket<a class="headerlink" href="#docker-proxy" title="Permanent link">&para;</a></h2>
+<p>O Airflow não tem socket do Docker nem provider do Docker. O único container que monta o socket do host é o <code>docker-socket-proxy</code> (<code>wollomatic/socket-proxy</code>, profile <code>orchestration</code>), que atende o <code>airflow</code> e mais ninguém, na rede <code>internal</code> que só os dois compartilham, e não publica porta. Ele permite exatamente quatro chamadas, todas sobre o único container <code>flumendata-bench-runner-1</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Permitido</th>
+<th>Chamada</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ler</td>
+<td><code>GET /containers/flumendata-bench-runner-1/json</code> (inspect) e <code>GET .../logs</code></td>
+</tr>
+<tr>
+<td>Alterar</td>
+<td><code>POST .../start</code> e <code>POST .../stop</code></td>
+</tr>
+</tbody>
+</table>
+<p>Todo o resto é recusado: criar, remover ou fazer exec num container, <code>wait</code>, build, imagens, volumes, redes, qualquer outro container (um id ou outro nome nunca casa) e qualquer caminho com prefixo de versão da API. Então uma DAG, mesmo uma hostil, pode iniciar e parar o runner, ler o log dele e ver o ambiente dele, e não pode iniciar um container à sua escolha. Note que quem limita as chamadas é a allowlist, não o mount somente leitura do socket.</p>
+<ul>
+<li><strong><code>DOCKER_SOCKET</code></strong> é o caminho do socket no host (padrão <code>/var/run/docker.sock</code>, onde um Docker rootful o tem). Defina-o no <code>.env</code> quando o seu estiver em outro lugar; precisa ser um caminho absoluto terminado em <code>.sock</code>. O Docker rootless não é suportado.</li>
+<li><strong>O que isso custa.</strong> O proxy roda como root sem nenhuma capability, porque o dono do socket consegue abri-lo sem uma e isso dispensa um group id do host, então é igual no WSL2, no bare metal e num servidor na rede local. Um bug nele alcançaria o Docker do host, e por isso ele tem a menor allowlist possível, um sistema de arquivos raiz somente leitura e um único cliente. Um remapeamento de user namespace ou um host com SELinux em modo enforcing não é suportado: o proxy não conseguiria abrir o socket e falharia fechado. As condições são a H11 da <a href="../../reference/compatibility/#notas-de-seguranca-e-riscos-aceitos">página de compatibilidade</a>, e a decisão está no <a href="../../adr/0004-airflow-orchestration/">ADR-004</a>.</li>
+<li><strong>Se o proxy não responde,</strong> o Airflow e as outras DAGs continuam funcionando; só a DAG de benchmark falha. Na partida a tarefa falha na hora ("docker-socket-proxy did not answer"); no meio de uma rodada ela tenta por 5 minutos, depois falha e avisa que o runner ainda pode estar rodando.</li>
+<li><strong>O proxy limita qual container o Airflow alcança, não o que esse container pode fazer.</strong> O runner da fase 4 não pode guardar nenhuma credencial que o Airflow não deva ter, não pode imprimir segredo (a saída dele vira log de tarefa) e nunca recebe o socket, <code>privileged</code>, root nem um mount gravável do host.</li>
+</ul>
+<h2 id="logs">Logs e retenção<a class="headerlink" href="#logs" title="Permanent link">&para;</a></h2>
+<p>O log de cada tarefa fica na UI, na página da tarefa. Os arquivos estão no volume nomeado <code>airflow-logs</code>. Nada no Airflow limita o seu tamanho, então o container apaga os arquivos com mais de <code>AIRFLOW_LOG_RETENTION_DAYS</code> dias (14 por padrão; defina no <code>.env</code> e rode <code>just up orchestration</code>) uma vez na partida e depois a cada hora, e remove os diretórios vazios. Um valor não numérico faz o container sair na partida, com uma mensagem. O <code>just down</code> mantém o volume; o <code>just clean --data</code> o apaga. O histórico das execuções (estados, datas, durações) não está nesse volume: está no banco <code>airflow</code>, e a retenção não mexe nele.</p>
+<p>O log dos próprios serviços, com a partida e a parada de cada processo, é <code>just logs airflow</code> (e <code>just logs airflow-init</code> para o one-shot). O Docker o rotaciona.</p>
+<h2 id="processes">O que roda dentro do container<a class="headerlink" href="#processes" title="Permanent link">&para;</a></h2>
+<p>Um único container, o <code>airflow</code>, executa os quatro processos de que um Airflow de um nó precisa, iniciados por um pequeno script supervisor (<code>images/airflow/serve.sh</code>):</p>
+<table>
+<thead>
+<tr>
+<th>Processo</th>
+<th>O que faz</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>api-server</code></td>
+<td>A página web, a API REST pública (<code>/api/v2</code>) e o endpoint que as tarefas usam para reportar o resultado</td>
+</tr>
+<tr>
+<td><code>scheduler</code></td>
+<td>Decide o que executar e, com o LocalExecutor, inicia cada tarefa como processo filho dele mesmo</td>
+</tr>
+<tr>
+<td><code>dag-processor</code></td>
+<td>Lê os arquivos de DAG</td>
+</tr>
+<tr>
+<td><code>triggerer</code></td>
+<td>Executa os operadores adiáveis (deferrable)</td>
+</tr>
+</tbody>
+</table>
+<p>O executor é o LocalExecutor: sem Celery, sem Redis e sem Kubernetes, então as tarefas rodam dentro deste container, sob o limite de 1,5 GiB (<a href="../../adr/0004-airflow-orchestration/">o ADR-004</a> tem as razões). Dividir os quatro processos em um container cada, com a mesma imagem e os comandos <code>airflow api-server</code>, <code>airflow scheduler</code>, <code>airflow dag-processor</code> e <code>airflow triggerer</code>, é possível, mas não é o padrão: cada container precisaria do seu próprio limite de memória, e o orçamento de 16 GB tem espaço para o limite único compartilhado, não para quatro.</p>
+<p>O <code>airflow standalone</code>, o comando que o Airflow documenta para experimentá-lo, não é usado: ele aceita só um login de desenvolvimento e continua rodando quando um dos seus processos morre.</p>
+<h2 id="failure">Quando um processo morre, e quando o container para<a class="headerlink" href="#failure" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Um processo termina.</strong> O supervisor registra <code>airflow: &lt;processo&gt; exited</code>, para os outros e sai com erro, e o Docker reinicia o container. Nos testes da tarefa 3.1, matar o scheduler trouxe o container de volta em cerca de um segundo e saudável de novo após 12 segundos.</li>
+<li><strong>Um processo trava.</strong> Ele deixa de enviar heartbeats e o container fica <code>unhealthy</code> após cerca de 70 segundos. O Docker não reinicia sozinho um container não saudável: rode <code>docker compose --profile orchestration restart airflow</code>.</li>
+<li><strong>O container para</strong> (<code>just down</code>, <code>docker stop</code>, um novo <code>just up</code> que o recria). O Docker lhe dá 30 segundos. O scheduler é parado primeiro e tem até 18 segundos para deixar as tarefas em execução terminarem e reportarem, depois os outros param. Uma tarefa ainda rodando depois disso é morta junto com o container.</li>
+<li><strong>Uma tarefa interrompida roda de novo.</strong> O scheduler a redefine e a executa outra vez desde o começo, como uma nova tentativa, mesmo com <code>retries=0</code>: cerca de 20 segundos depois da partida seguinte a uma parada limpa, e em cerca de um minuto quando o scheduler foi morto (um kill por falta de memória, <code>kill -9</code>). A primeira tentativa pode já ter escrito parte da saída, e por isso uma tarefa precisa ser idempotente.</li>
+</ul>
+<h2 id="lan">Uso pela rede local<a class="headerlink" href="#lan" title="Permanent link">&para;</a></h2>
+<p>O Airflow publica em <code>BIND_ADDRESS</code>, que também publica o RustFS, o JupyterLab e o Superset, e o tráfego é HTTP puro: a senha, o cookie de sessão e os tokens de API trafegam em claro pela rede. De outra máquina, prefira um túnel SSH e mantenha o endereço de bind padrão:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>ssh<span class="w"> </span>-N<span class="w"> </span>-L<span class="w"> </span><span class="m">127</span>.0.0.1:8085:127.0.0.1:8085<span class="w"> </span>user@server
+</code></pre></div>
+<p>Depois abra <code>http://localhost:8085</code> no seu próprio computador. O <a href="../../getting-started/remote-access/#ssh-tunnel">Acesso remoto</a> traz o comando para vários serviços de uma vez e as notas para WSL2, Linux bare-metal e servidor headless.</p>
+<p>Para publicar o Airflow na rede local, defina no <code>.env</code> o <code>BIND_ADDRESS</code> com o endereço do servidor e o <code>PUBLIC_HOST</code> com o nome que você vai digitar, e rode <code>just up orchestration</code>. Três comportamentos para conhecer:</p>
+<ul>
+<li><strong>Um nome de host desconhecido recebe <code>400 Bad Request</code>.</strong> O próprio Airflow não confere o cabeçalho <code>Host</code>, então a proteção de login da stack (<code>conf/airflow/flumendata_auth.py</code>) aceita só <code>localhost</code>, <code>airflow</code>, um endereço IP ou o <code>PUBLIC_HOST</code>, como defesa contra DNS rebinding. Defina o <code>PUBLIC_HOST</code> no <code>.env</code> com o nome que você usa e rode <code>just up orchestration</code> (sem nenhum job rodando: o Compose recria o Airflow e, se <code>RUSTFS_CORS_ORIGINS</code> não estiver definido, também o RustFS), ou abra o Airflow pelo endereço IP, que sempre funciona.</li>
+<li><strong>O login tem limite.</strong> O formulário de login recusa mais de cinco POSTs em 40 segundos do mesmo endereço, logins corretos inclusive, e responde <code>429 Too Many Requests</code> até o tempo passar. As rotas de token e de login pela API também permitem cinco tentativas que falham em 40 segundos, e a proteção deixa no máximo quatro verificações de senha rodarem ao mesmo tempo. Atrás do mapeamento de portas do Docker, todos os clientes da mesma máquina compartilham um endereço, então as tentativas de uma pessoa podem bloquear as outras por pouco tempo.</li>
+<li><strong>Não ligue uma configuração de cabeçalhos de proxy para "consertar" esse endereço compartilhado.</strong> Enquanto a porta 8085 está publicada, qualquer cliente poderia forjar os cabeçalhos e contornar os limites. Só o gateway da fase 5 pode ser esse proxy.</li>
+</ul>
+<h2 id="secrets">Antes de trocar os segredos do Airflow<a class="headerlink" href="#secrets" title="Permanent link">&para;</a></h2>
+<p>O <code>just init</code> gera quatro segredos para o Airflow, além da senha do admin. O que cada um protege define quanto custa trocá-lo:</p>
+<table>
+<thead>
+<tr>
+<th>Segredo</th>
+<th>O que protege</th>
+<th>O que uma troca faz</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>AIRFLOW_FERNET_KEY</code></td>
+<td>As senhas das conexões e as variáveis guardadas no banco do Airflow, criptografadas com ela</td>
+<td>As já guardadas ficam <strong>ilegíveis</strong>. Anote quais conexões têm senha e quais variáveis você usa, apague-as, troque a chave e crie tudo de novo</td>
+</tr>
+<tr>
+<td><code>AIRFLOW_API_SECRET_KEY</code></td>
+<td>A sessão do navegador</td>
+<td>Toda sessão termina</td>
+</tr>
+<tr>
+<td><code>AIRFLOW_JWT_SECRET</code></td>
+<td>Os tokens de API (o navegador também usa um)</td>
+<td>Todo token termina</td>
+</tr>
+<tr>
+<td><code>AIRFLOW_DB_PASSWORD</code></td>
+<td>O role <code>airflow</code> do PostgreSQL</td>
+<td>O <code>postgres-init</code> define o novo valor e o Airflow é recriado com ele</td>
+</tr>
+</tbody>
+</table>
+<p>Depois de qualquer troca rode <code>just up orchestration</code>: um <code>just up</code> simples não toca o profile inativo, então o Airflow ficaria com o valor antigo. Recriar o <code>airflow</code> interrompe as tarefas em execução, que então rodam de novo (<a href="#failure">acima</a>). O procedimento completo está em <a href="../../configuration/environment/#rotating-secrets">Variáveis de ambiente</a>. O banco do Airflow não guarda nenhuma conexão com senha até você adicionar uma, então uma instalação nova não perde nada ao trocar a chave Fernet; uma instalação em uso perde.</p>
+<h2 id="memory">Memória<a class="headerlink" href="#memory" title="Permanent link">&para;</a></h2>
+<p>O <code>airflow</code> tem limite de 1,5 GiB. Na tarefa 3.1 (Airflow 3.4.1, WSL2, um worker) a memória de processo do container ficou em cerca de 730 a 830 MiB em repouso e em 883 a 893 MiB depois de três execuções completas seguidas do <code>just test</code>, sem swap; o pico do kernel, com o cache de páginas incluído, foi 1239 MiB. Duas tarefas PySpark ao mesmo tempo o levaram a 1129 MiB, e três a 1247 MiB com o cache de páginas espremido, e por isso o <code>parallelism</code> é 2. Com as DAGs de exemplo, medido na tarefa 3.2 com <code>docker stats</code>, o container usou 924 MiB em repouso e 949 MiB durante uma rodada de benchmark. O <code>docker-socket-proxy</code> tem limite de 64 MiB e usou 3,0 MiB em repouso, 5,3 MiB durante uma rodada e 7,1 MiB depois de duas execuções completas do <code>just test</code> (mesma medição). O one-shot <code>airflow-init</code> teve pico de 183 MiB num banco vazio, com limite próprio de 768 MiB. Os limites do núcleo com <code>orchestration</code> somam cerca de 13,6 GiB (12 GiB + 1,5 GiB + 64 MiB), então ele cabe num host de 16 GB sem <code>bi</code>, <code>sql</code> nem <code>scale</code> junto. Os limites vêm do <a href="../../roadmap/v2-plan/#41-servicos-profiles-e-orcamento-de-memoria">orçamento de memória</a> e a tabela medida está em <a href="../../getting-started/host-setup/#memory-and-profiles">Preparação do host</a>.</p>
+<p>Se você aumentar o <code>parallelism</code> em <code>conf/airflow/airflow.cfg</code>, aumente também o <code>mem_limit</code> do <code>airflow</code> em <code>compose/orchestration.yaml</code>: cada tarefa PySpark em execução soma cerca de 90 MiB. Quando a memória acaba, o kernel mata um processo: se for uma tarefa, ela falha; se for um dos quatro processos, o container reinicia e toda tarefa em execução é interrompida.</p>
+<h2 id="upgrade">Atualizando o Airflow<a class="headerlink" href="#upgrade" title="Permanent link">&para;</a></h2>
+<p>A migração de metadados de uma nova versão do Airflow roda no próximo <code>just up orchestration</code> e não pode ser desfeita, então faça antes um dump do banco <code>airflow</code>. Em ordem:</p>
+<ol>
+<li>
+<p>Pare o Airflow, para que nada escreva enquanto o dump roda:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>docker<span class="w"> </span>compose<span class="w"> </span>--profile<span class="w"> </span>orchestration<span class="w"> </span>stop<span class="w"> </span>airflow
+</code></pre></div>
+</li>
+<li>
+<p>Faça o dump do banco, fora do repositório e legível só por você (o <a href="../postgres/#backup">PostgreSQL</a> tem a mesma receita para os outros bancos):</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="o">(</span><span class="nb">umask</span><span class="w"> </span><span class="m">077</span><span class="p">;</span><span class="w"> </span>mkdir<span class="w"> </span>-p<span class="w"> </span>~/flumendata-backup
+<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="w"> </span>docker<span class="w"> </span>compose<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-T<span class="w"> </span>postgres<span class="w"> </span>sh<span class="w"> </span>-c<span class="w"> </span><span class="s1">'exec pg_dump -U "$POSTGRES_USER" -Fc airflow'</span><span class="w"> </span>&gt;<span class="w"> </span>~/flumendata-backup/airflow.dump<span class="o">)</span>
+</code></pre></div>
+</li>
+<li>
+<p>Passe para a nova versão (<code>git pull</code>) e inicie-a, o que constrói a nova imagem e migra:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>just<span class="w"> </span>up<span class="w"> </span>orchestration
+</code></pre></div>
+</li>
+</ol>
+<p>Se a migração falhar, o <code>airflow-init</code> diz isso e o <code>airflow</code> não inicia. Se a mensagem disser "Can't locate revision", o banco é mais novo que a imagem: volte a usar a imagem mais nova, ou restaure o dump (o <a href="../postgres/#backup">PostgreSQL</a> mostra como, com <code>airflow</code> no lugar de <code>superset</code> e antes <code>--profile orchestration stop airflow</code>). O dump guarda os hashes de senha dos usuários e as conexões que você adicionou, criptografadas com a <code>AIRFLOW_FERNET_KEY</code>, então mantenha-o tão privado quanto o <code>.env</code>.</p>
+<p>Como uma nova versão do Airflow entra no repositório (o lock, o arquivo de constraints, os pins) é uma tarefa de quem mantém o projeto: veja o procedimento de atualização na <a href="../../reference/compatibility/#procedimento-de-atualizacao">página de compatibilidade</a>.</p>
+<h2 id="problems">Problemas e soluções<a class="headerlink" href="#problems" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Sintoma</th>
+<th>Causa</th>
+<th>O que fazer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>400 Bad Request</code> da proteção de login</td>
+<td>Você abriu o Airflow por um nome que não é o <code>PUBLIC_HOST</code></td>
+<td>Defina o <code>PUBLIC_HOST</code> no <code>.env</code> e rode <code>just up orchestration</code>, ou use o endereço IP</td>
+</tr>
+<tr>
+<td><code>429 Too Many Requests</code> ao entrar</td>
+<td>Mais de cinco tentativas de login em 40 segundos deste endereço</td>
+<td>Espere um minuto</td>
+</tr>
+<tr>
+<td>A senha do <code>.env</code> não funciona</td>
+<td>A senha do admin foi trocada no menu do Airflow, ou o <code>.env</code> foi editado depois da primeira partida; o <code>.env</code> é só o valor inicial</td>
+<td>Rode <code>just airflow-password</code> para definir uma nova nos dois lugares</td>
+</tr>
+<tr>
+<td>O <code>just airflow-password</code> diz que o PostgreSQL não está rodando</td>
+<td>A stack está parada</td>
+<td><code>just up orchestration</code></td>
+</tr>
+<tr>
+<td>O <code>just up orchestration</code> falha no <code>airflow-init</code></td>
+<td>Um valor errado no <code>.env</code> (por exemplo <code>AIRFLOW_ADMIN_PASSWORD</code> com menos de 12 caracteres), ou um banco mais novo que a imagem</td>
+<td>O <code>just logs airflow-init</code> mostra qual passo parou</td>
+</tr>
+<tr>
+<td>O <code>airflow</code> reinicia, ou uma tarefa é "killed"</td>
+<td>O limite de 1,5 GiB foi atingido, em geral por mais trabalho PySpark do que o limite comporta</td>
+<td><code>docker stats</code>; mantenha o <code>parallelism</code> em 2 ou aumente o limite (<a href="#memory">Memória</a>)</td>
+</tr>
+<tr>
+<td>O <code>airflow</code> fica <code>unhealthy</code></td>
+<td>Um processo parou de enviar heartbeats</td>
+<td><code>docker compose --profile orchestration restart airflow</code> e depois <code>just logs airflow</code></td>
+</tr>
+<tr>
+<td>Um arquivo de DAG não está na lista</td>
+<td>Ele tem um erro de import, ou não é legível pelo uid 50000</td>
+<td><code>docker compose --profile orchestration exec airflow airflow dags list-import-errors</code>; <code>chmod -R a+rX dags</code></td>
+</tr>
+<tr>
+<td>Uma tarefa que estava rodando começa de novo depois de um reinício</td>
+<td>Uma parada ou uma falha a interrompeu</td>
+<td>Esperado: faça a tarefa idempotente (<a href="#failure">acima</a>)</td>
+</tr>
+<tr>
+<td>Uma tarefa que escreve espera cerca de 30 segundos antes de começar</td>
+<td>A tarefa de escrita anterior falhou ou foi interrompida, e o próximo escritor espera para que uma escrita já em andamento termine</td>
+<td>Esperado (<a href="#rerun">por quê</a>)</td>
+</tr>
+<tr>
+<td>O <code>just dag-run example_benchmark_trigger</code> termina com código 3 e a tarefa é ignorada (skipped)</td>
+<td>O container do runner não existe: o <code>just down</code> o removeu</td>
+<td><code>just bench-create</code> e rode de novo (<a href="#benchmark">O gatilho do benchmark</a>)</td>
+</tr>
+<tr>
+<td>O <code>just bench-create</code> diz que o runner está rodando</td>
+<td>Uma rodada ainda está em andamento</td>
+<td>Espere ela terminar, ou pare o container, e rode de novo</td>
+</tr>
+<tr>
+<td>O log de uma tarefa em execução tem uma linha de origem extra "Could not read served logs"</td>
+<td>O scheduler e o triggerer iniciam com <code>--skip-serve-logs</code>: a stack não roda servidor de logs, e o servidor web lê os logs do volume</td>
+<td>Cosmético, visto nos testes da tarefa 3.1; o log em si está lá</td>
+</tr>
+<tr>
+<td>A página <code>/auth/docs</code> ou <code>/execution/docs</code> responde 404</td>
+<td>A proteção bloqueia as páginas de documentação da API, que carregam scripts de CDNs públicas</td>
+<td>De propósito</td>
+</tr>
+</tbody>
+</table>
+<h2 id="security">Notas de segurança<a class="headerlink" href="#security" title="Permanent link">&para;</a></h2>
+<p>O Airflow publica em <code>BIND_ADDRESS</code> só porque tudo exige o login, exceto as rotas de login, a verificação de saúde e o número da versão. A verificação de senha é do gerenciador de autenticação FAB, com hashes scrypt com sal no banco <code>airflow</code>, sem papel anônimo e sem auto-registro. O login padrão do Airflow 3 (<code>SimpleAuthManager</code>) guarda as senhas em texto puro num arquivo e é descrito pelo próprio Airflow como feito para desenvolvimento e testes, e por isso não é usado. A proteção de login também envia <code>X-Frame-Options</code> e <code>X-Content-Type-Options</code> em toda resposta.</p>
+<ul>
+<li><strong>Quem pode adicionar uma DAG é administrador.</strong> Uma DAG é código que roda com os direitos do serviço, e as suas tarefas herdam o ambiente do container: a senha do banco, a chave Fernet, a chave secreta da API e o segredo JWT. Ponha em <code>dags/</code> só código que você executaria no host.</li>
+<li><strong>Mantenha o token privado.</strong> Um token de API é uma senha por até 12 horas. O logout da UI o encerra; a rota <code>/auth/logout</code> chamada sozinha não encerra um token que alguém copiou.</li>
+<li><strong>Depois de um vazamento suspeito, troque a senha e procure usuários que você não criou.</strong> O token de um administrador pode criar um usuário, e esse usuário continua funcionando depois da troca de senha. Liste-os com <code>just psql -d airflow -c 'SELECT username, active, created_on FROM ab_user ORDER BY id'</code>, remova os que você não conhece no gerenciamento de usuários do Airflow e depois troque <code>AIRFLOW_JWT_SECRET</code> e <code>AIRFLOW_API_SECRET_KEY</code> (<a href="#secrets">acima</a>).</li>
+<li><strong>O Docker só é alcançável pelo proxy.</strong> O Airflow não tem socket do Docker, e o proxy o deixa iniciar, inspecionar, parar e ler o log de um container e nada além disso (<a href="#docker-proxy">acima</a>). Mantenha assim: não monte o socket no <code>airflow</code>, não amplie a allowlist e não ponha outro serviço na rede <code>internal</code>.</li>
+<li><strong>A <code>pipelines/</code> é tão sensível quanto a <code>dags/</code>.</strong> A DAG medallion executa o <code>pipelines/run.py</code> a partir de um mount somente leitura, então quem pode alterar um arquivo ali executa código com os direitos do serviço.</li>
+<li><strong>Não publique mais.</strong> O Airflow não tem rota até o metastore nem até o RPC do Spark, e a stack mantém assim.</li>
+</ul>
+<p>Os achados aceitos do scan da sua imagem, e o que eles pedem de você (acima de tudo, nenhuma mudança na proteção de login, nenhuma capability extra, nenhum socket do Docker e nenhuma entrada não confiável numa DAG), estão em <a href="../../reference/known-limitations/#airflow-image-findings">Limitações conhecidas</a>.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Voltar ao topo
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+      
+      
+    
+    <a href="https://github.com/lucianomauda" target="_blank" rel="noopener" title="github.com" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+    </a>
+  
+    
+    
+    
+    
+      
+      
+    
+    <a href="https://www.linkedin.com/in/lucianomaudajunior/?locale=en_US" target="_blank" rel="noopener" title="www.linkedin.com" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M416 32H31.9C14.3 32 0 46.5 0 64.3v383.4C0 465.5 14.3 480 31.9 480H416c17.6 0 32-14.5 32-32.3V64.3c0-17.8-14.4-32.3-32-32.3M135.4 416H69V202.2h66.5V416zM102.2 96a38.5 38.5 0 1 1 0 77 38.5 38.5 0 1 1 0-77m282.1 320h-66.4V312c0-24.8-.5-56.7-34.5-56.7-34.6 0-39.9 27-39.9 54.9V416h-66.4V202.2h63.7v29.2h.9c8.9-16.8 30.6-34.5 62.9-34.5 67.2 0 79.7 44.3 79.7 101.9z"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["navigation.tracking", "navigation.tabs", "navigation.sections", "navigation.expand", "navigation.top", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copiado para \u00e1rea de transfer\u00eancia", "clipboard.copy": "Copiar para \u00e1rea de transfer\u00eancia", "search.result.more.one": "Mais 1 nesta p\u00e1gina", "search.result.more.other": "Mais # nesta p\u00e1gina", "search.result.none": "Nenhum resultado encontrado", "search.result.one": "1 resultado encontrado", "search.result.other": "# resultados encontrados", "search.result.placeholder": "Digite para iniciar a busca", "search.result.term.missing": "Ausente", "select.version": "Selecione a vers\u00e3o"}, "version": null}</script>
+    
+    
+      <script src="../../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
