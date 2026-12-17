@@ -10,18 +10,19 @@ edit_uri: edit/main/docs/
 theme:
   name: material
   language: en
-  logo: assets/images/flumendata-logoonly.png
-  favicon: assets/images/flumendata.ico
+  logo: assets/images/flumendata-on-dark.svg
+  favicon: assets/images/flumendata-favicon.png
+  font: false  # the fonts of the visual identity are loaded by assets/styles/brand.css
   palette:
     - scheme: default
-      primary: blue
-      accent: indigo
+      primary: custom
+      accent: custom
       toggle:
         icon: material/brightness-7
         name: Switch to dark mode
     - scheme: slate
-      primary: blue
-      accent: indigo
+      primary: custom
+      accent: custom
       toggle:
         icon: material/brightness-4
         name: Switch to light mode
