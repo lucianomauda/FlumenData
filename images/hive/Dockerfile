@@ -134,10 +134,14 @@ ARG UBUNTU_SNAPSHOT
 
 USER root
 
-# Security upgrade of the C library packages only, from the pinned Ubuntu
-# snapshot (docs/reference/compatibility.md, "Reproducible apt"): the base image's
-# glibc predates a published fix. The sources are replaced by the snapshot, so
-# nothing resolves from the live archive. Apt logs and caches are removed.
+# Security upgrade of named packages only, from the pinned Ubuntu snapshot
+# (docs/reference/compatibility.md, "Reproducible apt"): the base image's glibc, and its
+# login and passwd (shadow-utils, CVE-2026-150246), predate a published fix. The sources
+# are replaced by the snapshot, so nothing resolves from the live archive. --only-upgrade
+# skips silently a package that is not installed or that it leaves below the snapshot's
+# version, so each one is then checked against the version apt names as its candidate (the
+# highest of the installed one and the snapshot's). Whether the snapshot holds the fix at
+# all is proved by the scan (scripts/ci/scan.sh). Apt logs and caches are removed.
 # `apt-get update` exits 0 when the archive cannot be reached (it only warns), and the
 # `--only-upgrade` below then reports "already the newest version" and exits 0 too: an image
 # without its security upgrade. APT::Update::Error-Mode=any makes any failed index download
@@ -151,7 +155,15 @@ RUN set -eux; \
       'Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg' \
       > /etc/apt/sources.list.d/ubuntu.sources; \
     apt-get -o APT::Update::Error-Mode=any update; \
-    apt-get install -y --no-install-recommends --only-upgrade libc6 libc-bin locales; \
+    pkgs="libc6 libc-bin locales login passwd"; \
+    apt-get install -y --no-install-recommends --only-upgrade $pkgs; \
+    for p in $pkgs; do \
+      have="$(dpkg-query -W -f='${Version}' "$p")"; \
+      apt-cache policy "$p" > /tmp/policy.txt; \
+      want="$(sed -n 's/^  Candidate: //p' /tmp/policy.txt)"; \
+      [ -n "$want" ] && [ "$have" = "$want" ] || { echo "$p is at $have, apt names $want as its candidate" >&2; exit 1; }; \
+    done; \
+    rm -f /tmp/policy.txt; \
     rm -rf /var/lib/apt/lists/* /var/cache/apt /var/log/apt /var/log/dpkg.log /var/log/alternatives.log \
            /var/cache/ldconfig/aux-cache /var/cache/debconf/*-old
 

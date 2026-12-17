@@ -47,7 +47,7 @@
 # input SPARK_VERSION=4.3.0
 # input SUPERSET_IMAGE=docker.io/apache/superset:6.1.0-py312@sha256:477b16cf3c28bf573e6686605564bf1c680b5febac50c036d49566f5e59c4ca9
 # input SUPERSET_VERSION=6.1.0
-# input UBUNTU_SNAPSHOT=20261211T000000Z
+# input UBUNTU_SNAPSHOT=20261217T000000Z
 vulnerabilities:
   - id: CVE-2023-2953
     paths:
