@@ -61,9 +61,10 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      # Hundreds of MB: only when versions.env or a Dockerfile changed, and weekly.
+      # Hundreds of MB: only when versions.env, a Dockerfile or the Airflow constraints checksum
+      # (images/airflow/pyproject.toml) changed, and weekly.
       - id: changed
-        run: scripts/ci/changed.sh versions.env 'images/**/Dockerfile' 'images/Dockerfile*'
+        run: scripts/ci/changed.sh versions.env 'images/**/Dockerfile' 'images/Dockerfile*' images/airflow/pyproject.toml
         env:
           EVENT_NAME: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
@@ -300,7 +301,10 @@ jobs:
   #
   # The `orchestration` profile (Airflow, task 3.1; `just up orchestration`) is a third entry on every push
   # and pull request, on its own runner and in parallel with `core` and `bi`. It runs the Airflow tests
-  # (test_11: logins, the DAG processor, one DAG run that reaches Spark Connect). Limits: core 12 GiB
+  # (test_11: logins, the DAG processor, one DAG run that reaches Spark Connect) and the example DAGs of
+  # task 3.2: it runs example_pyspark_job (twice), example_medallion_pipeline and example_delta_maintenance
+  # with `just dag-run`, and creates the benchmark runner with `just bench-create`, so that test_12_dags.py
+  # runs its table and benchmark tests (the other entries run no DAG: they skip those tests). Limits: core 12 GiB
   # (JupyterLab's 1 GiB included) + airflow 1.5 GiB (+ 0.75 GiB for the airflow-init one-shot, which has
   # exited by the time the tests run) + the tests container 2 GiB = 15.5 GiB against 16 GB of RAM, 2.5 GiB
   # less than `bi`. Measured by QA (task 3.1) during the full `just test`, `large` included: airflow 796 MiB
@@ -389,6 +393,38 @@ jobs:
         run: just pipeline-run
       - name: just pipeline-run again (idempotent)
         run: just pipeline-run
+      # The example DAGs of Airflow (task 3.2), orchestration entry only, after the pipeline so that the
+      # four medallion tables already exist, and before `just test` so that the table tests of
+      # tests/test_12_dags.py run instead of skipping. `just dag-run` exits 0 (success), 1 (a task failed),
+      # 3 (a task was SKIPPED: the DAG did not do its work, which here is a failure: in CI each of them has
+      # something to do) or 2 (could not run, or --timeout): any non-zero code fails the step. The three
+      # DAGs share the pool fd_writer (one slot) and run one after the other. The order matters:
+      # example_pyspark_job creates example_pyspark.daily_events, so example_delta_maintenance (last of the
+      # three) finds its five tables. example_pyspark_job runs twice: the second run shows it is safe to repeat.
+      # Measured on the development machine (2026-12-17): 33 and 29 s for the job, 43 s for the pipeline, 77 s for
+      # maintenance. --timeout (seconds, per run) is far above that, for a slower runner: the four limits add up to
+      # 37 minutes, which is the upper bound these steps can add to the job (timeout-minutes: 75).
+      - name: just dag-run example_pyspark_job
+        if: ${{ matrix.stack == 'orchestration' }}
+        timeout-minutes: 10
+        run: just dag-run example_pyspark_job --timeout 480
+      - name: just dag-run example_pyspark_job again (idempotent)
+        if: ${{ matrix.stack == 'orchestration' }}
+        timeout-minutes: 10
+        run: just dag-run example_pyspark_job --timeout 480
+      - name: just dag-run example_medallion_pipeline
+        if: ${{ matrix.stack == 'orchestration' }}
+        timeout-minutes: 10
+        run: just dag-run example_medallion_pipeline --timeout 480
+      - name: just dag-run example_delta_maintenance
+        if: ${{ matrix.stack == 'orchestration' }}
+        timeout-minutes: 15
+        run: just dag-run example_delta_maintenance --timeout 780
+      # The benchmark runner container (created, not started): example_benchmark_trigger starts it, and the
+      # benchmark test of test_12_dags.py then runs the DAG through the socket proxy instead of expecting a skip.
+      - name: just bench-create
+        if: ${{ matrix.stack == 'orchestration' }}
+        run: just bench-create
       # `just test` runs pytest in the tests container, then checks the Hive Metastore log for
       # ClassNotFoundException / NoClassDefFoundError since the container started.
       # annotate-tests.sh publishes the names of failed tests as an annotation (readable without a login).

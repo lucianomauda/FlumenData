@@ -22,13 +22,13 @@
 #                                       manager `airflow standalone` accepts)
 #   apache-airflow-providers-postgres   the PostgreSQL driver (psycopg2) of the metadata database and
 #                                       PostgresHook for the DAGs
-#   apache-airflow-providers-docker     installed for the benchmark DAG of task 3.2, which may remove it;
-#                                       nothing uses it yet
-#   pyspark-client                      the Spark Connect client of the DAGs; must equal SPARK_VERSION
+#   pyspark-client                     the Spark Connect client of the DAGs; must equal SPARK_VERSION
 #                                       (versions.env), checked here by scripts/ci/lint-versions.py and at
 #                                       build time by verify-build.sh. No Java, no Spark distribution.
 # Not installed: the Spark provider (it is a thin wrapper over spark-submit, which this stack does not
-# use: DAGs talk to Spark Connect), Celery, Redis, Kubernetes, and every other provider.
+# use: DAGs talk to Spark Connect), the Docker provider and the Docker SDK (Airflow creates no container:
+# the benchmark DAG makes a few HTTP calls to docker-socket-proxy, see dags/fd_lib/docker_api.py and
+# compose/orchestration.yaml), Celery, Redis, Kubernetes, and every other provider.
 #
 # Locked with `just lock airflow` (bake target lock; uv runs from the pinned UV_IMAGE inside the pinned
 # PYTHON_SLIM_IMAGE). Never edit uv.lock by hand.
@@ -42,7 +42,6 @@ dependencies = [
     "apache-airflow-providers-common-compat==1.23.1",
     "apache-airflow-providers-common-io==1.11.2",
     "apache-airflow-providers-common-sql==3.2.0",
-    "apache-airflow-providers-docker==4.6.1",
     "apache-airflow-providers-fab==3.12.0",
     "apache-airflow-providers-postgres==7.1.2",
     "apache-airflow-providers-smtp==3.2.2",

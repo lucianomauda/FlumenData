@@ -8,6 +8,7 @@
 !images/airflow/healthcheck.py
 !images/airflow/provision.py
 !images/airflow/set-password.py
+!images/airflow/dag_run.py
 !images/airflow/purge-packages.txt
 !images/airflow/guard-selftest.py
 !conf/airflow/flumendata_auth.py

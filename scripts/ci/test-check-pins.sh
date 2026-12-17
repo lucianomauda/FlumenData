@@ -175,10 +175,12 @@ else
   # mutate_compose <file> <sed expression> <fixed text that must be present>: skip (return 1)
   # when the compose file no longer contains the line the case rewrites.
   mutate_compose() {
-    if ! grep -qF -- "$3" "$real/compose/$1"; then
-      echo "  note  compose/$1 no longer contains '$3': case skipped"; return 1
+    local file="$real/compose/$1"
+    [ "$1" != compose.yaml ] || file="$real/compose.yaml"  # the root file, not a fragment
+    if ! grep -qF -- "$3" "$file"; then
+      echo "  note  $1 no longer contains '$3': case skipped"; return 1
     fi
-    sed -i "$2" "$real/compose/$1"
+    sed -i "$2" "$file"
   }
 
   reset_real;                                          real_case "current compose files and .env.example" pass
@@ -239,6 +241,17 @@ else
     && real_case "tests container with another directory on /tests" fail
   reset_real; mutate_compose tests.yaml 's|^      - ./tests:/tests:ro|      - ./tests:/hostrun:ro|' '      - ./tests:/tests:ro' \
     && real_case "tests container with ./tests on another target" fail
+  # The one extra mount the tests container may have: ./dags on /dags, read-only (the DAG helpers' unit tests).
+  reset_real; mutate_compose tests.yaml 's|^      - ./dags:/dags:ro|      - ./dags:/dags|' '      - ./dags:/dags:ro' \
+    && real_case "tests container with ./dags mounted writable" fail
+  reset_real; mutate_compose tests.yaml 's|^      - ./dags:/dags:ro|      - ./conf:/dags:ro|' '      - ./dags:/dags:ro' \
+    && real_case "tests container with another directory on /dags" fail
+  reset_real; mutate_compose tests.yaml 's|^      - ./dags:/dags:ro|      - ./dags:/hostdags:ro|' '      - ./dags:/dags:ro' \
+    && real_case "tests container with ./dags on another target" fail
+  reset_real; mutate_compose tests.yaml 's|^      - ./dags:/dags:ro|      - ./dags:/dags:ro\n      - ./conf:/conf:ro|' '      - ./dags:/dags:ro' \
+    && real_case "tests container with ./dags and a third bind mount" fail
+  reset_real; mutate_compose tests.yaml '/^      - .\/dags:\/dags:ro$/d' '      - ./dags:/dags:ro' \
+    && real_case "tests container without the ./dags mount (sanity: still valid)" pass
   reset_real; mutate_compose tests.yaml 's|^    restart: "no"|    restart: "no"\n    cap_add: [NET_RAW]|' '    restart: "no"' \
     && real_case "tests container with cap_add" fail
   reset_real; mutate_compose tests.yaml 's|^    restart: "no"|    restart: "no"\n    privileged: true|' '    restart: "no"' \
@@ -288,10 +301,119 @@ else
     && real_case "airflow image with an unpinned tag" fail
   reset_real; mutate_compose orchestration.yaml 's|^    restart: "no"|    restart: "no"\n    ports: ["127.0.0.1:18085:8080"]|' '    restart: "no"' \
     && real_case "airflow-init publishing a port" fail
-  # network_mode host: every listener is exposed with no ports entry (the networks key is
-  # renamed away, because Compose refuses the two together).
+  # docker-socket-proxy (profile orchestration): the only service that mounts docker.sock, on the `internal` network
+  # only (shared with airflow), and never publishing a port. The proxy's own `user: "0:0"` line anchors the cases.
+  reset_real; mutate_compose orchestration.yaml 's|^    user: "0:0"|    user: "0:0"\n    ports: ["127.0.0.1:12375:2375"]|' '    user: "0:0"' \
+    && real_case "docker-socket-proxy publishing a port (2375)" fail
+  reset_real; mutate_compose orchestration.yaml 's|^    user: "0:0"|    user: "0:0"\n    ports: ["127.0.0.1:18999:8999"]|' '    user: "0:0"' \
+    && real_case "docker-socket-proxy publishing any port" fail
+  reset_real; mutate_compose orchestration.yaml 's|^      - ./dags:/opt/airflow/dags:ro|      - ./dags:/opt/airflow/dags:ro\n      - /var/run/docker.sock:/var/run/docker.sock|' '      - ./dags:/opt/airflow/dags:ro' \
+    && real_case "airflow mounting the Docker socket" fail
+  reset_real; mutate_compose orchestration.yaml 's|^      - ./dags:/opt/airflow/dags:ro|      - ./dags:/opt/airflow/dags:ro\n      - /var/run:/hostrun:ro|' '      - ./dags:/opt/airflow/dags:ro' \
+    && real_case "airflow mounting /var/run (it holds the socket)" fail
+  reset_real; mutate_compose orchestration.yaml 's|^      - ./dags:/opt/airflow/dags:ro|      - ./dags:/opt/airflow/dags:ro\n      - /run:/hostrun:ro|' '      - ./dags:/opt/airflow/dags:ro' \
+    && real_case "airflow mounting /run (it holds the socket)" fail
+  reset_real; mutate_compose notebooks.yaml 's|^      - default$|      - default\n      - internal|' '      - default' \
+    && real_case "jupyterlab on the internal network" fail
+  reset_real; mutate_compose orchestration.yaml '/^  docker-socket-proxy:/,/^    healthcheck:/ s|^      - internal$|      - default|' '    user: "0:0"' \
+    && real_case "docker-socket-proxy on the default network instead of internal" fail
+  reset_real; mutate_compose orchestration.yaml '/^  docker-socket-proxy:/,/^    healthcheck:/ s|^      - internal$|      - internal\n      - default|' '    user: "0:0"' \
+    && real_case "docker-socket-proxy on default as well as internal" fail
+  reset_real; real_case "docker-socket-proxy mounting the socket (sanity: valid)" pass
+  # network_mode: only none (the networks key is renamed away, because Compose refuses the two together). `host`
+  # exposes every listener with no ports entry; `service:` and `container:` join the network of another service,
+  # for example the proxy's `internal` one.
   reset_real; mutate_compose catalog.yaml 's|^    networks:$|    network_mode: host\n    x-was-networks:|' '    networks:' \
     && real_case "network_mode host on a service" fail
+  reset_real; mutate_compose catalog.yaml 's|^    networks:$|    network_mode: service:airflow\n    x-was-networks:|' '    networks:' \
+    && real_case "network_mode service:airflow on a service" fail
+  reset_real; mutate_compose catalog.yaml 's|^    networks:$|    network_mode: service:docker-socket-proxy\n    x-was-networks:|' '    networks:' \
+    && real_case "network_mode service:docker-socket-proxy on a service (joins the proxy's network)" fail
+  reset_real; mutate_compose catalog.yaml 's|^    networks:$|    network_mode: container:flumendata-airflow-1\n    x-was-networks:|' '    networks:' \
+    && real_case "network_mode container:<name> on a service" fail
+  # The host paths of the resolved configuration are an allowlist: inside the project directory or DATA_DIR,
+  # written plainly. Every other spelling of a path to the Docker socket (or to anything else of the host) is refused.
+  airflow_dags='      - ./dags:/opt/airflow/dags:ro'
+  for src in //run /var//run /run/. /var/../run /proc/1/root/run /etc /tmp ../; do
+    reset_real; mutate_compose orchestration.yaml "s|^$airflow_dags|$airflow_dags\n      - $src:/hostrun:ro|" "$airflow_dags" \
+      && real_case "airflow bind-mounting $src" fail
+  done
+  reset_real; mutate_compose orchestration.yaml "s|^$airflow_dags|$airflow_dags\n      - ./dags/../conf:/c:ro|" "$airflow_dags" \
+    && real_case "airflow bind-mounting ./dags/../conf (resolves inside the project: accepted)" pass
+  reset_real; mutate_compose orchestration.yaml "s|^$airflow_dags|$airflow_dags\n      - ./conf/airflow:/c:ro|" "$airflow_dags" \
+    && real_case "airflow bind-mounting another directory of the project (sanity: valid)" pass
+  reset_real; set_env DATA_DIR=/mnt/lake
+  real_case "DATA_DIR outside the project (RustFS and notebooks mount under it: sanity, valid)" pass
+  reset_real; set_env DATA_DIR=/mnt/lake DOCKER_SOCKET=/run/user/1000/docker.sock
+  real_case "a rootless Docker socket path for the proxy (sanity: valid)" pass
+  reset_real; set_env DOCKER_SOCKET=/run
+  real_case "DOCKER_SOCKET naming a directory" fail
+  reset_real; set_env DOCKER_SOCKET=/var/run/../run/docker.sock
+  real_case "DOCKER_SOCKET written with .." fail
+  # A named volume that is really a bind mount of a host directory (driver_opts device).
+  reset_real; mutate_compose orchestration.yaml 's|^  airflow-logs:$|  airflow-logs:\n    driver: local\n    driver_opts:\n      type: none\n      o: bind\n      device: /var/run|' '  airflow-logs:' \
+    && real_case "a volume with driver_opts device /var/run" fail
+  reset_real; mutate_compose orchestration.yaml 's|^  airflow-logs:$|  airflow-logs:\n    driver: local\n    driver_opts:\n      type: none\n      o: bind\n      device: /home|' '  airflow-logs:' \
+    && real_case "a volume with driver_opts device outside the project" fail
+  reset_real; mutate_compose orchestration.yaml 's|^  airflow-logs:$|  airflow-logs:\n    driver: local\n    driver_opts:\n      type: overlay\n      o: lowerdir=/var/run\n      device: overlay|' '  airflow-logs:' \
+    && real_case "a volume with driver_opts of type overlay" fail
+  # configs and secrets that are files of the host (a service must use them, or Compose drops them).
+  for kind in configs secrets; do
+    reset_real
+    printf '%s:\n  hostsock:\n    file: /var/run/docker.sock\n' "$kind" >>"$real/compose/notebooks.yaml"
+    mutate_compose notebooks.yaml "s|^      - default\$|      - default\n    $kind:\n      - hostsock|" '      - default' \
+      && real_case "$kind with file /var/run/docker.sock used by a service" fail
+    reset_real
+    printf '%s:\n  plain:\n    file: ./conf/jupyter/jupyter_server_config.py\n' "$kind" >>"$real/compose/notebooks.yaml"
+    mutate_compose notebooks.yaml "s|^      - default\$|      - default\n    $kind:\n      - plain|" '      - default' \
+      && real_case "$kind with a file of the project (sanity: valid)" pass
+  done
+  reset_real; mutate_compose orchestration.yaml 's|^    entrypoint: \["/opt/flumendata/serve.sh"\]|&\n    use_api_socket: true|' '    entrypoint: ["/opt/flumendata/serve.sh"]' \
+    && real_case "airflow with use_api_socket" fail
+  reset_real; mutate_compose orchestration.yaml 's|^    entrypoint: \["/opt/flumendata/serve.sh"\]|&\n    volumes_from: [docker-socket-proxy]|' '    entrypoint: ["/opt/flumendata/serve.sh"]' \
+    && real_case "airflow with volumes_from the proxy" fail
+  # The internal network: exactly one network is named flumendata_internal, it is internal: true.
+  reset_real; mutate_compose compose.yaml 's|^    internal: true|    internal: false|' '    internal: true' \
+    && real_case "the internal network without internal: true" fail
+  reset_real; printf '  internal2:\n    name: flumendata_internal\n' >>"$real/compose.yaml"
+  mutate_compose notebooks.yaml 's|^      - default$|      - default\n      - internal2|' '      - default' \
+    && real_case "a second network key named flumendata_internal" fail
+  reset_real; mutate_compose compose.yaml 's|^    name: flumendata_net$|    name: flumendata_internal|' '    name: flumendata_net' \
+    && real_case "the default network renamed flumendata_internal (every client joins it)" fail
+  # The proxy: exactly the expected command and one mount.
+  reset_real; mutate_compose orchestration.yaml 's|^      - -allowPOST=.*|      - -allowPOST=.*|' '      - -allowPOST=' \
+    && real_case "docker-socket-proxy with -allowPOST=.*" fail
+  reset_real; mutate_compose orchestration.yaml 's|^      - -allowGET=.*|      - -allowGET=^/containers/.*$$|' '      - -allowGET=' \
+    && real_case "docker-socket-proxy allowing GET of every container" fail
+  reset_real; mutate_compose orchestration.yaml 's|^      - -allowfrom=airflow|      - -allowfrom=0.0.0.0/0|' '      - -allowfrom=airflow' \
+    && real_case "docker-socket-proxy with -allowfrom=0.0.0.0/0" fail
+  reset_real; mutate_compose orchestration.yaml 's|^      - -loglevel=INFO|      - -loglevel=INFO\n      - -allowbindmountfrom=/|' '      - -loglevel=INFO' \
+    && real_case "docker-socket-proxy with an extra flag" fail
+  reset_real; mutate_compose orchestration.yaml 's|^      # The host side is DOCKER_SOCKET.*|&\n      - ./conf:/hostconf:ro|' '      # The host side is DOCKER_SOCKET' \
+    && real_case "docker-socket-proxy with a second mount" fail
+  # The proxy: nothing that widens its allowlist beside the command, nothing that breaks the conditions of H11.
+  proxy_user='    user: "0:0"'
+  for extra in 'environment: {SP_ALLOW_DELETE: ".*"}' 'entrypoint: ["/socket-proxy", "-allowDELETE=.*"]' 'privileged: true' 'cap_add: [SYS_ADMIN]'; do
+    reset_real; mutate_compose orchestration.yaml "s|^$proxy_user|$proxy_user\n    $extra|" "$proxy_user" \
+      && real_case "docker-socket-proxy with $extra" fail
+  done
+  reset_real; mutate_compose orchestration.yaml '/^  docker-socket-proxy:/,/^    healthcheck:/ s|^    read_only: true|    read_only: false|' "$proxy_user" \
+    && real_case "docker-socket-proxy with a writable root" fail
+  # Names that YAML needs in quotes would not be read by the rules.
+  reset_real; printf '  "on":\n    name: flumendata_other\n' >>"$real/compose.yaml"
+  mutate_compose notebooks.yaml 's|^      - default$|      - default\n      - "on"|' '      - default' \
+    && real_case "a network whose name needs quotes" fail
+  # bench-runner (the container the proxy lets Airflow start): never published, privileged, root, with cap_add.
+  reset_real; mutate_compose orchestration.yaml '/^  bench-runner:/,$ s|^    restart: "no"|    restart: "no"\n    privileged: true|' '    restart: "no"' \
+    && real_case "bench-runner privileged" fail
+  reset_real; mutate_compose orchestration.yaml '/^  bench-runner:/,$ s|^    restart: "no"|    restart: "no"\n    user: root|' '    restart: "no"' \
+    && real_case "bench-runner as root" fail
+  reset_real; mutate_compose orchestration.yaml '/^  bench-runner:/,$ s|^    restart: "no"|    restart: "no"\n    cap_add: [SYS_ADMIN]|' '    restart: "no"' \
+    && real_case "bench-runner with cap_add" fail
+  reset_real; mutate_compose orchestration.yaml '/^  bench-runner:/,$ s|^    restart: "no"|    restart: "no"\n    volumes:\n      - /:/host|' '    restart: "no"' \
+    && real_case "bench-runner mounting the host root" fail
+  reset_real; mutate_compose orchestration.yaml '/^  bench-runner:/,$ s|^    network_mode: none|    networks: [default]\n    ports: ["127.0.0.1:18090:8090"]|' '    network_mode: none' \
+    && real_case "bench-runner publishing a port" fail
 fi
 
 if [ "$failures" -gt 0 ]; then echo "test-check-pins: $failures case(s) FAILED" >&2; exit 1; fi

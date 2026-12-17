@@ -14,4 +14,9 @@ airflow db migrate || {
   exit 1
 }
 # The admin user (only if absent; an existing user's password is never touched).
-exec python /opt/flumendata/provision.py
+python /opt/flumendata/provision.py
+# The pool of the writers: ONE slot, set again on every start (if someone changed the number of slots, the next
+# `up` puts it back). Every DAG task that writes a table, VACUUM and the benchmark trigger run in it (dags/fd_lib),
+# so at most one of them runs at a time. It protects only against other Airflow tasks, not against a notebook.
+echo "airflow-init: pool fd_writer, one slot"
+exec airflow pools set fd_writer 1 "One writer at a time: tasks that write Delta tables, VACUUM, the benchmark trigger"

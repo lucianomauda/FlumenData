@@ -528,7 +528,7 @@ target "superset" {
   }
 }
 
-# Airflow (task 3.1): the pinned slim apache/airflow image plus the FAB, PostgreSQL and Docker providers
+# Airflow (task 3.1): the pinned slim apache/airflow image plus the FAB and PostgreSQL providers
 # and pyspark-client, installed from images/airflow/uv.lock (resolved with Airflow's official constraints
 # for this release). The configuration (conf/airflow) and the DAGs (dags/) are mounted by compose. The
 # image's Python has the minor of PYTHON_VERSION (the AIRFLOW_IMAGE tag says python3.13; verify-build.sh checks the minor, and the image carries no label with a patch version that may differ from it) and

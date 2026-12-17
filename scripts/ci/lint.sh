@@ -143,13 +143,13 @@ check_conf() {
   local hits
   hits="$(grep -rEn \
     'spark\.jars\.(packages|repositories|ivy[A-Za-z.]*)|spark\.sql\.hive\.metastore\.jars[[:space:]=:>"]+maven' \
-    conf/spark conf/hive pipelines | grep -vE '^[^:]+:[0-9]+:[[:space:]]*(#|!|<!--)' || true)"
+    conf/spark conf/hive pipelines dags | grep -vE '^[^:]+:[0-9]+:[[:space:]]*(#|!|<!--)' || true)"
   if [ -n "$hits" ]; then
     echo "$hits" >&2
     echo "conf: forbidden runtime-download setting (CLAUDE.md rule 2)" >&2
     return 1
   fi
-  echo "conf: ok (no spark.jars.packages/repositories/ivy*, no metastore.jars=maven in conf/spark, conf/hive, pipelines)"
+  echo "conf: ok (no spark.jars.packages/repositories/ivy*, no metastore.jars=maven in conf/spark, conf/hive, pipelines, dags)"
 }
 
 # Re-lock every uv project with the pinned uv in the pinned Python and fail on any
