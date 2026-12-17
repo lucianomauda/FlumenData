@@ -3494,6 +3494,13 @@
 <td>H9</td>
 <td><code>app/.venv/lib/python3.12/site-packages/setuptools/_vendor/wheel-0.45.1.dist-info/METADATA</code>, <code>app/.venv/lib/python3.12/site-packages/setuptools/_vendor/jaraco.context-5.3.0.dist-info/METADATA</code></td>
 </tr>
+<tr>
+<td>MIT Kerberos 1.21.3 (jupyter, airflow) and 1.20.1 (superset), the same four libraries as in the Kerberos row above, in the jupyter, airflow and superset images</td>
+<td>CVE-2026-137717</td>
+<td>Published on 2026-12-15. An unauthenticated request with many <code>padata</code> elements crashes the <strong>KDC</strong>, the Kerberos server. <strong>No image has a KDC</strong>: there is no <code>krb5kdc</code>, no <code>kadmind</code> and no <code>libkdb5</code>, only the client libraries, and no service of the stack uses Kerberos. Debian has no fix for bookworm or trixie yet. Adding a KDC or a Kerberos configuration to any of the three images reopens this row. <strong>Accept</strong></td>
+<td>H8, H9, H10</td>
+<td><code>**/flumendata.local_jupyter_*.tar (debian 13.*)</code>, <code>**/flumendata.local_airflow_*.tar (debian 13.*)</code>, <code>**/flumendata.local_superset_*.tar (debian 12.*)</code></td>
+</tr>
 </tbody>
 </table>
 <p><strong>Rescan for Spark 4.3.0 (task 2.6, 2026-12-15).</strong> The four images (<code>hive:4.2.1</code>, <code>spark:4.3.0</code>, <code>tests:4.3.0</code>, <code>jupyter:4.3.0</code>) were scanned again with the pinned Trivy and the unchanged ignore file: 0 HIGH or CRITICAL findings outside the accepted ones in each. No entry of the table above was added or removed; only the input header of <code>.trivyignore.yaml</code> changed. Every third-party package of the Spark image has the same version as in 4.2.1 (only the Spark, Delta and Unity Catalog jars moved, plus <code>spark-config</code>, <code>spark-udf-worker-core</code> and <code>-proto</code>; the jars behind the rows above, Jackson 2.21.2, netty 4.2.13.Final, <code>snappy-java</code> 1.1.10.8, <code>lz4-java</code> 1.11.0 and <code>libthrift</code> 0.16.0, were read in both images). The counts of the 2026-12-11 scan were not recomputed: "92 HIGH and 2 CRITICAL" above is the 4.2.1 count of 2026-12-11.</p>

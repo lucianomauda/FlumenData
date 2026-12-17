@@ -3494,6 +3494,13 @@
 <td>H9</td>
 <td><code>app/.venv/lib/python3.12/site-packages/setuptools/_vendor/wheel-0.45.1.dist-info/METADATA</code>, <code>app/.venv/lib/python3.12/site-packages/setuptools/_vendor/jaraco.context-5.3.0.dist-info/METADATA</code></td>
 </tr>
+<tr>
+<td>MIT Kerberos 1.21.3 (jupyter, airflow) e 1.20.1 (superset), as mesmas quatro bibliotecas da linha do Kerberos acima, nas imagens jupyter, airflow e superset</td>
+<td>CVE-2026-137717</td>
+<td>Publicado em 2026-12-15. Uma requisição sem autenticação com muitos elementos <code>padata</code> derruba o <strong>KDC</strong>, o servidor do Kerberos. <strong>Nenhuma imagem tem um KDC</strong>: não há <code>krb5kdc</code>, nem <code>kadmind</code>, nem <code>libkdb5</code>, só as bibliotecas do cliente, e nenhum serviço da stack usa Kerberos. O Debian ainda não tem correção para o bookworm nem para o trixie. Adicionar um KDC ou uma configuração de Kerberos a qualquer uma das três imagens reabre esta linha. <strong>Aceitar</strong></td>
+<td>H8, H9, H10</td>
+<td><code>**/flumendata.local_jupyter_*.tar (debian 13.*)</code>, <code>**/flumendata.local_airflow_*.tar (debian 13.*)</code>, <code>**/flumendata.local_superset_*.tar (debian 12.*)</code></td>
+</tr>
 </tbody>
 </table>
 <p><strong>Nova varredura para o Spark 4.3.0 (tarefa 2.6, 2026-12-15).</strong> As quatro imagens (<code>hive:4.2.1</code>, <code>spark:4.3.0</code>, <code>tests:4.3.0</code>, <code>jupyter:4.3.0</code>) foram varridas de novo com o Trivy travado e o arquivo de ignore inalterado: 0 achados HIGH ou CRITICAL fora dos aceitos em cada uma. Nenhuma entrada da tabela acima foi acrescentada ou removida; só o cabeçalho de entrada do <code>.trivyignore.yaml</code> mudou. Todo pacote de terceiros da imagem do Spark tem a mesma versão da 4.2.1 (só os jars do Spark, do Delta e do Unity Catalog mudaram, mais <code>spark-config</code>, <code>spark-udf-worker-core</code> e <code>-proto</code>; os jars por trás das linhas acima, Jackson 2.21.2, netty 4.2.13.Final, <code>snappy-java</code> 1.1.10.8, <code>lz4-java</code> 1.11.0 e <code>libthrift</code> 0.16.0, foram lidos nas duas imagens). As contagens da varredura de 2026-12-11 não foram recalculadas: "92 HIGH e 2 CRITICAL" acima é a contagem da 4.2.1 de 2026-12-11.</p>
