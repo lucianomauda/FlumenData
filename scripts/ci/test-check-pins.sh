@@ -414,6 +414,29 @@ else
     && real_case "bench-runner mounting the host root" fail
   reset_real; mutate_compose orchestration.yaml '/^  bench-runner:/,$ s|^    network_mode: none|    networks: [default]\n    ports: ["127.0.0.1:18090:8090"]|' '    network_mode: none' \
     && real_case "bench-runner publishing a port" fail
+  # bench-datagen (the TPC-H data generator): the real configuration passes; privileged, root, cap_add, a writable
+  # root, a second network, a published port and the read-only benchmark key or the root account in its environment fail.
+  # (the case above that adds a network to compose.yaml leaves it changed: restore the root file first)
+  cp "$REPO_ROOT/compose.yaml" "$real/compose.yaml"
+  reset_real; real_case "bench-datagen as shipped" pass
+  reset_real; mutate_compose bench.yaml 's|^    restart: "no"|    restart: "no"\n    privileged: true|' '    restart: "no"' \
+    && real_case "bench-datagen privileged" fail
+  reset_real; mutate_compose bench.yaml 's|^    user: "10004:10004"|    user: root|' '    user: "10004:10004"' \
+    && real_case "bench-datagen as root" fail
+  reset_real; mutate_compose bench.yaml 's|^    restart: "no"|    restart: "no"\n    cap_add: [SYS_ADMIN]|' '    restart: "no"' \
+    && real_case "bench-datagen with cap_add" fail
+  reset_real; mutate_compose bench.yaml 's|^    read_only: true|    read_only: false|' '    read_only: true' \
+    && real_case "bench-datagen with a writable root" fail
+  reset_real; mutate_compose bench.yaml 's|^      - default$|      - default\n      - cluster|' '      - default' \
+    && real_case "bench-datagen on the cluster network" fail
+  reset_real; mutate_compose bench.yaml 's|^    restart: "no"|    restart: "no"\n    ports: ["127.0.0.1:18091:8091"]|' '    restart: "no"' \
+    && real_case "bench-datagen publishing a port" fail
+  reset_real; mutate_compose bench.yaml 's|^      AWS_REGION: us-east-1|      AWS_REGION: us-east-1\n      BENCH_S3_SECRET_KEY: ${BENCH_S3_SECRET_KEY}|' '      AWS_REGION: us-east-1' \
+    && real_case "bench-datagen with the read-only benchmark key" fail
+  reset_real; mutate_compose bench.yaml 's|^      AWS_REGION: us-east-1|      AWS_REGION: us-east-1\n      RUSTFS_ROOT_PASSWORD: ${RUSTFS_ROOT_PASSWORD}|' '      AWS_REGION: us-east-1' \
+    && real_case "bench-datagen with the RustFS root password" fail
+  reset_real; mutate_compose bench.yaml 's|^      - bench-data:/data|      - /:/data|' '      - bench-data:/data' \
+    && real_case "bench-datagen mounting the host root" fail
 fi
 
 if [ "$failures" -gt 0 ]; then echo "test-check-pins: $failures case(s) FAILED" >&2; exit 1; fi

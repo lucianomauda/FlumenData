@@ -587,9 +587,12 @@
       "enabled": false
     },
     {
-      "description": "PySpark 4.3 documents pandas >=2.2.0,<3.0.0 (pyproject.toml caps pandas<3): never propose a new major",
+      "description": "PySpark 4.3 documents pandas >=2.2.0,<3.0.0: the images whose PySpark runs executors or notebooks (spark, jupyter, tests) cap pandas<3 in their pyproject.toml, so never propose a new major there; images/bench is the exception (pandas 3 is one of the benchmarked engines; Spark local mode and the Spark Connect client run there, and the adapters avoid toPandas and pandas UDFs) and follows the pandas releases",
       "matchManagers": [
         "pep621"
+      ],
+      "matchFileNames": [
+        "!images/bench/pyproject.toml"
       ],
       "matchPackageNames": [
         "pandas"
@@ -598,6 +601,38 @@
         "major"
       ],
       "enabled": false
+    },
+    {
+      "description": "duckdb in images/bench/pyproject.toml is the DuckDB of DUCKDB_VERSION: the baked extensions (httpfs, tpch) are built per DuckDB version with their own checksums in versions.env, so the Python package never moves alone",
+      "matchManagers": [
+        "pep621"
+      ],
+      "matchFileNames": [
+        "images/bench/pyproject.toml"
+      ],
+      "matchPackageNames": [
+        "duckdb"
+      ],
+      "groupName": "duckdb",
+      "addLabels": [
+        "needs-version-researcher"
+      ],
+      "prBodyNotes": [
+        "**Do not merge as is.** `duckdb` must equal `DUCKDB_VERSION` in `versions.env`, and the two `httpfs` and `tpch` extension checksums per architecture (`DUCKDB_HTTPFS_SHA256_*`, `DUCKDB_TPCH_SHA256_*`) change with it. The version-researcher updates them with evidence; `scripts/ci/lint-versions.py` fails while the lock and `DUCKDB_VERSION` differ."
+      ]
+    },
+    {
+      "description": "pyarrow in images/bench is capped below 26 by daft 0.7.x (pyarrow<26); recheck when Daft allows 26 (compatibility page, CVE-2026-92287)",
+      "matchManagers": [
+        "pep621"
+      ],
+      "matchFileNames": [
+        "images/bench/pyproject.toml"
+      ],
+      "matchPackageNames": [
+        "pyarrow"
+      ],
+      "allowedVersions": "<26"
     },
     {
       "description": "A new runner OS (runs-on) is a deliberate change, not a weekly bump",

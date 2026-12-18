@@ -52,6 +52,7 @@ hadolint_ignores() {
   case "$1" in
     images/hive/Dockerfile) echo "DL3002 DL3003 DL3008 DL3020 DL3066" ;;
     images/spark/Dockerfile) echo "DL3002 DL3003 DL3008 DL3020" ;;
+    images/bench/Dockerfile) echo "DL3002 DL3003 DL3008 DL3020" ;;
     images/tests/Dockerfile) echo "DL3008" ;;
     images/jupyter/Dockerfile) echo "DL3008" ;;
     images/superset/Dockerfile) echo "DL3008" ;;

@@ -291,6 +291,30 @@ bench-create: _env
     after="$(docker compose --profile bench ps -a -q bench-runner)"
     if [ "$before" = "$after" ]; then echo "bench-runner: already up to date"; else echo "bench-runner: created"; fi
 
+# Generates the TPC-H data of the engine lab at scale factor 1 (the default) or 10 (about 10 GB of files
+# in all: the staging volume and the copy in RustFS; minutes on an NVMe disk) and makes it the one input of every engine: the Parquet files in the volume
+# `bench-data` (/data/tpch/sf<N>/<table>/ and manifest.sha256), the same files in s3://bench/tpch/sf<N>/, and
+# the external tables bench_tpch_sf<N>.<table> in the metastore (Spark and Trino read them). Needs `just up`
+# (RustFS and Spark Connect healthy). Deterministic and idempotent: running it again regenerates the files and
+# says whether the manifest (the sha256 of every file) is the same as before; anything but 1 or 10 is refused.
+# Never run it during a benchmark round (it shares the cores and the disk).
+bench-data sf="1": _env
+    #!/usr/bin/env bash
+    set -euo pipefail
+    sf="$1"
+    case "$sf" in
+      1|10) ;;
+      *) echo "bench-data: the scale factor must be 1 or 10 (got '$sf')" >&2; exit 2 ;;
+    esac
+    just _conf_perms
+    scripts/check-pins.sh
+    [ "$(docker compose --profile '*' ps --status running --format '{{ "{{.Health}}" }}' spark-connect)" = healthy ] \
+      || { echo "Spark Connect is not running and healthy: run 'just up' first." >&2; exit 1; }
+    [ "$(docker compose --profile '*' ps --status running --format '{{ "{{.Health}}" }}' rustfs)" = healthy ] \
+      || { echo "RustFS is not running and healthy: run 'just up' first." >&2; exit 1; }
+    scripts/ci/build-plan.sh ensure bench
+    docker compose --profile bench run --rm --no-deps bench-datagen "$sf"
+
 # Private helper of the password recipes: prompts twice (hidden input; the prompts go to stderr) for
 # "New $1 password", applies the rules (12 or more printable characters, no spaces, none of
 # $ # ' " \ and the backtick: they are special in .env files and Compose) and prints the password
