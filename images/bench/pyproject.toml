@@ -34,6 +34,8 @@ dependencies = [
     "trino==0.341.0",
     "psutil==7.2.2",
     "tpchgen-cli==4.0.0",
+    # The unit tests of the harness (bench/tests) run in this image, as the plan says.
+    "pytest==9.2.0",
 ]
 
 [tool.uv]

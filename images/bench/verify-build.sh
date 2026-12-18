@@ -19,6 +19,10 @@ for v in $(env | sed -n 's/^\(OTEL_[A-Za-z0-9_]*\)=.*/\1/p'); do
     unset "$v"
 done
 
+# Daft phones home to daft.gateway.scarf.sh on import (daft/scarf_telemetry.py, 0.7.26) unless one of these is
+# set; the build's import check runs before the image's ENV applies, so set them here too.
+export DO_NOT_TRACK=true SCARF_NO_ANALYTICS=true DAFT_ANALYTICS_ENABLED=0
+
 # 1. hadoop-aws == Hadoop bundled with Spark == HADOOP_VERSION (Spark local mode reads s3a://).
 set -- /opt/spark/jars/hadoop-client-api-*.jar
 [ "$#" -eq 1 ] && [ -f "$1" ] || fail "expected exactly one hadoop-client-api jar, found: $*"
