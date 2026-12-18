@@ -49,6 +49,10 @@ services:
       AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:?run "just init" to generate secrets in .env}
       AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?run "just init" to generate secrets in .env}
       AWS_REGION: us-east-1
+      # The read-only key of the engine lab (tests/test_13_bench_data.py proves what it may and may not do).
+      # It can only read s3://bench/tpch/; the container already holds the wider workload key.
+      BENCH_S3_ACCESS_KEY: ${BENCH_S3_ACCESS_KEY:?run "just init" to generate secrets in .env}
+      BENCH_S3_SECRET_KEY: ${BENCH_S3_SECRET_KEY:?run "just init" to generate secrets in .env}
       # JupyterLab (tests/test_07_jupyter.py): it logs in the way the VS Code extension does. The
       # tests container therefore receives the Jupyter login password, like it already receives the
       # workload S3 key; it never leaves this container, which is a client on the default network.
