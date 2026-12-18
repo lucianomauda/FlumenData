@@ -350,6 +350,34 @@ def check_locks(values: dict[str, str], errors: list[str]) -> None:
                     m.group(1) == values.get("SPARK_VERSION"),
                     f"{lock.relative_to(ROOT)}: pyspark-client {m.group(1)} != SPARK_VERSION",
                 )
+    check_bench_harness(values, py_minor, errors)
+
+
+def check_bench_harness(values: dict[str, str], py_minor: str, errors: list[str]) -> None:
+    """The harness (bench/) runs inside the engine-lab image and has no lock of its own: its Python matches
+    PYTHON_VERSION, it declares no dependency (the image's uv.lock is the only lock) and there is no bench/uv.lock."""
+    pyproject = ROOT / "bench" / "pyproject.toml"
+    if not pyproject.is_file():
+        return
+    data = tomllib.loads(pyproject.read_text(encoding="utf-8"))
+    project = data.get("project", {})
+    expect(
+        errors,
+        project.get("requires-python", "") == f"=={py_minor}.*",
+        f"bench/pyproject.toml: requires-python={project.get('requires-python')!r}, expected '=={py_minor}.*' "
+        "(PYTHON_VERSION)",
+    )
+    expect(
+        errors,
+        project.get("dependencies", None) == [],
+        "bench/pyproject.toml: dependencies must be [] (the engines are locked in images/bench/uv.lock)",
+    )
+    expect(
+        errors,
+        data.get("tool", {}).get("uv", {}).get("managed") is False,
+        "bench/pyproject.toml: [tool.uv] managed must be false (no project environment, no second lock)",
+    )
+    expect(errors, not (ROOT / "bench" / "uv.lock").exists(), "bench/uv.lock must not exist (use images/bench/uv.lock)")
 
 
 def re2(pattern: str) -> re.Pattern[str]:

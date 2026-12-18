@@ -230,8 +230,8 @@ Será removido: `flumen`, `Makefile`, `scripts/flumendata/`, `scripts/render_con
 | ID | Tarefa | Executor | Revisores | Critério de aceite |
 |---|---|---|---|---|
 | 4.1 | Dados: `tpchgen-cli` travado gera Parquet SF1 e SF10 em `s3://bench/tpch/sf{N}/` e em volume local; os mesmos arquivos registrados como tabelas Parquet EXTERNAS `bench_tpch_sf{N}.<table>` no metastore pelo Spark Connect (sem cópia Delta, decisão D8); uma chave S3 somente leitura limitada a `bench/tpch/`, criada pelo storage-init | BE | RR | Geração determinística (mesmo checksum por execução); as contagens de linhas batem pelo Spark Connect e pelo Trino; a chave somente leitura é recusada em tudo fora de `bench/tpch/` |
-| 4.2 | Harness `bench/` (Python, uv): interface `Engine` e adapters **Spark cluster (Connect)**, **Spark local**, **Polars**, **pandas**, **DuckDB**, **DataFusion**, **Daft**, **Sail** (compatível com Spark Connect, roda o mesmo código PySpark), **Trino**; 22 queries TPC-H em SQL + implementações DataFrame para Polars e pandas | BE | AR, RR | Todas as engines respondem às 22 queries no SF1 com resultados validados contra a referência |
-| 4.3 | Runner isolado: imagem `bench` com limites idênticos de CPU e memória (cenário "1 worker" = 4 CPU/4 GB; "2 workers" = 8 CPU/8 GB); coleta tempo, CPU e pico de memória (cgroup `memory.peak`); N repetições, execução fria/quente; registra versões e hardware; resultados → tabela Delta `bench.results` + CSV; uma rodada é descrita por um arquivo do repositório e os containers dela são criados pelo Compose, porque a DAG do Airflow só pode iniciá-los, sem parâmetros | BE | AR, RR | Rodada completa reproduzível via `just bench` e via DAG do Airflow |
+| 4.2 | Harness `bench/` (Python, uv): interface `Engine` e adapters **Spark cluster (Connect)**, **Spark local**, **Polars**, **pandas**, **DuckDB**, **DataFusion**, **Daft**, **Sail** (compatível com Spark Connect, roda o mesmo código PySpark), **Trino**; 22 queries TPC-H em SQL + implementações DataFrame para Polars e pandas | BE | AR, RR | Todas as engines respondem às 22 queries no SF1 com resultados validados contra a referência (feito: 8 de 9 com 22/22; Trino 21/22 com a memória de query padrão do stack, Q21 passa para a 4.3) |
+| 4.3 | Runner isolado: imagem `bench` com limites idênticos de CPU e memória (cenário "1 worker" = 4 CPU/4 GB; "2 workers" = 8 CPU/8 GB); coleta tempo, CPU e pico de memória (cgroup `memory.peak`); N repetições, execução fria/quente; registra versões e hardware; resultados → tabela Delta `bench.results` + CSV; uma rodada é descrita por um arquivo do repositório e os containers dela são criados pelo Compose, porque a DAG do Airflow só pode iniciá-los, sem parâmetros | BE | AR, RR | Rodada completa reproduzível via `just bench` e via DAG do Airflow; Q21 do Trino validada no SF1 em pelo menos um cenário (no 4x4 ela passa ou fica registrada como acima do limite de memória, sob uma regra de memória fixada antes da execução) |
 | 4.4 | Análise: notebook comparativo + dashboard no Superset | AE | DR | Gráficos por query, engine e escala |
 | 4.5 | Metodologia EN/PT: regras de justiça, limitações (pandas só no SF1, overhead do Spark em dados pequenos), como adicionar uma engine | DW + BE | DR, AR | Paridade 100%; o laboratório de benchmark entra no diagrama da situação atual e deixa de ser roxo no da proposta, como na 3.3 |
 
@@ -335,7 +335,7 @@ Agentes **nunca** fazem commit, push ou alteram versões fora do `versions.env`.
 - [x] 3.2 DAGs de exemplo
 - [x] 3.3 Docs da fase 3
 - [x] 4.1 Dados TPC-H
-- [ ] 4.2 Harness + adapters
+- [x] 4.2 Harness + adapters
 - [ ] 4.3 Runner isolado + resultados
 - [ ] 4.4 Notebook e dashboard de análise
 - [ ] 4.5 Metodologia

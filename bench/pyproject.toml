@@ -1,0 +1,28 @@
+# The benchmark harness of the engine lab (plan tasks 4.2 and 4.3, ADR-009): package flumendata_bench.
+#
+# The harness has NO third-party dependency of its own that the image does not already lock: it runs inside the
+# engine-lab image (images/bench), whose uv.lock (with hashes) is the one lock of every engine and of pytest
+# (the same pins would otherwise exist twice and drift). Run it with the image's interpreter, from this directory
+# or with this directory on PYTHONPATH:
+#
+#     python -m flumendata_bench run --engine duckdb --scale 1 --queries 1-22 --reps 3
+#     python -m pytest bench/tests
+#
+# Lint: the repository's ruff.toml applies (`just lint ruff`).
+[project]
+name = "flumendata-bench"
+version = "0.1.0"
+description = "Benchmark harness of the FlumenData engine lab (queries derived from TPC-H)"
+requires-python = "==3.13.*"
+dependencies = []
+
+[tool.uv]
+# No project environment and no bench/uv.lock: the image's lock is the only one (scripts/ci/lint-versions.py checks it).
+managed = false
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-p no:cacheprovider"
+markers = ["slow: starts a JVM or a Rust server and may wait for network retries"]

@@ -249,7 +249,10 @@ ENV PATH=/opt/python/bin:${PATH} \
     PYSPARK_DRIVER_PYTHON=/opt/python/bin/python \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    FD_DUCKDB_EXTENSION_DIR=/opt/duckdb/extensions
+    FD_DUCKDB_EXTENSION_DIR=/opt/duckdb/extensions \
+    DO_NOT_TRACK=true \
+    SCARF_NO_ANALYTICS=true \
+    DAFT_ANALYTICS_ENABLED=0
 
 # No entrypoint of the base image (it is Spark's: driver, executor, passwd tricks): the compose
 # service names the command. Never run as root (0) or as "spark" (185).

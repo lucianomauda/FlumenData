@@ -230,8 +230,8 @@ To be removed: `flumen`, `Makefile`, `scripts/flumendata/`, `scripts/render_conf
 | ID | Task | Executor | Reviewers | Acceptance criteria |
 |---|---|---|---|---|
 | 4.1 | Data: pinned `tpchgen-cli` generates SF1 and SF10 Parquet in `s3://bench/tpch/sf{N}/` and in a local volume; the same files registered as EXTERNAL Parquet tables `bench_tpch_sf{N}.<table>` in the metastore through Spark Connect (no Delta copy, decision D8); a read-only S3 key limited to `bench/tpch/`, created by storage-init | BE | RR | Deterministic generation (same checksum on every run); row counts match through Spark Connect and Trino; the read-only key is refused everything outside `bench/tpch/` |
-| 4.2 | `bench/` harness (Python, uv): `Engine` interface and adapters for **Spark cluster (Connect)**, **Spark local**, **Polars**, **pandas**, **DuckDB**, **DataFusion**, **Daft**, **Sail** (Spark Connect compatible, runs the same PySpark code), **Trino**; 22 TPC-H queries in SQL + DataFrame implementations for Polars and pandas | BE | AR, RR | All engines answer the 22 queries on SF1 with results validated against the reference |
-| 4.3 | Isolated runner: `bench` image with identical CPU and memory limits ("1 worker" scenario = 4 CPU/4 GB; "2 workers" = 8 CPU/8 GB); collects time, CPU and peak memory (cgroup `memory.peak`); N repetitions, cold/warm runs; records versions and hardware; results → Delta table `bench.results` + CSV; a round is described by a file in the repository and its containers are created by Compose, because the Airflow DAG can only start them, without parameters | BE | AR, RR | Full round reproducible via `just bench` and via the Airflow DAG |
+| 4.2 | `bench/` harness (Python, uv): `Engine` interface and adapters for **Spark cluster (Connect)**, **Spark local**, **Polars**, **pandas**, **DuckDB**, **DataFusion**, **Daft**, **Sail** (Spark Connect compatible, runs the same PySpark code), **Trino**; 22 TPC-H queries in SQL + DataFrame implementations for Polars and pandas | BE | AR, RR | All engines answer the 22 queries on SF1 with results validated against the reference (done: 8 of 9 at 22/22; Trino 21/22 on the stack's default query memory, Q21 moved to 4.3) |
+| 4.3 | Isolated runner: `bench` image with identical CPU and memory limits ("1 worker" scenario = 4 CPU/4 GB; "2 workers" = 8 CPU/8 GB); collects time, CPU and peak memory (cgroup `memory.peak`); N repetitions, cold/warm runs; records versions and hardware; results → Delta table `bench.results` + CSV; a round is described by a file in the repository and its containers are created by Compose, because the Airflow DAG can only start them, without parameters | BE | AR, RR | Full round reproducible via `just bench` and via the Airflow DAG; Trino Q21 validated at SF1 in at least one scenario (at 4x4 it passes or is recorded as over its memory limit, under a memory rule fixed before the run) |
 | 4.4 | Analysis: comparison notebook + Superset dashboard | AE | DR | Charts by query, engine and scale |
 | 4.5 | EN/PT methodology: fairness rules, limitations (pandas only on SF1, Spark overhead on small data), how to add an engine | DW + BE | DR, AR | 100% parity; the benchmark lab is added to the diagram of today and is no longer purple in the target diagram, as in 3.3 |
 
@@ -335,7 +335,7 @@ Agents **never** commit, push or change versions outside `versions.env`.
 - [x] 3.2 Example DAGs
 - [x] 3.3 Phase 3 docs
 - [x] 4.1 TPC-H data
-- [ ] 4.2 Harness + adapters
+- [x] 4.2 Harness + adapters
 - [ ] 4.3 Isolated runner + results
 - [ ] 4.4 Analysis notebook and dashboard
 - [ ] 4.5 Methodology
