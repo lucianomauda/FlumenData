@@ -116,7 +116,7 @@ vulnerabilities:
       - "opt/hive/lib/jetty-*.jar"
       - "opt/spark/jars/hadoop-client-runtime-*.jar"
       - "opt/spark/jars/spark-core_*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 6; conditions H2, H6): jetty 9.4.57 (Hive jetty-http, jetty-security), 9.4.58 shaded in ha..."
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 6; conditions H12, H2, H6): jetty 9.4.57 (Hive jetty-http, jetty-security), 9.4.58 shaded in ha..."
     expired_at: 2027-03-11
   - id: CVE-2026-102554
     paths:
@@ -127,7 +127,7 @@ vulnerabilities:
       - "opt/spark/jars/guava-*.jar"
       - "opt/spark/jars/hadoop-client-runtime-*.jar"
       - "opt/spark/jars/spark-network-common_*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 10; conditions H1): guava 22.0 / 27.0-jre / 32.0.1 (shaded) / 33.4.8 / 33.6.0 (all copies)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 10; conditions H1, H12): guava 22.0 / 27.0-jre / 32.0.1 (shaded) / 33.4.8 / 33.6.0 (all copies)"
     expired_at: 2027-03-11
   - id: CVE-2026-105437
     paths:
@@ -137,7 +137,7 @@ vulnerabilities:
   - id: CVE-2026-106451
     paths:
       - "opt/spark/jars/lz4-java-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 8; conditions H3): lz4-java 1.11.0 (Spark)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 8; conditions H12, H3): lz4-java 1.11.0 (Spark)"
     expired_at: 2027-03-11
   - id: CVE-2026-107364
     paths:
@@ -148,7 +148,7 @@ vulnerabilities:
     paths:
       - "opt/hadoop/share/hadoop/common/lib/snappy-java-*.jar"
       - "opt/spark/jars/snappy-java-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 7; conditions H1): snappy-java 1.1.10.8 (Spark) and 1.1.10.4 (Hadoop libraries in Hive)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 7; conditions H1, H12): snappy-java 1.1.10.8 (Spark) and 1.1.10.4 (Hadoop libraries in Hive)"
     expired_at: 2027-03-11
   - id: CVE-2026-111760
     paths:
@@ -317,7 +317,7 @@ vulnerabilities:
       - "opt/hive/lib/jetty-*.jar"
       - "opt/spark/jars/hadoop-client-runtime-*.jar"
       - "opt/spark/jars/spark-core_*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 6; conditions H2, H6): jetty 9.4.57 (Hive jetty-http, jetty-security), 9.4.58 shaded in ha..."
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 6; conditions H12, H2, H6): jetty 9.4.57 (Hive jetty-http, jetty-security), 9.4.58 shaded in ha..."
     expired_at: 2027-03-11
   - id: CVE-2026-23949
     paths:
@@ -345,13 +345,13 @@ vulnerabilities:
     paths:
       - "opt/hive/lib/bundle-*.jar"
       - "opt/spark/jars/bundle-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 1; conditions H1, H5): netty relocated inside the AWS SDK bundles: 4.1.100 in bundle-2.24...."
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 1; conditions H1, H12, H5): netty relocated inside the AWS SDK bundles: 4.1.100 in bundle-2.24...."
     expired_at: 2027-03-11
   - id: CVE-2026-33871
     paths:
       - "opt/hive/lib/bundle-*.jar"
       - "opt/spark/jars/bundle-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 1; conditions H1, H5): netty relocated inside the AWS SDK bundles: 4.1.100 in bundle-2.24...."
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 1; conditions H1, H12, H5): netty relocated inside the AWS SDK bundles: 4.1.100 in bundle-2.24...."
     expired_at: 2027-03-11
   - id: CVE-2026-41992
     paths:
@@ -362,71 +362,71 @@ vulnerabilities:
     paths:
       - "opt/hive/lib/bundle-*.jar"
       - "opt/spark/jars/bundle-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 1; conditions H1, H5): netty relocated inside the AWS SDK bundles: 4.1.100 in bundle-2.24...."
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 1; conditions H1, H12, H5): netty relocated inside the AWS SDK bundles: 4.1.100 in bundle-2.24...."
     expired_at: 2027-03-11
   - id: CVE-2026-42584
     paths:
       - "opt/hive/lib/bundle-*.jar"
       - "opt/spark/jars/bundle-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 1; conditions H1, H5): netty relocated inside the AWS SDK bundles: 4.1.100 in bundle-2.24...."
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 1; conditions H1, H12, H5): netty relocated inside the AWS SDK bundles: 4.1.100 in bundle-2.24...."
     expired_at: 2027-03-11
   - id: CVE-2026-42587
     paths:
       - "opt/hive/lib/bundle-*.jar"
       - "opt/spark/jars/bundle-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 1; conditions H1, H5): netty relocated inside the AWS SDK bundles: 4.1.100 in bundle-2.24...."
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 1; conditions H1, H12, H5): netty relocated inside the AWS SDK bundles: 4.1.100 in bundle-2.24...."
     expired_at: 2027-03-11
   - id: CVE-2026-43869
     paths:
       - "opt/hive-metastore-client/libthrift-*.jar"
       - "opt/hive/lib/libthrift-*.jar"
       - "opt/spark/jars/libthrift-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 5; conditions H1): libthrift 0.16.0 (Hive lib, Spark jars, Spark hive-metastore-client)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 5; conditions H1, H12): libthrift 0.16.0 (Hive lib, Spark jars, Spark hive-metastore-client)"
     expired_at: 2027-03-11
   - id: CVE-2026-43871
     paths:
       - "opt/hive-metastore-client/libthrift-*.jar"
       - "opt/hive/lib/libthrift-*.jar"
       - "opt/spark/jars/libthrift-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 5; conditions H1): libthrift 0.16.0 (Hive lib, Spark jars, Spark hive-metastore-client)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 5; conditions H1, H12): libthrift 0.16.0 (Hive lib, Spark jars, Spark hive-metastore-client)"
     expired_at: 2027-03-11
   - id: CVE-2026-44249
     paths:
       - "opt/hive/lib/bundle-*.jar"
       - "opt/spark/jars/bundle-*.jar"
       - "opt/spark/jars/netty-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 1, 3; conditions H1, H2, H5): netty relocated inside the AWS SDK bundles: 4.1.100 in bundle-2.24.... | Spark's own netty 4.2.13.Final (netty-handler, -codec-http, -codec-..."
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 1, 3; conditions H1, H12, H2, H5): netty relocated inside the AWS SDK bundles: 4.1.100 in bundle-2.24.... | Spark's own netty 4.2.13.Final (netty-handler, -codec-http, -codec-..."
     expired_at: 2027-03-11
   - id: CVE-2026-45416
     paths:
       - "opt/hive/lib/bundle-*.jar"
       - "opt/spark/jars/bundle-*.jar"
       - "opt/spark/jars/netty-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 1, 3; conditions H1, H2, H5): netty relocated inside the AWS SDK bundles: 4.1.100 in bundle-2.24.... | Spark's own netty 4.2.13.Final (netty-handler, -codec-http, -codec-..."
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 1, 3; conditions H1, H12, H2, H5): netty relocated inside the AWS SDK bundles: 4.1.100 in bundle-2.24.... | Spark's own netty 4.2.13.Final (netty-handler, -codec-http, -codec-..."
     expired_at: 2027-03-11
   - id: CVE-2026-45674
     paths:
       - "opt/spark/jars/netty-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 3; conditions H1, H2): Spark's own netty 4.2.13.Final (netty-handler, -codec-http, -codec-..."
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 3; conditions H1, H12, H2): Spark's own netty 4.2.13.Final (netty-handler, -codec-http, -codec-..."
     expired_at: 2027-03-11
   - id: CVE-2026-47691
     paths:
       - "opt/spark/jars/netty-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 3; conditions H1, H2): Spark's own netty 4.2.13.Final (netty-handler, -codec-http, -codec-..."
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 3; conditions H1, H12, H2): Spark's own netty 4.2.13.Final (netty-handler, -codec-http, -codec-..."
     expired_at: 2027-03-11
   - id: CVE-2026-48586
     paths:
       - "opt/hive-metastore-client/libthrift-*.jar"
       - "opt/hive/lib/libthrift-*.jar"
       - "opt/spark/jars/libthrift-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 5; conditions H1): libthrift 0.16.0 (Hive lib, Spark jars, Spark hive-metastore-client)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 5; conditions H1, H12): libthrift 0.16.0 (Hive lib, Spark jars, Spark hive-metastore-client)"
     expired_at: 2027-03-11
   - id: CVE-2026-50010
     paths:
       - "opt/hive/lib/bundle-*.jar"
       - "opt/spark/jars/bundle-*.jar"
       - "opt/spark/jars/netty-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 1, 3; conditions H1, H2, H5): netty relocated inside the AWS SDK bundles: 4.1.100 in bundle-2.24.... | Spark's own netty 4.2.13.Final (netty-handler, -codec-http, -codec-..."
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 1, 3; conditions H1, H12, H2, H5): netty relocated inside the AWS SDK bundles: 4.1.100 in bundle-2.24.... | Spark's own netty 4.2.13.Final (netty-handler, -codec-http, -codec-..."
     expired_at: 2027-03-11
   - id: CVE-2026-54369
     paths:
@@ -457,7 +457,7 @@ vulnerabilities:
       - "opt/spark/jars/hadoop-client-runtime-*.jar"
       - "opt/spark/jars/jackson-*.jar"
       - "opt/spark/jars/parquet-jackson-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 4; conditions H1, H2): Jackson, every copy: jackson-databind and jackson-core 2.21.2 (Spar..."
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 4; conditions H1, H12, H2): Jackson, every copy: jackson-databind and jackson-core 2.21.2 (Spar..."
     expired_at: 2027-03-11
   - id: CVE-2026-54513
     paths:
@@ -468,49 +468,49 @@ vulnerabilities:
       - "opt/spark/jars/hadoop-client-runtime-*.jar"
       - "opt/spark/jars/jackson-*.jar"
       - "opt/spark/jars/parquet-jackson-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 4; conditions H1, H2): Jackson, every copy: jackson-databind and jackson-core 2.21.2 (Spar..."
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 4; conditions H1, H12, H2): Jackson, every copy: jackson-databind and jackson-core 2.21.2 (Spar..."
     expired_at: 2027-03-11
   - id: CVE-2026-55831
     paths:
       - "opt/hive/lib/bundle-*.jar"
       - "opt/spark/jars/bundle-*.jar"
       - "opt/spark/jars/netty-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 1, 3; conditions H1, H2, H5): netty relocated inside the AWS SDK bundles: 4.1.100 in bundle-2.24.... | Spark's own netty 4.2.13.Final (netty-handler, -codec-http, -codec-..."
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 1, 3; conditions H1, H12, H2, H5): netty relocated inside the AWS SDK bundles: 4.1.100 in bundle-2.24.... | Spark's own netty 4.2.13.Final (netty-handler, -codec-http, -codec-..."
     expired_at: 2027-03-11
   - id: CVE-2026-55833
     paths:
       - "opt/hive/lib/bundle-*.jar"
       - "opt/spark/jars/bundle-*.jar"
       - "opt/spark/jars/netty-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 1, 3; conditions H1, H2, H5): netty relocated inside the AWS SDK bundles: 4.1.100 in bundle-2.24.... | Spark's own netty 4.2.13.Final (netty-handler, -codec-http, -codec-..."
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 1, 3; conditions H1, H12, H2, H5): netty relocated inside the AWS SDK bundles: 4.1.100 in bundle-2.24.... | Spark's own netty 4.2.13.Final (netty-handler, -codec-http, -codec-..."
     expired_at: 2027-03-11
   - id: CVE-2026-56740
     paths:
       - "opt/hive/lib/jline-*.jar"
       - "opt/spark/jars/hadoop-client-runtime-*.jar"
       - "opt/spark/jars/jline-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 15; conditions H1): jline 3.9.0 / 3.25.0 / 3.29.0"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 15; conditions H1, H12): jline 3.9.0 / 3.25.0 / 3.29.0"
     expired_at: 2027-03-11
   - id: CVE-2026-56741
     paths:
       - "opt/hive/lib/jline-*.jar"
       - "opt/spark/jars/hadoop-client-runtime-*.jar"
       - "opt/spark/jars/jline-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 15; conditions H1): jline 3.9.0 / 3.25.0 / 3.29.0"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 15; conditions H1, H12): jline 3.9.0 / 3.25.0 / 3.29.0"
     expired_at: 2027-03-11
   - id: CVE-2026-56745
     paths:
       - "opt/hive/lib/bundle-*.jar"
       - "opt/spark/jars/bundle-*.jar"
       - "opt/spark/jars/netty-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 1, 3; conditions H1, H2, H5): netty relocated inside the AWS SDK bundles: 4.1.100 in bundle-2.24.... | Spark's own netty 4.2.13.Final (netty-handler, -codec-http, -codec-..."
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 1, 3; conditions H1, H12, H2, H5): netty relocated inside the AWS SDK bundles: 4.1.100 in bundle-2.24.... | Spark's own netty 4.2.13.Final (netty-handler, -codec-http, -codec-..."
     expired_at: 2027-03-11
   - id: CVE-2026-56819
     paths:
       - "opt/hive/lib/bundle-*.jar"
       - "opt/spark/jars/bundle-*.jar"
       - "opt/spark/jars/netty-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 1, 3; conditions H1, H2, H5): netty relocated inside the AWS SDK bundles: 4.1.100 in bundle-2.24.... | Spark's own netty 4.2.13.Final (netty-handler, -codec-http, -codec-..."
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 1, 3; conditions H1, H12, H2, H5): netty relocated inside the AWS SDK bundles: 4.1.100 in bundle-2.24.... | Spark's own netty 4.2.13.Final (netty-handler, -codec-http, -codec-..."
     expired_at: 2027-03-11
   - id: CVE-2026-57585
     paths:
@@ -522,7 +522,7 @@ vulnerabilities:
       - "opt/hive/lib/bundle-*.jar"
       - "opt/spark/jars/bundle-*.jar"
       - "opt/spark/jars/netty-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 1, 3; conditions H1, H2, H5): netty relocated inside the AWS SDK bundles: 4.1.100 in bundle-2.24.... | Spark's own netty 4.2.13.Final (netty-handler, -codec-http, -codec-..."
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 1, 3; conditions H1, H12, H2, H5): netty relocated inside the AWS SDK bundles: 4.1.100 in bundle-2.24.... | Spark's own netty 4.2.13.Final (netty-handler, -codec-http, -codec-..."
     expired_at: 2027-03-11
   - id: CVE-2026-6276
     paths:
@@ -538,7 +538,7 @@ vulnerabilities:
       - "opt/spark/jars/hadoop-client-runtime-*.jar"
       - "opt/spark/jars/jackson-*.jar"
       - "opt/spark/jars/parquet-jackson-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 4; conditions H1, H2): Jackson, every copy: jackson-databind and jackson-core 2.21.2 (Spar..."
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 4; conditions H1, H12, H2): Jackson, every copy: jackson-databind and jackson-core 2.21.2 (Spar..."
     expired_at: 2027-03-11
   - id: CVE-2026-68497
     paths:
@@ -549,7 +549,7 @@ vulnerabilities:
       - "opt/spark/jars/hadoop-client-runtime-*.jar"
       - "opt/spark/jars/jackson-*.jar"
       - "opt/spark/jars/parquet-jackson-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 4; conditions H1, H2): Jackson, every copy: jackson-databind and jackson-core 2.21.2 (Spar..."
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 4; conditions H1, H12, H2): Jackson, every copy: jackson-databind and jackson-core 2.21.2 (Spar..."
     expired_at: 2027-03-11
   - id: CVE-2026-71199
     paths:
@@ -566,7 +566,7 @@ vulnerabilities:
       - "opt/hive/lib/bundle-*.jar"
       - "opt/spark/jars/bundle-*.jar"
       - "opt/spark/jars/netty-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 1, 3; conditions H1, H2, H5): netty relocated inside the AWS SDK bundles: 4.1.100 in bundle-2.24.... | Spark's own netty 4.2.13.Final (netty-handler, -codec-http, -codec-..."
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 1, 3; conditions H1, H12, H2, H5): netty relocated inside the AWS SDK bundles: 4.1.100 in bundle-2.24.... | Spark's own netty 4.2.13.Final (netty-handler, -codec-http, -codec-..."
     expired_at: 2027-03-11
   - id: CVE-2026-76642
     paths:
@@ -580,14 +580,14 @@ vulnerabilities:
       - "opt/hive/lib/jline-*.jar"
       - "opt/spark/jars/hadoop-client-runtime-*.jar"
       - "opt/spark/jars/jline-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 15; conditions H1): jline 3.9.0 / 3.25.0 / 3.29.0"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 15; conditions H1, H12): jline 3.9.0 / 3.25.0 / 3.29.0"
     expired_at: 2027-03-11
   - id: CVE-2026-77423
     paths:
       - "opt/hive/lib/jline-*.jar"
       - "opt/spark/jars/hadoop-client-runtime-*.jar"
       - "opt/spark/jars/jline-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 15; conditions H1): jline 3.9.0 / 3.25.0 / 3.29.0"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 15; conditions H1, H12): jline 3.9.0 / 3.25.0 / 3.29.0"
     expired_at: 2027-03-11
   - id: CVE-2026-78408
     paths:
@@ -635,7 +635,7 @@ vulnerabilities:
       - "opt/spark/jars/hadoop-client-runtime-*.jar"
       - "opt/spark/jars/jackson-*.jar"
       - "opt/spark/jars/parquet-jackson-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 4; conditions H1, H2): Jackson, every copy: jackson-databind and jackson-core 2.21.2 (Spar..."
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 4; conditions H1, H12, H2): Jackson, every copy: jackson-databind and jackson-core 2.21.2 (Spar..."
     expired_at: 2027-03-11
   - id: CVE-2026-89425
     paths:
@@ -646,7 +646,7 @@ vulnerabilities:
       - "opt/spark/jars/hadoop-client-runtime-*.jar"
       - "opt/spark/jars/jackson-*.jar"
       - "opt/spark/jars/parquet-jackson-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 4; conditions H1, H2): Jackson, every copy: jackson-databind and jackson-core 2.21.2 (Spar..."
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 4; conditions H1, H12, H2): Jackson, every copy: jackson-databind and jackson-core 2.21.2 (Spar..."
     expired_at: 2027-03-11
   - id: CVE-2026-91094
     paths:
@@ -665,7 +665,7 @@ vulnerabilities:
       - "opt/spark/jars/hadoop-client-runtime-*.jar"
       - "opt/spark/jars/jackson-*.jar"
       - "opt/spark/jars/parquet-jackson-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 4; conditions H1, H2): Jackson, every copy: jackson-databind and jackson-core 2.21.2 (Spar..."
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 4; conditions H1, H12, H2): Jackson, every copy: jackson-databind and jackson-core 2.21.2 (Spar..."
     expired_at: 2027-03-11
   - id: CVE-2026-91777
     paths:
@@ -676,13 +676,13 @@ vulnerabilities:
       - "opt/spark/jars/hadoop-client-runtime-*.jar"
       - "opt/spark/jars/jackson-*.jar"
       - "opt/spark/jars/parquet-jackson-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 4; conditions H1, H2): Jackson, every copy: jackson-databind and jackson-core 2.21.2 (Spar..."
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 4; conditions H1, H12, H2): Jackson, every copy: jackson-databind and jackson-core 2.21.2 (Spar..."
     expired_at: 2027-03-11
   - id: CVE-2026-93451
     paths:
       - "opt/hadoop/share/hadoop/common/lib/snappy-java-*.jar"
       - "opt/spark/jars/snappy-java-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 7; conditions H1): snappy-java 1.1.10.8 (Spark) and 1.1.10.4 (Hadoop libraries in Hive)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 7; conditions H1, H12): snappy-java 1.1.10.8 (Spark) and 1.1.10.4 (Hadoop libraries in Hive)"
     expired_at: 2027-03-11
   - id: CVE-2026-9538
     paths:
@@ -697,48 +697,48 @@ vulnerabilities:
       - "opt/hive/lib/jetty-*.jar"
       - "opt/spark/jars/hadoop-client-runtime-*.jar"
       - "opt/spark/jars/spark-core_*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 6; conditions H2, H6): jetty 9.4.57 (Hive jetty-http, jetty-security), 9.4.58 shaded in ha..."
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 6; conditions H12, H2, H6): jetty 9.4.57 (Hive jetty-http, jetty-security), 9.4.58 shaded in ha..."
     expired_at: 2027-03-11
   - id: GHSA-2r2c-cx56-8933
     paths:
       - "opt/hive/lib/jline-*.jar"
       - "opt/spark/jars/hadoop-client-runtime-*.jar"
       - "opt/spark/jars/jline-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 15; conditions H1): jline 3.9.0 / 3.25.0 / 3.29.0"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 15; conditions H1, H12): jline 3.9.0 / 3.25.0 / 3.29.0"
     expired_at: 2027-03-11
   - id: GHSA-2v9w-34q6-wpqx
     paths:
       - "opt/hive/lib/jline-*.jar"
       - "opt/spark/jars/hadoop-client-runtime-*.jar"
       - "opt/spark/jars/jline-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 15; conditions H1): jline 3.9.0 / 3.25.0 / 3.29.0"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 15; conditions H1, H12): jline 3.9.0 / 3.25.0 / 3.29.0"
     expired_at: 2027-03-11
   - id: GHSA-355h-qmc2-wpwf
     paths:
       - "opt/hive/lib/jetty-*.jar"
       - "opt/spark/jars/hadoop-client-runtime-*.jar"
       - "opt/spark/jars/spark-core_*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 6; conditions H2, H6): jetty 9.4.57 (Hive jetty-http, jetty-security), 9.4.58 shaded in ha..."
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 6; conditions H12, H2, H6): jetty 9.4.57 (Hive jetty-http, jetty-security), 9.4.58 shaded in ha..."
     expired_at: 2027-03-11
   - id: GHSA-3qp7-7mw8-wx86
     paths:
       - "opt/hive/lib/bundle-*.jar"
       - "opt/spark/jars/bundle-*.jar"
       - "opt/spark/jars/netty-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 1, 3; conditions H1, H2, H5): netty relocated inside the AWS SDK bundles: 4.1.100 in bundle-2.24.... | Spark's own netty 4.2.13.Final (netty-handler, -codec-http, -codec-..."
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 1, 3; conditions H1, H12, H2, H5): netty relocated inside the AWS SDK bundles: 4.1.100 in bundle-2.24.... | Spark's own netty 4.2.13.Final (netty-handler, -codec-http, -codec-..."
     expired_at: 2027-03-11
   - id: GHSA-443w-3rq3-5m5h
     paths:
       - "opt/hive/lib/bundle-*.jar"
       - "opt/spark/jars/bundle-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 17; conditions none): AWS SDK cloudfront module inside the SDK bundles (2.24.6 in Hive, 2..."
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 17; conditions H12): AWS SDK cloudfront module inside the SDK bundles (2.24.6 in Hive, 2..."
     expired_at: 2027-03-11
   - id: GHSA-47qp-hqvx-6r3f
     paths:
       - "opt/hive/lib/jline-*.jar"
       - "opt/spark/jars/hadoop-client-runtime-*.jar"
       - "opt/spark/jars/jline-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 15; conditions H1): jline 3.9.0 / 3.25.0 / 3.29.0"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 15; conditions H1, H12): jline 3.9.0 / 3.25.0 / 3.29.0"
     expired_at: 2027-03-11
   - id: GHSA-4g8c-wm8x-jfhw
     paths:
@@ -750,37 +750,37 @@ vulnerabilities:
       - "opt/hive/lib/bundle-*.jar"
       - "opt/spark/jars/bundle-*.jar"
       - "opt/spark/jars/netty-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 1, 3; conditions H1, H2, H5): netty relocated inside the AWS SDK bundles: 4.1.100 in bundle-2.24.... | Spark's own netty 4.2.13.Final (netty-handler, -codec-http, -codec-..."
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 1, 3; conditions H1, H12, H2, H5): netty relocated inside the AWS SDK bundles: 4.1.100 in bundle-2.24.... | Spark's own netty 4.2.13.Final (netty-handler, -codec-http, -codec-..."
     expired_at: 2027-03-11
   - id: GHSA-57rv-r2g8-2cj3
     paths:
       - "opt/hive/lib/bundle-*.jar"
       - "opt/spark/jars/bundle-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 1; conditions H1, H5): netty relocated inside the AWS SDK bundles: 4.1.100 in bundle-2.24...."
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 1; conditions H1, H12, H5): netty relocated inside the AWS SDK bundles: 4.1.100 in bundle-2.24...."
     expired_at: 2027-03-11
   - id: GHSA-5pvg-856g-cp85
     paths:
       - "opt/spark/jars/netty-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 3; conditions H1, H2): Spark's own netty 4.2.13.Final (netty-handler, -codec-http, -codec-..."
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 3; conditions H1, H12, H2): Spark's own netty 4.2.13.Final (netty-handler, -codec-http, -codec-..."
     expired_at: 2027-03-11
   - id: GHSA-676x-f7gg-47vc
     paths:
       - "opt/spark/jars/netty-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 3; conditions H1, H2): Spark's own netty 4.2.13.Final (netty-handler, -codec-http, -codec-..."
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 3; conditions H1, H12, H2): Spark's own netty 4.2.13.Final (netty-handler, -codec-http, -codec-..."
     expired_at: 2027-03-11
   - id: GHSA-6h9h-5c4r-fqgf
     paths:
       - "opt/hive-metastore-client/libthrift-*.jar"
       - "opt/hive/lib/libthrift-*.jar"
       - "opt/spark/jars/libthrift-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 5; conditions H1): libthrift 0.16.0 (Hive lib, Spark jars, Spark hive-metastore-client)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 5; conditions H1, H12): libthrift 0.16.0 (Hive lib, Spark jars, Spark hive-metastore-client)"
     expired_at: 2027-03-11
   - id: GHSA-6jqx-86gh-f27w
     paths:
       - "opt/hive/lib/bundle-*.jar"
       - "opt/spark/jars/bundle-*.jar"
       - "opt/spark/jars/netty-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 1, 3; conditions H1, H2, H5): netty relocated inside the AWS SDK bundles: 4.1.100 in bundle-2.24.... | Spark's own netty 4.2.13.Final (netty-handler, -codec-http, -codec-..."
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 1, 3; conditions H1, H12, H2, H5): netty relocated inside the AWS SDK bundles: 4.1.100 in bundle-2.24.... | Spark's own netty 4.2.13.Final (netty-handler, -codec-http, -codec-..."
     expired_at: 2027-03-11
   - id: GHSA-6v7p-g79w-8964
     paths:
@@ -802,42 +802,42 @@ vulnerabilities:
       - "opt/spark/jars/hadoop-client-runtime-*.jar"
       - "opt/spark/jars/jackson-*.jar"
       - "opt/spark/jars/parquet-jackson-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 4; conditions H1, H2): Jackson, every copy: jackson-databind and jackson-core 2.21.2 (Spar..."
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 4; conditions H1, H12, H2): Jackson, every copy: jackson-databind and jackson-core 2.21.2 (Spar..."
     expired_at: 2027-03-11
   - id: GHSA-7pwc-h2j2-rjgj
     paths:
       - "opt/hive-metastore-client/libthrift-*.jar"
       - "opt/hive/lib/libthrift-*.jar"
       - "opt/spark/jars/libthrift-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 5; conditions H1): libthrift 0.16.0 (Hive lib, Spark jars, Spark hive-metastore-client)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 5; conditions H1, H12): libthrift 0.16.0 (Hive lib, Spark jars, Spark hive-metastore-client)"
     expired_at: 2027-03-11
   - id: GHSA-8wv5-x4w7-5gww
     paths:
       - "opt/hive-metastore-client/libthrift-*.jar"
       - "opt/hive/lib/libthrift-*.jar"
       - "opt/spark/jars/libthrift-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 5; conditions H1): libthrift 0.16.0 (Hive lib, Spark jars, Spark hive-metastore-client)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 5; conditions H1, H12): libthrift 0.16.0 (Hive lib, Spark jars, Spark hive-metastore-client)"
     expired_at: 2027-03-11
   - id: GHSA-93wv-jw9v-4972
     paths:
       - "opt/hive/lib/bundle-*.jar"
       - "opt/spark/jars/bundle-*.jar"
       - "opt/spark/jars/netty-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 1, 3; conditions H1, H2, H5): netty relocated inside the AWS SDK bundles: 4.1.100 in bundle-2.24.... | Spark's own netty 4.2.13.Final (netty-handler, -codec-http, -codec-..."
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 1, 3; conditions H1, H12, H2, H5): netty relocated inside the AWS SDK bundles: 4.1.100 in bundle-2.24.... | Spark's own netty 4.2.13.Final (netty-handler, -codec-http, -codec-..."
     expired_at: 2027-03-11
   - id: GHSA-c4c3-7fpv-j4q5
     paths:
       - "opt/hive/lib/bundle-*.jar"
       - "opt/spark/jars/bundle-*.jar"
       - "opt/spark/jars/netty-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 1, 3; conditions H1, H2, H5): netty relocated inside the AWS SDK bundles: 4.1.100 in bundle-2.24.... | Spark's own netty 4.2.13.Final (netty-handler, -codec-http, -codec-..."
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 1, 3; conditions H1, H12, H2, H5): netty relocated inside the AWS SDK bundles: 4.1.100 in bundle-2.24.... | Spark's own netty 4.2.13.Final (netty-handler, -codec-http, -codec-..."
     expired_at: 2027-03-11
   - id: GHSA-c653-97m9-rcg9
     paths:
       - "opt/hive/lib/bundle-*.jar"
       - "opt/spark/jars/bundle-*.jar"
       - "opt/spark/jars/netty-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 1, 3; conditions H1, H2, H5): netty relocated inside the AWS SDK bundles: 4.1.100 in bundle-2.24.... | Spark's own netty 4.2.13.Final (netty-handler, -codec-http, -codec-..."
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 1, 3; conditions H1, H12, H2, H5): netty relocated inside the AWS SDK bundles: 4.1.100 in bundle-2.24.... | Spark's own netty 4.2.13.Final (netty-handler, -codec-http, -codec-..."
     expired_at: 2027-03-11
   - id: GHSA-cxp5-3px4-pw24
     paths:
@@ -848,19 +848,19 @@ vulnerabilities:
       - "opt/spark/jars/hadoop-client-runtime-*.jar"
       - "opt/spark/jars/jackson-*.jar"
       - "opt/spark/jars/parquet-jackson-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 4; conditions H1, H2): Jackson, every copy: jackson-databind and jackson-core 2.21.2 (Spar..."
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 4; conditions H1, H12, H2): Jackson, every copy: jackson-databind and jackson-core 2.21.2 (Spar..."
     expired_at: 2027-03-11
   - id: GHSA-f6hv-jmp6-3vwv
     paths:
       - "opt/hive/lib/bundle-*.jar"
       - "opt/spark/jars/bundle-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 1; conditions H1, H5): netty relocated inside the AWS SDK bundles: 4.1.100 in bundle-2.24...."
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 1; conditions H1, H12, H5): netty relocated inside the AWS SDK bundles: 4.1.100 in bundle-2.24...."
     expired_at: 2027-03-11
   - id: GHSA-gwq9-9ffj-mvrv
     paths:
       - "opt/hadoop/share/hadoop/common/lib/snappy-java-*.jar"
       - "opt/spark/jars/snappy-java-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 7; conditions H1): snappy-java 1.1.10.8 (Spark) and 1.1.10.4 (Hadoop libraries in Hive)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 7; conditions H1, H12): snappy-java 1.1.10.8 (Spark) and 1.1.10.4 (Hadoop libraries in Hive)"
     expired_at: 2027-03-11
   - id: GHSA-hf6x-8p5f-cgmf
     paths:
@@ -877,7 +877,7 @@ vulnerabilities:
       - "opt/spark/jars/hadoop-client-runtime-*.jar"
       - "opt/spark/jars/jackson-*.jar"
       - "opt/spark/jars/parquet-jackson-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 4; conditions H1, H2): Jackson, every copy: jackson-databind and jackson-core 2.21.2 (Spar..."
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 4; conditions H1, H12, H2): Jackson, every copy: jackson-databind and jackson-core 2.21.2 (Spar..."
     expired_at: 2027-03-11
   - id: GHSA-j586-36cw-2gc2
     paths:
@@ -894,25 +894,25 @@ vulnerabilities:
       - "opt/hive/lib/bundle-*.jar"
       - "opt/spark/jars/bundle-*.jar"
       - "opt/spark/jars/netty-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 1, 3; conditions H1, H2, H5): netty relocated inside the AWS SDK bundles: 4.1.100 in bundle-2.24.... | Spark's own netty 4.2.13.Final (netty-handler, -codec-http, -codec-..."
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 1, 3; conditions H1, H12, H2, H5): netty relocated inside the AWS SDK bundles: 4.1.100 in bundle-2.24.... | Spark's own netty 4.2.13.Final (netty-handler, -codec-http, -codec-..."
     expired_at: 2027-03-11
   - id: GHSA-mcr4-qmvw-px4g
     paths:
       - "opt/spark/jars/lz4-java-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 8; conditions H3): lz4-java 1.11.0 (Spark)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 8; conditions H12, H3): lz4-java 1.11.0 (Spark)"
     expired_at: 2027-03-11
   - id: GHSA-mj4r-2hfc-f8p6
     paths:
       - "opt/hive/lib/bundle-*.jar"
       - "opt/spark/jars/bundle-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 1; conditions H1, H5): netty relocated inside the AWS SDK bundles: 4.1.100 in bundle-2.24...."
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 1; conditions H1, H12, H5): netty relocated inside the AWS SDK bundles: 4.1.100 in bundle-2.24...."
     expired_at: 2027-03-11
   - id: GHSA-mvh2-crg5-v77c
     paths:
       - "opt/hive/lib/bundle-*.jar"
       - "opt/spark/jars/bundle-*.jar"
       - "opt/spark/jars/netty-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 1, 3; conditions H1, H2, H5): netty relocated inside the AWS SDK bundles: 4.1.100 in bundle-2.24.... | Spark's own netty 4.2.13.Final (netty-handler, -codec-http, -codec-..."
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 1, 3; conditions H1, H12, H2, H5): netty relocated inside the AWS SDK bundles: 4.1.100 in bundle-2.24.... | Spark's own netty 4.2.13.Final (netty-handler, -codec-http, -codec-..."
     expired_at: 2027-03-11
   - id: GHSA-p6pp-m3f8-5c89
     paths:
@@ -923,7 +923,7 @@ vulnerabilities:
       - "opt/spark/jars/hadoop-client-runtime-*.jar"
       - "opt/spark/jars/jackson-*.jar"
       - "opt/spark/jars/parquet-jackson-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 4; conditions H1, H2): Jackson, every copy: jackson-databind and jackson-core 2.21.2 (Spar..."
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 4; conditions H1, H12, H2): Jackson, every copy: jackson-databind and jackson-core 2.21.2 (Spar..."
     expired_at: 2027-03-11
   - id: GHSA-pq2g-wx69-c263
     paths:
@@ -939,13 +939,13 @@ vulnerabilities:
     paths:
       - "opt/hive/lib/bundle-*.jar"
       - "opt/spark/jars/bundle-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 1; conditions H1, H5): netty relocated inside the AWS SDK bundles: 4.1.100 in bundle-2.24...."
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 1; conditions H1, H12, H5): netty relocated inside the AWS SDK bundles: 4.1.100 in bundle-2.24...."
     expired_at: 2027-03-11
   - id: GHSA-q233-g92q-qxp6
     paths:
       - "opt/hadoop/share/hadoop/common/lib/snappy-java-*.jar"
       - "opt/spark/jars/snappy-java-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 7; conditions H1): snappy-java 1.1.10.8 (Spark) and 1.1.10.4 (Hadoop libraries in Hive)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 7; conditions H1, H12): snappy-java 1.1.10.8 (Spark) and 1.1.10.4 (Hadoop libraries in Hive)"
     expired_at: 2027-03-11
   - id: GHSA-q4xh-88c3-wmh7
     paths:
@@ -956,14 +956,14 @@ vulnerabilities:
       - "opt/spark/jars/hadoop-client-runtime-*.jar"
       - "opt/spark/jars/jackson-*.jar"
       - "opt/spark/jars/parquet-jackson-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 4; conditions H1, H2): Jackson, every copy: jackson-databind and jackson-core 2.21.2 (Spar..."
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 4; conditions H1, H12, H2): Jackson, every copy: jackson-databind and jackson-core 2.21.2 (Spar..."
     expired_at: 2027-03-11
   - id: GHSA-r2xf-8xr9-62gw
     paths:
       - "opt/hive/lib/jline-*.jar"
       - "opt/spark/jars/hadoop-client-runtime-*.jar"
       - "opt/spark/jars/jline-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 15; conditions H1): jline 3.9.0 / 3.25.0 / 3.29.0"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 15; conditions H1, H12): jline 3.9.0 / 3.25.0 / 3.29.0"
     expired_at: 2027-03-11
   - id: GHSA-r7wm-3cxj-wff9
     paths:
@@ -974,7 +974,7 @@ vulnerabilities:
       - "opt/spark/jars/hadoop-client-runtime-*.jar"
       - "opt/spark/jars/jackson-*.jar"
       - "opt/spark/jars/parquet-jackson-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 4; conditions H1, H2): Jackson, every copy: jackson-databind and jackson-core 2.21.2 (Spar..."
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 4; conditions H1, H12, H2): Jackson, every copy: jackson-databind and jackson-core 2.21.2 (Spar..."
     expired_at: 2027-03-11
   - id: GHSA-rmj7-2vxq-3g9f
     paths:
@@ -985,7 +985,7 @@ vulnerabilities:
       - "opt/spark/jars/hadoop-client-runtime-*.jar"
       - "opt/spark/jars/jackson-*.jar"
       - "opt/spark/jars/parquet-jackson-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 4; conditions H1, H2): Jackson, every copy: jackson-databind and jackson-core 2.21.2 (Spar..."
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 4; conditions H1, H12, H2): Jackson, every copy: jackson-databind and jackson-core 2.21.2 (Spar..."
     expired_at: 2027-03-11
   - id: GHSA-v3jc-474w-2wm6
     paths:
@@ -1003,7 +1003,7 @@ vulnerabilities:
     paths:
       - "opt/hive/lib/bundle-*.jar"
       - "opt/spark/jars/bundle-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 1; conditions H1, H5): netty relocated inside the AWS SDK bundles: 4.1.100 in bundle-2.24...."
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 1; conditions H1, H12, H5): netty relocated inside the AWS SDK bundles: 4.1.100 in bundle-2.24...."
     expired_at: 2027-03-11
   - id: GHSA-wv8q-qhhj-9h54
     paths:
@@ -1014,7 +1014,7 @@ vulnerabilities:
       - "opt/spark/jars/hadoop-client-runtime-*.jar"
       - "opt/spark/jars/jackson-*.jar"
       - "opt/spark/jars/parquet-jackson-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 4; conditions H1, H2): Jackson, every copy: jackson-databind and jackson-core 2.21.2 (Spar..."
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 4; conditions H1, H12, H2): Jackson, every copy: jackson-databind and jackson-core 2.21.2 (Spar..."
     expired_at: 2027-03-11
   - id: GHSA-wxr5-93ph-8wr9
     paths:
@@ -1028,7 +1028,7 @@ vulnerabilities:
       - "opt/hive/lib/bundle-*.jar"
       - "opt/spark/jars/bundle-*.jar"
       - "opt/spark/jars/netty-*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 1, 3; conditions H1, H2, H5): netty relocated inside the AWS SDK bundles: 4.1.100 in bundle-2.24.... | Spark's own netty 4.2.13.Final (netty-handler, -codec-http, -codec-..."
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 1, 3; conditions H1, H12, H2, H5): netty relocated inside the AWS SDK bundles: 4.1.100 in bundle-2.24.... | Spark's own netty 4.2.13.Final (netty-handler, -codec-http, -codec-..."
     expired_at: 2027-03-11
   - id: GHSA-xxph-c9ww-hj94
     paths:
@@ -1039,5 +1039,5 @@ vulnerabilities:
       - "opt/spark/jars/guava-*.jar"
       - "opt/spark/jars/hadoop-client-runtime-*.jar"
       - "opt/spark/jars/spark-network-common_*.jar"
-    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 10; conditions H1): guava 22.0 / 27.0-jre / 32.0.1 (shaded) / 33.4.8 / 33.6.0 (all copies)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 10; conditions H1, H12): guava 22.0 / 27.0-jre / 32.0.1 (shaded) / 33.4.8 / 33.6.0 (all copies)"
     expired_at: 2027-03-11
