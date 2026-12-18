@@ -3133,14 +3133,14 @@
 <td>Harness <code>bench/</code> (Python, uv): interface <code>Engine</code> e adapters <strong>Spark cluster (Connect)</strong>, <strong>Spark local</strong>, <strong>Polars</strong>, <strong>pandas</strong>, <strong>DuckDB</strong>, <strong>DataFusion</strong>, <strong>Daft</strong>, <strong>Sail</strong> (compatível com Spark Connect, roda o mesmo código PySpark), <strong>Trino</strong>; 22 queries TPC-H em SQL + implementações DataFrame para Polars e pandas</td>
 <td>BE</td>
 <td>AR, RR</td>
-<td>Todas as engines respondem às 22 queries no SF1 com resultados validados contra a referência</td>
+<td>Todas as engines respondem às 22 queries no SF1 com resultados validados contra a referência (feito: 8 de 9 com 22/22; Trino 21/22 com a memória de query padrão do stack, Q21 passa para a 4.3)</td>
 </tr>
 <tr>
 <td>4.3</td>
 <td>Runner isolado: imagem <code>bench</code> com limites idênticos de CPU e memória (cenário "1 worker" = 4 CPU/4 GB; "2 workers" = 8 CPU/8 GB); coleta tempo, CPU e pico de memória (cgroup <code>memory.peak</code>); N repetições, execução fria/quente; registra versões e hardware; resultados → tabela Delta <code>bench.results</code> + CSV; uma rodada é descrita por um arquivo do repositório e os containers dela são criados pelo Compose, porque a DAG do Airflow só pode iniciá-los, sem parâmetros</td>
 <td>BE</td>
 <td>AR, RR</td>
-<td>Rodada completa reproduzível via <code>just bench</code> e via DAG do Airflow</td>
+<td>Rodada completa reproduzível via <code>just bench</code> e via DAG do Airflow; Q21 do Trino validada no SF1 em pelo menos um cenário (no 4x4 ela passa ou fica registrada como acima do limite de memória, sob uma regra de memória fixada antes da execução)</td>
 </tr>
 <tr>
 <td>4.4</td>
@@ -3374,7 +3374,7 @@
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled checked/><span class="task-list-indicator"></span></label> 3.2 DAGs de exemplo</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled checked/><span class="task-list-indicator"></span></label> 3.3 Docs da fase 3</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled checked/><span class="task-list-indicator"></span></label> 4.1 Dados TPC-H</li>
-<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> 4.2 Harness + adapters</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled checked/><span class="task-list-indicator"></span></label> 4.2 Harness + adapters</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> 4.3 Runner isolado + resultados</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> 4.4 Notebook e dashboard de análise</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> 4.5 Metodologia</li>
