@@ -11,6 +11,14 @@ fail() { echo "BUILD CHECK FAILED: $*" >&2; exit 1; }
 : "${AWS_SDK_BUNDLE_VERSION:?}" "${ANALYTICS_ACCELERATOR_S3_VERSION:?}"
 PY=/opt/python/bin/python
 
+# BuildKit with tracing on (CI's builder) gives RUN steps its OTLP socket through OTEL_* variables
+# (OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=unix:///dev/otel-grpc.sock). Daft panics at import when an OTLP
+# endpoint is a unix:// URI, so the import check below would fail on such a builder only. The checks
+# never need tracing: drop every OTEL_* variable first.
+for v in $(env | sed -n 's/^\(OTEL_[A-Za-z0-9_]*\)=.*/\1/p'); do
+    unset "$v"
+done
+
 # 1. hadoop-aws == Hadoop bundled with Spark == HADOOP_VERSION (Spark local mode reads s3a://).
 set -- /opt/spark/jars/hadoop-client-api-*.jar
 [ "$#" -eq 1 ] && [ -f "$1" ] || fail "expected exactly one hadoop-client-api jar, found: $*"
