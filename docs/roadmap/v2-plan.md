@@ -40,7 +40,7 @@
 | ADR-006 | **Reproducibility**: `versions.env` + digests + `docker buildx bake` + `ADD --checksum` + `uv.lock` + Renovate + CI | Pin tags only | Tags can be republished or removed (lesson learned from MinIO); digests and checksums don't change |
 | ADR-007 | **2 Spark workers with 4 GB each**, with **worker 2 off by default** (profile `scale`) | 2 workers always on | Demonstrates Spark parallelism without exceeding WSL's current 16 GB. Enabled with a flag once more memory is available |
 | ADR-008 | **Remote access**: configurable `BIND_ADDRESS` (natively authenticated services and the gateway), `LOCAL_BIND_ADDRESS` (endpoints without authentication: Spark UIs, Spark Connect, Trino — loopback by default) and `PUBLIC_HOST`; reverse proxy for the Spark UI; optional Caddy gateway with authentication (profile `gateway`) | Expose every port with one variable | A server on the LAN is a first-class scenario; endpoints without authentication must never reach the LAN except through the gateway — unauthenticated Spark Connect would let any LAN device run code with the workload's S3 credentials |
-| ADR-009 | **Benchmark**: TPC-H data generated with `tpchgen-cli`, custom Python harness, each engine in a container with the **same CPU and memory limits** | Compare without limits | Fair and repeatable comparison; results stored in a Delta table |
+| ADR-009 | **Benchmark**: TPC-H data generated with `tpchgen-cli`, custom Python harness, each engine in a container with the **same CPU and memory limits**; every engine reads the same Parquet files from `s3://bench/tpch/sf{N}/` (decision D8) | Compare without limits | Fair and repeatable comparison; results stored in a Delta table |
 | ADR-010 | **Docs**: Material for MkDocs + `mkdocs-static-i18n`, pinned via `uv` | Migrate to Zensical right away | Zensical doesn't have native i18n yet; migrate once it does |
 | ADR-011 | **Python 3.13 everywhere PySpark runs** (Spark workers and Connect server, Jupyter, Airflow, bench, tests). The Spark image uses the official variant without Python plus CPython 3.13 from python-build-standalone (checksum-verified) | Python 3.10 from the official Spark image | Python 3.10 reached end of life in Oct/2026 and Airflow 3.4 requires 3.11+. Client and server must share the Python minor for UDFs. Superset is independent (Python 3.12) because it never runs PySpark |
 
@@ -124,6 +124,7 @@ graph TB
 | airflow | `orchestration` | 1.5 GB | ≈ 778–826 | 953 | four processes in one container, LocalExecutor, at most two tasks at a time (`parallelism` 2). After each of three full `just test` runs in a row (3.4.1) the process memory (`anon`) was 883, 891 and 893 MiB, with no swap; the kernel's `memory.peak` was 1239 MiB, 81% of the limit, page cache included. Two PySpark tasks at once took `anon` to 1129 MiB and three to 1247 MiB, which is why `parallelism` is 2. The sampled peak and the parallel-task figures are from 3.4.0; task 3.1 |
 | airflow-init | `orchestration` (one-shot) | 768 MB | — | 183 | `airflow db migrate` and the admin user, then exits; the figure is the kernel's `memory.peak` on an empty database (167 MiB on an existing one), measured with 3.4.0 |
 | docker-socket-proxy | `orchestration` | 64 MB | ≈ 3 | 7.1 | lets Airflow start and watch the benchmark container that Compose created, and nothing else; sampled with `docker stats` (2026-12-17, task 3.2): 5.3 MiB during a benchmark round, 7.1 MiB after two full `just test` runs |
+| bench-datagen | `bench` | 1.5 GB (`BENCH_DATAGEN_MEM_LIMIT`) | — | — | one-shot (`just bench-data`): generates the TPC-H files, uploads them and registers the tables; RSS about 0.73 GB at SF10 (tpchgen-cli 514 MB, the Python process 220 MB); the cgroup `memory.peak` is 1537 MB, the limit, because page cache counts; measured in task 4.1 (SF10 in 75 s) |
 | bench runner | `bench` | same as the resources of the cluster being compared | — | — | run on demand |
 | caddy | `gateway` | 128 MB | — | — | |
 | unity-catalog | `uc` | 1 GB | — | — | proof of concept only |
@@ -228,7 +229,7 @@ To be removed: `flumen`, `Makefile`, `scripts/flumendata/`, `scripts/render_conf
 
 | ID | Task | Executor | Reviewers | Acceptance criteria |
 |---|---|---|---|---|
-| 4.1 | Data: pinned `tpchgen-cli` generates SF1 and SF10 Parquet in `s3://bench/tpch/sf{N}/` and in a local volume; Delta copy via Spark | BE | RR | Deterministic generation (same checksum on every run) |
+| 4.1 | Data: pinned `tpchgen-cli` generates SF1 and SF10 Parquet in `s3://bench/tpch/sf{N}/` and in a local volume; the same files registered as EXTERNAL Parquet tables `bench_tpch_sf{N}.<table>` in the metastore through Spark Connect (no Delta copy, decision D8); a read-only S3 key limited to `bench/tpch/`, created by storage-init | BE | RR | Deterministic generation (same checksum on every run); row counts match through Spark Connect and Trino; the read-only key is refused everything outside `bench/tpch/` |
 | 4.2 | `bench/` harness (Python, uv): `Engine` interface and adapters for **Spark cluster (Connect)**, **Spark local**, **Polars**, **pandas**, **DuckDB**, **DataFusion**, **Daft**, **Sail** (Spark Connect compatible, runs the same PySpark code), **Trino**; 22 TPC-H queries in SQL + DataFrame implementations for Polars and pandas | BE | AR, RR | All engines answer the 22 queries on SF1 with results validated against the reference |
 | 4.3 | Isolated runner: `bench` image with identical CPU and memory limits ("1 worker" scenario = 4 CPU/4 GB; "2 workers" = 8 CPU/8 GB); collects time, CPU and peak memory (cgroup `memory.peak`); N repetitions, cold/warm runs; records versions and hardware; results → Delta table `bench.results` + CSV; a round is described by a file in the repository and its containers are created by Compose, because the Airflow DAG can only start them, without parameters | BE | AR, RR | Full round reproducible via `just bench` and via the Airflow DAG |
 | 4.4 | Analysis: comparison notebook + Superset dashboard | AE | DR | Charts by query, engine and scale |
@@ -239,7 +240,7 @@ To be removed: `flumen`, `Makefile`, `scripts/flumendata/`, `scripts/render_conf
 | ID | Task | Executor | Reviewers | Acceptance criteria |
 |---|---|---|---|---|
 | 5.1 | Caddy gateway (`gateway`): single entry point, routing by path or hostname, basic auth on the UIs without authentication, TLS (required for Trino password auth), gRPC (h2c) proxying of Spark Connect with token authentication; Superset behind the gateway: `ProxyFix` (`ENABLE_PROXY_FIX`: the client address for the login throttle, the scheme and the host) is switched on only when the gateway is the only way to reach Superset (port 8088 not published), and the gateway must send a `Host` equal to `PUBLIC_HOST` (the Host guard of `conf/superset/superset_config.py` answers 400 to any other name). Airflow behind the gateway: the gateway must send a `Host` equal to `PUBLIC_HOST` too (`conf/airflow/flumendata_auth.py`), `[api] base_url` is the public address while `[core] execution_api_server_url` stays on `localhost` (the tasks use it), and the api-server trusts proxy headers only when port 8085 is not published. | PE | SR, AR | Access from another computer on the LAN with everything authenticated |
-| 5.2 | Full security review (secrets, ports, images, permissions, Docker socket) | SR | — | No open blocking findings; the Spark image upgrades `libsqlite3-0` too (USN-9511-1), and the Hive and Spark images have the Ubuntu fix for CVE-2026-150246 if it is out |
+| 5.2 | Full security review (secrets, ports, images, permissions, Docker socket) | SR | — | No open blocking findings; the Spark image and the bench image (a third image on Ubuntu jammy) upgrade `libsqlite3-0` too (USN-9511-1), and the Hive, Spark and bench images have the Ubuntu fix for CVE-2026-150246 if it is out |
 | 5.3 | Unity Catalog 0.8 proof of concept (`uc`): Spark with a 3-level catalog, managed tables, impact on Trino and Superset; go/no-go ADR | SE | AR, RR | ADR published in EN/PT with a recommendation |
 | 5.4 | Release 2.0.0: EN/PT CHANGELOG, tag, PR `v2` → `main` | orchestrator | all | Green CI; checklist complete; one architecture diagram is left, because the target is what runs (Unity Catalog stays in it only if the ADR of 5.3 recommends it); before the PR, `stale-cache-check.sh` and `repro-check.sh` take the jars from the Maven mirror as `build-cached.sh` does (the weekly jobs start to run when the workflow reaches `main`, and Maven Central refuses hosted runners) |
 
@@ -249,7 +250,7 @@ To be removed: `flumen`, `Makefile`, `scripts/flumendata/`, `scripts/render_conf
 - Superset: TCP keepalive on gunicorn's listener, so that a client that vanished does not keep a connection slot of a worker that is no longer recycled (see `images/superset/serve.sh`).
 - MLflow 3 (with the model registry in Unity Catalog, if the PoC is approved).
 - Delta Connect (Python `DeltaTable` API over Spark Connect): server jars on the Spark image plus a lock override for `delta-spark` (candidate jars listed in the compatibility page).
-- Slimmer images: replace the full AWS SDK v2 bundle with the modules S3A needs; prune heavy unused jars from the metastore image after the 1.7 catalog tests.
+- Slimmer images: replace the full AWS SDK v2 bundle (also the 690 MB one in the bench image) with the modules S3A needs; prune heavy unused jars from the metastore image after the 1.7 catalog tests.
 - Optional checksum-pinned drop-ins for Spark-bundled jars flagged by Trivy (Jackson 2.21.7, snappy-java 1.1.10.9, lz4-java 1.11.4), each kept only if the 1.7 smoke tests pass (see "Accepted Trivy findings" in the compatibility page).
 - A larger Spark Connect driver heap when memory allows (it would raise the 64 MiB upload guard).
 - dbt (Spark adapter).
@@ -333,7 +334,7 @@ Agents **never** commit, push or change versions outside `versions.env`.
 - [x] 3.1 Airflow 3.4 image
 - [x] 3.2 Example DAGs
 - [x] 3.3 Phase 3 docs
-- [ ] 4.1 TPC-H data
+- [x] 4.1 TPC-H data
 - [ ] 4.2 Harness + adapters
 - [ ] 4.3 Isolated runner + results
 - [ ] 4.4 Analysis notebook and dashboard

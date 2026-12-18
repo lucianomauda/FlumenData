@@ -331,6 +331,36 @@ variable "HIVE_AWS_SDK_BUNDLE_SHA256" {
     error_message = "HIVE_AWS_SDK_BUNDLE_SHA256 is not set: build through 'just build' (see the header)."
   }
 }
+variable "DUCKDB_VERSION" {
+  validation {
+    condition     = DUCKDB_VERSION != null && DUCKDB_VERSION != ""
+    error_message = "DUCKDB_VERSION is not set: build through 'just build' (see the header)."
+  }
+}
+variable "DUCKDB_HTTPFS_SHA256_X86_64" {
+  validation {
+    condition     = DUCKDB_HTTPFS_SHA256_X86_64 != null && DUCKDB_HTTPFS_SHA256_X86_64 != ""
+    error_message = "DUCKDB_HTTPFS_SHA256_X86_64 is not set: build through 'just build' (see the header)."
+  }
+}
+variable "DUCKDB_HTTPFS_SHA256_AARCH64" {
+  validation {
+    condition     = DUCKDB_HTTPFS_SHA256_AARCH64 != null && DUCKDB_HTTPFS_SHA256_AARCH64 != ""
+    error_message = "DUCKDB_HTTPFS_SHA256_AARCH64 is not set: build through 'just build' (see the header)."
+  }
+}
+variable "DUCKDB_TPCH_SHA256_X86_64" {
+  validation {
+    condition     = DUCKDB_TPCH_SHA256_X86_64 != null && DUCKDB_TPCH_SHA256_X86_64 != ""
+    error_message = "DUCKDB_TPCH_SHA256_X86_64 is not set: build through 'just build' (see the header)."
+  }
+}
+variable "DUCKDB_TPCH_SHA256_AARCH64" {
+  validation {
+    condition     = DUCKDB_TPCH_SHA256_AARCH64 != null && DUCKDB_TPCH_SHA256_AARCH64 != ""
+    error_message = "DUCKDB_TPCH_SHA256_AARCH64 is not set: build through 'just build' (see the header)."
+  }
+}
 
 # Inputs of the lock target only (set by `just lock`, which refuses an empty
 # image). They have no validation: bake evaluates every target of the file, and a
@@ -346,7 +376,7 @@ variable "UV_LOCK_ARGS" {
 # ---- targets --------------------------------------------------------------------
 # Every image: what CI builds, scans, records and checks for reproducibility.
 group "default" {
-  targets = ["hive", "spark", "tests", "jupyter", "superset", "airflow"]
+  targets = ["hive", "spark", "tests", "jupyter", "superset", "airflow", "bench"]
 }
 
 # The images of the core stack (`just build stack`); the tests image is built by `just test`.
@@ -553,6 +583,50 @@ target "airflow" {
     SPARK_VERSION     = SPARK_VERSION
     PYTHON_VERSION    = PYTHON_VERSION
     DEBIAN_SNAPSHOT   = DEBIAN_SNAPSHOT
+  }
+}
+
+# Engine lab (task 4.1): every engine of the benchmark, the TPC-H data generator and the DuckDB extensions
+# (httpfs, tpch), on the official Spark image (Java and PySpark for Spark local mode) plus the S3A jars. It is
+# not the FlumenData Spark image: a target that starts from another local image would depend on the order of a
+# parallel bake. Not in the "stack" group: the core does not run it; `just bench-data` builds it.
+target "bench" {
+  inherits   = ["_common"]
+  dockerfile = "images/bench/Dockerfile"
+  tags       = ["flumendata.local/bench:${SPARK_VERSION}"]
+  output     = ["type=docker,rewrite-timestamp=true"]
+  labels = {
+    "org.opencontainers.image.title"     = "FlumenData engine lab"
+    "org.opencontainers.image.version"   = SPARK_VERSION
+    "org.opencontainers.image.revision"  = GIT_REVISION
+    "io.flumendata.component.spark"      = SPARK_VERSION
+    "io.flumendata.component.python"     = PYTHON_VERSION
+    "io.flumendata.component.hadoop-aws" = HADOOP_AWS_VERSION
+    "io.flumendata.component.aws-sdk"    = AWS_SDK_BUNDLE_VERSION
+    "io.flumendata.component.duckdb"     = DUCKDB_VERSION
+  }
+  args = {
+    SOURCE_DATE_EPOCH                = SOURCE_DATE_EPOCH
+    UBUNTU_SNAPSHOT                  = UBUNTU_SNAPSHOT
+    SPARK_IMAGE                      = SPARK_IMAGE
+    UV_IMAGE                         = UV_IMAGE
+    SPARK_VERSION                    = SPARK_VERSION
+    PYTHON_VERSION                   = PYTHON_VERSION
+    PYTHON_STANDALONE_RELEASE        = PYTHON_STANDALONE_RELEASE
+    PYTHON_STANDALONE_SHA256_X86_64  = PYTHON_STANDALONE_SHA256_X86_64
+    PYTHON_STANDALONE_SHA256_AARCH64 = PYTHON_STANDALONE_SHA256_AARCH64
+    HADOOP_VERSION                   = HADOOP_VERSION
+    HADOOP_AWS_VERSION               = HADOOP_AWS_VERSION
+    HADOOP_AWS_SHA256                = HADOOP_AWS_SHA256
+    AWS_SDK_BUNDLE_VERSION           = AWS_SDK_BUNDLE_VERSION
+    AWS_SDK_BUNDLE_SHA256            = AWS_SDK_BUNDLE_SHA256
+    ANALYTICS_ACCELERATOR_S3_VERSION = ANALYTICS_ACCELERATOR_S3_VERSION
+    ANALYTICS_ACCELERATOR_S3_SHA256  = ANALYTICS_ACCELERATOR_S3_SHA256
+    DUCKDB_VERSION                   = DUCKDB_VERSION
+    DUCKDB_HTTPFS_SHA256_X86_64      = DUCKDB_HTTPFS_SHA256_X86_64
+    DUCKDB_HTTPFS_SHA256_AARCH64     = DUCKDB_HTTPFS_SHA256_AARCH64
+    DUCKDB_TPCH_SHA256_X86_64        = DUCKDB_TPCH_SHA256_X86_64
+    DUCKDB_TPCH_SHA256_AARCH64       = DUCKDB_TPCH_SHA256_AARCH64
   }
 }
 

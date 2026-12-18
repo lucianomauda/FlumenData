@@ -202,6 +202,7 @@ ARG RUNTIME_UID=10002
 
 USER root
 
+# (images/bench repeats this step on the same base: change both together.)
 # Security upgrade of the C library packages only, from the pinned Ubuntu
 # snapshot (docs/reference/compatibility.md, "Reproducible apt"): the base image's
 # glibc predates a published fix. The sources are replaced by the snapshot, so
@@ -281,6 +282,7 @@ RUN --mount=type=bind,source=images/spark/verify-build.sh,target=/tmp/verify-bui
     install -o 0 -g 0 -m 0755 /tmp/src/healthcheck.sh /usr/local/bin/spark-healthcheck; \
     touch -d "@${SOURCE_DATE_EPOCH}" /opt/spark/conf /tmp/spark-conf /opt/spark/conf/* /tmp/spark-conf/* \
         /usr/local/bin/spark-entrypoint /usr/local/bin/spark-healthcheck; \
+    # (images/bench repeats the two removals below: change both together.) \
     rm -f /opt/spark/jars/derby*.jar; \
     rm -rf /opt/spark/jars/connect-repl; \
     groupadd --gid "${RUNTIME_UID}" sparkrt; \

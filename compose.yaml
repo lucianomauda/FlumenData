@@ -29,8 +29,8 @@
 # Profiles (optional components; no profile = core, always on)
 #   scale, sql, bi, orchestration, bench, gateway, uc, test, pipeline
 #   (test = the smoke-test container, pipeline = the Declarative Pipelines client, bench = the benchmark
-#   runner (a placeholder until task 4.3): never enable them for `up`; `just test`, `just pipeline-run`
-#   and `just bench-create` handle them)
+#   runner (a placeholder until task 4.3) and the TPC-H data generator: never enable them for `up`; `just test`,
+#   `just pipeline-run`, `just bench-create` and `just bench-data` handle them)
 #   Enable with `just up <profile>...`, COMPOSE_PROFILES in .env, or
 #   `docker compose --profile <name> up -d`.
 # =============================================================================
@@ -81,7 +81,12 @@ include:
   - path: compose/tests.yaml
     project_directory: .
     env_file: *env-files
-  # Later phases add: bench, gateway, uc.
+  # Engine lab (profile bench): the TPC-H data generator `bench-datagen`, run by `just bench-data`
+  # (images/bench). The benchmark runner placeholder stays in orchestration.yaml until task 4.3.
+  - path: compose/bench.yaml
+    project_directory: .
+    env_file: *env-files
+  # Later phases add: gateway, uc.
 
 # Networks (segmentation, plan condition H1)
 #

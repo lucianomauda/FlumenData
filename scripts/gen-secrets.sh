@@ -80,6 +80,8 @@ secrets=(
   "RUSTFS_ROOT_PASSWORD:hex"
   "S3_ACCESS_KEY:key"
   "S3_SECRET_KEY:hex"
+  "BENCH_S3_ACCESS_KEY:key"
+  "BENCH_S3_SECRET_KEY:hex"
   "JUPYTER_PASSWORD:hex"
   "SUPERSET_SECRET_KEY:b64"
   "SUPERSET_ADMIN_PASSWORD:hex"
@@ -142,6 +144,7 @@ cat <<EOF
 Credentials are stored in:  $env_file   (never committed, mode 600)
   RustFS console / admin:   RUSTFS_ROOT_USER / RUSTFS_ROOT_PASSWORD  (admin only)
   Workload S3 key:          S3_ACCESS_KEY / S3_SECRET_KEY  (limited to S3_BUCKETS)
+  Benchmark read-only key:  BENCH_S3_ACCESS_KEY / BENCH_S3_SECRET_KEY  (read only, bench/tpch/ only)
   PostgreSQL superuser:     POSTGRES_USER / POSTGRES_PASSWORD  (shell: just psql)
   Spark RPC shared secret:  SPARK_AUTH_SECRET  (spark.authenticate; never on a command line)
   JupyterLab password:      JUPYTER_PASSWORD  (random until you choose yours: just jupyter-password)

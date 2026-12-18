@@ -1,0 +1,60 @@
+# Engine lab (profile `bench`, plan task 4.1, ADR-009): the TPC-H data every engine reads.
+#
+# bench-datagen is a one-shot that `just bench-data [1|10]` runs (never `up`, never Airflow):
+#   1. tpchgen-cli (pinned in images/bench/uv.lock) writes Parquet files into the named volume
+#      `bench-data` at /data/tpch/sf<N>/<table>/, the staging area, and a manifest with the sha256 of
+#      every file (manifest.sha256). The generator is deterministic: the same scale factor gives the
+#      same manifest, and the script says whether it matches the previous one.
+#   2. the same files go to s3://bench/tpch/sf<N>/<table>/ (the manifest too), with the WORKLOAD key,
+#      and are read back and checked against the manifest. This is the one copy every engine reads.
+#   3. Spark Connect registers them as EXTERNAL Parquet tables bench_tpch_sf<N>.<table> in the metastore
+#      (location s3a://bench/tpch/sf<N>/<table>/), so that Spark and Trino see the same files. The tables
+#      only point at the files: dropping one never deletes data. Idempotent (drop and create).
+#   No Delta copy is built (decision D8 of phase 4): every engine of the comparison reads Parquet.
+#
+# Network: the client network only (RustFS and Spark Connect), like any other client. It holds the
+# workload S3 key (it writes), never the read-only benchmark key and never the root account. Nothing
+# is published. Hardening like the smoke-test container: dedicated uid, read-only root filesystem,
+# all capabilities dropped, no Docker socket; its one volume is the named volume below.
+#
+# Memory: the limit is the measured peak of scale factor 10 plus headroom (see the measurements in
+# the task 4.1 report); override with BENCH_DATAGEN_MEM_LIMIT. The generator uses 4 CPUs (BENCH_DATAGEN_CPUS; Docker refuses a limit above the host's CPU count).
+services:
+  bench-datagen:
+    extends:
+      file: compose/_common.yaml
+      service: hardened
+    profiles: [bench]
+    image: flumendata.local/bench:${SPARK_VERSION:?SPARK_VERSION is defined in versions.env}
+    pull_policy: never
+    restart: "no"
+    mem_limit: ${BENCH_DATAGEN_MEM_LIMIT:-1536m}
+    cpus: ${BENCH_DATAGEN_CPUS:-4}
+    user: "10004:10004"
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+    networks:
+      - default
+    # Only matters for a plain `docker compose run` without --no-deps (`just bench-data` uses --no-deps
+    # after checking that the stack is up).
+    depends_on:
+      spark-connect:
+        condition: service_healthy
+      storage-init:
+        condition: service_completed_successfully
+    environment:
+      HOME: /tmp
+      SPARK_REMOTE: sc://spark-connect:15002
+      AWS_ENDPOINT_URL: http://rustfs:9000
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:?run "just init" to generate secrets in .env}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?run "just init" to generate secrets in .env}
+      AWS_REGION: us-east-1
+    volumes:
+      - bench-data:/data
+    entrypoint: ["/usr/local/bin/bench-datagen"]
+    # The scale factor (1 or 10); `just bench-data 10` replaces it.
+    command: ["1"]
+
+volumes:
+  bench-data:

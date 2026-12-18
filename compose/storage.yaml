@@ -128,6 +128,8 @@ services:
       S3_ACCESS_KEY: ${S3_ACCESS_KEY:?run "just init" to generate secrets in .env}
       S3_SECRET_KEY: ${S3_SECRET_KEY:?run "just init" to generate secrets in .env}
       S3_BUCKETS: ${S3_BUCKETS:-lakehouse storage spark-events bench}
+      BENCH_S3_ACCESS_KEY: ${BENCH_S3_ACCESS_KEY:?run "just init" to generate secrets in .env}
+      BENCH_S3_SECRET_KEY: ${BENCH_S3_SECRET_KEY:?run "just init" to generate secrets in .env}
       RC_CONFIG_DIR: /tmp/rc
     entrypoint: ["/bin/sh", "-ec"]
     command:
@@ -136,6 +138,12 @@ services:
         enc_user="$$(jq -rn --arg v "$$ROOT_USER" '$$v | @uri')"
         enc_pass="$$(jq -rn --arg v "$$ROOT_PASSWORD" '$$v | @uri')"
         export RC_HOST_fd="http://$$enc_user:$$enc_pass@rustfs:9000"
+
+        # Neither client identity may alias the root account (a hand-edited .env).
+        [ "$$S3_ACCESS_KEY" != "$$ROOT_USER" ] \
+          || { echo "S3_ACCESS_KEY must differ from RUSTFS_ROOT_USER" >&2; exit 1; }
+        [ "$$BENCH_S3_ACCESS_KEY" != "$$ROOT_USER" ] \
+          || { echo "BENCH_S3_ACCESS_KEY must differ from RUSTFS_ROOT_USER" >&2; exit 1; }
 
         for b in $$S3_BUCKETS; do
           case "$$b" in *..*) echo "invalid bucket name: $$b" >&2; exit 1 ;; esac
@@ -164,4 +172,25 @@ services:
         fi
         rc admin user passwd fd "$$S3_ACCESS_KEY" --password-from-env S3_SECRET_KEY
         rc admin policy attach fd flumen-workload --user "$$S3_ACCESS_KEY"
-        echo "storage-init: buckets and workload identity ready"
+
+        # The READ-ONLY identity of the engine lab (BENCH_S3_ACCESS_KEY / BENCH_S3_SECRET_KEY), the only
+        # key the benchmark runner holds (task 4.3): list and read objects under bench/tpch/ and nothing
+        # else. No write, no delete, no other prefix of the bucket (the ListBucket statement is
+        # conditioned on the prefix `tpch/*`, which matches `tpch/` and below: a listing with
+        # the bare prefix `tpch` is refused, so sibling prefixes such as `tpchx/` cannot be
+        # listed), no other bucket. Tested on this RustFS release (task 4.0) and by tests/test_13_bench_data.py.
+        [ "$$BENCH_S3_ACCESS_KEY" != "$$S3_ACCESS_KEY" ] \
+          || { echo "BENCH_S3_ACCESS_KEY must differ from S3_ACCESS_KEY" >&2; exit 1; }
+        jq -n '{Version: "2012-10-17", Statement: [
+              {Effect: "Allow", Action: ["s3:GetBucketLocation"], Resource: ["arn:aws:s3:::bench"]},
+              {Effect: "Allow", Action: ["s3:ListBucket"], Resource: ["arn:aws:s3:::bench"],
+               Condition: {StringLike: {"s3:prefix": ["tpch/*"]}}},
+              {Effect: "Allow", Action: ["s3:GetObject"], Resource: ["arn:aws:s3:::bench/tpch/*"]}]}' > /tmp/bench-ro.json
+        rc admin policy create fd flumen-bench-tpch-ro /tmp/bench-ro.json
+        if ! rc admin user info fd "$$BENCH_S3_ACCESS_KEY" >/dev/null 2>&1; then
+          throwaway="$$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+          rc admin user add fd "$$BENCH_S3_ACCESS_KEY" "$$throwaway"
+        fi
+        S3_SECRET_KEY="$$BENCH_S3_SECRET_KEY" rc admin user passwd fd "$$BENCH_S3_ACCESS_KEY" --password-from-env S3_SECRET_KEY
+        rc admin policy attach fd flumen-bench-tpch-ro --user "$$BENCH_S3_ACCESS_KEY"
+        echo "storage-init: buckets, workload identity and benchmark read-only identity ready"

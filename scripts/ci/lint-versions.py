@@ -309,6 +309,20 @@ def check_locks(values: dict[str, str], errors: list[str]) -> None:
                     dep.replace(" ", "") == f"pyspark-client=={values.get('SPARK_VERSION')}",
                     f"{rel}: {dep!r} must be pyspark-client=={values.get('SPARK_VERSION')} (SPARK_VERSION)",
                 )
+        if pyproject.parent.name == "bench":
+            # DuckDB loads only extensions built for its own version, and the image bakes httpfs and tpch
+            # with the checksums of DUCKDB_VERSION: the Python package, its lock and the pin must agree.
+            want = f"duckdb=={values.get('DUCKDB_VERSION')}"
+            deps = [d.replace(" ", "") for d in data.get("project", {}).get("dependencies", [])]
+            expect(errors, want in deps, f"{rel}: dependencies must contain {want} (DUCKDB_VERSION)")
+            bench_lock = pyproject.with_name("uv.lock")
+            if bench_lock.is_file():
+                m = re.search(r'name = "duckdb"\nversion = "([^"]+)"', bench_lock.read_text(encoding="utf-8"))
+                expect(
+                    errors,
+                    bool(m) and m.group(1) == values.get("DUCKDB_VERSION"),
+                    f"{bench_lock.relative_to(ROOT)}: duckdb {m.group(1) if m else None} != DUCKDB_VERSION",
+                )
         if pyproject.parent.name == "airflow":
             # The Airflow image installs Airflow's own release, resolved against that release's official
             # constraints (images/airflow/gen-constraints.py): the pin, the constraints block and AIRFLOW_VERSION
@@ -397,7 +411,8 @@ def check_renovate(env_text: str, errors: list[str]) -> None:
         scoped = (
             rule.get("versioning", "").startswith("regex:") or "allowedVersions" in rule or "matchCurrentValue" in rule
         )
-        if not scoped or not names or "*" in names:
+        # A rule limited to files (a pyproject.toml) concerns the Python locks, not versions.env.
+        if not scoped or not names or "*" in names or rule.get("matchFileNames"):
             continue
         current = re2(rule["matchCurrentValue"]) if "matchCurrentValue" in rule else None
         matching = [

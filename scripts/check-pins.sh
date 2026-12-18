@@ -17,6 +17,7 @@
 #       exact tags flumendata.local/hive:<HIVE_VERSION> and
 #       flumendata.local/spark:<SPARK_VERSION>, flumendata.local/tests:<SPARK_VERSION> and
 #       flumendata.local/jupyter:<SPARK_VERSION> and
+#       flumendata.local/bench:<SPARK_VERSION> and
 #       flumendata.local/superset:<SUPERSET_VERSION> and
 #       flumendata.local/airflow:<AIRFLOW_VERSION> (values from versions.env);
 #   (c) LOCAL_BIND_ADDRESS is not a loopback address (it publishes endpoints
@@ -42,7 +43,11 @@
 #       is named flumendata_internal, it is `internal: true`, and only airflow
 #       and docker-socket-proxy join it (the proxy joins nothing else); the proxy
 #       has exactly the expected command and its one mount; bench-runner
-#       publishes nothing and is not privileged, not root, with no cap_add.
+#       publishes nothing and is not privileged, not root, with no cap_add;
+#       bench-datagen (the TPC-H data generator) publishes nothing, is not
+#       privileged, not root, has no cap_add, cap_drop ALL, a read-only root,
+#       only the default network, and neither the RustFS root account nor the
+#       read-only benchmark key in its environment.
 #       Only keys and verdicts are printed, never resolved values (secrets).
 #
 # Usage: scripts/check-pins.sh        (needs .env for parts (b) and (c) of .env)
@@ -161,7 +166,7 @@ AUTH_SERVICES="rustfs,jupyterlab,superset,airflow,caddy,gateway"
 # Never published, whatever the host_ip: services (regex) and ports.
 # docker-socket-proxy (no authentication, a Docker API behind it) and its ports 2375/2376 are never published;
 # bench-runner is started through that proxy and never published either.
-NEVER_SERVICES='^(postgres|postgres-init|hive-metastore|storage-init|superset-init|airflow-init|tests|pipeline|docker-socket-proxy|bench-runner|spark-worker-[0-9]+)$'
+NEVER_SERVICES='^(postgres|postgres-init|hive-metastore|storage-init|superset-init|airflow-init|tests|pipeline|docker-socket-proxy|bench-runner|bench-datagen|spark-worker-[0-9]+)$'
 NEVER_PORTS="5432 9083 7077 6066 8081 7078 7079 4040 2375 2376"
 # The command of docker-socket-proxy, one flag per line (compose/orchestration.yaml). The allowlist is the two
 # patterns: an exact container name, an anchored path. Any other flag (a wider -allowPOST, -allowfrom=0.0.0.0/0,
@@ -296,6 +301,19 @@ resolved_verdicts() {
     ins && svc == "bench-runner" && /^    privileged:[ ]*true/ { print svc ": must not be privileged" }
     ins && svc == "bench-runner" && /^    user:/ { split(unquote($2), bu, ":"); if (bu[1] == "" || bu[1] == "0" || bu[1] == "root") print svc ": must not run as root" }
     ins && svc == "bench-runner" && sect == "cap_add" && /^      - / { print svc ": cap_add is not allowed" }
+    # bench-datagen (the TPC-H data generator of `just bench-data`, task 4.1): a client of RustFS and Spark Connect with
+    # the workload key. Not privileged, not root, no cap_add, cap_drop ALL, read-only root, the client network only,
+    # and neither the RustFS root account nor the read-only benchmark key in its environment. Its volume is a named
+    # volume (a bind mount follows the general rule above); the Docker socket is refused by the general rule.
+    ins && svc == "bench-datagen" && /^    privileged:[ ]*true/ { print svc ": must not be privileged" }
+    ins && svc == "bench-datagen" && /^    user:/ { split(unquote($2), du, ":"); if (du[1] == "" || du[1] == "0" || du[1] == "root") print svc ": must not run as root" }
+    ins && svc == "bench-datagen" && sect == "cap_add" && /^      - / { print svc ": cap_add is not allowed" }
+    ins && svc == "bench-datagen" && /^    read_only:[ ]*true/ { dg_ro = 1 }
+    ins && svc == "bench-datagen" && sect == "cap_drop" && /^      - ["\047]?ALL["\047]?[ ]*$/ { dg_capall = 1 }
+    ins && svc == "bench-datagen" && sect == "networks" && /^      [A-Za-z0-9_.-]+:/ { dn = $1; sub(/:$/, "", dn); if (dn != "default") dg_net = dg_net " " dn }
+    ins && svc == "bench-datagen" && sect == "environment" && /^      (RUSTFS_ROOT_[A-Z_]*|RUSTFS_ACCESS_KEY|RUSTFS_SECRET_KEY|ROOT_USER|ROOT_PASSWORD|BENCH_S3_[A-Z_]*):/ {
+      dk = $1; sub(/:$/, "", dk); print svc ": must not receive " dk " (only the workload key)"
+    }
     ins && /^    (use_api_socket|volumes_from):/ { k = $1; sub(/:$/, "", k); if (k == "volumes_from" || $2 == "true") print svc ": " k " is not allowed" }
     ins && guarded(svc) &&/^    privileged:[ ]*true/ { t_priv = 1 }
     ins && guarded(svc) &&/^    user:/ {
@@ -342,6 +360,11 @@ resolved_verdicts() {
           if (jp[1] != "airflow" && jp[1] != "docker-socket-proxy") print jp[1] ": joins the internal network (only airflow and docker-socket-proxy may)"
         } else if (jp[1] == "docker-socket-proxy") print jp[1] ": joins a network that is not the internal one (only internal is allowed)"
       }
+      if ("bench-datagen" in seen) {
+        if (!dg_ro) print "bench-datagen: the root filesystem must be read_only"
+        if (!dg_capall) print "bench-datagen: cap_drop must contain ALL"
+        if (dg_net != "") print "bench-datagen: joins the network(s)" dg_net " (only default, the client network, is allowed)"
+      }
       if ("docker-socket-proxy" in seen) {
         if (cmd != ENVIRON["PROXY_COMMAND"]) print "docker-socket-proxy: its command is not the expected one (the two allowlist patterns and the six flags of scripts/check-pins.sh)"
         if (n_vol["docker-socket-proxy"] != 1) print "docker-socket-proxy: it must have exactly one mount (the Docker socket)"
@@ -362,6 +385,7 @@ if [ -f .env ]; then
     [ -n "$img" ] || continue
     if [ "$img" = "flumendata.local/hive:$hive_v" ] || [ "$img" = "flumendata.local/spark:$spark_v" ] \
       || [ "$img" = "flumendata.local/tests:$spark_v" ] || [ "$img" = "flumendata.local/jupyter:$spark_v" ] \
+      || [ "$img" = "flumendata.local/bench:$spark_v" ] \
       || { [ -n "$superset_v" ] && [ "$img" = "flumendata.local/superset:$superset_v" ]; } \
       || { [ -n "$airflow_v" ] && [ "$img" = "flumendata.local/airflow:$airflow_v" ]; }; then
       continue
