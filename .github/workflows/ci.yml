@@ -122,6 +122,10 @@ jobs:
           fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+      # Seven images (bench included) and the buildx cache: remove the unused preinstalled
+      # toolchains first, and print df before and after (scripts/ci/free-disk.sh).
+      - name: Free disk space
+        run: scripts/ci/free-disk.sh
       - run: scripts/ci/load-versions.sh BUILDKIT_IMAGE
       # The pinned Docker Engine, Buildx and Compose (bootstrap-host.sh's apt pinning), before
       # the builder is created; check-tools.sh then FAILS on any difference.
@@ -175,7 +179,8 @@ jobs:
   # own runner, with the builder's own cache, so it does not slow `bake` down or share its
   # disk, and a failure of the reproducibility check does not skip it. Timeout: about 11
   # minutes for hive, spark and tests plus roughly 4 more for jupyter (six images with
-  # superset and airflow, three builds each) on a developer machine with the downloads cached;
+  # superset and airflow, three builds each; seven with bench, task 4.1: its layers shared with spark,
+  # jupyter and tests are cache hits, and the job frees disk first, scripts/ci/free-disk.sh) on a developer machine with the downloads cached;
   # airflow adds about 4 (a --no-cache build of it took 83 s there, task 3.1 QA); a hosted
   # runner is several times slower, so 120 minutes still leave a wide margin.
   stale-cache:
@@ -188,6 +193,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # Seven images (bench included) and the buildx cache: remove the unused preinstalled
+      # toolchains first, and print df before and after (scripts/ci/free-disk.sh).
+      - name: Free disk space
+        run: scripts/ci/free-disk.sh
       - run: scripts/ci/load-versions.sh BUILDKIT_IMAGE
       - run: scripts/ci/install-docker.sh
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -212,6 +221,10 @@ jobs:
           fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+      # Seven images (bench included) and the buildx cache: remove the unused preinstalled
+      # toolchains first, and print df before and after (scripts/ci/free-disk.sh).
+      - name: Free disk space
+        run: scripts/ci/free-disk.sh
       - run: scripts/ci/load-versions.sh BUILDKIT_IMAGE
       # The same pinned Docker Engine and Buildx as the bake job: the scan rebuilds the images,
       # and a different builder would give other digests.
@@ -332,6 +345,10 @@ jobs:
           fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+      # Seven images (bench included) and the buildx cache: remove the unused preinstalled
+      # toolchains first, and print df before and after (scripts/ci/free-disk.sh).
+      - name: Free disk space
+        run: scripts/ci/free-disk.sh
       # Only BUILDKIT_IMAGE is exported to the job environment: scripts/check-pins.sh
       # rejects a process environment that overrides the keys of versions.env that
       # the compose files use.
@@ -365,8 +382,11 @@ jobs:
         run: scripts/ci/record-images.sh compare "${RUNNER_TEMP}/bake-metadata.json" "${DIGESTS}"
         env:
           DIGESTS: ${{ needs.bake.outputs.digests }}
-      # The runner's disk with every image built and the restored cache on it (six images, the Airflow
-      # image 2.01 GB of them): the figure to read before adding another one.
+      # The runner's disk with every image built and the restored cache on it (seven images: the Airflow
+      # image is 2.01 GB of them, and the bench image, task 4.1, adds about 2 GB of unique layers: 12 of
+      # its 15 layers are shared with spark, jupyter and tests, measured locally). The "Free disk space"
+      # step above has already removed the unused preinstalled toolchains: the figure to read before adding
+      # another image.
       - name: Disk after the build
         run: |
           { echo '### Disk after the build'; echo; echo '```'; df -h /; docker system df; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
