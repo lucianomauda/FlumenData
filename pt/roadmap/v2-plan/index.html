@@ -2576,7 +2576,7 @@
 </tr>
 <tr>
 <td>ADR-009</td>
-<td><strong>Benchmark</strong>: dados TPC-H gerados com <code>tpchgen-cli</code>, harness próprio em Python, cada engine num container com o <strong>mesmo limite de CPU e memória</strong></td>
+<td><strong>Benchmark</strong>: dados TPC-H gerados com <code>tpchgen-cli</code>, harness próprio em Python, cada engine num container com o <strong>mesmo limite de CPU e memória</strong>; todas as engines leem os mesmos arquivos Parquet de <code>s3://bench/tpch/sf{N}/</code> (decisão D8)</td>
 <td>Comparar sem limites</td>
 <td>Comparação justa e repetível; resultados gravados em tabela Delta</td>
 </tr>
@@ -2817,6 +2817,14 @@
 <td>≈ 3</td>
 <td>7,1</td>
 <td>permite ao Airflow iniciar e acompanhar o container de benchmark que o Compose criou, e nada mais; amostrado com <code>docker stats</code> (2026-12-17, tarefa 3.2): 5,3 MiB durante uma rodada de benchmark, 7,1 MiB depois de duas execuções completas do <code>just test</code></td>
+</tr>
+<tr>
+<td>bench-datagen</td>
+<td><code>bench</code></td>
+<td>1,5 GB (<code>BENCH_DATAGEN_MEM_LIMIT</code>)</td>
+<td>—</td>
+<td>—</td>
+<td>one-shot (<code>just bench-data</code>): gera os arquivos TPC-H, envia e registra as tabelas; RSS de cerca de 0,73 GB no SF10 (tpchgen-cli 514 MB, o processo Python 220 MB); o <code>memory.peak</code> do cgroup é 1537 MB, o próprio limite, porque o cache de páginas conta; medido na tarefa 4.1 (SF10 em 75 s)</td>
 </tr>
 <tr>
 <td>bench runner</td>
@@ -3115,10 +3123,10 @@
 <tbody>
 <tr>
 <td>4.1</td>
-<td>Dados: <code>tpchgen-cli</code> travado gera Parquet SF1 e SF10 em <code>s3://bench/tpch/sf{N}/</code> e em volume local; cópia Delta via Spark</td>
+<td>Dados: <code>tpchgen-cli</code> travado gera Parquet SF1 e SF10 em <code>s3://bench/tpch/sf{N}/</code> e em volume local; os mesmos arquivos registrados como tabelas Parquet EXTERNAS <code>bench_tpch_sf{N}.&lt;table&gt;</code> no metastore pelo Spark Connect (sem cópia Delta, decisão D8); uma chave S3 somente leitura limitada a <code>bench/tpch/</code>, criada pelo storage-init</td>
 <td>BE</td>
 <td>RR</td>
-<td>Geração determinística (mesmo checksum por execução)</td>
+<td>Geração determinística (mesmo checksum por execução); as contagens de linhas batem pelo Spark Connect e pelo Trino; a chave somente leitura é recusada em tudo fora de <code>bench/tpch/</code></td>
 </tr>
 <tr>
 <td>4.2</td>
@@ -3174,7 +3182,7 @@
 <td>Revisão de segurança completa (segredos, portas, imagens, permissões, socket do Docker)</td>
 <td>SR</td>
 <td>—</td>
-<td>Nenhum achado bloqueante aberto; a imagem do Spark também atualiza o <code>libsqlite3-0</code> (USN-9511-1), e as imagens do Hive e do Spark têm a correção do Ubuntu para o CVE-2026-150246, se ela já existir</td>
+<td>Nenhum achado bloqueante aberto; a imagem do Spark e a imagem do bench (uma terceira imagem em Ubuntu jammy) também atualizam o <code>libsqlite3-0</code> (USN-9511-1), e as imagens do Hive, do Spark e do bench têm a correção do Ubuntu para o CVE-2026-150246, se ela já existir</td>
 </tr>
 <tr>
 <td>5.3</td>
@@ -3198,7 +3206,7 @@
 <li>Superset: TCP keepalive no listener do gunicorn, para que um cliente que sumiu não prenda uma vaga de conexão de um worker que não é mais reciclado (veja <code>images/superset/serve.sh</code>).</li>
 <li>MLflow 3 (com registro de modelos no Unity Catalog, se a PoC for aprovada).</li>
 <li>Delta Connect (API <code>DeltaTable</code> do Python via Spark Connect): JARs de servidor na imagem do Spark mais um override de lock para o <code>delta-spark</code> (JARs candidatos listados na página de compatibilidade).</li>
-<li>Imagens mais enxutas: trocar o bundle completo do AWS SDK v2 pelos módulos que o S3A usa; remover JARs pesados não usados da imagem do metastore depois dos testes de catálogo da 1.7.</li>
+<li>Imagens mais enxutas: trocar o bundle completo do AWS SDK v2 (também o de 690 MB da imagem do bench) pelos módulos que o S3A usa; remover JARs pesados não usados da imagem do metastore depois dos testes de catálogo da 1.7.</li>
 <li>Substituições opcionais, travadas por checksum, de JARs empacotados com o Spark e apontados pelo Trivy (Jackson 2.21.7, snappy-java 1.1.10.9, lz4-java 1.11.4), cada uma mantida só se os smoke tests da 1.7 passarem (veja "Achados do Trivy aceitos" na página de compatibilidade).</li>
 <li>Um heap maior para o driver do Spark Connect quando a memória permitir (isso elevaria a proteção de 64 MiB para uploads).</li>
 <li>dbt (adapter Spark).</li>
@@ -3365,7 +3373,7 @@
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled checked/><span class="task-list-indicator"></span></label> 3.1 Imagem Airflow 3.4</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled checked/><span class="task-list-indicator"></span></label> 3.2 DAGs de exemplo</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled checked/><span class="task-list-indicator"></span></label> 3.3 Docs da fase 3</li>
-<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> 4.1 Dados TPC-H</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled checked/><span class="task-list-indicator"></span></label> 4.1 Dados TPC-H</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> 4.2 Harness + adapters</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> 4.3 Runner isolado + resultados</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> 4.4 Notebook e dashboard de análise</li>

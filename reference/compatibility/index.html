@@ -2713,10 +2713,16 @@
 <td>Gateway with authentication (profile <code>gateway</code>, task 5.1)</td>
 </tr>
 <tr>
-<td>Jupyter, bench runner, tests</td>
+<td>Jupyter, tests</td>
 <td><code>python:3.13.18-slim-trixie</code> (<code>PYTHON_SLIM_IMAGE</code>)</td>
 <td><code>PYTHON_VERSION</code></td>
 <td>Spark Connect clients</td>
+</tr>
+<tr>
+<td>Engine lab image (<code>images/bench</code>, task 4.1; the benchmark runner of task 4.3 runs it)</td>
+<td>On <code>SPARK_IMAGE</code> (Spark 4.3.0 with its PySpark, Java 21, Ubuntu 22.04) plus the three S3A jars of the Spark image and CPython 3.13.18 (<code>PYTHON_VERSION</code>) from python-build-standalone, like the Spark image. Engines, locked with hashes in <code>images/bench/uv.lock</code> (wheels only): DuckDB 2.0.1 (<code>DUCKDB_VERSION</code>) with the <code>httpfs</code> and <code>tpch</code> extensions baked (<code>DUCKDB_HTTPFS_SHA256_*</code>, <code>DUCKDB_TPCH_SHA256_*</code>), Polars 2.2.0, pandas 3.1.2, PyArrow 25.0.1, DataFusion 55.0.0, Daft 0.7.26, Sail (<code>pysail</code>) 0.8.0, the Trino client 0.341.0, psutil 7.2.2 and tpchgen-cli 4.0.0 (Apache-2.0; the TPC-H data generator)</td>
+<td><code>duckdb</code> (Python) exactly <code>DUCKDB_VERSION</code>, and the extension files are built for that exact DuckDB; <code>pyspark-client</code> (locked, not installed: the image ships PySpark) exactly <code>SPARK_VERSION</code>; Python minor <code>PYTHON_VERSION</code>; <code>hadoop-aws</code> exactly the Hadoop bundled with Spark; <code>pyarrow</code> below 26 while Daft 0.7.26 requires it</td>
+<td>Every engine reads the same Parquet files from RustFS. The image is <strong>not</strong> built on the FlumenData Spark image: bake builds the default group in parallel and refuses named contexts, so a target that started from another local image could run before it exists or from a stale one. DuckDB loads only extensions of its exact version, signed by the DuckDB team: the build installs both from a local repository (files fetched with <code>ADD --checksum</code>), then <code>LOAD</code>s them with autoinstall and autoload off, which checks the signature; nothing is downloaded when DuckDB runs. The <code>tpch</code> extension is there for its <code>tpch_answers()</code> reference at test time (task 4.2); no answer file is ever committed (TPC EULA). pandas 3 makes <code>pyspark-client</code> 4.3.0 print a <code>FutureWarning</code> (PySpark does not yet fully support pandas 3): the adapters avoid <code>toPandas</code> and pandas UDFs. <code>just lock bench</code> regenerates the lock</td>
 </tr>
 <tr>
 <td><code>uv</code></td>
@@ -2768,8 +2774,12 @@
 <td>CPython 3.13.18 from python-build-standalone release <code>PYTHON_STANDALONE_RELEASE</code>, added with <code>ADD --checksum</code> (<code>PYTHON_STANDALONE_SHA256_*</code>) and set as <code>PYSPARK_PYTHON</code>; it is the only Python in the image. These builds need glibc 2.17 or later, so they run on the Ubuntu 22.04 base. Executor libraries (pandas, pyarrow, numpy) are installed into it from a <code>uv.lock</code></td>
 </tr>
 <tr>
-<td>Jupyter, bench, tests</td>
+<td>Jupyter, tests</td>
 <td><code>PYTHON_SLIM_IMAGE</code> = <code>python:3.13.18-slim-trixie</code></td>
+</tr>
+<tr>
+<td>Engine lab image, benchmark runner (task 4.1)</td>
+<td>CPython 3.13.18 from python-build-standalone, exactly as in the Spark image (<code>ADD --checksum</code>, <code>PYTHON_STANDALONE_SHA256_*</code>); the only Python in the image; <code>verify-build.sh</code> checks the minor and the patch version</td>
 </tr>
 <tr>
 <td>Airflow</td>
@@ -3246,6 +3256,12 @@
 <td>task 2.4</td>
 </tr>
 <tr>
+<td>pyarrow 25.0.1 in the bench image</td>
+<td>CVE-2026-92287 (Parquet modular encryption: the KMS URL is passed through to a KmsClient; fixed in 26.0.0; <a href="https://security.apache.org/projects/arrow/">Apache Arrow security</a>, <a href="https://osv.dev/vulnerability/CVE-2026-92287">OSV</a>)</td>
+<td>Rated moderate by Apache (8.1 in NVD-based sources); Trivy does not report it at HIGH. Not reachable: the lab reads no encrypted Parquet and configures no KmsClient. The bump to 26 is blocked by <code>daft</code> 0.7.26 (<code>pyarrow&lt;26</code>, <code>renovate.json</code> caps the bench pyarrow the same way)</td>
+<td>Accepted while no Parquet modular encryption or KMS client is configured; recheck when Daft allows pyarrow 26</td>
+</tr>
+<tr>
 <td>Image scanning</td>
 <td>—</td>
 <td>Vulnerability scanning of every pinned and built image in CI with Trivy (<code>TRIVY_IMAGE</code>), with an expiring ignore file for the risks accepted above; see <a href="#tooling">Tooling</a></td>
@@ -3274,6 +3290,7 @@
 <li><strong>H9.</strong> Superset (<code>superset</code>, image <code>flumendata.local/superset</code>) publishes its port on <code>BIND_ADDRESS</code> only because it authenticates every request itself (the default database login, a strong <code>SECRET_KEY</code> and the login throttle of <code>conf/superset/superset_config.py</code>), and it never has a Kerberos, LDAP or OAuth configuration; it runs as uid 1000 (never root), with <code>read_only</code>, <code>cap_drop: ALL</code> and <code>no-new-privileges</code>, no setuid-dependent step, and its only database connections are the PostgreSQL metadata database (<code>psycopg2-binary</code> with its own bundled libraries) and Trino over HTTP. The image has no compiler, no <code>-dev</code> package, no <code>libpq5</code>, no <code>dpkg-dev</code>, no <code>libdpkg-perl</code>, no pip and no uv (the <code>ldd</code> check of the build proves that no file links a removed library; <code>verify-build.sh</code> fails the build if <code>dpkg-source</code> or a <code>Dpkg/Source</code> module, which those two packages ship, or a setuid or setgid file exists). The rows rest on these facts: <code>curl</code> runs only in the healthcheck, against the fixed URL <code>http://127.0.0.1:8088/health</code>; SQLite is not Superset's metadata database and Superset's default <code>PREVENT_UNSAFE_DB_CONNECTIONS</code> keeps users from pointing a database connection at a SQLite file (do not turn it off); users do not upload files that reach SQLite, zlib's <code>minizip</code> (which the Debian <code>zlib1g</code> binary does not contain) or Arrow IPC readers; there is no results backend and no Redis, so <code>msgpack</code> and <code>pyarrow</code> never see data from outside the process (the caches are <code>SimpleCache</code> in memory); the libraries bundled in <code>psycopg2-binary</code> (libpq, OpenSSL, MIT Kerberos and OpenLDAP, not seen by Trivy) are used only by the metadata connection, with <code>gssencmode=disable</code> and no LDAP or Kerberos configuration; nothing runs <code>pip</code>, <code>uv</code>, <code>wheel</code> or <code>setuptools</code> commands. Adding a results backend or Redis, enabling Kerberos, LDAP or SAML, running <code>ENABLE_PROXY_FIX</code> behind another proxy without review, or giving the container a capability reopens these rows. So does adding a database connection that runs on <code>apsw</code> (<code>gsheets://</code>, <code>shillelagh+safe://</code>, <code>metricflow://</code>): it brings into use a SQLite that no row covers (see "Libraries bundled in <code>apsw</code> and <code>pyarrow</code>"). The ignores are scoped to the tar of this image.</li>
 <li><strong>H10.</strong> Airflow (<code>airflow</code>, image <code>flumendata.local/airflow</code>) publishes its port on <code>BIND_ADDRESS</code> only because it authenticates every request itself: the FAB auth manager (salted scrypt password hashes in the <code>airflow</code> database, no anonymous role, no self-registration) behind the login guard of <code>conf/airflow/flumendata_auth.py</code>. The guard answers 400 to an unknown <code>Host</code> and allows at most four password checks at a time (more get 429). It reads the body of every <code>POST</code> under <code>/auth/</code> first, within 10 seconds and 64 KiB, and only then lets the request take one of the four slots, so a request whose body never ends holds none. The routes that take a password are <code>/auth/token</code>, <code>/auth/token/cli</code>, FAB's <code>/auth/api/v1/security/login</code> and the form <code>/auth/login/</code>. The FAB provider 3.12 limits each to five attempts per 40 seconds (<code>/auth/token</code> and <code>/auth/token/cli</code> share one counter). The form counts every <code>POST</code>, correct logins included. The three API routes count only failures, and only when the answer is sent, so simultaneous requests all pass the check together. The limit of four at once closes that gap. The guard also answers 404 to the API documentation pages that load scripts from public CDNs, and sets <code>X-Frame-Options</code> and <code>X-Content-Type-Options</code>. The service does not start without that file. <code>X-Forwarded-For</code> and similar headers are never read (<code>--proxy-headers</code> stays off while the port is published directly). A token or browser session issued before a password change ends within about 2 seconds of it (<code>[fab] cache_ttl = 1</code>; the default 30 would leave a stolen token a window to set its own new password), and the UI session and its token last 12 hours. The service runs as uid 50000 (never root), on the client network and on <code>internal</code> (shared only with <code>docker-socket-proxy</code>, condition H11), with <code>read_only</code>, <code>cap_drop: ALL</code> and <code>no-new-privileges</code>, no setuid or setgid file, no Docker socket, no pip and no uv (<code>verify-build.sh</code> fails the build otherwise). The Debian rows rest on these facts: the image has no compiler, no <code>-dev</code> package, no <code>git</code>, <code>curl</code>, <code>wget</code>, <code>ssh</code>, <code>sudo</code>, Docker CLI, GnuPG (only <code>gpgv</code>), SQLite shell, database client, ODBC driver, LDAP tool, <code>netcat</code> or <code>ping</code> (<code>images/airflow/purge-packages.txt</code>, checked by <code>verify-build.sh</code>). <strong>Perl is not gone:</strong> <code>perl-base</code> is essential, so <code>/usr/bin/perl</code> exists; the image has no <code>perl</code> package, no <code>Archive::Tar</code> and no Perl program, and nothing runs it. The only code that runs in the image is Airflow and the DAGs, which the admin writes and which are mounted read-only. DAG code must not feed untrusted input to <code>sqlite3</code>, to an XML parser (the expat row) or to the tools of the util-linux, ncurses and acl rows. A DAG runs with the rights of the service and inherits its environment (the database password and the Fernet key included), so whoever can write to <code>dags/</code> is an administrator, and so is whoever can write to <code>pipelines/</code>: the medallion DAG runs <code>pipelines/run.py</code> and the code it loads (it passes that process only <code>SPARK_REMOTE</code> and a few variables of the locale and the path, but the code runs as the same user in the same container). Both directories are mounted read-only.</li>
 <li><strong>H11.</strong> The Docker socket proxy (<code>docker-socket-proxy</code>, <code>wollomatic/socket-proxy</code>, <code>DOCKER_SOCKET_PROXY_IMAGE</code>) runs as root (<code>user: "0:0"</code>) with no capability: the owner of the socket may open it without one, and this needs no group id of the host, so it is the same on WSL2, bare metal and a LAN server. It is the one service that stays root (PostgreSQL starts as root and drops to its own user), and that holds only while the container has <code>cap_drop: ALL</code>, <code>no-new-privileges</code>, the default seccomp profile, a read-only root filesystem and the host's Docker socket (<code>DOCKER_SOCKET</code>, read-only) as its only mount; no published port; the <code>internal</code> network only, shared with <code>airflow</code>, the one client <code>-allowfrom</code> accepts; and the allowlist of exactly four calls on <code>flumendata-bench-runner-1</code> (GET <code>json</code> and <code>logs</code>, POST <code>start</code> and <code>stop</code>, no API version prefix, no other name). <code>scripts/check-pins.sh</code> enforces the command, the one mount, the network, the read-only root and the dropped capabilities, and that no other service names the socket. A user-namespace remap or an enforcing SELinux host is not supported: the proxy could not open the socket and would fail closed. Rootless Docker is neither supported nor tested. Three conditions for task 4.3: inspect returns the runner's environment to any DAG, so no credential that Airflow should not have may be in it; the runner never gets the socket, <code>privileged</code>, root or a writable host mount; and it prints no secret, because its output becomes a task log. A create path, a capability, a published port, <code>-allowbindmountfrom</code>, another client or another network reopens the acceptance.</li>
+<li><strong>H12.</strong> The engine-lab image <code>flumendata.local/bench</code> (task 4.1) carries the same Spark jars as the Spark image, so the accepted rows whose ignore paths are <code>opt/spark/jars/...</code> (they are not scoped to one image) also cover it. Accepted only while the bench image: runs as uid 10004 with <code>read_only</code>, <code>cap_drop: ALL</code> and <code>no-new-privileges</code>; has no Docker socket and no published port; joins the <code>default</code> network only; binds every JVM and gRPC listener inside the container to loopback (condition C7 of the 4.2 and 4.3 runner: <code>spark.ui.enabled=false</code>, <code>spark.driver.bindAddress</code> and <code>spark.driver.host</code> set to 127.0.0.1, Sail on 127.0.0.1); and reads only the generated TPC-H data. For this service <code>scripts/check-pins.sh</code> refuses root, privileged mode, added capabilities, a writable root filesystem, a mount of the host root, a published port and any network but <code>default</code>; <code>no-new-privileges</code> and the exact uid 10004 come from the <code>hardened</code> template and the image, and task 4.3 adds check-pins rules for them.</li>
 </ul>
 <table>
 <thead>
@@ -3290,7 +3307,7 @@
 <td>netty relocated inside the AWS SDK bundles: 4.1.100 in <code>bundle-2.24.6</code> (Hive), 4.1.126 in <code>bundle-2.35.4</code> (Spark); modules <code>netty-codec</code>, <code>-codec-http</code>, <code>-codec-http2</code>, <code>-handler</code></td>
 <td>CRITICAL CVE-2026-75595 / GHSA-c4c3-7fpv-j4q5 (<code>netty-handler</code>); HIGH CVE-2026-42583 / GHSA-mj4r-2hfc-f8p6, CVE-2026-59901 / GHSA-558v-64gr-wgg4, CVE-2026-33870 / GHSA-pwqr-wmgm-9rr8, CVE-2026-42584 / GHSA-57rv-r2g8-2cj3, CVE-2026-42587 / GHSA-f6hv-jmp6-3vwv, CVE-2026-55831 / GHSA-6jqx-86gh-f27w, CVE-2026-55833 / GHSA-mvh2-crg5-v77c, CVE-2026-56745 / GHSA-jppx-w49h-x2qq, CVE-2026-33871 / GHSA-w9fj-cfpg-grvv, CVE-2026-56819 / GHSA-93wv-jw9v-4972, CVE-2026-44249 / GHSA-3qp7-7mw8-wx86, CVE-2026-45416 / GHSA-x4gw-5cx5-pgmh, CVE-2026-50010 / GHSA-c653-97m9-rcg9</td>
 <td>The CRITICAL one is server-side SNI handling, which the S3A client does not use (assessed, not tested); the SDK's netty is a client toward the internal RustFS only. <strong>Accept.</strong> A newer SDK bundle is not recommended (it diverges from what <code>hadoop-aws</code> was qualified against)</td>
-<td>H1, H5</td>
+<td>H1, H5, H12</td>
 <td><code>opt/hive/lib/bundle-*.jar</code>, <code>opt/spark/jars/bundle-*.jar</code></td>
 </tr>
 <tr>
@@ -3304,42 +3321,42 @@
 <td>Spark's own netty 4.2.13.Final (<code>netty-handler</code>, <code>-codec-http</code>, <code>-codec-http2</code>, <code>-codec-compression</code>, <code>-resolver-dns</code>; the copies that were inside the removed <code>connect-repl</code> client jar are gone, count derived, not re-scanned)</td>
 <td>CVE-2026-75595 / GHSA-c4c3-7fpv-j4q5 (CRITICAL), CVE-2026-44249 / GHSA-3qp7-7mw8-wx86, CVE-2026-45416 / GHSA-x4gw-5cx5-pgmh, CVE-2026-50010 / GHSA-c653-97m9-rcg9, CVE-2026-55831 / GHSA-6jqx-86gh-f27w, CVE-2026-55833 / GHSA-mvh2-crg5-v77c, CVE-2026-56745 / GHSA-jppx-w49h-x2qq, CVE-2026-56819 / GHSA-93wv-jw9v-4972, CVE-2026-59901 / GHSA-558v-64gr-wgg4, CVE-2026-45674 / GHSA-676x-f7gg-47vc, CVE-2026-47691 / GHSA-5pvg-856g-cp85</td>
 <td>These are Spark's own jars; Spark 4.3.0 still ships netty 4.2.13.Final (read in the image, 2026-12-15), so there is no Spark release to wait for yet. They are reachable through Spark RPC and the UIs (internal network, H1, H2) and through Spark Connect (15002), which is on the client network and on <code>LOCAL_BIND_ADDRESS</code>. The CRITICAL CVE-2026-75595 needs a TLS server that selects certificates by SNI (<a href="https://github.com/advisories/GHSA-c4c3-7fpv-j4q5">GHSA-c4c3-7fpv-j4q5</a>), and no <code>spark.ssl.*</code> is set. CVE-2026-56819 in <code>codec-http2</code> needs <code>DelegatingDecompressorFrameListener</code> (<a href="https://github.com/advisories/GHSA-93wv-jw9v-4972">GHSA-93wv-jw9v-4972</a>), which gRPC is not known to use (not traced). <strong>Accept</strong>, and re-evaluate when a Spark release moves netty; overriding netty inside Spark is not recommended</td>
-<td>H1, H2</td>
+<td>H1, H2, H12</td>
 <td><code>opt/spark/jars/netty-*.jar</code></td>
 </tr>
 <tr>
 <td>Jackson, every copy: <code>jackson-databind</code> and <code>jackson-core</code> 2.21.2 (Spark jars), 2.19.2 (<code>parquet-jackson</code>), 2.18.6 (shaded in <code>hadoop-client-runtime</code>), 2.18.1 (<code>parquet-hadoop-bundle</code>), 2.16.1 (Hive <code>lib</code>, Spark <code>hive-metastore-client</code>)</td>
 <td>databind: CVE-2026-54512 / GHSA-j3rv-43j4-c7qm, CVE-2026-54513 / GHSA-rmj7-2vxq-3g9f, CVE-2026-68497 / GHSA-q4xh-88c3-wmh7, CVE-2026-91776 / GHSA-wv8q-qhhj-9h54, CVE-2026-91777 / GHSA-cxp5-3px4-pw24; core: CVE-2026-68494 / GHSA-r7wm-3cxj-wff9, CVE-2026-89407 / GHSA-p6pp-m3f8-5c89, CVE-2026-89425 / GHSA-7hhh-6rmp-j9qf</td>
 <td>Only CVE-2026-54512 and CVE-2026-54513 need polymorphic typing, and no default typing is enabled (assessed, not tested). The others are denial of service with their own preconditions: CVE-2026-91777 needs an <code>@JsonIdentityInfo</code> collection, CVE-2026-91776 a name-based type with <code>defaultImpl</code>, CVE-2026-68497 a <code>Duration</code> or <code>XMLGregorianCalendar</code> field, CVE-2026-68494 the async parser, CVE-2026-89425 a <code>DataInput</code> parser, CVE-2026-89407 <code>looksLikeValidNumber</code> on a very long string. The worst case is a hung or crashed executor or driver from crafted JSON. Whoever can reach Spark Connect can already run code, so what remains is a user loading untrusted files. <strong>Accept</strong></td>
-<td>H1, H2</td>
+<td>H1, H2, H12</td>
 <td><code>opt/hive/lib/jackson-*.jar</code>, <code>opt/hive/lib/parquet-hadoop-bundle-*.jar</code>, <code>opt/hive-metastore-client/jackson-*.jar</code>, <code>opt/hive-metastore-client/parquet-hadoop-bundle-*.jar</code>, <code>opt/spark/jars/jackson-*.jar</code>, <code>opt/spark/jars/parquet-jackson-*.jar</code>, <code>opt/spark/jars/hadoop-client-runtime-*.jar</code></td>
 </tr>
 <tr>
 <td><code>libthrift</code> 0.16.0 (Hive <code>lib</code>, Spark <code>jars</code>, Spark <code>hive-metastore-client</code>)</td>
 <td>CVE-2026-43869 / GHSA-7pwc-h2j2-rjgj, CVE-2026-43871 / GHSA-8wv5-x4w7-5gww, CVE-2026-48586 / GHSA-6h9h-5c4r-fqgf</td>
 <td>The fix (0.23.0 and 0.24.0) needs a Hive release; the Thrift port is never published. <strong>Accept</strong></td>
-<td>H1</td>
+<td>H1, H12</td>
 <td><code>opt/hive/lib/libthrift-*.jar</code>, <code>opt/hive-metastore-client/libthrift-*.jar</code>, <code>opt/spark/jars/libthrift-*.jar</code></td>
 </tr>
 <tr>
 <td>jetty 9.4.57 (Hive <code>jetty-http</code>, <code>jetty-security</code>), 9.4.58 shaded in <code>hadoop-client-runtime</code>, 12.1.8 <code>jetty-security</code> in <code>spark-core</code></td>
 <td>CVE-2026-2332 / GHSA-355h-qmc2-wpwf, CVE-2026-10050 / GHSA-2fvj-hgj9-j2gr</td>
 <td>Web endpoints are the Spark UIs behind the gateway; the metastore's HTTP servlets are disabled. <strong>Accept</strong></td>
-<td>H2, H6</td>
+<td>H2, H6, H12</td>
 <td><code>opt/hive/lib/jetty-*.jar</code>, <code>opt/spark/jars/hadoop-client-runtime-*.jar</code>, <code>opt/spark/jars/spark-core_*.jar</code></td>
 </tr>
 <tr>
 <td><code>snappy-java</code> 1.1.10.8 (Spark) and 1.1.10.4 (Hadoop libraries in Hive)</td>
 <td>CVE-2026-108106 / GHSA-q233-g92q-qxp6, CVE-2026-93451 / GHSA-gwq9-9ffj-mvrv</td>
 <td>The input is compressed data: CVE-2026-108106 is an unbounded allocation sized by the length declared in the data (out-of-memory, denial of service) and CVE-2026-93451 a heap overflow in the typed-array decompression methods, so the risk is a user reading untrusted compressed data files (Parquet and shuffle data use snappy), not the network. <strong>Accept.</strong> Optional drop-in: 1.1.10.9 (see backlog)</td>
-<td>H1</td>
+<td>H1, H12</td>
 <td><code>opt/hadoop/share/hadoop/common/lib/snappy-java-*.jar</code>, <code>opt/spark/jars/snappy-java-*.jar</code></td>
 </tr>
 <tr>
 <td><code>lz4-java</code> 1.11.0 (Spark)</td>
 <td>CVE-2026-106451 / GHSA-mcr4-qmvw-px4g</td>
 <td>Temporary-file handling; services run with read-only roots and private <code>/tmp</code>. <strong>Accept.</strong> Optional drop-in: 1.11.4 (see backlog)</td>
-<td>H3</td>
+<td>H3, H12</td>
 <td><code>opt/spark/jars/lz4-java-*.jar</code></td>
 </tr>
 <tr>
@@ -3353,7 +3370,7 @@
 <td><code>guava</code> 22.0 / 27.0-jre / 32.0.1 (shaded) / 33.4.8 / 33.6.0 (all copies)</td>
 <td>CVE-2026-102554 / GHSA-xxph-c9ww-hj94</td>
 <td>Transitive libraries of Hadoop, Hive and Spark behind the internal network (H1). <strong>Accept</strong></td>
-<td>H1</td>
+<td>H1, H12</td>
 <td><code>opt/hive/lib/guava-*.jar</code>, <code>opt/hadoop/share/hadoop/common/lib/guava-*.jar</code>, <code>opt/hadoop/share/hadoop/common/lib/hadoop-shaded-guava-*.jar</code>, <code>opt/hive-metastore-client/guava-*.jar</code>, <code>opt/spark/jars/guava-*.jar</code>, <code>opt/spark/jars/spark-network-common_*.jar</code>, <code>opt/spark/jars/hadoop-client-runtime-*.jar</code></td>
 </tr>
 <tr>
@@ -3388,7 +3405,7 @@
 <td><code>jline</code> 3.9.0 / 3.25.0 / 3.29.0</td>
 <td>jline-builtins CVE-2026-77422 / GHSA-r2xf-8xr9-62gw and CVE-2026-77423 / GHSA-2v9w-34q6-wpqx, jline-remote-telnet CVE-2026-56740 / GHSA-47qp-hqvx-6r3f and CVE-2026-56741 / GHSA-2r2c-cx56-8933</td>
 <td>Transitive libraries of Hadoop, Hive and Spark behind the internal network (H1). <strong>Accept</strong></td>
-<td>H1</td>
+<td>H1, H12</td>
 <td><code>opt/hive/lib/jline-*.jar</code>, <code>opt/spark/jars/jline-*.jar</code>, <code>opt/spark/jars/hadoop-client-runtime-*.jar</code></td>
 </tr>
 <tr>
@@ -3402,7 +3419,7 @@
 <td>AWS SDK <code>cloudfront</code> module inside the SDK bundles (2.24.6 in Hive, 2.35.4 in Spark)</td>
 <td>GHSA-443w-3rq3-5m5h</td>
 <td>S3A never calls the CloudFront client. <strong>Accept</strong></td>
-<td>none</td>
+<td>none, H12</td>
 <td><code>opt/hive/lib/bundle-*.jar</code>, <code>opt/spark/jars/bundle-*.jar</code></td>
 </tr>
 <tr>
