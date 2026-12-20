@@ -23,9 +23,12 @@ The `justfile` in the repository root is the command-line interface of FlumenDat
 | `just superset-password` | Chooses or changes the Superset `admin` password, in Superset and in `.env` |
 | `just airflow-password` | Chooses or changes the Airflow `admin` password, in Airflow's database and in `.env` |
 | `just dag-run <dag_id> [--timeout <s>]` | Runs one Airflow DAG to the end and prints the result |
-| `just bench-create` | Creates the benchmark runner container of a round and scenario, for the benchmark DAG to start |
-| `just bench-scenario` | Gives RustFS, the Spark cluster and Trino the budget of a benchmark scenario (`4x4` or `4x8`) |
-| `just bench` | Runs a benchmark round without Airflow and loads the results into `bench.results` |
+| `just bench-data [sf]` | Generates the benchmark data (TPC-H derived, Parquet) into the `bench` bucket of RustFS |
+| `just bench-create [round] [scenario]` | Creates the benchmark runner container of a round and scenario, for the benchmark DAG to start |
+| `just bench-scenario <scenario>` | Gives RustFS, the Spark cluster and Trino the budget of a benchmark scenario (`4x4` or `4x8`) |
+| `just bench [round] [scenario]` | Runs a benchmark round without Airflow and loads the results into `bench.results` |
+| `just bench-load` | Loads the result rows of the results volume into `bench.results` (idempotent) |
+| `just bench-export` | Writes `bench.results` as a CSV under `$DATA_DIR/bench/results/` |
 | `just bench-reset` | Deletes the benchmark results (table and results volume), after a confirmation |
 | `just clean [--yes] [--data]` | Removes containers and networks, and with `--data` also the data |
 | `just lint [check...]` | Runs the CI lint and consistency checks |
@@ -45,7 +48,7 @@ just init
 
 First-time setup, safe to repeat. It checks that `conf/`, `tests/`, `notebooks/`, `pipelines/` and `dags/` are world-readable (the containers run as other uids; a umask 027 or 077 checkout fails here with the fix `chmod -R a+rX conf tests notebooks pipelines dags`; for the same reason never put a credential in `conf/`, which is world-readable by design: secrets live in `.env`), runs `scripts/gen-secrets.sh`, creates `$DATA_DIR/rustfs` and `$DATA_DIR/notebooks` with mode 700 and the marker `$DATA_DIR/.flumendata-data`, prints the resolved data directory and runs `scripts/check-pins.sh`.
 
-`scripts/gen-secrets.sh` creates `.env` from `.env.example` only when `.env` does not exist, fills every empty secret with a random value, sets `HOST_UID` and `HOST_GID`, and never overwrites a value that is already set (so a `JUPYTER_PASSWORD` you chose stays). `scripts/gen-secrets.sh --set KEY` writes one key from standard input into `.env`, atomically and keeping `.env` a symlink if it is one; `just jupyter-password`, `just superset-password` and `just airflow-password` use it. Run it again after an upgrade to add keys a newer version needs: an older `.env` lacks keys such as `SPARK_AUTH_SECRET`, `JUPYTER_PASSWORD`, `TRINO_SHARED_SECRET` and the Superset and Airflow ones, and because Compose reads them even for profiles that are off, every recipe stops with a message to run `just init` until they exist. It does not run as root.
+`scripts/gen-secrets.sh` creates `.env` from `.env.example` only when `.env` does not exist, fills every empty secret with a random value, sets `HOST_UID` and `HOST_GID`, and never overwrites a value that is already set (so a `JUPYTER_PASSWORD` you chose stays). `scripts/gen-secrets.sh --set KEY` writes one key from standard input into `.env`, atomically and keeping `.env` a symlink if it is one; `just jupyter-password`, `just superset-password` and `just airflow-password` use it. Run it again after an upgrade to add keys a newer version needs: an older `.env` lacks keys such as `SPARK_AUTH_SECRET`, `JUPYTER_PASSWORD`, `TRINO_SHARED_SECRET`, the Superset and Airflow ones and `BENCH_S3_ACCESS_KEY` and `BENCH_S3_SECRET_KEY` (the read-only key of the benchmark runner), and because Compose reads them even for profiles that are off, every recipe stops with a message to run `just init` until they exist. It does not run as root.
 
 ### up
 
@@ -172,16 +175,21 @@ Needs `just up orchestration` (otherwise it stops with exit code 1 and says so).
 | `2` | The recipe could not do its job: unknown DAG, an import error in the DAG file, a sign-in or API error (an unknown DAG gives it only after two minutes, because the recipe waits for the file to be read), or the run did not end within `--timeout` (then the DAG stays unpaused, because the run goes on; the message says how to pause it) |
 | `3` | Nothing failed, but every task was skipped: the DAG did not do its work (for example `example_benchmark_trigger` before `just bench-create`) |
 
-### bench-create, bench-scenario, bench and bench-reset
+### bench-data, bench-create, bench-scenario, bench, bench-load, bench-export and bench-reset {#bench}
 
 ```bash
+just bench-data [sf]                    # 1 (default) or 10
 just bench-create [round] [scenario]    # default: full-sf1 4x4
 just bench-scenario <4x4|4x8>
 just bench [round] [scenario]
+just bench-load
+just bench-export
 just bench-reset [--dry-run] [--yes]
 ```
 
-The scenarios are budgets of CPUs and memory that every engine gets: `4x4` (4 CPUs, 4 GiB, intended for 16 GB hosts; measured on a 24 GiB host) and `4x8` (4 CPUs, 8 GiB, a host of about 24 GB). The numbers of each are in `bench/scenarios/<scenario>.env`.
+The scenarios are budgets of CPUs and memory that every engine gets: `4x4` (4 CPUs, 4 GiB, intended for 16 GB hosts; measured on a 24 GiB host) and `4x8` (4 CPUs, 8 GiB, a host of about 24 GB). The numbers of each are in `bench/scenarios/<scenario>.env`. The rules of the comparison, the order of the commands and how to read the results are in the [benchmark methodology](../benchmark/methodology.md); to run your own engine or your own data, see [Add an engine](../benchmark/add-an-engine.md).
+
+`bench-data` generates the TPC-H derived data at scale factor 1 or 10 as Parquet into the `bench` bucket of RustFS (it needs `just up` first) and takes about 15 seconds at scale 1 on an NVMe disk. `bench-export` writes `bench.results` as `results-<UTC time>.csv` under `$DATA_DIR/bench/results/` and prints the path.
 
 `bench-create` creates the container of the benchmark runner of a scenario (`bench-runner` for 4x4, `bench-runner-2` for 4x8; profile `bench`) without starting it, because Airflow does not create containers: the benchmark DAG starts it through the [socket proxy](../services/airflow.md#docker-proxy). The round is the command of the container, so run it again to change the round. A round that is not a smoke round is refused unless RustFS has the limit of a scenario (2 GiB), which `bench-scenario` sets; on the DAG path the limit recorded in the results is the one at the time of this call. A container whose image or configuration changed is replaced; one that is running is never touched.
 
@@ -223,7 +231,7 @@ just test-notebooks
 just test-notebooks 01_quickstart.ipynb
 ```
 
-Runs the example notebooks of `notebooks/examples` top to bottom, headless (`jupyter nbconvert --execute`), inside the running `jupyterlab` container, through Spark Connect. With no argument it runs all of them; names pick some. It writes the executed copies under a temporary directory of the container, not into `notebooks/`, and the notebooks remove the tables they create. Run `just up` first. `02_parallelism` adapts to one or two workers. `04_stress_test` is a benchmark that processes 50 million rows at its default size, so here it runs as a smoke test: at scale `0.02` (override with `STRESS_SCALE=0.1 just test-notebooks 04_stress_test.ipynb`), in its own database `fd_stress_check` and with its results in `/tmp`, so the tables and saved results of a real run are untouched. Do not run it during a real run: both share the cores, and the timings change. Each cell may take at most 900 seconds, so keep the scale small here and use JupyterLab for a real measurement.
+Runs the example notebooks of `notebooks/examples` top to bottom, headless (`jupyter nbconvert --execute`), inside the running `jupyterlab` container, through Spark Connect. With no argument it runs all of them; names pick some. It writes the executed copies under a temporary directory of the container, not into `notebooks/`, and the notebooks remove the tables they create. Run `just up` first. `02_parallelism` adapts to one or two workers. `05_engine_lab` needs no benchmark results: with no reference round in `bench.results` it says how to produce one and ends cleanly ([Example notebooks](../guides/example-notebooks.md#notebook-05)). `04_stress_test` is a benchmark that processes 50 million rows at its default size, so here it runs as a smoke test: at scale `0.02` (override with `STRESS_SCALE=0.1 just test-notebooks 04_stress_test.ipynb`), in its own database `fd_stress_check` and with its results in `/tmp`, so the tables and saved results of a real run are untouched. Do not run it during a real run: both share the cores, and the timings change. Each cell may take at most 900 seconds, so keep the scale small here and use JupyterLab for a real measurement.
 
 ## Cleaning
 
@@ -292,7 +300,7 @@ just lint
 just lint mkdocs bilingual
 ```
 
-Runs `scripts/ci/lint.sh` with the pinned tools in containers. With no argument it runs every check; otherwise the ones you name: `hadolint`, `shellcheck`, `yamllint`, `ruff`, `actionlint`, `dockerfile-epoch`, `dockerfile-apt` (every `apt-get update` in a Dockerfile has `-o APT::Update::Error-Mode=any`, because without it apt exits 0 when the archive cannot be reached), `versions`, `docs-versions`, `bilingual`, `trivyignore`, `renovate`, `pins`, `conf`, `relock`, `mkdocs`.
+Runs `scripts/ci/lint.sh` with the pinned tools in containers. With no argument it runs every check; otherwise the ones you name: `hadolint`, `shellcheck`, `yamllint`, `ruff`, `actionlint`, `dockerfile-epoch`, `dockerfile-apt` (every `apt-get update` in a Dockerfile has `-o APT::Update::Error-Mode=any`, because without it apt exits 0 when the archive cannot be reached), `versions`, `bench-columns` (the columns of `bench.results` that the engine-lab notebook and dashboard list or read must match `COLUMNS` in `bench/flumendata_bench/load.py`, in name and type), `docs-versions`, `bilingual`, `trivyignore`, `renovate`, `pins`, `conf`, `relock`, `mkdocs`.
 
 ### pins-remote
 

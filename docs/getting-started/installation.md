@@ -48,7 +48,7 @@ just init
 4. Runs `scripts/check-pins.sh`, which refuses a configuration that overrides a pinned version, publishes an endpoint without authentication beyond loopback, or uses an image without a digest.
 
 !!! note "A `.env` from an earlier 2.0 build"
-    A `.env` created by an earlier 2.0 build may lack `SPARK_AUTH_SECRET` (the shared secret of Spark's own RPC) and, from phase 2, `TRINO_SHARED_SECRET` and `JUPYTER_PASSWORD`; `DATA_DIR/notebooks` may not exist either. Run `just init` again **before** `just up`: it appends the missing keys, creates the notebooks directory and leaves every existing value untouched. Settings that were removed since (such as `SPARK_WORKER_MEMORY`, now replaced by `SPARK_EXECUTOR_MEMORY` and `SPARK_WORKER_MEM_LIMIT`) are ignored; delete them from `.env` when you like.
+    A `.env` created by an earlier 2.0 build may lack `SPARK_AUTH_SECRET` (the shared secret of Spark's own RPC) and, from phase 2, `TRINO_SHARED_SECRET` and `JUPYTER_PASSWORD`, and from phase 4 `BENCH_S3_ACCESS_KEY` and `BENCH_S3_SECRET_KEY` (the read-only key of the benchmark runner); `DATA_DIR/notebooks` may not exist either. Run `just init` again **before** `just up`: it appends the missing keys, creates the notebooks directory and leaves every existing value untouched. Settings that were removed since (such as `SPARK_WORKER_MEMORY`, now replaced by `SPARK_EXECUTOR_MEMORY` and `SPARK_WORKER_MEM_LIMIT`) are ignored; delete them from `.env` when you like.
 
 Review `.env` before the first start if you want to change something: the memory of the Spark workers, the ports, `DATA_DIR`, or `PUBLIC_HOST` and the bind addresses for [Remote Access](remote-access.md). Keep `DATA_DIR` on the Linux filesystem (ext4 or xfs).
 

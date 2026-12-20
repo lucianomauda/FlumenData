@@ -11,7 +11,7 @@
 </div>
 
 !!! info "Status: FlumenData 2.0 is in progress"
-    Phases 1 and 2 of the [FlumenData 2.0 plan](roadmap/v2-plan.md) deliver a reproducible core and the tools on top of it, which you can run today: notebooks, pipelines, SQL and BI. Phase 3 adds orchestration with Airflow (`just up orchestration`) and four example DAGs: a PySpark job, the medallion pipeline, Delta maintenance and a benchmark trigger. The engine benchmark lab and the authenticated gateway arrive in later phases. Coming from 1.x? Read [Upgrading from 1.x](getting-started/upgrade-from-1x.md).
+    Phases 1 and 2 of the [FlumenData 2.0 plan](roadmap/v2-plan.md) deliver a reproducible core and the tools on top of it, which you can run today: notebooks, pipelines, SQL and BI. Phase 3 adds orchestration with Airflow (`just up orchestration`) and four example DAGs: a PySpark job, the medallion pipeline, Delta maintenance and a benchmark trigger. Phase 4 adds the engine lab, which runs the same 22 queries derived from TPC-H on nine engines under one CPU and memory budget (`just bench`; see the [methodology](benchmark/methodology.md)), with a notebook and a Superset dashboard for the results. The authenticated gateway arrives in a later phase. Coming from 1.x? Read [Upgrading from 1.x](getting-started/upgrade-from-1x.md).
 
 ## What FlumenData is
 
@@ -55,6 +55,7 @@ graph TB
             HISTORY["History Server"]
         end
         TRINO["Trino<br/>profiles sql and bi"]
+        LAB["Engine lab runner<br/>9 engines · profile bench"]
     end
 
     subgraph foundation["Catalog and storage"]
@@ -71,6 +72,10 @@ graph TB
     AIRFLOW -->|Spark Connect| CONNECT
     AIRFLOW --> POSTGRES
     AIRFLOW -->|Docker API, 4 calls| PROXY
+    PROXY -->|start, stop| LAB
+    LAB -->|S3, read only| RUSTFS
+    LAB -->|compares| CONNECT
+    LAB -->|compares| TRINO
     CONNECT -->|asks for executors| MASTER
     MASTER --> WORKERS
     CONNECT <-->|tasks, results| WORKERS
@@ -91,7 +96,7 @@ graph TB
     classDef layer fill:#9CA3AF14,stroke:#9CA3AF
     classDef group fill:#00D2C414,stroke:#008497
     class JUPYTER,CONNECT,MASTER,WORKERS,HISTORY,HIVE core
-    class PIPE,SUPERSET,AIRFLOW,PROXY,TRINO optional
+    class PIPE,SUPERSET,AIRFLOW,PROXY,TRINO,LAB optional
     class POSTGRES,RUSTFS store
     class tools,engines,foundation layer
     class spark group
@@ -103,7 +108,6 @@ Green-blue services are the core and grey ones store the data; `just up` always 
 
 | Phase | Adds |
 |---|---|
-| 4 | The engine benchmark lab (the same workload on Spark, Polars, DuckDB and others) |
 | 5 | A gateway with authentication for remote access, and a Unity Catalog proof of concept |
 
 With all the phases done, the services will connect like this:
@@ -122,7 +126,7 @@ graph TB
 
     subgraph engines["Engines"]
         SPARK["Spark<br/>Connect, master, workers,<br/>History Server"]
-        BENCH["Benchmark lab<br/>Polars, DuckDB and others<br/>phase 4"]
+        BENCH["Engine lab<br/>nine engines, one budget"]
         TRINO["Trino"]
     end
 
@@ -162,9 +166,9 @@ graph TB
     classDef planned fill:#7B2CBF40,stroke:#A467ED,stroke-width:2px,stroke-dasharray:5 3
     classDef layer fill:#9CA3AF14,stroke:#9CA3AF
     class JUPYTER,SPARK,HIVE core
-    class PIPE,SUPERSET,AIRFLOW,TRINO optional
+    class PIPE,SUPERSET,AIRFLOW,TRINO,BENCH optional
     class POSTGRES,RUSTFS store
-    class GATEWAY,BENCH,UNITY planned
+    class GATEWAY,UNITY planned
     class tools,engines,foundation,USERS layer
 ```
 

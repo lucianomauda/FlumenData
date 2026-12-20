@@ -58,7 +58,7 @@ The home directory itself (`/home/jupyter`) is a 64 MiB tmpfs: anything you save
 |---|---|
 | JupyterLab 4 and its Git extension (`jupyterlab-git`, with `git`), `ipywidgets` | Java |
 | `pyspark-client`, with the same version as the Spark server (`SPARK_VERSION`) | A Spark distribution, or the full `pyspark` |
-| pandas, polars, DuckDB, pyarrow, `deltalake` | `pip`; the extension manager is switched off, so nothing is installed from PyPI |
+| pandas, polars, DuckDB, pyarrow, matplotlib, `deltalake` | `pip`; the extension manager is switched off, so nothing is installed from PyPI |
 
 The Python minor version is the one of the cluster (`PYTHON_VERSION`, see the [compatibility page](../reference/compatibility.md)), so Python UDFs that Spark Connect ships to the executors run on the same interpreter. The build fails if either version differs. `SPARK_REMOTE` is set to `sc://spark-connect:15002`, which is what `SparkSession.builder.remote(...)` in the example notebooks uses. The session is a thin client: the work runs on the executors.
 

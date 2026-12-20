@@ -11,7 +11,7 @@
 </div>
 
 !!! info "Status: o FlumenData 2.0 está em andamento"
-    As fases 1 e 2 do [plano FlumenData 2.0](roadmap/v2-plan.md) entregam um núcleo reprodutível e as ferramentas construídas sobre ele, que você já pode rodar: notebooks, pipelines, SQL e BI. A fase 3 acrescenta a orquestração com o Airflow (`just up orchestration`) e quatro DAGs de exemplo: um job PySpark, o pipeline medallion, a manutenção do Delta e um gatilho de benchmark. O laboratório de benchmark de engines e o gateway autenticado chegam nas próximas fases. Vindo da 1.x? Leia [Atualizando da 1.x](getting-started/upgrade-from-1x.md).
+    As fases 1 e 2 do [plano FlumenData 2.0](roadmap/v2-plan.md) entregam um núcleo reprodutível e as ferramentas construídas sobre ele, que você já pode rodar: notebooks, pipelines, SQL e BI. A fase 3 acrescenta a orquestração com o Airflow (`just up orchestration`) e quatro DAGs de exemplo: um job PySpark, o pipeline medallion, a manutenção do Delta e um gatilho de benchmark. A fase 4 acrescenta o laboratório de engines, que roda as mesmas 22 consultas derivadas do TPC-H em nove engines com um só orçamento de CPU e memória (`just bench`; veja a [metodologia](benchmark/methodology.md)), com um notebook e um dashboard do Superset para os resultados. O gateway autenticado chega numa fase posterior. Vindo da 1.x? Leia [Atualizando da 1.x](getting-started/upgrade-from-1x.md).
 
 ## O que é o FlumenData
 
@@ -55,6 +55,7 @@ graph TB
             HISTORY["History Server"]
         end
         TRINO["Trino<br/>profiles sql e bi"]
+        LAB["Runner do laboratório<br/>9 engines · profile bench"]
     end
 
     subgraph foundation["Catálogo e armazenamento"]
@@ -71,6 +72,10 @@ graph TB
     AIRFLOW -->|Spark Connect| CONNECT
     AIRFLOW --> POSTGRES
     AIRFLOW -->|API do Docker, 4 chamadas| PROXY
+    PROXY -->|inicia, para| LAB
+    LAB -->|S3, somente leitura| RUSTFS
+    LAB -->|compara| CONNECT
+    LAB -->|compara| TRINO
     CONNECT -->|pede executores| MASTER
     MASTER --> WORKERS
     CONNECT <-->|tarefas, resultados| WORKERS
@@ -91,7 +96,7 @@ graph TB
     classDef layer fill:#9CA3AF14,stroke:#9CA3AF
     classDef group fill:#00D2C414,stroke:#008497
     class JUPYTER,CONNECT,MASTER,WORKERS,HISTORY,HIVE core
-    class PIPE,SUPERSET,AIRFLOW,PROXY,TRINO optional
+    class PIPE,SUPERSET,AIRFLOW,PROXY,TRINO,LAB optional
     class POSTGRES,RUSTFS store
     class tools,engines,foundation layer
     class spark group
@@ -103,7 +108,6 @@ Os serviços em verde-azulado são o núcleo e os cinza guardam os dados; o `jus
 
 | Fase | Acrescenta |
 |---|---|
-| 4 | O laboratório de benchmark de engines (a mesma carga em Spark, Polars, DuckDB e outras) |
 | 5 | Um gateway com autenticação para o acesso remoto, e uma prova de conceito do Unity Catalog |
 
 Com todas as fases prontas, os serviços vão se conectar assim:
@@ -122,7 +126,7 @@ graph TB
 
     subgraph engines["Engines"]
         SPARK["Spark<br/>Connect, master, workers,<br/>History Server"]
-        BENCH["Laboratório de benchmark<br/>Polars, DuckDB e outros<br/>fase 4"]
+        BENCH["Laboratório de engines<br/>nove engines, um orçamento"]
         TRINO["Trino"]
     end
 
@@ -162,9 +166,9 @@ graph TB
     classDef planned fill:#7B2CBF40,stroke:#A467ED,stroke-width:2px,stroke-dasharray:5 3
     classDef layer fill:#9CA3AF14,stroke:#9CA3AF
     class JUPYTER,SPARK,HIVE core
-    class PIPE,SUPERSET,AIRFLOW,TRINO optional
+    class PIPE,SUPERSET,AIRFLOW,TRINO,BENCH optional
     class POSTGRES,RUSTFS store
-    class GATEWAY,BENCH,UNITY planned
+    class GATEWAY,UNITY planned
     class tools,engines,foundation,USERS layer
 ```
 

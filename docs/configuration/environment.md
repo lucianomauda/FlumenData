@@ -27,7 +27,7 @@ The reasoning and the access recipes are in [Remote access](../getting-started/r
 | Variable | Default | Meaning |
 |---|---|---|
 | `DATA_DIR` | `./data` | Where RustFS keeps its objects (`$DATA_DIR/rustfs`) and where JupyterLab keeps your notebooks (`$DATA_DIR/notebooks`). Relative paths resolve against the repository root. Keep it on the Linux filesystem (ext4 or xfs), not under `/mnt/c` on WSL2. PostgreSQL does not live here: it uses the named volume `postgres-data`, and each Spark service has its own work-dir volume |
-| `RUSTFS_MEM_LIMIT` | `1g` | Container memory limit of RustFS. Raise it when a worker gets more than 4 cores: see [Memory for the storage](#storage-memory) |
+| `RUSTFS_MEM_LIMIT` | `1g` | Container memory limit of RustFS. Raise it when a worker gets more than 4 cores: see [Memory for the storage](#storage-memory). A benchmark scenario sets it to 2 GiB for one command through `just bench-scenario`, without touching `.env` |
 | `HOST_UID`, `HOST_GID` | your `id -u` and `id -g` | Owner of the RustFS files and of the notebooks under `DATA_DIR`, and the user and group that the JupyterLab container runs as. `just init` fills them; `scripts/gen-secrets.sh` refuses to run as root unless `FLUMEN_ALLOW_ROOT=1` is set |
 | `COMPOSE_PROFILES` | empty | Comma-separated profiles that a plain `just up` or `docker compose up` also starts: `scale`, `sql`, `bi`, `orchestration`, `gateway`, `uc`. Empty means the core only. `scale`, `sql`, `bi` and `orchestration` exist now (`bi` brings Trino by itself, and `just up` builds the Superset image when `bi` is active and the Airflow image when `orchestration` is); the others arrive with their phases ([plan](../roadmap/v2-plan.md)). Do not put `test`, `pipeline` or `bench` here: `just test`, `just pipeline-run` and `just bench-create` handle them |
 
@@ -102,6 +102,15 @@ PostgreSQL (5432) and the Hive Metastore (9083) are never published, and neither
 | `AIRFLOW_LOG_RETENTION_DAYS` | `14` (commented out in `.env.example`) | Days to keep the task logs in the `airflow-logs` volume: the `airflow` container deletes older files at start and every hour. It must be a whole number; anything else makes the container exit at start. Nothing else bounds the size of the logs ([Airflow](../services/airflow.md#logs)) |
 | `DOCKER_SOCKET` | `/var/run/docker.sock` (commented out in `.env.example`) | Path of the Docker socket on the host, which only `docker-socket-proxy` mounts, read-only, so that the benchmark DAG can start, stop and read the log of one container. The default is where a rootful Docker has it; set the path of yours when it is elsewhere. `scripts/check-pins.sh` accepts only an absolute path that ends in `.sock`. A rootless Docker is not supported ([Airflow](../services/airflow.md#docker-proxy)) |
 
+## Engine lab {#engine-lab}
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `BENCH_DATAGEN_MEM_LIMIT` | `1536m` (commented out in `.env.example`) | Memory limit of the `bench-datagen` one-shot that `just bench-data` runs. The default fits scale factors 1 and 10 |
+| `BENCH_DATAGEN_CPUS` | `4` (commented out in `.env.example`) | CPU limit of the same one-shot (the generator uses up to 4 threads). Docker refuses a limit above the CPUs of the host, so lower it on a host with fewer than 4 |
+
+The sizes of a scenario are not set in `.env`. A scenario (`4x4` or `4x8`) is a total budget of CPUs and memory that [`just bench-scenario`](commands.md#bench) gives to RustFS, the Spark cluster and Trino through shell variables of that one command: it overrides `RUSTFS_MEM_LIMIT` and the `SPARK_*` and `TRINO_*` sizes for that command only, and `just up` puts every default back. Its numbers are in `bench/scenarios/<scenario>.env`. The round that a runner container executes is the `BENCH_ROUND` of `just bench-create <round> <scenario>`, a file of `bench/rounds/`. `scripts/check-pins.sh` refuses only the variables that a scenario alone sets, for example `BENCH_SCENARIO`, `SPARK_CONNECT_CPUS`, `SPARK_WORKER_CPUS` and `TRINO_MEM_LIMIT`; the knobs documented on this page, such as `RUSTFS_MEM_LIMIT` and `SPARK_WORKER_CORES`, stay yours. See the [benchmark methodology](../benchmark/methodology.md#scenarios).
+
 ## Object storage
 
 | Variable | Default | Meaning |
@@ -123,6 +132,7 @@ Leave these empty in `.env.example`: `just init` fills every empty one with a ra
 | `AIRFLOW_DB_PASSWORD` | `postgres-init`, Airflow | Password of the `airflow` role (Airflow's metadata database) |
 | `RUSTFS_ROOT_PASSWORD` | RustFS, `storage-init` | Root password. Admin only: no workload receives it |
 | `S3_ACCESS_KEY`, `S3_SECRET_KEY` | Spark, Hive Metastore, tests, JupyterLab, Trino | Least-privilege workload key, limited to `S3_BUCKETS` by `storage-init`. The access key is 20 characters |
+| `BENCH_S3_ACCESS_KEY`, `BENCH_S3_SECRET_KEY` | Benchmark runner (profile `bench`) | Read-only S3 key of the engine lab, created by `storage-init`: it can list and read `s3://bench/tpch/` and nothing else. The runner holds this key and no other |
 | `SPARK_AUTH_SECRET` | Spark master, workers, Spark Connect | Shared secret of Spark's own RPC (`spark.authenticate`) |
 | `JUPYTER_PASSWORD` | JupyterLab, tests | Login password, in plain text in `.env` (mode 600). `just init` generates a random one only when it is empty or absent; choose or change it with `just jupyter-password` (at least 12 characters). The container hashes it at start-up |
 | `TRINO_SHARED_SECRET` | Trino (profiles `sql` and `bi`) | Trino's `internal-communication.shared-secret`; required even with a single node |

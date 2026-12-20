@@ -1,6 +1,6 @@
 # Arquitetura
 
-O FlumenData é um único projeto Docker Compose, o `flumendata`. O `compose.yaml` inclui os fragmentos de `compose/` (banco de dados, armazenamento, catálogo, Spark, JupyterLab, pipelines, Trino, Superset, Airflow e smoke tests), as configurações compartilhadas ficam em `compose/_common.yaml` e os arquivos de configuração ficam em `conf/`. Esta página descreve o que roda hoje e como as partes se conectam. O plano completo, com os serviços das fases seguintes, está no [plano FlumenData 2.0](../roadmap/v2-plan.md).
+O FlumenData é um único projeto Docker Compose, o `flumendata`. O `compose.yaml` inclui os fragmentos de `compose/` (banco de dados, armazenamento, catálogo, Spark, JupyterLab, pipelines, Trino, Superset, Airflow, o laboratório de engines e smoke tests), as configurações compartilhadas ficam em `compose/_common.yaml` e os arquivos de configuração ficam em `conf/`. Esta página descreve o que roda hoje e como as partes se conectam. O plano completo, com os serviços das fases seguintes, está no [plano FlumenData 2.0](../roadmap/v2-plan.md).
 
 ## Visão geral
 
@@ -26,6 +26,7 @@ graph TB
             HISTORY["History Server"]
         end
         TRINO["Trino<br/>profiles sql e bi"]
+        LAB["Runner do laboratório<br/>9 engines · profile bench"]
     end
 
     subgraph foundation["Catálogo e armazenamento"]
@@ -42,6 +43,10 @@ graph TB
     AIRFLOW -->|Spark Connect| CONNECT
     AIRFLOW --> POSTGRES
     AIRFLOW -->|API do Docker, 4 chamadas| PROXY
+    PROXY -->|inicia, para| LAB
+    LAB -->|S3, somente leitura| RUSTFS
+    LAB -->|compara| CONNECT
+    LAB -->|compara| TRINO
     CONNECT -->|pede executores| MASTER
     MASTER --> WORKERS
     CONNECT <-->|tarefas, resultados| WORKERS
@@ -62,13 +67,13 @@ graph TB
     classDef layer fill:#9CA3AF14,stroke:#9CA3AF
     classDef group fill:#00D2C414,stroke:#008497
     class JUPYTER,CONNECT,MASTER,WORKERS,HISTORY,HIVE core
-    class PIPE,SUPERSET,AIRFLOW,PROXY,TRINO optional
+    class PIPE,SUPERSET,AIRFLOW,PROXY,TRINO,LAB optional
     class POSTGRES,RUSTFS store
     class tools,engines,foundation layer
     class spark group
 ```
 
-Os serviços em verde-azulado são o núcleo e os cinza guardam os dados; o `just up` sempre sobe os dois grupos. Os azuis são opcionais. A seta vai do serviço que faz o pedido para o que o atende; o Spark Connect e os workers conversam nos dois sentidos. Os one-shots de inicialização (`postgres-init`, `storage-init`, `superset-init`, `airflow-init`), o container de testes e o `bench-runner` placeholder ficaram de fora; a tabela de [Componentes](#componentes) mostra todos. O diagrama em [Redes](#redes) mostra as três redes e as portas principais.
+Os serviços em verde-azulado são o núcleo e os cinza guardam os dados; o `just up` sempre sobe os dois grupos. Os azuis são opcionais. A seta vai do serviço que faz o pedido para o que o atende; o Spark Connect e os workers conversam nos dois sentidos. Os one-shots de inicialização (`postgres-init`, `storage-init`, `superset-init`, `airflow-init`), o container de testes e o gerador de dados e o carregador do laboratório de engines (`bench-datagen`, `bench-load`) ficaram de fora; a tabela de [Componentes](#componentes) mostra todos. O runner do laboratório de engines é iniciado pelo Airflow através do proxy do socket, ou pelo `just bench`, e compara o Spark Connect, o Trino e sete engines que rodam dentro do próprio runner ([metodologia](../benchmark/methodology.md)). O diagrama em [Redes](#redes) mostra as três redes e as portas principais.
 
 ### Proposta: a 2.0 completa
 
@@ -86,7 +91,7 @@ graph TB
 
     subgraph engines["Engines"]
         SPARK["Spark<br/>Connect, master, workers,<br/>History Server"]
-        BENCH["Laboratório de benchmark<br/>Polars, DuckDB e outros<br/>fase 4"]
+        BENCH["Laboratório de engines<br/>nove engines, um orçamento"]
         TRINO["Trino"]
     end
 
@@ -126,13 +131,13 @@ graph TB
     classDef planned fill:#7B2CBF40,stroke:#A467ED,stroke-width:2px,stroke-dasharray:5 3
     classDef layer fill:#9CA3AF14,stroke:#9CA3AF
     class JUPYTER,SPARK,HIVE core
-    class PIPE,SUPERSET,AIRFLOW,TRINO optional
+    class PIPE,SUPERSET,AIRFLOW,TRINO,BENCH optional
     class POSTGRES,RUSTFS store
-    class GATEWAY,BENCH,UNITY planned
+    class GATEWAY,UNITY planned
     class tools,engines,foundation,USERS layer
 ```
 
-As cores são as do diagrama da situação atual. As caixas roxas com borda tracejada ainda não existem; cada uma mostra a fase que a traz, e elas também serão opcionais. O gateway também ficará na frente das UIs do Spark, do Spark Connect, do Trino e do RustFS. O Unity Catalog é uma prova de conceito que termina numa decisão: até lá, o catálogo continua sendo o Hive Metastore.
+As cores são as do diagrama da situação atual; o laboratório de engines não é mais planejado. As caixas roxas com borda tracejada ainda não existem; cada uma mostra a fase que a traz, e elas também serão opcionais. O gateway também ficará na frente das UIs do Spark, do Spark Connect, do Trino e do RustFS. O Unity Catalog é uma prova de conceito que termina numa decisão: até lá, o catálogo continua sendo o Hive Metastore.
 
 ## Componentes
 
@@ -153,8 +158,10 @@ As cores são as do diagrama da situação atual. As caixas roxas com borda trac
 | `trino` | Profiles `sql` e `bi`: o motor SQL sobre as mesmas tabelas Delta, pelo metastore e pelo RustFS; nas duas redes, publicado em `LOCAL_BIND_ADDRESS` ([Trino](../services/trino.md)) | baixada, travada por digest |
 | `superset-init`, `superset` | Profile `bi`: o one-shot que prepara o banco do Superset e provisiona a conexão, e o servidor de BI, que lê só pelos catálogos somente leitura do Trino; porta em `BIND_ADDRESS` ([Superset](../services/superset.md)) | construída localmente |
 | `airflow-init`, `airflow` | Profile `orchestration`: o one-shot que migra o banco do Airflow, cria o usuário `admin` e o pool `fd_writer`, e o orquestrador, um container com o api-server, o scheduler, o processador de DAGs e o triggerer (LocalExecutor), que alcança o Spark pelo Spark Connect; porta em `BIND_ADDRESS` ([Airflow](../services/airflow.md)) | construída localmente |
-| `docker-socket-proxy` | Profile `orchestration`: o único serviço que monta o socket do Docker (somente leitura); deixa o Airflow iniciar, inspecionar, parar e ler o log de um container, o `flumendata-bench-runner-1`, e recusa todo o resto; só na rede `internal`, sem porta publicada ([Airflow](../services/airflow.md#docker-proxy)) | baixada, travada por digest |
-| `bench-runner` | Profile `bench`, criado pelo `just bench-create` e iniciado pela DAG de benchmark, nunca pelo `just up`: um container placeholder até a fase 4 | construída localmente (a imagem do Airflow) |
+| `docker-socket-proxy` | Profile `orchestration`: o único serviço que monta o socket do Docker (somente leitura); deixa o Airflow iniciar, inspecionar, parar e ler o log de dois containers, os runners de benchmark `flumendata-bench-runner-1` e `flumendata-bench-runner-2-1`, e recusa todo o resto; só na rede `internal`, sem porta publicada ([Airflow](../services/airflow.md#docker-proxy)) | baixada, travada por digest |
+| `bench-datagen` | One-shot, profile `bench`, rodado só pelo `just bench-data`: gera os arquivos Parquet derivados do TPC-H, envia-os ao bucket `bench` do RustFS e os registra como tabelas externas no metastore (pelo Spark Connect). Só na rede de clientes | construída localmente (a imagem do laboratório de engines) |
+| `bench-runner`, `bench-runner-2` | Profile `bench`, nunca iniciado pelo `just up`: o runner do cenário `4x4` (4 CPUs, 4 GiB) e do `4x8` (4 CPUs, 8 GiB). Ele roda uma rodada de nove engines sob um só orçamento, com uma chave S3 somente leitura e nenhum outro segredo. O `just bench-create` o cria e a DAG de benchmark o inicia; o `just bench` o roda uma vez com `docker compose run`. Ocioso, ele não existe como container em execução ([Metodologia](../benchmark/methodology.md)) | construída localmente (a imagem do laboratório de engines) |
+| `bench-load` | One-shot, profile `bench`, rodado pelo `just bench`, `just bench-load` e `just bench-export`: lê o volume de resultados e faz o merge das linhas na tabela Delta `bench.results` pelo Spark Connect. A DAG de benchmark não o inicia: a última tarefa dela, `load_results`, faz o mesmo dentro do processo de tarefa do Airflow, importando `flumendata_bench.load` do mount somente leitura | construída localmente (a imagem do laboratório de engines) |
 | `tests` | Os smoke tests, profile `test`, executados sob demanda só pelo `just test`, pelo seu equivalente em Compose ou pelo cliente do [início rápido](quickstart.md), exatamente como escritos | construída localmente |
 
 O Spark Connect é por onde todos os clientes escrevem nas tabelas compartilhadas, e continua sendo o escritor principal. O Delta 4.5 grava os commits no S3 com uma criação condicional que o RustFS faz valer, então um commit que colide é recusado e repetido em vez de perdido, seja o outro escritor um segundo driver Spark ou o Trino. Uma tabela escrita pelo Spark e pelo Trino ao mesmo tempo foi testada e não perdeu nenhum commit; `UPDATE`, `DELETE` e `MERGE` podem falhar com um erro de conflito que você executa de novo ([Apache Spark](../services/spark.md#two-rules), [ADR-003](../adr/0003-spark-delta-connect.md#emenda-2026-12-15)). Qualquer escritor que não seja o Spark Connect ou o Trino, inclusive um segundo driver Spark, só escreve numa tabela compartilhada quando nada mais a escreve. O custo da porta de entrada única é que a memória dela é dividida entre todas as sessões; veja as [Limitações conhecidas](../reference/known-limitations.md#local-data). A versão travada de cada componente está na [matriz de compatibilidade](../reference/compatibility.md).
@@ -186,6 +193,7 @@ graph TB
     SS[superset :8088 - rede de clientes, profile bi]
     AF[airflow :8085 - rede de clientes e rede internal, profile orchestration]
     PX[docker-socket-proxy - só na rede internal, profile orchestration]
+    BR[bench-runner e bench-runner-2 - rede de clientes, profile bench]
 
     U -->|Spark Connect| SC
     U -->|API S3| S3
@@ -197,7 +205,10 @@ graph TB
     JL -->|API S3| S3
     AF -->|Spark Connect| SC
     AF --> PG
-    AF -->|4 chamadas em um container| PX
+    AF -->|4 chamadas nos dois runners| PX
+    BR -->|API S3, chave somente leitura| S3
+    BR -->|Spark Connect| SC
+    BR -->|SQL, sem senha| TR
     SS -->|SQL, somente leitura| TR
     SS --> PG
     TR --> HMS
@@ -218,14 +229,14 @@ graph TB
 
 | Rede | Nome no Compose | Quem participa | O que trafega |
 |---|---|---|---|
-| `default` | `flumendata_net` | `spark-connect`, `rustfs`, `postgres`, `trino`, os one-shots e todo container cliente (o `jupyterlab`, o `superset`, o `airflow`, e o `tests` e o `pipeline` quando rodam) | Spark Connect (15002), a API S3 (9000), SQL para o Trino (8080) e logins no PostgreSQL |
+| `default` | `flumendata_net` | `spark-connect`, `rustfs`, `postgres`, `trino`, os one-shots e todo container cliente (o `jupyterlab`, o `superset`, o `airflow`, os containers de benchmark `bench-runner`, `bench-runner-2`, `bench-load` e `bench-datagen` enquanto existem, e o `tests` e o `pipeline` quando rodam) | Spark Connect (15002), a API S3 (9000), SQL para o Trino (8080) e logins no PostgreSQL |
 | `cluster` | `flumendata_cluster` | `hive-metastore`, todos os papéis do Spark, `trino`, `rustfs` e `postgres` | Thrift do Hive Metastore (9083), RPC do Spark (master 7077, workers, executors, o driver em 7078 e o block manager dele em 7079) e as UIs do Spark |
 | `internal` | `flumendata_internal` | `airflow` e `docker-socket-proxy`, mais ninguém (profile `orchestration`) | As chamadas à API do Docker que a DAG de benchmark envia pelo proxy (porta 2375, não publicada) |
 
 - O `spark-connect` é o único papel do Spark nas duas redes. Os clientes o alcançam na `default`; os executors alcançam o driver na `cluster` pelo alias `spark-driver`, ao qual as portas de RPC e de block manager do driver estão vinculadas, então essas portas não ficam acessíveis pelo lado dos clientes.
 - `rustfs` e `postgres` estão nas duas redes porque os dois lados os usam (os clientes leem do S3 e fazem login no PostgreSQL; o metastore e o Spark os usam como backend).
 - O `hive-metastore` está só na `cluster` e a porta 9083 nunca é publicada. A 5432 do PostgreSQL também nunca é publicada; use `just psql`.
-- O `bench-runner` não tem rede (`network_mode: none`).
+- Os containers de benchmark ficam só na `default`, não publicam nada e não têm rota até o metastore nem até o RPC interno do Spark. Como todo container cliente, eles alcançam o Spark Connect e o Trino, que não têm autenticação própria, e isso é uma condição registrada ([Compatibilidade, H11](../reference/compatibility.md)).
 - A `internal` é uma rede Compose com `internal: true`: não tem rota até a internet, e só o `airflow` e o `docker-socket-proxy` estão nela, então o JupyterLab, o Superset e os seus notebooks não alcançam o proxy ([Airflow](../services/airflow.md#docker-proxy)).
 - Só os endpoints listados em [Acesso remoto](remote-access.md) são publicados no host.
 
@@ -272,7 +283,7 @@ Um `just up` simples sobe o núcleo. Os componentes opcionais são profiles do C
 | `test` | O container de smoke tests. Nunca habilitado no `up`: o `just test`, seu equivalente em Compose ou o cliente do início rápido o executam sob demanda, exatamente como escritos, sem flags extras no `run` |
 | `sql`, `bi` | `sql`: Trino. `bi`: Superset (`superset-init`, `superset`), e ele traz o Trino sozinho, o único serviço que lista dois profiles (`just up bi`) |
 | `orchestration` | Airflow (`airflow-init`, `airflow`) e `docker-socket-proxy`: `just up orchestration` |
-| `bench` | O container do runner de benchmark (`bench-runner`, um placeholder até a fase 4). Nunca habilitado no `up`: o `just bench-create` o cria e a DAG de benchmark o inicia |
+| `bench` | O laboratório de engines: o gerador de dados (`bench-datagen`), os dois runners (`bench-runner`, `bench-runner-2`) e o carregador (`bench-load`). Nunca habilitado no `up`: o `just bench-data`, o `just bench`, o `just bench-create` e o `just bench-load` cuidam deles, e a DAG de benchmark inicia um runner que o `just bench-create` criou |
 | `gateway`, `uc` | Reservados para as próximas fases; nenhum serviço os usa ainda |
 
 Você também pode definir `COMPOSE_PROFILES` no `.env` para subir um conjunto de profiles a cada `just up`.
@@ -281,7 +292,7 @@ Você também pode definir `COMPOSE_PROFILES` no `.env` para subir um conjunto d
 
 A stack roda dois tipos de imagem, e o `compose.yaml` nunca usa uma tag flutuante:
 
-- **Construídas localmente** pelo `docker buildx bake` através do `just build` (e pelo `just up` para as imagens da stack, e pelo `just test` para a imagem de testes): `flumendata.local/hive`, `flumendata.local/spark`, `flumendata.local/jupyter`, `flumendata.local/superset` (profile `bi`), `flumendata.local/airflow` (profile `orchestration`) e `flumendata.local/tests`. O Compose as executa com `pull_policy: never`, então nunca as procura em um registry. As imagens base são travadas por digest, todo JAR e binário tem o checksum verificado durante o build, e as dependências Python vêm de arquivos `uv.lock` com hashes.
+- **Construídas localmente** pelo `docker buildx bake` através do `just build` (e pelo `just up` para as imagens da stack, e pelo `just test` para a imagem de testes): `flumendata.local/hive`, `flumendata.local/spark`, `flumendata.local/jupyter`, `flumendata.local/superset` (profile `bi`), `flumendata.local/airflow` (profile `orchestration`), `flumendata.local/bench` (profile `bench`, o laboratório de engines) e `flumendata.local/tests`. O Compose as executa com `pull_policy: never`, então nunca as procura em um registry. As imagens base são travadas por digest, todo JAR e binário tem o checksum verificado durante o build, e as dependências Python vêm de arquivos `uv.lock` com hashes.
 - **Baixadas** de um registry por tag e digest, exatamente como escrito no `versions.env`: PostgreSQL, RustFS, Trino (profiles `sql` e `bi`) e o proxy do socket do Docker (profile `orchestration`).
 
 Toda versão, digest e checksum vive apenas no `versions.env`; a [matriz de compatibilidade](../reference/compatibility.md) as lista. Veja o [ADR-005](../adr/0005-compose-include-profiles.md) para a organização do Compose e o [ADR-006](../adr/0006-reproducibility.md) para as regras de fixação.
@@ -291,3 +302,5 @@ Toda versão, digest e checksum vive apenas no `versions.env`; a [matriz de comp
 Os arquivos de configuração em `conf/` (`conf/hive`, `conf/spark`, `conf/postgres`, `conf/jupyter`, `conf/trino`, `conf/superset`, `conf/airflow`) são montados somente leitura nos containers, então uma edição vale quando o serviço reinicia (`docker compose restart <serviço>`), sem rebuild. Os arquivos precisam ser legíveis por todos; o `just init` e o `just up` verificam isso. As configurações que dependem do host (portas, memória, endereços de bind) vêm do `.env`; os segredos chegam a cada serviço apenas como variáveis de ambiente desse serviço.
 
 Todo serviço tem um limite de memória, e o conjunto de profiles padrão cabe em um host de 16 GB. Os limites, o uso medido e as combinações recomendadas estão na [Preparação do host](host-setup.md#memory-and-profiles); a regra de dimensionamento dos workers do Spark está em [Variáveis de Ambiente](../configuration/environment.md) e no [ADR-007](../adr/0007-spark-workers.md).
+
+O laboratório de engines tem o seu próprio orçamento, um total de CPUs e memória por cenário (`4x4` e `4x8`), e uma rodada é executada sob demanda, um cenário por vez. Ele é pensado para hosts de 16 GB e foi medido num host de 24 GiB: nas rodadas de referência a VM inteira usou no máximo 11339 MiB no `4x4` (pela DAG do Airflow) e 14325 MiB no `4x8` (com o `just bench`), de 24445 MiB. Ele não foi executado num host real de 16 GB, e o `4x8` exige um host de cerca de 24 GB. Os números medidos por serviço estão no [plano](../roadmap/v2-plan.md#41-servicos-profiles-e-orcamento-de-memoria) e as regras na [metodologia](../benchmark/methodology.md#scenarios).

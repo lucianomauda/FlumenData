@@ -18,11 +18,11 @@
 
 ## What is FlumenData?
 
-FlumenData runs the building blocks of a managed data platform on one machine you control: Spark with Delta Lake, a catalog, S3-compatible object storage, notebooks, SQL, BI and orchestration, and later an engine benchmark lab. Everything is pinned (images by digest, JARs by checksum, Python by lockfile) and runs unchanged on WSL2, on bare-metal Linux and on a headless Linux server on your LAN.
+FlumenData runs the building blocks of a managed data platform on one machine you control: Spark with Delta Lake, a catalog, S3-compatible object storage, notebooks, SQL, BI and orchestration, and an engine benchmark lab. Everything is pinned (images by digest, JARs by checksum, Python by lockfile) and runs unchanged on WSL2, on bare-metal Linux and on a headless Linux server on your LAN.
 
 ## Status
 
-**FlumenData 2.0 is in progress** on the `v2` branch. Phase 1, the reproducible core, delivers RustFS, PostgreSQL, the Hive Metastore, Spark 4.3.0 with Delta Lake 4.5.0 (master, workers, Spark Connect, History Server), smoke tests and CI. Phase 2 adds JupyterLab with example notebooks (also usable from VS Code), Spark Declarative Pipelines, Trino (`just up sql`) and Superset (`just up bi`). Phase 3 adds Airflow (`just up orchestration`) with four example DAGs: a PySpark job, the medallion pipeline, Delta maintenance and a benchmark trigger. The benchmark lab and the authenticated gateway arrive in later phases; see the [plan](docs/roadmap/v2-plan.md). Coming from 1.x? Read [Upgrading from 1.x](docs/getting-started/upgrade-from-1x.md).
+**FlumenData 2.0 is in progress** on the `v2` branch. Phase 1, the reproducible core, delivers RustFS, PostgreSQL, the Hive Metastore, Spark 4.3.0 with Delta Lake 4.5.0 (master, workers, Spark Connect, History Server), smoke tests and CI. Phase 2 adds JupyterLab with example notebooks (also usable from VS Code), Spark Declarative Pipelines, Trino (`just up sql`) and Superset (`just up bi`). Phase 3 adds Airflow (`just up orchestration`) with four example DAGs: a PySpark job, the medallion pipeline, Delta maintenance and a benchmark trigger. Phase 4 adds the engine lab, which runs the same 22 queries derived from TPC-H on nine engines under one CPU and memory budget (`just bench`; see the [methodology](docs/benchmark/methodology.md)), with a notebook and a Superset dashboard for the results. The authenticated gateway arrives in a later phase; see the [plan](docs/roadmap/v2-plan.md). Coming from 1.x? Read [Upgrading from 1.x](docs/getting-started/upgrade-from-1x.md).
 
 ## Architecture
 
@@ -48,6 +48,7 @@ graph TB
             HISTORY["History Server"]
         end
         TRINO["Trino<br/>profiles sql and bi"]
+        LAB["Engine lab runner<br/>9 engines · profile bench"]
     end
 
     subgraph foundation["Catalog and storage"]
@@ -64,6 +65,10 @@ graph TB
     AIRFLOW -->|Spark Connect| CONNECT
     AIRFLOW --> POSTGRES
     AIRFLOW -->|Docker API, 4 calls| PROXY
+    PROXY -->|start, stop| LAB
+    LAB -->|S3, read only| RUSTFS
+    LAB -->|compares| CONNECT
+    LAB -->|compares| TRINO
     CONNECT -->|asks for executors| MASTER
     MASTER --> WORKERS
     CONNECT <-->|tasks, results| WORKERS
@@ -84,7 +89,7 @@ graph TB
     classDef layer fill:#9CA3AF14,stroke:#9CA3AF
     classDef group fill:#00D2C414,stroke:#008497
     class JUPYTER,CONNECT,MASTER,WORKERS,HISTORY,HIVE core
-    class PIPE,SUPERSET,AIRFLOW,PROXY,TRINO optional
+    class PIPE,SUPERSET,AIRFLOW,PROXY,TRINO,LAB optional
     class POSTGRES,RUSTFS store
     class tools,engines,foundation layer
     class spark group
@@ -108,7 +113,7 @@ graph TB
 
     subgraph engines["Engines"]
         SPARK["Spark<br/>Connect, master, workers,<br/>History Server"]
-        BENCH["Benchmark lab<br/>Polars, DuckDB and others<br/>phase 4"]
+        BENCH["Engine lab<br/>nine engines, one budget"]
         TRINO["Trino"]
     end
 
@@ -148,9 +153,9 @@ graph TB
     classDef planned fill:#7B2CBF40,stroke:#A467ED,stroke-width:2px,stroke-dasharray:5 3
     classDef layer fill:#9CA3AF14,stroke:#9CA3AF
     class JUPYTER,SPARK,HIVE core
-    class PIPE,SUPERSET,AIRFLOW,TRINO optional
+    class PIPE,SUPERSET,AIRFLOW,TRINO,BENCH optional
     class POSTGRES,RUSTFS store
-    class GATEWAY,BENCH,UNITY planned
+    class GATEWAY,UNITY planned
     class tools,engines,foundation,USERS layer
 ```
 
@@ -185,6 +190,7 @@ The 2.0 documentation is published at <https://lucianomauda.github.io/FlumenData
 - [Remote access](docs/getting-started/remote-access.md)
 - [JupyterLab](docs/services/jupyterlab.md), [Trino](docs/services/trino.md), [Superset](docs/services/superset.md) and [Airflow](docs/services/airflow.md)
 - [Commands](docs/configuration/commands.md)
+- [Benchmark methodology](docs/benchmark/methodology.md)
 - [Known limitations](docs/reference/known-limitations.md)
 
 ## License

@@ -1,6 +1,6 @@
 # Notebooks de exemplo
 
-O repositório traz quatro notebooks em `notebooks/examples/`. No [JupyterLab](../services/jupyterlab.md) eles aparecem na pasta `examples/`, que é **somente leitura**: copie o notebook para `notebooks/` (botão direito no navegador de arquivos, ou `cp` em um terminal) quando quiser alterá-lo.
+O repositório traz cinco notebooks em `notebooks/examples/`. No [JupyterLab](../services/jupyterlab.md) eles aparecem na pasta `examples/`, que é **somente leitura**: copie o notebook para `notebooks/` (botão direito no navegador de arquivos, ou `cp` em um terminal) quando quiser alterá-lo.
 
 | Notebook | O que mostra |
 |---|---|
@@ -8,8 +8,9 @@ O repositório traz quatro notebooks em `notebooks/examples/`. No [JupyterLab](.
 | [`02_parallelism`](#notebook-02) | Tarefas, cores e partições com um worker, e o que um segundo worker muda |
 | [`03_delta_time_travel`](#notebook-03) | `MERGE`, `DESCRIBE HISTORY`, `VERSION AS OF`, `RESTORE`, `OPTIMIZE` e `VACUUM` por SQL |
 | [`04_stress_test`](#notebook-04) | Um teste de estresse medido de Spark, paralelismo e Delta, com a escala que você escolher |
+| [`05_engine_lab`](#notebook-05) | Os resultados do laboratório de engines: nove engines em dados e consultas derivados do TPC-H, em gráficos a partir da tabela Delta `bench.results` |
 
-Todos alcançam o cluster pelo Spark Connect (`SPARK_REMOTE`, `sc://spark-connect:15002`): o notebook é um cliente fino e o trabalho roda nos executores. Cada um remove o que cria, com duas exceções. `fd_quickstart`, `fd_timetravel` e `fd_stress` são bancos sem `LOCATION` explícito e são apagados pela última célula, e o primeiro notebook também apaga o arquivo Parquet do S3. As duas exceções são o JSON que o `04_stress_test` salva (veja [Limpeza](#stress-cleanup)) e o banco de uma execução interrompida: ele fica, com vários GB na escala `3`, até o notebook rodar de novo ou você apagá-lo. Podem ser executados de novo a qualquer momento.
+Todos alcançam o cluster pelo Spark Connect (`SPARK_REMOTE`, `sc://spark-connect:15002`): o notebook é um cliente fino e o trabalho roda nos executores. O `05_engine_lab` só lê uma tabela e não cria nada. Cada um dos outros remove o que cria, com duas exceções. `fd_quickstart`, `fd_timetravel` e `fd_stress` são bancos sem `LOCATION` explícito e são apagados pela última célula, e o primeiro notebook também apaga o arquivo Parquet do S3. As duas exceções são o JSON que o `04_stress_test` salva (veja [Limpeza](#stress-cleanup)) e o banco de uma execução interrompida: ele fica, com vários GB na escala `3`, até o notebook rodar de novo ou você apagá-lo. Podem ser executados de novo a qualquer momento.
 
 Há duas formas de executá-los:
 
@@ -23,6 +24,8 @@ just test-notebooks 01_quickstart.ipynb 03_delta_time_travel.ipynb
 ```
 
 O `04_stress_test` é a exceção: sem interface ele roda só como smoke test, na escala `0.02`, no banco `fd_stress_check` e com os resultados em `/tmp`. Mude o tamanho com `STRESS_SCALE=0.1 just test-notebooks 04_stress_test.ipynb`; para uma medição de verdade, rode-o no JupyterLab.
+
+O `05_engine_lab` não precisa de resultados para rodar sem interface: sem nenhuma rodada em `bench.results` ele termina sem erro depois de imprimir "Nothing to chart".
 
 A receita está descrita em [Comandos](../configuration/commands.md#test-notebooks).
 
@@ -242,3 +245,35 @@ A última célula apaga `fd_stress` (ou o banco que você escolheu) com todas as
 ### `REORG ... APPLY (PURGE)` {#stress-reorg}
 
 A seção 13 apaga uma loja com deletion vectors e depois roda `REORG TABLE ... APPLY (PURGE)`, que reescreve os arquivos que carregam vetores. Com a versão do Delta desta stack ele funciona e é cronometrado como qualquer outro passo. Com o Delta 4.4.1 e anteriores ele falhava num cluster com `INTERNAL_ERROR` "No active or default Spark session found", e o notebook ainda tem código para esse caso: registra o passo no resumo como um limite conhecido, sem tempo, e continua. Rode o `VACUUM` depois para apagar os arquivos antigos. As versões e a verificação estão na [emenda do ADR-003](../adr/0003-spark-delta-connect.md#emenda-2026-12-15) e na [página do Apache Spark](../services/spark.md).
+
+## 05 Laboratório de engines {#notebook-05}
+
+O `05_engine_lab` lê a tabela Delta `bench.results`, que o [laboratório de engines](../benchmark/methodology.md) preenche, e mostra em gráficos o que as nove engines fizeram em dados e consultas derivados do TPC-H. Ele lê a tabela pelo Spark Connect e desenha gráficos estáticos com matplotlib. Ele não inicia uma rodada: precisa de resultados do `just bench` ou da DAG `example_benchmark_trigger` (veja [Comandos](../configuration/commands.md#bench)).
+
+| Seção | O que mostra |
+|---|---|
+| 0 | Como produzir resultados: os comandos `just` de uma rodada de referência |
+| 1 | Quais rodadas entram nos gráficos, o ambiente de cada uma (host, versão do harness, imagem, estado do git) e as versões das engines |
+| 2-3 | Tempo quente por consulta e engine, e a distância da engine mais rápida em cada consulta |
+| 4 | Totais: tempo de parede e tempo de CPU, e os dois cenários lado a lado |
+| 5 | Memória: o maior conjunto residente das engines dentro do runner, e o valor guardado para cada servidor |
+| 6 | Frio contra quente, para cada engine |
+| 7 | Execuções com falha, com timeout e inválidas, e execuções `ok` cujos limites do cenário não foram confirmados |
+| 8 | O que está na tabela e não entra nos gráficos |
+
+Por padrão ele mostra a última rodada completa de cada cenário e escala, entre as rodadas `full-sf1` e `full-sf10` que têm ao menos uma execução `ok` em um cenário confirmado. As falhas sempre aparecem, e uma execução `ok` cujo cenário não foi confirmado é listada, mas não vai para os gráficos. A regra e suas exclusões estão em [Metodologia](../benchmark/methodology.md).
+
+### Parâmetros {#notebook-05-parameters}
+
+A primeira célula de código define os parâmetros. Edite-a em uma cópia dentro de `notebooks/`, já que `examples/` é somente leitura.
+
+| Parâmetro | Variável de ambiente | Padrão | Significado |
+|---|---|---|---|
+| `RESULTS_TABLE` | `ENGINE_LAB_TABLE` | `bench.results` | A tabela a ler |
+| `ROUND_IDS` | nenhuma | `None` | Uma lista de ids de rodada (`<hora UTC>-<rodada>-<cenário>`, por exemplo `20261218T171440Z-full-sf1-4x4`) para mostrar no lugar da regra padrão, no máximo uma rodada por cenário e escala. A tabela da seção 1 lista as rodadas que existem |
+| `REFERENCE_ROUNDS` | nenhuma | `("full-sf1", "full-sf10")` | Os nomes de rodada que a regra padrão considera |
+| `RESULTS_CSV` | `ENGINE_LAB_CSV` | nenhum | O caminho de uma exportação CSV a analisar no lugar da tabela |
+
+Para trabalhar a partir de um CSV, rode `just bench-export` no host. Ele grava o arquivo em `$DATA_DIR/bench/results/`; copie-o para `$DATA_DIR/notebooks/` e defina `RESULTS_CSV = "/home/jupyter/notebooks/<arquivo>.csv"` na sua cópia do notebook.
+
+Os números são derivados do TPC-H e não são comparáveis a resultados publicados do TPC-H: o notebook repete isso na introdução, com a lista de desvios da especificação. Os mesmos dados estão no [dashboard do laboratório de engines no Superset](../services/superset.md#engine-lab).
