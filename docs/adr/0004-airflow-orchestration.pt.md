@@ -61,7 +61,7 @@ Negativas:
 - **Uma pessoa cria o runner.** O `just bench-create` é necessário depois do `just up orchestration` e depois de todo `just down`; sem o container, a tarefa de benchmark é ignorada (skipped), não falha, com uma mensagem que cita a receita. Os nomes que o proxy permite são os dos dois runners, listados um a um, nunca um padrão.
 - **Toda escrita de uma DAG de exemplo deve ser um overwrite ou um `MERGE`,** e o pool `fd_writer` serializa só as tarefas do Airflow que o declaram; uma DAG sem ele, um notebook, o `just pipeline-run` e o Trino não são cobertos. Depois de uma interrupção o próximo escritor cancela a sessão antiga e espera 30 segundos; um fluxo que precise de mais tempo ainda pode gravar um commit depois dele. Só a DAG medallion verifica isso (`check_gold`, chave repetida em silver ou gold), e rodar de novo repara ([Airflow](../services/airflow.md#rerun)).
 - **Uma migração de metadados não pode ser desfeita**, então uma atualização começa com um dump do banco `airflow`.
-- **A página web é HTTP puro na rede local** até o gateway da fase 5; um túnel SSH é o caminho mais seguro.
+- **A página web é HTTP puro na rede local** quando o `BIND_ADDRESS` a publica; o gateway com TLS (tarefa 5.1, [ADR-008](0008-remote-access.md)) ou um túnel SSH é o caminho mais seguro.
 
 ## Implementação
 

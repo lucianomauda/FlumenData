@@ -56,6 +56,7 @@ import trino.dbapi as trino_dbapi
 from trino.exceptions import TrinoQueryError
 
 BASE = os.environ.get("SUPERSET_URL", "http://superset:8088").rstrip("/")
+LOGIN_PATH = urllib.parse.urlsplit(BASE).path + "/login"  # with the gateway the application lives under /superset
 ADMIN_USER = os.environ.get("SUPERSET_ADMIN_USER", "admin")
 ADMIN_PASSWORD = os.environ.get("SUPERSET_ADMIN_PASSWORD", "")
 CONNECTION_NAME = "FlumenData Trino"
@@ -144,7 +145,7 @@ class Client:
             {"Content-Type": "application/x-www-form-urlencoded", **(headers or {})},
         )
         location = out.get("Location", "")
-        if status in (302, 303) and urllib.parse.urlsplit(location).path.startswith("/login"):
+        if status in (302, 303) and urllib.parse.urlsplit(location).path.startswith(LOGIN_PATH):
             Client.last_failure = time.monotonic()
         return status, location
 
@@ -851,7 +852,7 @@ def test_only_real_login_failures_are_counted():
         location = out.get("Location", "")
         # Superset 6.1.0 (superset/views/error_handling.py, CSRFError handler): a form post is sent back to
         # the login page; only a JSON request gets the 400.
-        assert status == 302 and urllib.parse.urlsplit(location).path.startswith("/login"), (
+        assert status == 302 and urllib.parse.urlsplit(location).path.startswith(LOGIN_PATH), (
             f"a form without a valid CSRF token answered {status} {location!r}"
         )
     for _ in range(6):
@@ -950,7 +951,7 @@ def test_wrong_form_logins_reach_the_guards_own_429():
             locked_body = browser.last_body
             break
         # A wrong password: a redirect back to the login page, never a login.
-        assert status in (302, 303) and urllib.parse.urlsplit(location).path.startswith("/login"), (status, location)
+        assert status in (302, 303) and urllib.parse.urlsplit(location).path.startswith(LOGIN_PATH), (status, location)
     assert locked_body is not None, "40 wrong form logins in a row were never answered with 429"
     assert is_the_guards_429(429, locked_body), f"429 without the guard's text: {locked_body[:200]}"
     wait_for_a_clean_window()  # so that whatever runs next can log in again

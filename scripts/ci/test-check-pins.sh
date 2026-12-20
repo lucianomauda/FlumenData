@@ -563,6 +563,144 @@ else
     && real_case "bench-datagen with the RustFS root password" fail
   reset_real; mutate_compose bench.yaml 's|^      - bench-data:/data|      - /:/data|' '      - bench-data:/data' \
     && real_case "bench-datagen mounting the host root" fail
+
+  # ---- the gateway (task 5.1, ADR-008) ----------------------------------------------------------------------------
+  # The mode is a profile in COMPOSE_PROFILES plus the mode file in COMPOSE_FILE (`just gateway-on` writes both): the
+  # one without the other is refused; in the mode Superset and Airflow publish nothing and trust the forwarded
+  # headers from the one fixed address of the gateway; Caddy is the only service on GATEWAY_BIND_ADDRESS.
+  gw_mode_env=(COMPOSE_PROFILES=gateway COMPOSE_FILE=compose.yaml:compose/gateway-mode.yaml)
+  gw_ports_line='\${GATEWAY_BIND_ADDRESS:-127.0.0.1}:\${GATEWAY_PORT:-8443}:8443'
+  # shellcheck disable=SC2016  # literal ${...} text of the compose file
+  gw_ports_text='${GATEWAY_BIND_ADDRESS:-127.0.0.1}:${GATEWAY_PORT:-8443}:8443'
+  reset_real; set_env "${gw_mode_env[@]}";                 real_case "gateway mode on (profile and mode file), as shipped" pass
+  reset_real; set_env COMPOSE_PROFILES=bi,gateway COMPOSE_FILE=compose.yaml:compose/gateway-mode.yaml
+  real_case "gateway mode on with another profile" pass
+  reset_real; set_env COMPOSE_PROFILES=gateway;            real_case "the gateway profile without the mode file" fail
+  reset_real; set_env COMPOSE_FILE=compose.yaml:compose/gateway-mode.yaml
+  real_case "the mode file without the gateway profile" fail
+  reset_real; set_env "${gw_mode_env[@]}" GATEWAY_BIND_ADDRESS=192.168.1.10 BIND_ADDRESS=127.0.0.1
+  real_case "gateway on a LAN address, everything else on loopback (the recommended setup)" pass
+  reset_real; set_env "${gw_mode_env[@]}" GATEWAY_BIND_ADDRESS=192.168.1.10 BIND_ADDRESS=192.168.1.10
+  real_case "gateway and BIND_ADDRESS on the same LAN address (valid)" pass
+  reset_real; set_env "${gw_mode_env[@]}" GATEWAY_BIND_ADDRESS=0.0.0.0
+  real_case "GATEWAY_BIND_ADDRESS=0.0.0.0" fail
+  # The subnet of the gateway network and the fixed address of caddy in it are variables; the address must be inside it.
+  reset_real; set_env "${gw_mode_env[@]}" GATEWAY_SUBNET=10.99.0.0/24 GATEWAY_IP_RANGE=10.99.0.128/25 GATEWAY_PROXY_IP=10.99.0.2
+  real_case "gateway subnet, range and proxy address changed together" pass
+  reset_real; set_env "${gw_mode_env[@]}" GATEWAY_SUBNET=10.99.0.0/24
+  real_case "gateway subnet changed, GATEWAY_PROXY_IP and the range left outside it" fail
+  reset_real; set_env "${gw_mode_env[@]}" GATEWAY_PROXY_IP=172.30.253.2
+  real_case "GATEWAY_PROXY_IP outside the default subnet" fail
+  reset_real; set_env "${gw_mode_env[@]}" GATEWAY_SUBNET=10.99.0.0/16 GATEWAY_IP_RANGE=10.99.128.0/17 GATEWAY_PROXY_IP=10.99.1.2
+  real_case "gateway subnet /16 with the address inside it and outside the range" pass
+  # The address of caddy is reserved: outside the pool Docker hands out to the other members of the network.
+  reset_real; set_env "${gw_mode_env[@]}" GATEWAY_PROXY_IP=172.30.254.200
+  real_case "GATEWAY_PROXY_IP inside GATEWAY_IP_RANGE (another container could take it)" fail
+  reset_real; set_env "${gw_mode_env[@]}" GATEWAY_IP_RANGE=10.1.0.0/24
+  real_case "GATEWAY_IP_RANGE outside GATEWAY_SUBNET" fail
+  reset_real; set_env "${gw_mode_env[@]}"
+  mutate_compose compose.yaml '/^          ip_range: /d' '          ip_range: ' \
+    && real_case "the gateway network without an ip_range" fail
+  reset_real; set_env "${gw_mode_env[@]}"
+  mutate_compose compose.yaml '/^  gateway:/,/^  edge:/ s|^    internal: true|    internal: false|' '    internal: true' \
+    && real_case "the gateway network not internal" fail
+  reset_real; set_env "${gw_mode_env[@]}"
+  mutate_compose compose.yaml '/^  edge:/,$ s|^    internal: true|    internal: false|' '    internal: true' \
+    && real_case "the edge network not internal" fail
+  # The CPU quota of caddy (a flood of wrong passwords costs one bcrypt check each).
+  reset_real; set_env "${gw_mode_env[@]}"
+  mutate_compose gateway.yaml '/^    cpus: /d' '    cpus: ' \
+    && real_case "caddy without a CPU limit" fail
+  reset_real; set_env "${gw_mode_env[@]}" GATEWAY_CPUS=0
+  real_case "GATEWAY_CPUS=0 (no limit)" fail
+  reset_real; set_env "${gw_mode_env[@]}" GATEWAY_CPUS=2
+  real_case "GATEWAY_CPUS=2" pass
+  # Plain HTTP next to the gateway: allowed, but check-pins says so.
+  reset_real; set_env "${gw_mode_env[@]}" BIND_ADDRESS=192.168.1.10
+  warn_out="$(cd "$real" && env -i PATH="$dockerdir:/usr/bin:/bin" HOME="$HOME" bash scripts/check-pins.sh 2>&1)"
+  if grep -q 'warning: the gateway mode is on but BIND_ADDRESS' <<<"$warn_out"; then
+    cases_run=$((cases_run + 1)); echo "  ok    gateway mode with a LAN BIND_ADDRESS warns about plain HTTP"
+  else
+    cases_run=$((cases_run + 1)); failures=$((failures + 1)); echo "  FAIL  gateway mode with a LAN BIND_ADDRESS did not warn"
+  fi
+  reset_real; set_env "${gw_mode_env[@]}"
+  warn_out="$(cd "$real" && env -i PATH="$dockerdir:/usr/bin:/bin" HOME="$HOME" bash scripts/check-pins.sh 2>&1)"
+  if grep -q 'warning' <<<"$warn_out"; then
+    cases_run=$((cases_run + 1)); failures=$((failures + 1)); echo "  FAIL  gateway mode with loopback BIND_ADDRESS warned"
+  else
+    cases_run=$((cases_run + 1)); echo "  ok    gateway mode with loopback BIND_ADDRESS does not warn"
+  fi
+  reset_real; set_env GATEWAY_BIND_ADDRESS=127.0.0.1; printf 'GATEWAY_BIND_ADDRESS=127.0.0.1\n' >>"$real/.env"
+  real_case "GATEWAY_BIND_ADDRESS defined twice" fail
+  reset_real; set_env "${gw_mode_env[@]}" BIND_ADDRESS=192.168.1.10
+  mutate_compose gateway.yaml "s|$gw_ports_line|\${BIND_ADDRESS:-127.0.0.1}:\${GATEWAY_PORT:-8443}:8443|" "$gw_ports_text" \
+    && real_case "caddy published on BIND_ADDRESS instead of its own variable" fail
+  reset_real; set_env "${gw_mode_env[@]}" GATEWAY_BIND_ADDRESS=192.168.1.10
+  mutate_compose gateway.yaml "s|$gw_ports_line|127.0.0.1:\${GATEWAY_PORT:-8443}:8443|" "$gw_ports_text" \
+    && real_case "caddy published on loopback while GATEWAY_BIND_ADDRESS is a LAN address" fail
+  reset_real; set_env "${gw_mode_env[@]}"
+  mutate_compose gateway.yaml "s|$gw_ports_line|$gw_ports_line\n      - \"127.0.0.1:19999:9999\"|" "$gw_ports_text" \
+    && real_case "caddy publishing a port that is not one of the gateway's" fail
+  reset_real; set_env GATEWAY_BIND_ADDRESS=192.168.1.10
+  mutate_compose bi.yaml 's|^      - "${BIND_ADDRESS:-127.0.0.1}:${SUPERSET_PORT:-8088}:8088"|      - "${GATEWAY_BIND_ADDRESS:-127.0.0.1}:${SUPERSET_PORT:-8088}:8088"|' '${BIND_ADDRESS:-127.0.0.1}:${SUPERSET_PORT:-8088}:8088' \
+    && real_case "another service published on GATEWAY_BIND_ADDRESS" fail
+  # Superset and Airflow in the mode: no port, trust from the gateway's fixed address only.
+  reset_real; set_env "${gw_mode_env[@]}"
+  mutate_compose gateway-mode.yaml '/^  superset:/,/^  airflow:/ s|^    ports: !reset \[\]|    ports: ["127.0.0.1:8088:8088"]|' '    ports: !reset []' \
+    && real_case "superset publishing a port in the gateway mode" fail
+  reset_real; set_env "${gw_mode_env[@]}"
+  mutate_compose gateway-mode.yaml '/^  airflow:/,/^  airflow-init:/ s|^    ports: !reset \[\]|    ports: ["127.0.0.1:8085:8080"]|' '    ports: !reset []' \
+    && real_case "airflow publishing a port in the gateway mode" fail
+  reset_real; set_env "${gw_mode_env[@]}"
+  mutate_compose gateway-mode.yaml '/SUPERSET_PROXY_TRUSTED_ADDR/d' 'SUPERSET_PROXY_TRUSTED_ADDR' \
+    && real_case "superset without proxy trust in the gateway mode" fail
+  reset_real; set_env "${gw_mode_env[@]}"
+  mutate_compose gateway-mode.yaml '/AIRFLOW_PROXY_HEADERS/d' 'AIRFLOW_PROXY_HEADERS' \
+    && real_case "airflow without proxy headers in the gateway mode" fail
+  reset_real; set_env "${gw_mode_env[@]}"
+  mutate_compose gateway-mode.yaml 's|^      FORWARDED_ALLOW_IPS: .*|      FORWARDED_ALLOW_IPS: "*"|' '      FORWARDED_ALLOW_IPS:' \
+    && real_case "airflow trusting forwarded headers from every address (*)" fail
+  reset_real; set_env "${gw_mode_env[@]}"
+  mutate_compose gateway-mode.yaml 's|^      FORWARDED_ALLOW_IPS: .*|      FORWARDED_ALLOW_IPS: 172.30.254.99|' '      FORWARDED_ALLOW_IPS:' \
+    && real_case "airflow trusting an address that is not the gateway's" fail
+  reset_real; set_env "${gw_mode_env[@]}"
+  mutate_compose gateway-mode.yaml 's|^      SUPERSET_PROXY_TRUSTED_ADDR: .*|      SUPERSET_PROXY_TRUSTED_ADDR: 172.30.254.99|' '      SUPERSET_PROXY_TRUSTED_ADDR:' \
+    && real_case "superset trusting an address that is not the gateway's" fail
+  reset_real; mutate_compose bi.yaml 's|^      PUBLIC_HOST: ${PUBLIC_HOST:-}|&\n      SUPERSET_PROXY_TRUSTED_ADDR: 172.30.254.2|' '      PUBLIC_HOST: ${PUBLIC_HOST:-}' \
+    && real_case "superset trusting forwarded headers outside the gateway mode (its port is published)" fail
+  reset_real; mutate_compose orchestration.yaml 's|^      SPARK_REMOTE: sc://spark-connect:15002|&\n      AIRFLOW_PROXY_HEADERS: "1"\n      FORWARDED_ALLOW_IPS: 172.30.254.2|' '      SPARK_REMOTE: sc://spark-connect:15002' \
+    && real_case "airflow trusting forwarded headers outside the gateway mode (its port is published)" fail
+  # Caddy itself and the two networks it shares.
+  reset_real; mutate_compose gateway.yaml 's|^    user: .*|    user: "0:0"|' '    user: ' \
+    && real_case "caddy as root" fail
+  reset_real; mutate_compose gateway.yaml 's|^    read_only: true|    read_only: false|' '    read_only: true' \
+    && real_case "caddy with a writable root filesystem" fail
+  reset_real; mutate_compose gateway.yaml 's|^    mem_limit: 128m|    mem_limit: 128m\n    cap_add: [NET_BIND_SERVICE]|' '    mem_limit: 128m' \
+    && real_case "caddy with cap_add" fail
+  reset_real; mutate_compose gateway.yaml 's|service: hardened|service: base|' 'service: hardened' \
+    && real_case "caddy without cap_drop ALL" fail
+  reset_real; mutate_compose gateway.yaml 's|^      - ./conf/caddy:/etc/caddy:ro|      - ./conf/caddy:/etc/caddy|' '      - ./conf/caddy:/etc/caddy:ro' \
+    && real_case "caddy with its configuration mounted writable" fail
+  reset_real; mutate_compose gateway.yaml 's|^      cluster: {}|      cluster: {}\n      internal: {}|' '      cluster: {}' \
+    && real_case "caddy on the internal network" fail
+  reset_real; mutate_compose gateway.yaml '/^        ipv4_address: /d' '        ipv4_address: ' \
+    && real_case "caddy without a fixed address (the applications trust one)" fail
+  reset_real; mutate_compose notebooks.yaml 's|^      - default$|      - default\n      - gateway|' '      - default' \
+    && real_case "jupyterlab on the gateway network (only caddy, superset and airflow may)" fail
+  reset_real; mutate_compose notebooks.yaml 's|^      - default$|      - default\n      - edge|' '      - default' \
+    && real_case "jupyterlab on the edge network (only caddy and gateway-probe may)" fail
+  reset_real; mutate_compose tests.yaml 's|^      - edge$|      - edge\n      - default|' '      - edge' \
+    && real_case "gateway-probe also on the default network" fail
+  reset_real; mutate_compose tests.yaml 's|^      - edge$|      - default|' '      - edge' \
+    && real_case "gateway-probe on default instead of edge" fail
+  reset_real; mutate_compose tests.yaml '/^  gateway-probe:/,$ s|^    restart: "no"|    restart: "no"\n    ports: ["127.0.0.1:18443:8443"]|' '    restart: "no"' \
+    && real_case "gateway-probe publishing a port" fail
+  reset_real; mutate_compose tests.yaml '/^  gateway-probe:/,$ s|^      - ./tests:/tests:ro|      - ./tests:/tests:ro\n      - ./conf:/conf:ro|' '      - ./tests:/tests:ro' \
+    && real_case "gateway-probe with a second bind mount" fail
+  reset_real; mutate_compose tests.yaml '/^  gateway-probe:/,$ s|^    read_only: true|    read_only: false|' '    read_only: true' \
+    && real_case "gateway-probe with a writable root filesystem" fail
+  reset_real; mutate_compose tests.yaml '/^  gateway-probe:/,$ s|^    restart: "no"|    restart: "no"\n    user: root|' '    restart: "no"' \
+    && real_case "gateway-probe as root" fail
 fi
 
 if [ "$failures" -gt 0 ]; then echo "test-check-pins: $failures case(s) FAILED" >&2; exit 1; fi

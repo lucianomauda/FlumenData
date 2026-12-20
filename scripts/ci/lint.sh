@@ -5,7 +5,9 @@
 #
 # Usage: scripts/ci/lint.sh [check...]
 #   checks: hadolint shellcheck yamllint ruff actionlint dockerfile-epoch dockerfile-apt versions
-#           bench-columns docs-versions bilingual trivyignore renovate pins conf relock mkdocs   (default: all of them)
+#           bench-columns docs-versions bilingual trivyignore renovate pins gateway conf relock mkdocs   (default: all of them)
+#   gateway  = conf/caddy/Caddyfile validates with the pinned Caddy in both certificate modes (internal CA, own files),
+#              listens on 8443-8447 only (no :80, no admin endpoint, no HTTP/3), and start.sh refuses a missing secret
 #   dockerfile-epoch = the Dockerfile cache rules (reproducible cached builds): every RUN stage
 #                      declares SOURCE_DATE_EPOCH; in EVERY stage no COPY --from of a stage that
 #                      has a RUN before the stage's first epoch-keyed RUN (a $ reference fails
@@ -139,6 +141,8 @@ check_dockerfile_epoch() { "$REPO_ROOT/scripts/ci/check-dockerfile-epoch.sh"; }
 
 check_dockerfile_apt() { "$REPO_ROOT/scripts/ci/check-dockerfile-apt.sh"; }
 
+check_gateway() { "$REPO_ROOT/scripts/ci/check-gateway.sh"; }
+
 # CLAUDE.md rule 2: no download at runtime. The Spark and Hive configuration must not ask
 # Spark to resolve jars from Maven or Ivy (spark.jars.packages, spark.jars.repositories,
 # spark.jars.ivy*) or the metastore client from Maven (spark.sql.hive.metastore.jars=maven;
@@ -218,7 +222,7 @@ check_relock() {
   echo "relock: ok (tools/ci and every images/*/uv.lock reproduce with the pinned uv)"
 }
 
-all=(hadolint shellcheck yamllint ruff actionlint dockerfile-epoch dockerfile-apt versions bench-columns docs-versions bilingual trivyignore renovate pins conf relock mkdocs)
+all=(hadolint shellcheck yamllint ruff actionlint dockerfile-epoch dockerfile-apt versions bench-columns docs-versions bilingual trivyignore renovate pins gateway conf relock mkdocs)
 checks=("$@")
 [ "${#checks[@]}" -gt 0 ] || checks=("${all[@]}")
 

@@ -1,0 +1,92 @@
+# Gateway MODE (task 5.1, ADR-008). NOT an include of compose.yaml: it is the second file of COMPOSE_FILE, which
+# `just gateway-on` writes to .env together with `gateway` in COMPOSE_PROFILES (`just gateway-off` removes both). Compose
+# reads COMPOSE_FILE and COMPOSE_PROFILES from .env, so a plain `docker compose up` is in the same mode as `just up`.
+# scripts/check-pins.sh refuses the profile without this file and this file without the profile.
+#
+# Why a file and not the profile alone: Compose cannot drop a `ports:` entry because a profile is on, and the point of the
+# mode is that Superset (8088) and Airflow (8085) publish NO port at all, not even on loopback (decision G3): their
+# proxy trust (X-Forwarded-For for the login throttle, X-Forwarded-Proto for the scheme) is safe only when the gateway is the
+# only way to reach them from outside the Docker network. Everything that is not reachable by name inside the
+# network keeps working: the tests, JupyterLab and the DAGs reach Superset and Airflow by service name.
+#
+# What changes, service by service (everything not listed is as in the fragments):
+#   superset      no published port; SUPERSET_APP_ROOT=/superset (the application serves its own prefix); the forwarded
+#                 headers are trusted from the gateway's address only; joins `gateway`; health check on the prefix.
+#   airflow       no published port; [api] base_url = the public URL with the path /airflow/ (the UI, the cookies and the
+#                 login guard follow it); --proxy-headers, limited to the gateway's address; joins `gateway`.
+#                 [core] execution_api_server_url stays on localhost (conf/airflow/airflow.cfg), with the /airflow path.
+#   jupyterlab    unchanged (served at / ): the gateway gives it its OWN port (a browser origin of its own, see Caddyfile).
+#   spark-*       spark.ui.reverseProxyUrl=/spark on the master, the workers and the Spark Connect driver (same value everywhere).
+#   rustfs        the CORS origins include the gateway's console address.
+#   tests         the URLs of Superset and Airflow carry the prefixes.
+#   airflow-init  the same base_url as airflow: the login guard builds its path list from it in every airflow command.
+services:
+  # superset and airflow start after caddy: it holds GATEWAY_PROXY_IP before they join the network (required: false, so the
+  # dependency only orders them when the profile is on). Without the gateway profile a `docker compose up superset` still
+  # starts Superset, but with no published port and no gateway it is unreachable from outside: the safe direction.
+  superset:
+    ports: !reset []
+    depends_on:
+      caddy:
+        condition: service_started
+        required: false
+    networks:
+      gateway:
+        aliases:
+          - superset-gw
+    environment:
+      SUPERSET_APP_ROOT: /superset
+      SUPERSET_PROXY_TRUSTED_ADDR: ${GATEWAY_PROXY_IP:-172.30.254.2}
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8088/superset/health"]
+
+  airflow:
+    ports: !reset []
+    depends_on:
+      caddy:
+        condition: service_started
+        required: false
+    networks:
+      gateway:
+        aliases:
+          - airflow-gw
+    environment:
+      AIRFLOW__API__BASE_URL: https://${PUBLIC_HOST:-localhost}:${GATEWAY_PORT:-8443}/airflow/
+      AIRFLOW_PROXY_HEADERS: "1"
+      FORWARDED_ALLOW_IPS: ${GATEWAY_PROXY_IP:-172.30.254.2}
+      # With a path in [api] base_url the api-server serves the Execution API under that path too.
+      AIRFLOW__CORE__EXECUTION_API_SERVER_URL: http://localhost:8080/airflow/execution/
+
+  airflow-init:
+    environment:
+      AIRFLOW__API__BASE_URL: https://${PUBLIC_HOST:-localhost}:${GATEWAY_PORT:-8443}/airflow/
+      # `just dag-run` and scripts/ci/airflow-cutoff.sh call the API server from this container (AIRFLOW_URL): it serves
+      # its API under the path of base_url in this mode.
+      AIRFLOW_URL: http://airflow:8080/airflow
+
+  # Spark: `spark.ui.reverseProxyUrl` must be the same on every master, worker and driver (Spark's configuration docs), or a
+  # worker or application page writes root-relative links that leave /spark/. images/spark/entrypoint.sh appends it to the
+  # tmpfs copy of spark-defaults.conf. The relative form works for every name a client typed. The History Server is not
+  # a part of this: it is served under /history/ through X-Forwarded-Context.
+  spark-master:
+    environment:
+      SPARK_UI_REVERSE_PROXY_URL: /spark
+  spark-worker-1:
+    environment:
+      SPARK_UI_REVERSE_PROXY_URL: /spark
+  spark-worker-2:
+    environment:
+      SPARK_UI_REVERSE_PROXY_URL: /spark
+  spark-connect:
+    environment:
+      SPARK_UI_REVERSE_PROXY_URL: /spark
+
+  rustfs:
+    environment:
+      RUSTFS_CONSOLE_CORS_ALLOWED_ORIGINS: ${RUSTFS_CORS_ORIGINS:-http://${PUBLIC_HOST:-localhost}:${RUSTFS_CONSOLE_PORT:-9001},https://${PUBLIC_HOST:-localhost}:${GATEWAY_CONSOLE_PORT:-8446}}
+      RUSTFS_CORS_ALLOWED_ORIGINS: ${RUSTFS_CORS_ORIGINS:-http://${PUBLIC_HOST:-localhost}:${RUSTFS_CONSOLE_PORT:-9001},https://${PUBLIC_HOST:-localhost}:${GATEWAY_CONSOLE_PORT:-8446}}
+
+  tests:
+    environment:
+      SUPERSET_URL: http://superset:8088/superset
+      AIRFLOW_URL: http://airflow:8080/airflow

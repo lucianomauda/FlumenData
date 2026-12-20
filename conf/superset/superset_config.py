@@ -164,9 +164,20 @@ SUPERSET_WEBSERVER_TIMEOUT = 100
 # read. Do NOT turn on ENABLE_PROXY_FIX to "fix" the shared address while port 8088 is published:
 # any client could then forge X-Forwarded-For and X-Forwarded-Host and walk around both guards.
 # Only the gateway (phase 5) may be that proxy, and only when it is the sole path to Superset.
+#
+# Gateway mode (compose/gateway-mode.yaml, `just gateway-on`; task 5.1): port 8088 is then not published, and
+# SUPERSET_PROXY_TRUSTED_ADDR names the one address the gateway connects from (a fixed address on a network that only
+# Caddy, Superset and Airflow share). From that peer, and from nobody else, X-Forwarded-For and X-Forwarded-Proto are
+# read, so the throttle counts the CLIENT's address and the scheme is https. This is werkzeug's ProxyFix behind a
+# peer check instead of Superset's ENABLE_PROXY_FIX, which would trust the header from every container that can reach
+# the port (JupyterLab, the tests). X-Forwarded-Host stays unread: the gateway passes the client's Host unchanged
+# (Flask-WTF compares it with the Referer of the login form). SUPERSET_APP_ROOT=/superset is read by Superset itself
+# (superset/app.py); the failed-login test below follows the prefix of the redirect.
 LOGIN_MAX_FAILURES = 10
 LOGIN_WINDOW = 60
 LOGIN_PATHS = ("/api/v1/security/login", "/login/")
+_APP_ROOT = os.environ.get("SUPERSET_APP_ROOT", "").strip().rstrip("/")  # "" or "/superset"
+_PROXY_TRUSTED_ADDR = os.environ.get("SUPERSET_PROXY_TRUSTED_ADDR", "").strip()
 _ALLOWED_HOSTS = {"localhost", "superset"}
 if os.environ.get("PUBLIC_HOST", "").strip():
     _ALLOWED_HOSTS.add(os.environ["PUBLIC_HOST"].strip().lower())
@@ -189,8 +200,27 @@ def _host_allowed(host_header: str) -> bool:
     return True
 
 
+class _TrustedProxyFix:
+    """ProxyFix (X-Forwarded-For and -Proto, one proxy) for requests whose TCP peer is the gateway, nobody else."""
+
+    def __init__(self, wsgi_app, trusted_addr: str):
+        from werkzeug.middleware.proxy_fix import ProxyFix
+
+        self._plain = wsgi_app
+        self._fixed = ProxyFix(wsgi_app, x_for=1, x_proto=1, x_host=0, x_port=0, x_prefix=0)
+        self._trusted_addr = trusted_addr
+
+    def __call__(self, environ, start_response):
+        if environ.get("REMOTE_ADDR") == self._trusted_addr:
+            return self._fixed(environ, start_response)
+        return self._plain(environ, start_response)
+
+
 def FLASK_APP_MUTATOR(app):  # noqa: N802  (the name Superset looks for)
     from flask import g, request
+
+    if _PROXY_TRUSTED_ADDR:
+        app.wsgi_app = _TrustedProxyFix(app.wsgi_app, _PROXY_TRUSTED_ADDR)
 
     @app.before_request
     def _guard():
@@ -221,8 +251,10 @@ def FLASK_APP_MUTATOR(app):  # noqa: N802  (the name Superset looks for)
         # The API answers a wrong password with 401. The form answers a wrong one with a redirect
         # back to /login/ and a right one with a redirect elsewhere.
         location = urlsplit(response.headers.get("Location", "")).path
+        # Under SUPERSET_APP_ROOT the redirect carries the prefix (/superset/login/).
         failed = response.status_code == 401 or (
-            response.status_code in (301, 302, 303, 307, 308) and location.startswith("/login")
+            response.status_code in (301, 302, 303, 307, 308)
+            and (location.startswith("/login") or (_APP_ROOT != "" and location.startswith(_APP_ROOT + "/login")))
         )
         if failed:
             now = time.monotonic()

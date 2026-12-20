@@ -11,7 +11,7 @@
 </div>
 
 !!! info "Status: o FlumenData 2.0 está em andamento"
-    As fases 1 e 2 do [plano FlumenData 2.0](roadmap/v2-plan.md) entregam um núcleo reprodutível e as ferramentas construídas sobre ele, que você já pode rodar: notebooks, pipelines, SQL e BI. A fase 3 acrescenta a orquestração com o Airflow (`just up orchestration`) e quatro DAGs de exemplo: um job PySpark, o pipeline medallion, a manutenção do Delta e um gatilho de benchmark. A fase 4 acrescenta o laboratório de engines, que roda as mesmas 22 consultas derivadas do TPC-H em nove engines com um só orçamento de CPU e memória (`just bench`; veja a [metodologia](benchmark/methodology.md)), com um notebook e um dashboard do Superset para os resultados. O gateway autenticado chega numa fase posterior. Vindo da 1.x? Leia [Atualizando da 1.x](getting-started/upgrade-from-1x.md).
+    As fases 1 e 2 do [plano FlumenData 2.0](roadmap/v2-plan.md) entregam um núcleo reprodutível e as ferramentas construídas sobre ele, que você já pode rodar: notebooks, pipelines, SQL e BI. A fase 3 acrescenta a orquestração com o Airflow (`just up orchestration`) e quatro DAGs de exemplo: um job PySpark, o pipeline medallion, a manutenção do Delta e um gatilho de benchmark. A fase 4 acrescenta o laboratório de engines, que roda as mesmas 22 consultas derivadas do TPC-H em nove engines com um só orçamento de CPU e memória (`just bench`; veja a [metodologia](benchmark/methodology.md)), com um notebook e um dashboard do Superset para os resultados. A fase 5 acrescenta o gateway Caddy (`just gateway-on`), que serve a stack na rede local por TLS com login em toda rota ([Acesso remoto](getting-started/remote-access.md)). Vindo da 1.x? Leia [Atualizando da 1.x](getting-started/upgrade-from-1x.md).
 
 ## O que é o FlumenData
 
@@ -39,6 +39,8 @@ O FlumenData é um homelab de lakehouse: os blocos de uma plataforma de dados ge
 
 ```mermaid
 graph TB
+    GATEWAY["Gateway Caddy<br/>TLS, login · profile gateway"]
+
     subgraph tools["Notebooks, pipelines, BI e orquestração"]
         PIPE["Declarative Pipelines<br/>just pipeline-run"]
         JUPYTER["JupyterLab<br/>notebooks"]
@@ -64,6 +66,13 @@ graph TB
         POSTGRES[("PostgreSQL<br/>metadados")]
     end
 
+    GATEWAY --> JUPYTER
+    GATEWAY --> SUPERSET
+    GATEWAY --> AIRFLOW
+    GATEWAY --> MASTER
+    GATEWAY --> CONNECT
+    GATEWAY --> TRINO
+    GATEWAY --> RUSTFS
     PIPE -->|Spark Connect| CONNECT
     JUPYTER -->|Spark Connect| CONNECT
     JUPYTER -->|S3| RUSTFS
@@ -98,6 +107,7 @@ graph TB
     class JUPYTER,CONNECT,MASTER,WORKERS,HISTORY,HIVE core
     class PIPE,SUPERSET,AIRFLOW,PROXY,TRINO,LAB optional
     class POSTGRES,RUSTFS store
+    class GATEWAY optional
     class tools,engines,foundation layer
     class spark group
 ```
@@ -108,14 +118,14 @@ Os serviços em verde-azulado são o núcleo e os cinza guardam os dados; o `jus
 
 | Fase | Acrescenta |
 |---|---|
-| 5 | Um gateway com autenticação para o acesso remoto, e uma prova de conceito do Unity Catalog |
+| 5 | Um gateway com autenticação para o acesso remoto (`just gateway-on`, [Acesso remoto](getting-started/remote-access.md#gateway)), e uma prova de conceito do Unity Catalog |
 
 Com todas as fases prontas, os serviços vão se conectar assim:
 
 ```mermaid
 graph TB
     USERS["Navegador na rede local"]
-    GATEWAY["Gateway Caddy<br/>login, TLS, roteamento<br/>fase 5"]
+    GATEWAY["Gateway Caddy<br/>login, TLS, roteamento"]
 
     subgraph tools["Notebooks, pipelines, BI e orquestração"]
         PIPE["Declarative Pipelines"]
@@ -168,11 +178,12 @@ graph TB
     class JUPYTER,SPARK,HIVE core
     class PIPE,SUPERSET,AIRFLOW,TRINO,BENCH optional
     class POSTGRES,RUSTFS store
-    class GATEWAY,UNITY planned
+    class GATEWAY optional
+    class UNITY planned
     class tools,engines,foundation,USERS layer
 ```
 
-As cores são as do diagrama da situação atual. As caixas roxas com borda tracejada ainda não existem; cada uma mostra a fase que a traz, e elas também serão opcionais. O gateway também ficará na frente das UIs do Spark, do Spark Connect, do Trino e do RustFS. A prova de conceito do Unity Catalog está concluída: a recomendação é no-go como catálogo padrão, então o Hive Metastore continua sendo o catálogo e o Unity Catalog fica como um profile experimental opcional, o `uc` ([Unity Catalog](services/unity-catalog.md), [ADR-012](adr/0012-unity-catalog.md)).
+As cores são as do diagrama da situação atual. A caixa roxa com borda tracejada é o Unity Catalog. O gateway (`just gateway-on`) também fica na frente das UIs do Spark, do Spark Connect, do Trino e do RustFS. A prova de conceito do Unity Catalog está concluída: a recomendação é no-go como catálogo padrão, então o Hive Metastore continua sendo o catálogo e o Unity Catalog fica como um profile experimental opcional, o `uc` ([Unity Catalog](services/unity-catalog.md), [ADR-012](adr/0012-unity-catalog.md)).
 
 As tarefas, as decisões e os critérios de aceite de cada fase estão no [plano FlumenData 2.0](roadmap/v2-plan.md).
 

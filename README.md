@@ -22,7 +22,7 @@ FlumenData runs the building blocks of a managed data platform on one machine yo
 
 ## Status
 
-**FlumenData 2.0 is in progress** on the `v2` branch. Phase 1, the reproducible core, delivers RustFS, PostgreSQL, the Hive Metastore, Spark 4.3.0 with Delta Lake 4.5.0 (master, workers, Spark Connect, History Server), smoke tests and CI. Phase 2 adds JupyterLab with example notebooks (also usable from VS Code), Spark Declarative Pipelines, Trino (`just up sql`) and Superset (`just up bi`). Phase 3 adds Airflow (`just up orchestration`) with four example DAGs: a PySpark job, the medallion pipeline, Delta maintenance and a benchmark trigger. Phase 4 adds the engine lab, which runs the same 22 queries derived from TPC-H on nine engines under one CPU and memory budget (`just bench`; see the [methodology](docs/benchmark/methodology.md)), with a notebook and a Superset dashboard for the results. The authenticated gateway arrives in a later phase; see the [plan](docs/roadmap/v2-plan.md). Coming from 1.x? Read [Upgrading from 1.x](docs/getting-started/upgrade-from-1x.md).
+**FlumenData 2.0 is in progress** on the `v2` branch. Phase 1, the reproducible core, delivers RustFS, PostgreSQL, the Hive Metastore, Spark 4.3.0 with Delta Lake 4.5.0 (master, workers, Spark Connect, History Server), smoke tests and CI. Phase 2 adds JupyterLab with example notebooks (also usable from VS Code), Spark Declarative Pipelines, Trino (`just up sql`) and Superset (`just up bi`). Phase 3 adds Airflow (`just up orchestration`) with four example DAGs: a PySpark job, the medallion pipeline, Delta maintenance and a benchmark trigger. Phase 4 adds the engine lab, which runs the same 22 queries derived from TPC-H on nine engines under one CPU and memory budget (`just bench`; see the [methodology](docs/benchmark/methodology.md)), with a notebook and a Superset dashboard for the results. Phase 5 adds the Caddy gateway (`just gateway-on`), which serves the stack on the LAN over TLS with a login on every route ([Remote access](docs/getting-started/remote-access.md)); see the [plan](docs/roadmap/v2-plan.md). Coming from 1.x? Read [Upgrading from 1.x](docs/getting-started/upgrade-from-1x.md).
 
 ## Architecture
 
@@ -32,6 +32,8 @@ How the services connect to each other, today and when 2.0 is complete.
 
 ```mermaid
 graph TB
+    GATEWAY["Caddy gateway<br/>TLS, login · profile gateway"]
+
     subgraph tools["Notebooks, pipelines, BI and orchestration"]
         PIPE["Declarative Pipelines<br/>just pipeline-run"]
         JUPYTER["JupyterLab<br/>notebooks"]
@@ -57,6 +59,13 @@ graph TB
         POSTGRES[("PostgreSQL<br/>metadata")]
     end
 
+    GATEWAY --> JUPYTER
+    GATEWAY --> SUPERSET
+    GATEWAY --> AIRFLOW
+    GATEWAY --> MASTER
+    GATEWAY --> CONNECT
+    GATEWAY --> TRINO
+    GATEWAY --> RUSTFS
     PIPE -->|Spark Connect| CONNECT
     JUPYTER -->|Spark Connect| CONNECT
     JUPYTER -->|S3| RUSTFS
@@ -91,6 +100,7 @@ graph TB
     class JUPYTER,CONNECT,MASTER,WORKERS,HISTORY,HIVE core
     class PIPE,SUPERSET,AIRFLOW,PROXY,TRINO,LAB optional
     class POSTGRES,RUSTFS store
+    class GATEWAY optional
     class tools,engines,foundation layer
     class spark group
 ```
@@ -102,7 +112,7 @@ Green-blue services are the core and grey ones store the data; `just up` always 
 ```mermaid
 graph TB
     USERS["Browser on the LAN"]
-    GATEWAY["Caddy gateway<br/>login, TLS, routing<br/>phase 5"]
+    GATEWAY["Caddy gateway<br/>login, TLS, routing"]
 
     subgraph tools["Notebooks, pipelines, BI and orchestration"]
         PIPE["Declarative Pipelines"]
@@ -155,11 +165,12 @@ graph TB
     class JUPYTER,SPARK,HIVE core
     class PIPE,SUPERSET,AIRFLOW,TRINO,BENCH optional
     class POSTGRES,RUSTFS store
-    class GATEWAY,UNITY planned
+    class GATEWAY optional
+    class UNITY planned
     class tools,engines,foundation,USERS layer
 ```
 
-The colours are those of the diagram of today. Purple boxes with a dashed border do not exist yet; each one shows the phase that brings it, and they will be optional too. The gateway will also front the Spark UIs, Spark Connect, Trino and RustFS. The Unity Catalog proof of concept is done: the recommendation is no-go as the default catalog, so the Hive Metastore stays the catalog and Unity Catalog remains an optional experimental profile, `uc` ([Unity Catalog](docs/services/unity-catalog.md), [ADR-012](docs/adr/0012-unity-catalog.md)).
+The colours are those of the diagram of today. The purple box with a dashed border is Unity Catalog. The gateway (`just gateway-on`) also fronts the Spark UIs, Spark Connect, Trino and RustFS. The Unity Catalog proof of concept is done: the recommendation is no-go as the default catalog, so the Hive Metastore stays the catalog and Unity Catalog remains an optional experimental profile, `uc` ([Unity Catalog](docs/services/unity-catalog.md), [ADR-012](docs/adr/0012-unity-catalog.md)).
 
 ## Requirements
 

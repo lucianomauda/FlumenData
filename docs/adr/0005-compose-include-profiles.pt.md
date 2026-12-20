@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| Status | Aceito |
-| Data | 2026-12-11 |
-| Tarefas | 1.1 (esqueleto), 1.6 (`up --wait`), 1.10 (remoção do CLI 1.x) |
+| Status | Aceito — emendado em 2026-12-20 (decisão 8: o arquivo do modo gateway) |
+| Data | 2026-12-11 (emenda em 2026-12-20, fase 5) |
+| Tarefas | 1.1 (esqueleto), 1.6 (`up --wait`), 1.10 (remoção do CLI 1.x), 5.1 (o arquivo do modo gateway) |
 
 ## Contexto
 
@@ -19,6 +19,12 @@ O FlumenData 1.x era conduzido por um CLI Python (`flumen`) e um Makefile. Eles 
 5. **Configuração estática, credenciais no ambiente.** As configurações são arquivos em `conf/`, montados somente leitura (a edição vale no próximo restart). Os segredos são variáveis de ambiente do `.env`, geradas por `scripts/gen-secrets.sh`. Não há `container_name`. Os nomes das redes são fixos de propósito (os auxiliares com `--network flumendata_net` dependem deles), então uma segunda cópia da stack precisa de outros nomes de rede.
 6. **O `just` é a interface do usuário.** As receitas do `justfile` são wrappers finos sobre o `docker compose`: `init`, `build`, `up`, `down`, `ps`, `logs`, `health`, `config`, `psql`, `scale-on`, `scale-off`, `test`, `clean` e os auxiliares de CI. Tudo que uma receita faz pode ser feito à mão com `docker compose`.
 7. **Imagens construídas localmente usam `pull_policy: never`.** Elas são construídas pelo `docker buildx bake` (ADR-006); o Compose nunca tenta baixá-las.
+8. **Uma exceção a "um único `compose.yaml`": o arquivo do modo gateway (tarefa 5.1, [ADR-008](0008-remote-access.md)).** O `compose/gateway-mode.yaml` **não** é um include. É um segundo arquivo de nível superior, selecionado por `COMPOSE_FILE=compose.yaml:compose/gateway-mode.yaml` no `.env`, e sobrescreve serviços dos fragmentos: o Superset e o Airflow não publicam porta, confiam nos cabeçalhos encaminhados do endereço fixo do gateway, as UIs do Spark recebem a URL relativa de reverse proxy `/spark`, e o RustFS recebe a origem do console do gateway na lista de CORS.
+    - **Por que um arquivo e não um profile.** Um profile só escolhe quais serviços rodam. Ele não consegue remover uma entrada `ports:` de um serviço que continua ligado, e o ponto do modo é que o Superset e o Airflow não publiquem porta alguma, porque a confiança em proxy deles só é segura quando o gateway é a única entrada de fora da rede Docker.
+    - **Como se liga e desliga.** O `just gateway-on` escreve no `.env` tanto o profile `gateway` em `COMPOSE_PROFILES` quanto a linha `COMPOSE_FILE`; o `just gateway-off` remove as duas e remove o container `caddy` (a lógica está em `scripts/gateway-mode.sh`). O Compose lê as duas variáveis do `.env`, então um `docker compose up` simples, executado na raiz do repositório, está no mesmo modo que o `just up`.
+    - **Como é protegido.** O `scripts/check-pins.sh` recusa o profile sem o arquivo e o arquivo sem o profile, e confere o resultado resolvido (portas, confiança em proxy, redes). O `just up gateway` é recusado quando o modo não está ligado.
+    - **Ressalvas para o Compose puro.** `docker compose -f compose.yaml ...` descarta o arquivo do modo, e qualquer flag `--profile` substitui o `COMPOSE_PROFILES`. A primeira deixa as aplicações nas portas próprias, sem confiança em proxy (a direção segura). A segunda deixa o arquivo do modo ligado sem o gateway: por exemplo, `docker compose --profile bi up` no modo gateway sobe um Superset inalcançável (ele não tem porta), sem erro, porque `depends_on: caddy` é `required: false`. Prefira o `just up`.
+    - **A união do `just up`.** O Compose só usa o `COMPOSE_PROFILES` quando nenhuma flag `--profile` é dada, então o `just up` passa como flags os profiles dos argumentos **e** os do `COMPOSE_PROFILES`. Assim, `just up bi` no modo gateway ainda sobe o gateway.
 
 ## Alternativas consideradas
 
@@ -43,10 +49,12 @@ Negativas:
 - O Compose v5 e o `just` são requisitos do host (instalados e travados pelo `scripts/bootstrap-host.sh`).
 - `include` com `env_file` e `extends` amarram o layout ao comportamento atual do Compose; o plugin do Compose está travado em `versions.env`.
 - Os profiles escondem serviços de um `docker compose up` puro. O profile `test` nunca deve ser ativado no `up`; o `just up` o recusa e o `just test` o executa.
+- O modo gateway acrescenta um segundo arquivo de nível superior, então a stack tem duas formas (com e sem ele), e quem usa o Compose puro precisa conhecer as ressalvas da decisão 8. A CI roda as duas formas a cada push.
 
 ## Implementação
 
-- `compose.yaml`: a lista de `include`, as duas redes (`default` para clientes, `cluster` para o engine) e a lista de profiles no cabeçalho.
+- `compose.yaml`: a lista de `include`, as redes (`default` para clientes, `cluster` para o engine, `gateway` e `edge` para o gateway) e a lista de profiles no cabeçalho.
+- `compose/gateway-mode.yaml`, `scripts/gateway-mode.sh` e as receitas `gateway-on` e `gateway-off`: o arquivo do modo e a chave que o liga.
 - `compose/_common.yaml`: `base`, `hardened`, `jvm`.
 - `compose/*.yaml`: os serviços, one-shots e healthchecks.
 - `justfile`: as receitas; `scripts/check-pins.sh` protege a configuração resolvida.

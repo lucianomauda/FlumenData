@@ -44,7 +44,7 @@ just init
     `conf/` is world-readable by design, so never put a credential in it: secrets live in `.env`.
 
 2. Runs `scripts/gen-secrets.sh`, which creates `.env` from `.env.example` when `.env` does not exist, and fills every empty secret with a random value (PostgreSQL and RustFS passwords, the workload S3 key, the Spark RPC secret, Trino's internal shared secret, the JupyterLab password `JUPYTER_PASSWORD` and the secrets of Superset and Airflow, including their `admin` passwords). Values that are already set are never overwritten, so a password you chose stays, and `.env` is created with mode 600. It also writes `HOST_UID` and `HOST_GID`, the owner of the object and notebook files on disk and the user JupyterLab runs as. `.env` is git-ignored; never commit it.
-3. Creates the data directory: `DATA_DIR` (default `./data`, set it in `.env`) with a `rustfs` subdirectory and a `notebooks` subdirectory for your own notebooks (both mode 700), and a marker file `.flumendata-data` that `just clean --data` requires before it deletes anything.
+3. Creates the data directory: `DATA_DIR` (default `./data`, set it in `.env`) with a `rustfs` subdirectory, a `notebooks` subdirectory for your own notebooks and a `gateway` subdirectory for the certificate authority of the [gateway](remote-access.md#gateway) (all mode 700), and a marker file `.flumendata-data` that `just clean --data` requires before it deletes anything.
 4. Runs `scripts/check-pins.sh`, which refuses a configuration that overrides a pinned version, publishes an endpoint without authentication beyond loopback, or uses an image without a digest.
 
 !!! note "A `.env` from an earlier 2.0 build"
@@ -108,7 +108,7 @@ PostgreSQL and the Hive Metastore are never published; use `just psql` for a Pos
 just down
 ```
 
-`just down` removes the containers and networks and keeps every volume and the data directory. `just up` brings the same tables back. To delete the data too, use `just clean --data`, which asks you to type the full path of `DATA_DIR`; it deletes the objects in RustFS and **your notebooks** in `DATA_DIR/notebooks`. A plain `just clean` asks for confirmation and, like `just down`, keeps the data.
+`just down` removes the containers and networks and keeps every volume and the data directory. `just up` brings the same tables back. To delete the data too, use `just clean --data`, which asks you to type the full path of `DATA_DIR`; it deletes the objects in RustFS, **your notebooks** in `DATA_DIR/notebooks` and the gateway's certificate authority in `DATA_DIR/gateway`. A plain `just clean` asks for confirmation and, like `just down`, keeps the data.
 
 ## Notes per host
 
@@ -125,11 +125,11 @@ Nothing is specific to this host type: open the URLs above in a browser on the s
 
 ### Headless server on the LAN
 
-Run every command over SSH on the server. The stack publishes on `127.0.0.1` by default, so from your computer use an SSH tunnel to reach the UIs and Spark Connect; [Remote Access](remote-access.md) has the ready-made command and explains how to publish RustFS, JupyterLab, Superset and Airflow on the LAN. The next section covers a server without internet access.
+Run every command over SSH on the server. The stack publishes on `127.0.0.1` by default, so from your computer use an SSH tunnel to reach the UIs and Spark Connect; [Remote Access](remote-access.md) has the ready-made command. To use the web UIs from the LAN without a tunnel, run `just gateway-on`: it puts one TLS entry in front of all of them, and Remote Access explains how to trust its certificate. The next section covers a server without internet access.
 
 ## A server without internet access
 
-The server needs the network only to get its inputs: the base images and files of the build, and the pulled images (PostgreSQL and RustFS for the core, Trino for `sql` and `bi`, the Docker socket proxy for `orchestration`). Once the images are on the machine the stack starts offline: option 1 with `just up` while the images are current, option 2 with `just up` once the images match the checkout. There are two ways to get there.
+The server needs the network only to get its inputs: the base images and files of the build, and the pulled images (PostgreSQL and RustFS for the core, Trino for `sql` and `bi`, the Docker socket proxy for `orchestration`, Caddy for `gateway`). Once the images are on the machine the stack starts offline: option 1 with `just up` while the images are current, option 2 with `just up` once the images match the checkout. There are two ways to get there.
 
 **Option 1: prepare the server while it is online.** Run the installation as above (`just init`, then `just up`) once, with internet access, and stop the stack. This builds `flumendata.local/hive`, `flumendata.local/spark` and `flumendata.local/jupyter` and pulls the pinned PostgreSQL and RustFS images. If you will use Trino or Superset, also run `just up bi` once while online: it pulls the pinned Trino image and builds the Superset image. For Airflow, run `just up orchestration` once while online too: it builds the Airflow image and pulls the pinned socket proxy image. After that, `just up` (and `just up bi`, `just up orchestration`) is served from the local images and needs no network.
 
@@ -184,7 +184,7 @@ docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.
 docker compose --profile bi config --images | xargs -r -n1 docker image inspect --format '{{.Id}}'
 ```
 
-For the `orchestration` profile do the same with the pinned socket proxy image and the Airflow image: in the commands above use `DOCKER_SOCKET_PROXY_IMAGE` where they say `TRINO_IMAGE`, `airflow` where they say `superset`, `AIRFLOW_VERSION` where they say `SUPERSET_VERSION` and `--profile orchestration` where they say `--profile bi`.
+For the `orchestration` profile do the same with the pinned socket proxy image and the Airflow image: in the commands above use `DOCKER_SOCKET_PROXY_IMAGE` where they say `TRINO_IMAGE`, `airflow` where they say `superset`, `AIRFLOW_VERSION` where they say `SUPERSET_VERSION` and `--profile orchestration` where they say `--profile bi`. For the `gateway` profile copy the pinned `CADDY_IMAGE` the same way as the Trino image (nothing is built for it) and use `--profile gateway` in the last check.
 
 For the experimental `uc` profile copy only the Unity Catalog server image, which is built locally: in the commands above use `unitycatalog` where they say `superset`, `UNITYCATALOG_VERSION` where they say `SUPERSET_VERSION` and `--profile uc` where they say `--profile bi`, and leave out what is about the Trino image: the `trino=` line, the `docker tag "${trino##*@}" ...` line, and `"$trino"` in `docker save` (`uc` pulls no image of its own).
 

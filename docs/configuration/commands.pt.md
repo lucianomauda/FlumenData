@@ -16,6 +16,9 @@ O `justfile` na raiz do repositório é a interface de linha de comando do Flume
 | `just psql [args...]` | Abre o `psql` como superusuário do PostgreSQL |
 | `just trino [args...]` | Abre a CLI do Trino no container `trino` (profile `sql` ou `bi`) |
 | `just scale-on`, `just scale-off` | Sobe ou derruba o worker 2 do Spark |
+| `just gateway-on`, `just gateway-off` | Liga ou desliga no `.env` o modo gateway (profile `gateway` e o arquivo compose dele) |
+| `just gateway-ca` | Exporta o certificado raiz do gateway e imprime a impressão digital SHA-256 dele |
+| `just urls` | Imprime os endereços da stack para o modo atual |
 | `just pipeline-run [nome]`, `just pipeline-dry-run [nome]` | Roda ou valida um Spark Declarative Pipeline (padrão `medallion`) |
 | `just test [args do pytest...]` | Roda os smoke tests contra a stack no ar |
 | `just test-notebooks [nome...]` | Roda os notebooks de exemplo, sem interface, no container `jupyterlab` |
@@ -46,9 +49,9 @@ O `justfile` na raiz do repositório é a interface de linha de comando do Flume
 just init
 ```
 
-Preparação inicial, segura para repetir. Verifica se `conf/`, `tests/`, `notebooks/`, `pipelines/` e `dags/` são legíveis por todos (os containers rodam com outros uids; um checkout com umask 027 ou 077 falha aqui, com a correção `chmod -R a+rX conf tests notebooks pipelines dags`; pelo mesmo motivo, nunca ponha uma credencial em `conf/`, que é legível por todos por projeto: os segredos ficam no `.env`), roda o `scripts/gen-secrets.sh`, cria `$DATA_DIR/rustfs` e `$DATA_DIR/notebooks` com modo 700 e o marcador `$DATA_DIR/.flumendata-data`, mostra o diretório de dados resolvido e roda o `scripts/check-pins.sh`.
+Preparação inicial, segura para repetir. Verifica se `conf/`, `tests/`, `notebooks/`, `pipelines/` e `dags/` são legíveis por todos (os containers rodam com outros uids; um checkout com umask 027 ou 077 falha aqui, com a correção `chmod -R a+rX conf tests notebooks pipelines dags`; pelo mesmo motivo, nunca ponha uma credencial em `conf/`, que é legível por todos por projeto: os segredos ficam no `.env`), roda o `scripts/gen-secrets.sh`, cria `$DATA_DIR/rustfs`, `$DATA_DIR/notebooks` e `$DATA_DIR/gateway` com modo 700 e o marcador `$DATA_DIR/.flumendata-data`, mostra o diretório de dados resolvido e roda o `scripts/check-pins.sh`.
 
-O `scripts/gen-secrets.sh` cria o `.env` a partir do `.env.example` só quando o `.env` não existe, preenche cada segredo vazio com um valor aleatório, define `HOST_UID` e `HOST_GID` e nunca sobrescreve um valor já definido (então uma `JUPYTER_PASSWORD` que você escolheu permanece). O `scripts/gen-secrets.sh --set CHAVE` grava uma chave, lida da entrada padrão, no `.env`, de forma atômica e mantendo o `.env` como symlink se ele for um; o `just jupyter-password`, o `just superset-password` e o `just airflow-password` o usam. Rode de novo depois de uma atualização para acrescentar as chaves de que uma versão nova precisa: um `.env` mais antigo não tem chaves como `SPARK_AUTH_SECRET`, `JUPYTER_PASSWORD`, `TRINO_SHARED_SECRET`, as do Superset e do Airflow e `BENCH_S3_ACCESS_KEY` e `BENCH_S3_SECRET_KEY` (a chave somente leitura do runner de benchmark), e, como o Compose as lê mesmo para profiles desligados, toda receita para com uma mensagem pedindo o `just init` até que elas existam. Ele não roda como root.
+O `scripts/gen-secrets.sh` cria o `.env` a partir do `.env.example` só quando o `.env` não existe, preenche cada segredo vazio com um valor aleatório, define `HOST_UID` e `HOST_GID` e nunca sobrescreve um valor já definido (então uma `JUPYTER_PASSWORD` que você escolheu permanece). O `scripts/gen-secrets.sh --set CHAVE` grava uma chave, lida da entrada padrão, no `.env`, de forma atômica e mantendo o `.env` como symlink se ele for um; o `just jupyter-password`, o `just superset-password`, o `just airflow-password` e o `just gateway-on` o usam. O `scripts/gen-secrets.sh --clear CHAVE` remove a linha `COMPOSE_PROFILES` ou `COMPOSE_FILE` (um `COMPOSE_FILE=` vazio é um erro do Compose, então a linha precisa sair); o `just gateway-off` o usa. Rode de novo depois de uma atualização para acrescentar as chaves de que uma versão nova precisa: um `.env` mais antigo não tem chaves como `SPARK_AUTH_SECRET`, `JUPYTER_PASSWORD`, `TRINO_SHARED_SECRET`, as do Superset e do Airflow e `BENCH_S3_ACCESS_KEY` e `BENCH_S3_SECRET_KEY` (a chave somente leitura do runner de benchmark), e, como o Compose as lê mesmo para profiles desligados, toda receita para com uma mensagem pedindo o `just init` até que elas existam. Ele não roda como root.
 
 ### up
 
@@ -58,7 +61,7 @@ just up scale
 WAIT_TIMEOUT=900 just up scale
 ```
 
-Sobe o core mais os profiles que você citar, nesta ordem: a verificação de permissões, o `scripts/check-pins.sh`, o `scripts/ci/build-plan.sh ensure <imagens>` (as imagens construídas localmente, `flumendata.local/<nome>`, dos serviços que o Compose seleciona com os profiles que você citar e o `COMPOSE_PROFILES`, vindas de `docker compose config --images`; constrói uma imagem só quando a local não está atual) e então `docker compose up -d --wait --wait-timeout "${WAIT_TIMEOUT:-300}"`. O `--wait` só retorna quando todo serviço de longa duração está saudável e todo one-shot (`postgres-init`, `storage-init`) terminou com código 0; portanto, quando o `just up` acaba, a stack está pronta. A primeira execução constrói as imagens e demora. As seguintes pulam toda imagem cuja cópia local tem a revisão das suas entradas (um commit limpo; veja [build](#build)), então não precisam de internet nem do cache de build, e imprimem `build-plan: <alvo>: up to date (<primeiros 12 caracteres da revisão>), build skipped`; uma imagem cujas entradas mudaram, ou têm alterações não commitadas, é reconstruída antes. Os profiles também podem ficar fixos com `COMPOSE_PROFILES` no `.env`; `scale`, `sql`, `bi` e `orchestration` existem hoje (o `just up bi` também sobe o Trino e constrói a imagem do Superset; o `just up orchestration` sobe o Airflow e constrói a imagem dele), e o experimental `uc` também (o `just up uc` sobe o servidor do Unity Catalog e constrói a imagem dele, cerca de 1 GiB a mais de limite; veja [Unity Catalog](../services/unity-catalog.md)); os outros chegam com as suas fases. O `just up test` é recusado: o profile `test` pertence ao `just test`. O `just up bench` também: o container do runner é criado pelo `just bench-create` e iniciado pela DAG de benchmark. Aumente o timeout com `WAIT_TIMEOUT=900 just up` (veja [Variáveis de ambiente](environment.md)).
+Sobe o core mais os profiles que você citar, nesta ordem: a verificação de permissões, o `scripts/check-pins.sh`, o `scripts/ci/build-plan.sh ensure <imagens>` (as imagens construídas localmente, `flumendata.local/<nome>`, dos serviços que o Compose seleciona com os profiles que você citar e o `COMPOSE_PROFILES`, vindas de `docker compose config --images`; constrói uma imagem só quando a local não está atual) e então `docker compose up -d --wait --wait-timeout "${WAIT_TIMEOUT:-300}"`. O `--wait` só retorna quando todo serviço de longa duração está saudável e todo one-shot (`postgres-init`, `storage-init`) terminou com código 0; portanto, quando o `just up` acaba, a stack está pronta. A primeira execução constrói as imagens e demora. As seguintes pulam toda imagem cuja cópia local tem a revisão das suas entradas (um commit limpo; veja [build](#build)), então não precisam de internet nem do cache de build, e imprimem `build-plan: <alvo>: up to date (<primeiros 12 caracteres da revisão>), build skipped`; uma imagem cujas entradas mudaram, ou têm alterações não commitadas, é reconstruída antes. Os profiles também podem ficar fixos com `COMPOSE_PROFILES` no `.env`; `scale`, `sql`, `bi`, `orchestration` e `gateway` existem hoje (o `just up bi` também sobe o Trino e constrói a imagem do Superset; o `just up orchestration` sobe o Airflow e constrói a imagem dele), e o experimental `uc` também (o `just up uc` sobe o servidor do Unity Catalog e constrói a imagem dele, cerca de 1 GiB a mais de limite; veja [Unity Catalog](../services/unity-catalog.md)). O `just up test` é recusado: o profile `test` pertence ao `just test`. O `just up bench` também: o container do runner é criado pelo `just bench-create` e iniciado pela DAG de benchmark. Aumente o timeout com `WAIT_TIMEOUT=900 just up` (veja [Variáveis de ambiente](environment.md)). Os profiles do `COMPOSE_PROFILES` são somados aos que você cita (senão o Compose ignoraria a variável assim que um `--profile` é dado), então o `just up bi` no modo gateway ainda sobe o gateway; o `just up gateway` é recusado, a menos que o `just gateway-on` tenha ligado o modo.
 
 ### down
 
@@ -139,7 +142,7 @@ O `pipeline-run` executa um Spark Declarative Pipeline de `pipelines/<nome>/` (p
 just jupyter-password
 ```
 
-Pede duas vezes, com prompt oculto, a senha do JupyterLab (no mínimo 12 caracteres, sem espaços, aspas, `$`, `#`, barra invertida ou crase), grava no `.env` e recria só o `jupyterlab` se ele estiver rodando (caso contrário a nova senha vale no próximo `just up`). A senha nunca é impressa e nunca aparece numa linha de comando. As sessões e kernels abertos terminam quando o container é recriado.
+Pede duas vezes, com prompt oculto, a senha do JupyterLab (no mínimo 16 caracteres, porque o JupyterLab não tem limitação de tentativas de login; sem espaços, aspas, `$`, `#`, barra invertida ou crase), grava no `.env` e recria só o `jupyterlab` se ele estiver rodando (caso contrário a nova senha vale no próximo `just up`). A senha nunca é impressa e nunca aparece numa linha de comando. As sessões e kernels abertos terminam quando o container é recriado.
 
 ### superset-password
 
@@ -147,7 +150,7 @@ Pede duas vezes, com prompt oculto, a senha do JupyterLab (no mínimo 12 caracte
 just superset-password
 ```
 
-Precisa do Superset rodando (`just up bi`). Pede duas vezes, com prompt oculto, a nova senha do usuário `admin` do Superset (mesmas regras do `jupyter-password`: no mínimo 12 caracteres, sem espaços, aspas, `$`, `#`, barra invertida ou crase). Ele define a senha dentro da aplicação em execução, pelo gerenciador de segurança do próprio Superset, e depois a grava no `.env` como `SUPERSET_ADMIN_PASSWORD`, porque os smoke tests entram com esse valor. A senha trafega só pela entrada padrão e nunca é impressa. A mudança é imediata e não pede reinício; as sessões abertas continuam válidas. A UI do Superset (o menu **Settings**, canto superior direito, depois **Info** em **User**, e então "Reset my password") também troca a senha, mas deixa o `.env` com o valor antigo.
+Precisa do Superset rodando (`just up bi`). Pede duas vezes, com prompt oculto, a nova senha do usuário `admin` do Superset (mesmas regras do `jupyter-password`, exceto o tamanho: no mínimo 12 caracteres, sem espaços, aspas, `$`, `#`, barra invertida ou crase). Ele define a senha dentro da aplicação em execução, pelo gerenciador de segurança do próprio Superset, e depois a grava no `.env` como `SUPERSET_ADMIN_PASSWORD`, porque os smoke tests entram com esse valor. A senha trafega só pela entrada padrão e nunca é impressa. A mudança é imediata e não pede reinício; as sessões abertas continuam válidas. A UI do Superset (o menu **Settings**, canto superior direito, depois **Info** em **User**, e então "Reset my password") também troca a senha, mas deixa o `.env` com o valor antigo.
 
 ### airflow-password
 
@@ -155,7 +158,7 @@ Precisa do Superset rodando (`just up bi`). Pede duas vezes, com prompt oculto, 
 just airflow-password
 ```
 
-Precisa do PostgreSQL rodando (qualquer `just up`), não do próprio Airflow. Pede duas vezes, com prompt oculto, a nova senha do usuário `admin` do Airflow (mesmas regras do `jupyter-password`: no mínimo 12 caracteres, sem espaços, aspas, `$`, `#`, barra invertida ou crase). Ele constrói a imagem do Airflow se a local não estiver atual, define a senha no banco do Airflow pelo gerenciador de segurança FAB, num container de vida curta do `airflow-init`, e depois a grava no `.env` como `AIRFLOW_ADMIN_PASSWORD`, porque os smoke tests entram com esse valor. A senha trafega só pela entrada padrão e nunca é impressa. A nova senha vale na hora; toda sessão do navegador e todo token de API emitidos antes dela terminam em cerca de 2 segundos. A UI do Airflow (o menu do usuário, "Reset my password") também troca a senha, mas deixa o `.env` com o valor antigo. Mais em [Airflow](../services/airflow.md#password).
+Precisa do PostgreSQL rodando (qualquer `just up`), não do próprio Airflow. Pede duas vezes, com prompt oculto, a nova senha do usuário `admin` do Airflow (mesmas regras do `jupyter-password`, exceto o tamanho: no mínimo 12 caracteres, sem espaços, aspas, `$`, `#`, barra invertida ou crase). Ele constrói a imagem do Airflow se a local não estiver atual, define a senha no banco do Airflow pelo gerenciador de segurança FAB, num container de vida curta do `airflow-init`, e depois a grava no `.env` como `AIRFLOW_ADMIN_PASSWORD`, porque os smoke tests entram com esse valor. A senha trafega só pela entrada padrão e nunca é impressa. A nova senha vale na hora; toda sessão do navegador e todo token de API emitidos antes dela terminam em cerca de 2 segundos. A UI do Airflow (o menu do usuário, "Reset my password") também troca a senha, mas deixa o `.env` com o valor antigo. Mais em [Airflow](../services/airflow.md#password).
 
 ## DAGs do Airflow
 
@@ -210,6 +213,34 @@ O `scale-on` sobe o `spark-worker-2` (profile `scale`) e espera ele ficar saudá
 
 Se o master do Spark reiniciar sozinho (uma falha, ou um restart fora do Compose, como `docker restart flumendata-spark-master-1`), reinicie o Spark Connect em seguida com `docker compose restart spark-connect`: o master esquece suas aplicações e o driver do Connect não se registra de novo por conta própria. Quando você reinicia o master pelo Compose, o Compose reinicia o Spark Connect por você.
 
+## Gateway
+
+### gateway-on e gateway-off
+
+```bash
+just gateway-on
+just up bi orchestration
+just gateway-off
+```
+
+O `gateway-on` liga o modo gateway: acrescenta `gateway` ao `COMPOSE_PROFILES` e escreve `COMPOSE_FILE=compose.yaml:compose/gateway-mode.yaml` no `.env` (de forma atômica, modo 600), e depois roda o `scripts/check-pins.sh`. Ele precisa antes do `just init` (o diretório de dados e os dois segredos do gateway) e não inicia nada: rode o `just up` em seguida, com os seus profiles. Pode ser repetido sem problema e mantém os outros profiles do `COMPOSE_PROFILES`. O `gateway-off` remove `gateway` do `COMPOSE_PROFILES` (os outros profiles ficam) e apaga a linha `COMPOSE_FILE`, e depois remove o container `caddy` (`docker compose --profile gateway rm -sf caddy`), então nada continua escutando em `GATEWAY_BIND_ADDRESS`; o Superset e o Airflow recuperam as portas próprias no próximo `just up`. As duas receitas são wrappers finos sobre o `scripts/gateway-mode.sh`. A autoridade certificadora fica em `$DATA_DIR/gateway`. Como usar o gateway está em [Acesso remoto](../getting-started/remote-access.md#gateway).
+
+### gateway-ca
+
+```bash
+just gateway-ca
+```
+
+Copia o certificado raiz público da autoridade do gateway para `$DATA_DIR/gateway/flumendata-root.crt` e imprime o caminho, o assunto, a validade e a impressão digital SHA-256. Compare a impressão digital em cada cliente antes de ele confiar no arquivo ([Acesso remoto](../getting-started/remote-access.md#gateway-ca)). Ele falha até o gateway ter iniciado uma vez; a chave privada fica em `$DATA_DIR/gateway/caddy/pki` e nunca é impressa.
+
+### urls
+
+```bash
+just urls
+```
+
+Imprime os endereços da stack para o modo atual: os endereços do gateway (`https://<PUBLIC_HOST>:<porta>/...`, com o login de cada um; o JupyterLab fica em uma porta própria, a 8447) no modo gateway, e os endereços em HTTP puro de cada porta publicada no caso contrário. Os profiles que você roda decidem quais deles respondem.
+
 ## Testes
 
 ### test
@@ -220,7 +251,7 @@ just test -m "not large"
 just test -k delta
 ```
 
-Roda os smoke tests (`pytest` no container `tests`, na rede de clientes) contra a stack no ar e depois confere o log do Hive Metastore e, quando o `airflow` está rodando, os logs do Airflow. Ele constrói a imagem `tests` quando a local não está atual, descobre quais workers do Spark estão rodando e se recusa a começar se não houver nenhum (rode `just up` antes). Argumentos extras vão para o pytest. A suíte escreve só sob o prefixo `fdsmoke/` e em bancos chamados `fdsmoke_*` (no Airflow, usuários temporários `fdsmoke_*` e uma execução de DAG), e remove tudo no fim, então é segura numa stack que guarda os seus dados.
+Roda os smoke tests (`pytest` no container `tests`, na rede de clientes) contra a stack no ar e depois confere o log do Hive Metastore e, quando o `airflow` está rodando, os logs do Airflow. Quando o `caddy` está rodando, o `just test` também roda o módulo `test_15_gateway.py` num container probe (`gateway-probe`) que está só na rede `edge`, como um computador da LAN, com o certificado raiz público do gateway, e depois confere com o `scripts/ci/check-gateway-live.sh` o que a stack publica de fato (a execução da sonda é o `scripts/gateway-probe.sh`; ela roda só o `test_15_gateway.py`, então um argumento de arquivo como `just test test_03_delta.py` seleciona testes na execução principal e não quebra a sonda). Ele constrói a imagem `tests` quando a local não está atual, descobre quais workers do Spark estão rodando e se recusa a começar se não houver nenhum (rode `just up` antes). Argumentos extras vão para o pytest. A suíte escreve só sob o prefixo `fdsmoke/` e em bancos chamados `fdsmoke_*` (no Airflow, usuários temporários `fdsmoke_*` e uma execução de DAG), e remove tudo no fim, então é segura numa stack que guarda os seus dados.
 
 Rode numa stack ociosa, ou com `-m "not large"`: o módulo `large` carrega o driver compartilhado do Spark Connect, o que atrasaria ou interromperia a sessão de outra pessoa ([detalhes](../reference/known-limitations.md#busy-stack-tests)). O código de saída é diferente de zero quando o pytest ou a verificação do log falha. O que a suíte cobre e como ela roda está em [Testes e CI](../development/testing.md).
 
@@ -243,7 +274,7 @@ just clean --yes
 just clean --data
 ```
 
-Sem flags, pede que você digite `yes` e então faz o que o `just down` faz. O `--yes` pula a pergunta. O `--data` é o destrutivo: remove também **todos os volumes nomeados do projeto** (o PostgreSQL com o metastore, os diretórios de trabalho do Spark, os logs de tarefa do Airflow) o `$DATA_DIR/rustfs` (todos os objetos do RustFS) e o `$DATA_DIR/notebooks` (**os seus notebooks**; os exemplos em `notebooks/examples` fazem parte do repositório e ficam). Antes de apagar qualquer coisa, confere que o `DATA_DIR` não é `/`, o seu home, o repositório ou um diretório acima dele, que o diretório tem o marcador `.flumendata-data` escrito pelo `just init`, e então faz você digitar o caminho completo do `DATA_DIR`. O `--data` nunca pode ser pulado, e o `--yes` não vale para ele. As imagens são mantidas nos dois casos.
+Sem flags, pede que você digite `yes` e então faz o que o `just down` faz. O `--yes` pula a pergunta. O `--data` é o destrutivo: remove também **todos os volumes nomeados do projeto** (o PostgreSQL com o metastore, os diretórios de trabalho do Spark, os logs de tarefa do Airflow) o `$DATA_DIR/rustfs` (todos os objetos do RustFS), o `$DATA_DIR/notebooks` (**os seus notebooks**; os exemplos em `notebooks/examples` fazem parte do repositório e ficam) e o `$DATA_DIR/gateway` (a autoridade certificadora do gateway, então todo cliente terá de confiar em uma raiz nova depois, e o seu certificado e chave próprios em `own-tls/`: guarde uma cópia fora do `DATA_DIR`). Antes de apagar qualquer coisa, confere que o `DATA_DIR` não é `/`, o seu home, o repositório ou um diretório acima dele, que o diretório tem o marcador `.flumendata-data` escrito pelo `just init`, e então faz você digitar o caminho completo do `DATA_DIR`. O `--data` nunca pode ser pulado, e o `--yes` não vale para ele. As imagens são mantidas nos dois casos.
 
 ## Imagens e manutenção
 
@@ -300,7 +331,7 @@ just lint
 just lint mkdocs bilingual
 ```
 
-Roda o `scripts/ci/lint.sh` com as ferramentas travadas em containers. Sem argumento roda todas as verificações; com argumentos, só as citadas: `hadolint`, `shellcheck`, `yamllint`, `ruff`, `actionlint`, `dockerfile-epoch`, `dockerfile-apt` (todo `apt-get update` num Dockerfile tem `-o APT::Update::Error-Mode=any`, porque sem isso o apt sai com 0 quando o arquivo não pode ser alcançado), `versions`, `bench-columns` (as colunas de `bench.results` que o notebook e o dashboard do laboratório de engines listam ou leem precisam bater, em nome e tipo, com o `COLUMNS` de `bench/flumendata_bench/load.py`), `docs-versions`, `bilingual`, `trivyignore`, `renovate`, `pins`, `conf`, `relock`, `mkdocs`.
+Roda o `scripts/ci/lint.sh` com as ferramentas travadas em containers. Sem argumento roda todas as verificações; com argumentos, só as citadas: `hadolint`, `shellcheck`, `yamllint`, `ruff`, `actionlint`, `dockerfile-epoch`, `dockerfile-apt` (todo `apt-get update` num Dockerfile tem `-o APT::Update::Error-Mode=any`, porque sem isso o apt sai com 0 quando o arquivo não pode ser alcançado), `versions`, `bench-columns` (as colunas de `bench.results` que o notebook e o dashboard do laboratório de engines listam ou leem precisam bater, em nome e tipo, com o `COLUMNS` de `bench/flumendata_bench/load.py`), `docs-versions`, `bilingual`, `trivyignore`, `renovate`, `pins`, `gateway` (o Caddyfile valida com o Caddy travado nos dois modos de certificado, escuta só de 8443 a 8447, sem porta 80, sem endpoint de administração e sem HTTP/3, e o `conf/caddy/start.sh` recusa um segredo ausente), `conf`, `relock`, `mkdocs`.
 
 ### pins-remote
 

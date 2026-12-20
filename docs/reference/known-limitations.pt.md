@@ -97,6 +97,18 @@ No Spark Declarative Pipelines (o exemplo do `just pipeline-run`), um fluxo que 
 
 O exemplo medallion em `pipelines/` chama `withColumn` (`pipelines/medallion/transformations/bronze.py`), mas só em dados locais criados com `createDataFrame`, nunca em outro dataset do pipeline, então não é afetado. Se você escrever seu próprio pipeline, use `select` no lugar de `withColumn` (o contorno indicado na issue) e mantenha as outras chamadas fora dos fluxos que leem outro dataset do pipeline até o problema ser corrigido. Se não puder evitar uma delas, confira a tabela de destino depois de uma reexecução.
 
+## Atrás do gateway {#gateway}
+
+Comportamentos do gateway Caddy (profile `gateway`, [Acesso remoto](../getting-started/remote-access.md#gateway)).
+
+- **As UIs do Spark funcionam só pelo gateway.** No modo gateway, todo papel do Spark escreve os links sob o `/spark` relativo (`spark.ui.reverseProxyUrl`), que só o gateway serve. A UI do master acessada diretamente (porta 8080 do loopback) ou por um túnel SSH aparece sem estilos e os links dela respondem 404. Use `https://<PUBLIC_HOST>:8443/spark/` neste modo. O History Server é servido em `/history/` e não é afetado.
+- **Sem bloqueio para o usuário do gateway, e uma senha errada custa CPU.** A autenticação basic do Caddy não tem limite de tentativas. A senha (`GATEWAY_PASSWORD`) é longa e aleatória; não a troque por uma curta. Cada senha errada custa uma verificação bcrypt (custo 10); o limite de CPU do `caddy` (`GATEWAY_CPUS`, padrão 1) restringe o efeito a um gateway mais lento.
+- **O JupyterLab também não tem limite de tentativas de login** (porta 8447 e porta 8888). Mantenha a senha dele aleatória ou uma frase longa (o `just jupyter-password` exige 16 caracteres ou mais).
+- **O Superset, o Airflow e as UIs do Spark dividem uma origem de navegador** (`https://<PUBLIC_HOST>:8443`), então um script em um deles pode agir com a sua sessão nos outros. O JupyterLab, o Trino e o console do RustFS têm origens próprias. Risco aceito, registrado no [ADR-008](../adr/0008-remote-access.md).
+- **Os clientes digitam o `PUBLIC_HOST`.** O gateway não reescreve o cabeçalho `Host`, e o Superset e o Airflow aceitam só `localhost`, um endereço IP ou o `PUBLIC_HOST` (senão, 400). O certificado nomeia `localhost`, `gateway` e `PUBLIC_HOST`; `127.0.0.1` não é um nome dele.
+- **A porta 443 não foi testada.** O `GATEWAY_PORT=443` muda só o lado do host do mapeamento (o container continua com 8443), e isso não foi experimentado.
+- **A rede Docker é tão confiável quanto antes.** O gateway autentica o que vem da LAN. Um container da rede de clientes continua alcançando o Spark Connect e o Trino sem token e com qualquer nome de usuário do Trino.
+
 ## Achados aceitos na imagem de testes {#tests-image-findings}
 
 O scan de vulnerabilidades da imagem `tests` aponta pacotes do Debian que ainda não têm correção (`mount` e `nsenter` do util-linux, `infocmp` do ncurses, SQLite, bibliotecas do systemd, Perl e outros). Eles são aceitos sob a condição rígida **H7**: a imagem roda só sob demanda e só pelo serviço Compose `tests` (`just test`, seu equivalente documentado em Compose, ou o cliente do quickstart exatamente como escrito, nunca com flags extras no `run`, como `-p`, `-v`, `--user`, `--cap-add`, `--privileged` ou `--network`), com sessões interativas executando só o código do próprio operador, como usuário não-root, apenas na rede de clientes, sem porta publicada, com sistema de arquivos raiz somente leitura, sem capabilities e com `no-new-privileges`, e não executa nenhuma das ferramentas afetadas. As exceções valem só para essa imagem. Publicar uma porta, montar o socket do Docker, adicionar uma capability ou rodá-la como root as reabre. A tabela de riscos aceitos, com os identificadores e a data de reavaliação, está na [página de compatibilidade](compatibility.md).
@@ -130,7 +142,7 @@ O que isso pede de você, em palavras simples, porque adicionar qualquer item ab
 - **Adicione só os tipos de conexão que existem.** A conexão Trino provisionada e o banco de metadados PostgreSQL são tudo o que ele usa. Não adicione conexões que rodam sobre o `apsw` (Google Sheets `gsheets://`, `shillelagh+safe://`, `metricflow://`): elas usam uma cópia do SQLite que nenhuma linha cobre.
 - **Não adicione results backend nem Redis.** Os caches do Superset ficam na memória, e é por isso que os achados de `msgpack` e `pyarrow` nunca recebem dados de fora do processo.
 - **Não configure Kerberos, LDAP, SAML nem OAuth.** Os achados nas bibliotecas de Kerberos e LDAP supõem que ninguém as negocie.
-- **Mantenha desligada a configuração de cabeçalhos de proxy** (`ENABLE_PROXY_FIX`), a menos que o gateway seja o único caminho até o Superset e a mudança tenha sido revisada.
+- **Mantenha desligada a configuração de cabeçalhos de proxy** (`ENABLE_PROXY_FIX`): ela confiaria no cabeçalho vindo de todo container. O modo gateway (`just gateway-on`) usa uma regra mais estreita, um `ProxyFix` que vale só para requisições cujo par TCP é o endereço fixo do gateway, e o Superset não publica porta nesse modo.
 - **Não rode o container como root, não adicione capabilities nem monte o socket do Docker.**
 
 A imagem não tem compilador, `pip`, `uv` nem pacote `-dev`, e o build falha se sobrar um arquivo setuid ou o script `dpkg-source`, então não há nada para você remover.
@@ -145,7 +157,7 @@ O que isso pede de você:
 - **Quem pode adicionar uma DAG é administrador.** Uma DAG é código com os direitos do serviço e o ambiente do container (a senha do banco, a chave Fernet). Não passe entrada não confiável (bancos SQLite, XML, arquivos compactados) para código numa DAG: os achados em SQLite e expat supõem que ninguém o faça.
 - **Mantenha o container selado.** Não o rode como root, não adicione capabilities, não publique outra porta e não monte o socket do Docker.
 - **Não configure Kerberos, LDAP nem OAuth.** Os achados nas bibliotecas Kerberos supõem que ninguém as negocie.
-- **Mantenha desligada a configuração de cabeçalhos de proxy** enquanto a porta 8085 estiver publicada; só o gateway da fase 5 pode ser esse proxy, depois de uma revisão.
+- **Mantenha desligada a configuração de cabeçalhos de proxy** enquanto a porta 8085 estiver publicada; só o gateway pode ser esse proxy, e o modo gateway (`just gateway-on`) liga a confiança e remove a porta juntos.
 - **Leia os avisos de segurança do Airflow à mão.** O scan vê pacotes Debian, não as bibliotecas Python do Airflow e dos providers, então uma vulnerabilidade publicada nelas só aparece na página de segurança do Apache Airflow (<https://security.apache.org/projects/airflow/>) e nos registros de CVE, antes de uma nova versão mover o lock.
 
 ## Unity Catalog (experimental) {#unity-catalog}

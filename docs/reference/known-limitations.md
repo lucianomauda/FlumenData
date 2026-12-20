@@ -97,6 +97,18 @@ In Spark Declarative Pipelines (the `just pipeline-run` example), a flow that re
 
 The medallion example in `pipelines/` does call `withColumn` (`pipelines/medallion/transformations/bronze.py`), but only on local data built with `createDataFrame`, never on another dataset of the pipeline, so it is not affected. If you write your own pipeline, use `select` instead of `withColumn` (the workaround given in the issue) and keep the other calls out of flows that read from another dataset of the pipeline until the issue is fixed. If you cannot avoid one, check the downstream table after a rerun.
 
+## Behind the gateway {#gateway}
+
+Behaviours of the Caddy gateway (profile `gateway`, [Remote access](../getting-started/remote-access.md#gateway)).
+
+- **The Spark UIs work through the gateway only.** In gateway mode every Spark role writes its links under the relative `/spark` (`spark.ui.reverseProxyUrl`), which only the gateway serves. The master UI reached directly (loopback port 8080) or through an SSH tunnel renders without styles and its links answer 404. Use `https://<PUBLIC_HOST>:8443/spark/` in this mode. The History Server is served under `/history/` and is not affected.
+- **No lockout on the gateway user, and a wrong password costs CPU.** Caddy's basic authentication has no login throttle. The password (`GATEWAY_PASSWORD`) is long and random; do not replace it with a short one. Each wrong password costs one bcrypt check (cost 10); the `caddy` CPU limit (`GATEWAY_CPUS`, default 1) bounds the effect to a slower gateway.
+- **JupyterLab has no login throttle** either (port 8447 and port 8888). Keep its password random or a long passphrase (`just jupyter-password` requires 16 characters or more).
+- **Superset, Airflow and the Spark UIs share one browser origin** (`https://<PUBLIC_HOST>:8443`), so a script in one of them can act with your session in the others. JupyterLab, Trino and the RustFS console have origins of their own. Accepted risk, recorded in [ADR-008](../adr/0008-remote-access.md).
+- **Clients type `PUBLIC_HOST`.** The gateway does not rewrite the `Host` header, and Superset and Airflow accept only `localhost`, an IP address or `PUBLIC_HOST` (a 400 otherwise). The certificate names `localhost`, `gateway` and `PUBLIC_HOST`; `127.0.0.1` is not a name of it.
+- **Port 443 is untested.** `GATEWAY_PORT=443` changes only the host side of the mapping (the container keeps 8443), and it was not tried.
+- **The Docker network is as trusted as before.** The gateway authenticates what comes from the LAN. A container on the client network still reaches Spark Connect and Trino without a token and with any Trino user name.
+
 ## Accepted findings in the tests image {#tests-image-findings}
 
 The vulnerability scan of the `tests` image reports Debian packages that have no fix yet (`mount` and `nsenter` from util-linux, `infocmp` from ncurses, SQLite, systemd libraries, Perl, and others). They are accepted under hard condition **H7**: the image runs only on demand and only through its Compose service `tests` (`just test`, its documented Compose equivalent, or the quickstart client exactly as written, never with extra `run` flags such as `-p`, `-v`, `--user`, `--cap-add`, `--privileged` or `--network`), with interactive sessions running only the operator's own code, as a non-root user, on the client network only, with no published port, a read-only root filesystem, no capabilities and `no-new-privileges`, and it starts none of the affected tools. The exceptions are scoped to that image. Publishing a port, mounting the Docker socket, adding a capability or running it as root reopens them. The accepted-risk table, with the identifiers and the recheck date, is on the [compatibility page](compatibility.md).
@@ -130,7 +142,7 @@ What this asks of you, in plain words, because adding any of it brings code into
 - **Add only the connection kinds that exist.** The provisioned Trino connection and the PostgreSQL metadata database are all it uses. Do not add connections that run on `apsw` (Google Sheets `gsheets://`, `shillelagh+safe://`, `metricflow://`): they use a SQLite copy that no row covers.
 - **Add no results backend and no Redis.** Superset's caches stay in memory, and that is why the `msgpack` and `pyarrow` findings never see data from outside the process.
 - **Do not configure Kerberos, LDAP, SAML or OAuth.** The findings in the Kerberos and LDAP libraries assume nobody negotiates them.
-- **Keep the proxy-header setting off** (`ENABLE_PROXY_FIX`) unless the gateway is the only way to reach Superset and the change has been reviewed.
+- **Keep the proxy-header setting off** (`ENABLE_PROXY_FIX`): it would trust the header from every container. Gateway mode (`just gateway-on`) uses a narrower rule instead, a `ProxyFix` that applies only to requests whose TCP peer is the gateway's fixed address, and Superset publishes no port there.
 - **Do not run the container as root, add a capability, or mount the Docker socket.**
 
 The image has no compiler, no `pip`, no `uv` and no `-dev` package, and the build fails if a setuid file or the `dpkg-source` script is left in it, so there is nothing for you to remove.
@@ -145,7 +157,7 @@ What this asks of you:
 - **Whoever can add a DAG is an administrator.** A DAG is code with the rights of the service and the environment of the container (the database password, the Fernet key). Do not feed untrusted input (SQLite databases, XML, archives) to code in a DAG: the findings in SQLite and expat assume nobody does.
 - **Keep the container sealed.** Do not run it as root, add a capability, publish another port or mount the Docker socket.
 - **Do not configure Kerberos, LDAP or OAuth.** The findings in the Kerberos libraries assume nobody negotiates them.
-- **Keep the proxy-header setting off** while port 8085 is published; only the gateway of phase 5 may be that proxy, after a review.
+- **Keep the proxy-header setting off** while port 8085 is published; only the gateway may be that proxy, and gateway mode (`just gateway-on`) turns it on and removes the port together.
 - **Read the security advisories of Airflow by hand.** The scan sees Debian packages, not the Python libraries of Airflow and its providers, so a published vulnerability in them shows up only in the Apache Airflow security page (<https://security.apache.org/projects/airflow/>) and in the CVE records, before a new release moves the lock.
 
 ## Unity Catalog (experimental) {#unity-catalog}

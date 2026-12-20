@@ -35,6 +35,13 @@ if [ -n "${SPARK_AUTH_SECRET:-}" ]; then
   printf '\nspark.authenticate.secret %s\n' "$SPARK_AUTH_SECRET" >> "$dst/spark-defaults.conf"
   unset SPARK_AUTH_SECRET
 fi
+# Gateway mode (compose/gateway-mode.yaml): the UIs of the master, the workers and the Spark Connect driver are served
+# through a reverse proxy under a path. Spark needs the SAME `spark.ui.reverseProxyUrl` on every one of them, so each
+# role gets it here (a path such as /spark: the links then work for any host name a client used).
+if [ -n "${SPARK_UI_REVERSE_PROXY_URL:-}" ]; then
+  printf '\nspark.ui.reverseProxyUrl %s\n' "$SPARK_UI_REVERSE_PROXY_URL" >> "$dst/spark-defaults.conf"
+  unset SPARK_UI_REVERSE_PROXY_URL
+fi
 export SPARK_CONF_DIR="$dst"
 
 # java.io.tmpdir of the Spark Connect driver (spark.driver.extraJavaOptions): a

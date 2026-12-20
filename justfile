@@ -10,7 +10,7 @@ set positional-arguments
 
 # FlumenData-owned subdirectories of DATA_DIR (the only places `clean --data`
 # may delete). Keep this list in one place; init creates exactly these.
-owned_dirs := "rustfs notebooks"
+owned_dirs := "rustfs notebooks gateway"
 
 # Marker written by `init` into DATA_DIR; `clean --data` refuses to touch a
 # directory without it.
@@ -51,7 +51,7 @@ init:
     . scripts/env-setting.sh
     d="$(setting DATA_DIR)"; d="${d:-./data}"
     for sub in {{ owned_dirs }}; do mkdir -p "$d/$sub"; done
-    chmod 700 "$d/rustfs" "$d/notebooks"
+    chmod 700 "$d/rustfs" "$d/notebooks" "$d/gateway"
     touch "$d/{{ marker }}"
     echo "Data directory: $(cd "$d" && pwd -P)"
     scripts/check-pins.sh
@@ -111,8 +111,12 @@ up *profiles: _env
       [ "$p" != test ] || { echo "the test profile is run by 'just test' (not an argument, not COMPOSE_PROFILES)" >&2; exit 1; }
       [ "$p" != pipeline ] || { echo "the pipeline profile is run by 'just pipeline-run' (not an argument, not COMPOSE_PROFILES)" >&2; exit 1; }
       [ "$p" != bench ] || { echo "the bench profile is created by 'just bench-create' and started by the benchmark DAG (not an argument, not COMPOSE_PROFILES)" >&2; exit 1; }
-      selected="$selected$p "
+      case "$selected" in *" $p "*) ;; *) selected="$selected$p " ;; esac
     done
+    # The gateway profile and the gateway mode (compose/gateway-mode.yaml in COMPOSE_FILE) go together: `just gateway-on` sets both.
+    if [[ "$selected" == *" gateway "* ]] && ! gateway_mode; then
+      echo "the gateway profile needs the gateway mode: run 'just gateway-on' first" >&2; exit 1
+    fi
     just _conf_perms
     scripts/check-pins.sh
     # `just bench-scenario` resizes services (Trino of the `sql` profile, spark-worker-2 of `scale` and the core ones) and
@@ -131,7 +135,11 @@ up *profiles: _env
         docker compose --profile '*' rm -sf "$service" >/dev/null
       fi
     done
-    flags=(); for p in "$@"; do flags+=(--profile "$p"); done
+    # Compose uses COMPOSE_PROFILES only when NO --profile flag is given, so the profiles of .env are added to the ones named
+    # here: `just up bi` in the gateway mode must still start the gateway (the mode removes the published ports of Superset
+    # and Airflow, which would otherwise be unreachable).
+    flags=()
+    for p in $selected; do flags+=(--profile "$p"); done
     # Only the images this `up` runs: the locally built ones (flumendata.local/<target>) of the
     # services Compose selects with these profiles and COMPOSE_PROFILES of .env. The tests image
     # is built by `just test`. An image is built only when the local one is not at the revision
@@ -210,7 +218,9 @@ superset-password: _env
     unset p1
     host="$(sed -n 's/^PUBLIC_HOST=//p' .env | tail -n 1)"; host="${host:-localhost}"
     port="$(sed -n 's/^SUPERSET_PORT=//p' .env | tail -n 1)"; port="${port:-8088}"
-    echo "Superset admin password changed: http://$host:$port/ (user admin)"
+    . scripts/env-setting.sh
+    if gateway_mode; then url="$(gateway_url /superset/)"; else url="http://$host:$port/"; fi
+    echo "Superset admin password changed: $url (user admin)"
 
 # Prompts twice (hidden input), sets the password of the Airflow user `admin` in the metadata database with
 # the FAB security manager (the password travels on stdin only: never on a command line, never printed;
@@ -239,7 +249,9 @@ airflow-password: _env
     unset p1
     host="$(sed -n 's/^PUBLIC_HOST=//p' .env | tail -n 1)"; host="${host:-localhost}"
     port="$(sed -n 's/^AIRFLOW_PORT=//p' .env | tail -n 1)"; port="${port:-8085}"
-    echo "Airflow admin password changed: http://$host:$port/ (user admin)"
+    . scripts/env-setting.sh
+    if gateway_mode; then url="$(gateway_url /airflow/)"; else url="http://$host:$port/"; fi
+    echo "Airflow admin password changed: $url (user admin)"
 
 # Start Spark worker 2 (profile "scale"); needs about 4.5 GB more memory.
 scale-on: _env
@@ -249,6 +261,64 @@ scale-on: _env
 # Stop and remove Spark worker 2.
 scale-off: _env
     docker compose --profile scale rm -sf spark-worker-2
+
+# Turns the gateway MODE on: writes `gateway` into COMPOSE_PROFILES and COMPOSE_FILE=compose.yaml:compose/gateway-mode.yaml
+# into .env (atomic, mode 600), so that `just up` and a plain `docker compose up` start Caddy and run Superset and Airflow
+# without a published port (they are reached through https://<PUBLIC_HOST>:<GATEWAY_PORT>/superset/ and /airflow/). It does
+# not start anything: run `just up` next (which recreates what changed). The gateway needs `just init` (its secrets).
+# Turn the gateway mode on (profile gateway + the mode file in .env).
+gateway-on: _env
+    scripts/gateway-mode.sh on "{{ marker }}"
+
+# Turns the gateway mode off: removes `gateway` from COMPOSE_PROFILES and COMPOSE_FILE from .env, and removes the caddy
+# container (nothing listens on GATEWAY_BIND_ADDRESS afterwards). Superset and Airflow get their published ports back
+# (BIND_ADDRESS) at the next `just up`; the running containers are not touched until then. The Caddy data (the internal CA)
+# is kept in DATA_DIR/gateway, so turning the mode on again keeps the same root certificate.
+# Turn the gateway mode off (and remove the caddy container).
+gateway-off: _env
+    scripts/gateway-mode.sh off
+
+# Exports the PUBLIC root certificate of the gateway's CA (the file clients must trust once) to DATA_DIR/gateway/flumendata-root.crt and prints
+# its path, subject, expiry and SHA-256 fingerprint: compare the fingerprint on the client before you trust it. The private
+# key stays in DATA_DIR/gateway/caddy/pki (mode 600) and is never printed. Needs the gateway to have started once.
+# Export the gateway's root certificate and its fingerprint.
+gateway-ca: _env
+    scripts/gateway-mode.sh ca
+
+# Prints the addresses of the stack for the current mode (the profiles you run decide which of them answer).
+# Show the URLs of the stack.
+urls: _env
+    #!/usr/bin/env bash
+    set -euo pipefail
+    . scripts/env-setting.sh
+    host="$(setting PUBLIC_HOST)"; host="${host:-localhost}"
+    p() { local v; v="$(setting "$1")"; printf '%s' "${v:-$2}"; }
+    if gateway_mode; then
+      g="$(p GATEWAY_PORT 8443)"
+      echo "Gateway mode (TLS; the root certificate: just gateway-ca). On $(p GATEWAY_BIND_ADDRESS 127.0.0.1):"
+      echo "  https://$host:$g/                   the list of the UIs"
+      echo "  https://$host:$g/spark/             Spark master UI       (gateway user $(p GATEWAY_USER flumen))"
+      echo "  https://$host:$g/history/           Spark History Server  (gateway user)"
+      echo "  https://$host:$(p GATEWAY_JUPYTER_PORT 8447)/                  JupyterLab (own port)  (JUPYTER_PASSWORD)"
+      echo "  https://$host:$g/superset/          Superset (bi)         (admin)"
+      echo "  https://$host:$g/airflow/           Airflow (orchestration) (admin)"
+      echo "  https://$host:$(p GATEWAY_TRINO_PORT 8444)/                  Trino (sql, bi)       (gateway user)"
+      echo "  https://$host:$(p GATEWAY_CONSOLE_PORT 8446)/rustfs/console/index.html   RustFS console"
+      echo "  https://$host:$(p GATEWAY_S3_PORT 8445)/                  S3 API"
+      echo "  sc://$host:$g/;use_ssl=true;token=<SPARK_CONNECT_GATEWAY_TOKEN>   Spark Connect"
+      echo "Direct, on this computer (BIND_ADDRESS $(p BIND_ADDRESS 127.0.0.1), LOCAL_BIND_ADDRESS $(p LOCAL_BIND_ADDRESS 127.0.0.1)):"
+      echo "  http://localhost:$(p JUPYTER_PORT 8888)/   http://localhost:$(p RUSTFS_CONSOLE_PORT 9001)/   sc://localhost:$(p SPARK_CONNECT_PORT 15002)"
+    else
+      echo "Plain HTTP (BIND_ADDRESS $(p BIND_ADDRESS 127.0.0.1), LOCAL_BIND_ADDRESS $(p LOCAL_BIND_ADDRESS 127.0.0.1)); for TLS and the LAN: just gateway-on"
+      echo "  http://$host:$(p JUPYTER_PORT 8888)/             JupyterLab"
+      echo "  http://$host:$(p RUSTFS_CONSOLE_PORT 9001)/             RustFS console   (S3 API :$(p RUSTFS_API_PORT 9000))"
+      echo "  http://$host:$(p SUPERSET_PORT 8088)/             Superset (bi)"
+      echo "  http://$host:$(p AIRFLOW_PORT 8085)/             Airflow (orchestration)"
+      echo "  http://localhost:$(p SPARK_MASTER_UI_PORT 8080)/            Spark master UI"
+      echo "  http://localhost:$(p SPARK_HISTORY_PORT 18080)/           Spark History Server"
+      echo "  http://localhost:$(p TRINO_PORT 8082)/             Trino (sql, bi)"
+      echo "  sc://localhost:$(p SPARK_CONNECT_PORT 15002)             Spark Connect"
+    fi
 
 # Private helper of the two pipeline recipes: $1 = run | dry-run, $2 = pipeline name, the rest
 # goes to the CLI. Like `just test`, it needs a stack that is already up (Spark Connect healthy)
@@ -503,15 +573,16 @@ bench-data sf="1": _env
 # $ # ' " \ and the backtick: they are special in .env files and Compose) and prints the password
 # on stdout, for the caller to capture. Nothing is echoed; exits non-zero when refused.
 [private]
-_ask-password label:
+_ask-password label min='12':
     #!/usr/bin/env bash
     set -euo pipefail
-    IFS= read -r -s -p "New $1 password (12 or more characters): " p1; echo >&2
+    min="${2:-12}"
+    IFS= read -r -s -p "New $1 password ($min or more characters): " p1; echo >&2
     IFS= read -r -s -p "Repeat the password: " p2; echo >&2
     [ -n "$p1" ] || { echo "An empty password is refused." >&2; exit 1; }
     [ "$p1" = "$p2" ] || { echo "The two entries differ; nothing changed." >&2; exit 1; }
-    if [ "${#p1}" -lt 12 ] || [[ ! "$p1" =~ ^[[:graph:]]+$ ]] || [[ "$p1" == *['$#'\''"\`']* ]]; then
-      echo "Refused: use 12 or more printable characters, no spaces and none of  \$ # ' \" \\ \`" >&2
+    if [ "${#p1}" -lt "$min" ] || [[ ! "$p1" =~ ^[[:graph:]]+$ ]] || [[ "$p1" == *['$#'\''"\`']* ]]; then
+      echo "Refused: use $min or more printable characters, no spaces and none of  \$ # ' \" \\ \`" >&2
       exit 1
     fi
     printf '%s\n' "$p1"
@@ -519,23 +590,25 @@ _ask-password label:
 # Prompts twice (hidden input) and writes JUPYTER_PASSWORD to .env with `scripts/gen-secrets.sh --set`
 # (atomic, mode 600, a symlinked .env stays one). If jupyterlab is running it is recreated (and only
 # it): the old password stops working at once and open sessions end. The password is never echoed
-# or put on a command line. Allowed: 12 or more printable characters, no spaces and none of
+# or put on a command line. Allowed: 16 or more printable characters, no spaces and none of
 # $ # ' " \ and the backtick (they are special in .env files and Compose).
 # Choose or change the JupyterLab password (hidden prompt; recreates only jupyterlab).
 jupyter-password: _env
     #!/usr/bin/env bash
     set -euo pipefail
     scripts/check-pins.sh
-    p1="$(just _ask-password JupyterLab)"
+    p1="$(just _ask-password JupyterLab 16)"
     printf '%s\n' "$p1" | scripts/gen-secrets.sh --set JUPYTER_PASSWORD
     unset p1
     host="$(sed -n 's/^PUBLIC_HOST=//p' .env | tail -n 1)"; host="${host:-localhost}"
     port="$(sed -n 's/^JUPYTER_PORT=//p' .env | tail -n 1)"; port="${port:-8888}"
+    . scripts/env-setting.sh
+    if gateway_mode; then url="$(gateway_url / GATEWAY_JUPYTER_PORT 8447)"; else url="http://$host:$port/"; fi
     if docker compose ps --status running --services | grep -qx jupyterlab; then
       docker compose up -d --force-recreate --no-deps --wait --wait-timeout "${WAIT_TIMEOUT:-300}" jupyterlab
-      echo "JupyterLab restarted with the new password: http://$host:$port/"
+      echo "JupyterLab restarted with the new password: $url"
     else
-      echo "JupyterLab is not running: the new password applies at the next 'just up' (http://$host:$port/)."
+      echo "JupyterLab is not running: the new password applies at the next 'just up' ($url)."
     fi
 
 # Runs the notebooks top to bottom in the jupyterlab container as nbconvert would in CI; the executed
@@ -588,6 +661,10 @@ test *args: _env
     # Mirrored by hand in docs/getting-started/installation.md (offline option 2, Compose-only
     # fallback), which hard condition H7 cites as the Compose equivalent: keep them in step.
     TEST_EXPECTED_WORKERS="$workers" TEST_RUNNING_SERVICES="$services" docker compose --profile test run --rm --no-deps tests pytest "$@" || rc=$?
+    # The gateway (profile gateway): its tests run from a probe on the `edge` network only, which has a route to Caddy and to
+    # nothing else (the way a computer on the LAN has none), with the PUBLIC root certificate of the gateway's CA; then
+    # the live check of the host's port bindings. A selection that leaves none of its tests is not a failure.
+    if printf '%s\n' "$present" | grep -qx caddy; then scripts/gateway-probe.sh "$services" "$@" || rc=$?; fi
     # The metastore log is checked even when a test failed: it explains some failures.
     scripts/ci/check-hms-log.sh || rc=$?
     # Airflow (profile orchestration): its container log must hold no credential (nothing in a test reads

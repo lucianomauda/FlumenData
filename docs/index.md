@@ -11,7 +11,7 @@
 </div>
 
 !!! info "Status: FlumenData 2.0 is in progress"
-    Phases 1 and 2 of the [FlumenData 2.0 plan](roadmap/v2-plan.md) deliver a reproducible core and the tools on top of it, which you can run today: notebooks, pipelines, SQL and BI. Phase 3 adds orchestration with Airflow (`just up orchestration`) and four example DAGs: a PySpark job, the medallion pipeline, Delta maintenance and a benchmark trigger. Phase 4 adds the engine lab, which runs the same 22 queries derived from TPC-H on nine engines under one CPU and memory budget (`just bench`; see the [methodology](benchmark/methodology.md)), with a notebook and a Superset dashboard for the results. The authenticated gateway arrives in a later phase. Coming from 1.x? Read [Upgrading from 1.x](getting-started/upgrade-from-1x.md).
+    Phases 1 and 2 of the [FlumenData 2.0 plan](roadmap/v2-plan.md) deliver a reproducible core and the tools on top of it, which you can run today: notebooks, pipelines, SQL and BI. Phase 3 adds orchestration with Airflow (`just up orchestration`) and four example DAGs: a PySpark job, the medallion pipeline, Delta maintenance and a benchmark trigger. Phase 4 adds the engine lab, which runs the same 22 queries derived from TPC-H on nine engines under one CPU and memory budget (`just bench`; see the [methodology](benchmark/methodology.md)), with a notebook and a Superset dashboard for the results. Phase 5 adds the Caddy gateway (`just gateway-on`), which serves the stack on the LAN over TLS with a login on every route ([Remote access](getting-started/remote-access.md)). Coming from 1.x? Read [Upgrading from 1.x](getting-started/upgrade-from-1x.md).
 
 ## What FlumenData is
 
@@ -39,6 +39,8 @@ FlumenData is a lakehouse homelab: the building blocks of a managed data platfor
 
 ```mermaid
 graph TB
+    GATEWAY["Caddy gateway<br/>TLS, login · profile gateway"]
+
     subgraph tools["Notebooks, pipelines, BI and orchestration"]
         PIPE["Declarative Pipelines<br/>just pipeline-run"]
         JUPYTER["JupyterLab<br/>notebooks"]
@@ -64,6 +66,13 @@ graph TB
         POSTGRES[("PostgreSQL<br/>metadata")]
     end
 
+    GATEWAY --> JUPYTER
+    GATEWAY --> SUPERSET
+    GATEWAY --> AIRFLOW
+    GATEWAY --> MASTER
+    GATEWAY --> CONNECT
+    GATEWAY --> TRINO
+    GATEWAY --> RUSTFS
     PIPE -->|Spark Connect| CONNECT
     JUPYTER -->|Spark Connect| CONNECT
     JUPYTER -->|S3| RUSTFS
@@ -98,6 +107,7 @@ graph TB
     class JUPYTER,CONNECT,MASTER,WORKERS,HISTORY,HIVE core
     class PIPE,SUPERSET,AIRFLOW,PROXY,TRINO,LAB optional
     class POSTGRES,RUSTFS store
+    class GATEWAY optional
     class tools,engines,foundation layer
     class spark group
 ```
@@ -108,14 +118,14 @@ Green-blue services are the core and grey ones store the data; `just up` always 
 
 | Phase | Adds |
 |---|---|
-| 5 | A gateway with authentication for remote access, and a Unity Catalog proof of concept |
+| 5 | A gateway with authentication for remote access (`just gateway-on`, [Remote access](getting-started/remote-access.md#gateway)), and a Unity Catalog proof of concept |
 
 With all the phases done, the services will connect like this:
 
 ```mermaid
 graph TB
     USERS["Browser on the LAN"]
-    GATEWAY["Caddy gateway<br/>login, TLS, routing<br/>phase 5"]
+    GATEWAY["Caddy gateway<br/>login, TLS, routing"]
 
     subgraph tools["Notebooks, pipelines, BI and orchestration"]
         PIPE["Declarative Pipelines"]
@@ -168,11 +178,12 @@ graph TB
     class JUPYTER,SPARK,HIVE core
     class PIPE,SUPERSET,AIRFLOW,TRINO,BENCH optional
     class POSTGRES,RUSTFS store
-    class GATEWAY,UNITY planned
+    class GATEWAY optional
+    class UNITY planned
     class tools,engines,foundation,USERS layer
 ```
 
-The colours are those of the diagram of today. Purple boxes with a dashed border do not exist yet; each one shows the phase that brings it, and they will be optional too. The gateway will also front the Spark UIs, Spark Connect, Trino and RustFS. The Unity Catalog proof of concept is done: the recommendation is no-go as the default catalog, so the Hive Metastore stays the catalog and Unity Catalog remains an optional experimental profile, `uc` ([Unity Catalog](services/unity-catalog.md), [ADR-012](adr/0012-unity-catalog.md)).
+The colours are those of the diagram of today. The purple box with a dashed border is Unity Catalog. The gateway (`just gateway-on`) also fronts the Spark UIs, Spark Connect, Trino and RustFS. The Unity Catalog proof of concept is done: the recommendation is no-go as the default catalog, so the Hive Metastore stays the catalog and Unity Catalog remains an optional experimental profile, `uc` ([Unity Catalog](services/unity-catalog.md), [ADR-012](adr/0012-unity-catalog.md)).
 
 The tasks, decisions and acceptance criteria of every phase are in the [FlumenData 2.0 plan](roadmap/v2-plan.md).
 

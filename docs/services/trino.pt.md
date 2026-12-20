@@ -44,7 +44,7 @@ Um catálogo do Trino é uma conexão nomeada com uma fonte de dados. Um databas
 
 O catálogo `system` do próprio Trino (nós, consultas, metadados) também existe; o usuário `superset` pode lê-lo, e é isso que permite ao botão "Stop" do SQL Lab encerrar uma consulta. As regras estão em `conf/trino/rules.json` e `conf/trino/access-control.properties`, que explicam cada linha. O Trino lê esses arquivos quando inicia: depois de uma edição, rode `docker compose --profile sql restart trino`.
 
-O nome de usuário é o que o cliente enviar, e o Trino não o verifica. A regra que mantém o `superset` fora dos catálogos graváveis é, portanto, uma proteção contra enganos e contra outras pessoas que usem o Superset, não uma fronteira de segurança: quem alcançar a porta 8082 pode enviar outro nome. Isolamento de verdade exige autenticação no Trino, que exige TLS e chega com o gateway autenticado da fase 5.
+O nome de usuário é o que o cliente enviar, e o Trino não o verifica. A regra que mantém o `superset` fora dos catálogos graváveis é, portanto, uma proteção contra enganos e contra outras pessoas que usem o Superset, não uma fronteira de segurança: quem alcançar a porta 8082 (ou a rede Docker) pode enviar outro nome. Pelo gateway a identidade não é escolha do cliente: veja [o gateway](#gateway).
 
 ## Conectando um cliente SQL {#client}
 
@@ -69,11 +69,15 @@ cursor.execute("SELECT * FROM people")
 print(cursor.fetchall())
 ```
 
-A imagem do JupyterLab não tem cliente do Trino; use Spark SQL nos notebooks. De outra máquina, abra antes um túnel SSH ([Acesso remoto](../getting-started/remote-access.md#ssh-tunnel)); o `localhost:8082` do seu computador passa a ser o Trino do servidor, no WSL2, no Linux bare-metal e em um servidor headless.
+A imagem do JupyterLab não tem cliente do Trino; use Spark SQL nos notebooks. De outra máquina, use o gateway ([abaixo](#gateway)) ou abra antes um túnel SSH ([Acesso remoto](../getting-started/remote-access.md#ssh-tunnel)); o `localhost:8082` do seu computador passa a ser o Trino do servidor, no WSL2, no Linux bare-metal e em um servidor headless.
 
 ## Por que não tem senha {#no-password}
 
-O Trino só aceita senhas sobre TLS, e a stack serve HTTP puro até o gateway da fase 5. Até lá a porta é publicada só em `LOCAL_BIND_ADDRESS`, que o `scripts/check-pins.sh` obriga a ficar no loopback, e ela nunca chega à rede local. As ferramentas SQL rodam na mesma máquina da stack, ou por um túnel.
+O Trino só aceita senhas sobre TLS, e o próprio Trino serve HTTP puro. A porta dele, portanto, é publicada só em `LOCAL_BIND_ADDRESS`, que o `scripts/check-pins.sh` obriga a ficar no loopback, e ela nunca chega diretamente à rede local. As ferramentas SQL rodam na mesma máquina da stack, por um túnel ou pelo gateway.
+
+## Pelo gateway {#gateway}
+
+Com o profile `gateway` ligado ([Acesso remoto](../getting-started/remote-access.md#gateway)), o Trino fica em `https://<PUBLIC_HOST>:8444/` (porta própria do gateway, porque o protocolo de cliente e a UI web dele não cabem sob um caminho): a CLI, o JDBC (`jdbc:trino://<PUBLIC_HOST>:8444/delta?SSL=true&...`), o DBeaver e a UI web entram com o usuário do gateway (`GATEWAY_USER`, `GATEWAY_PASSWORD`) por TLS, depois que o cliente confia no certificado raiz do gateway. O gateway define o usuário do Trino por conta própria, como o usuário do gateway, e descarta os cabeçalhos que poderiam nomear outro usuário ou passar credenciais, então o cliente não escolhe a identidade ali e as regras de acesso do `conf/trino/rules.json` valem para o usuário do gateway. O `http-server.process-forwarded=true` em `conf/trino/config.properties` faz os links das respostas de uma consulta apontarem de volta para o gateway. Um container da rede Docker continua alcançando `trino:8080` com qualquer nome de usuário, como antes.
 
 !!! warning "Pare o Trino quando não estiver usando"
     O Trino executa qualquer SQL que receber, inclusive `DROP` e `DELETE` em todas as tabelas do lakehouse, e não verifica o cabeçalho `Host`. Uma página web no seu navegador poderia, em tese, alcançar `localhost:8082` por DNS rebinding e enviar consultas (no WSL2 o navegador do Windows também alcança portas presas ao loopback da distro). Isso não foi testado aqui. O conselho é rodar o `sql` só enquanto você o usa, e manter o túnel e o endereço de bind padrão para uso pela rede local. Para parar só o Trino: `docker compose --profile sql stop trino` (o Superset depende dele: com o `bi` rodando, pare os dois com `docker compose --profile bi stop superset trino`, ou o `just down` para tudo). O Superset tem a própria verificação de Host; o Trino não.
