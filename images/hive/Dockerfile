@@ -155,7 +155,7 @@ RUN set -eux; \
       'Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg' \
       > /etc/apt/sources.list.d/ubuntu.sources; \
     apt-get -o APT::Update::Error-Mode=any update; \
-    pkgs="libc6 libc-bin locales login passwd"; \
+    pkgs="libc6 libc-bin locales login passwd libsqlite3-0"; \
     apt-get install -y --no-install-recommends --only-upgrade $pkgs; \
     for p in $pkgs; do \
       have="$(dpkg-query -W -f='${Version}' "$p")"; \

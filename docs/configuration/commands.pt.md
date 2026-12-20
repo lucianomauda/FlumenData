@@ -38,7 +38,8 @@ O `justfile` na raiz do repositório é a interface de linha de comando do Flume
 | `just pins-remote [checksums] [images] [constraints]` | Confere o `versions.env` com a internet |
 | `just trivyignore` | Regenera o `.trivyignore.yaml` |
 | `just lock-ci` | Regenera o lock das ferramentas do CI |
-| `just scan [imagem...]` | Escaneia as imagens construídas com o Trivy |
+| `just scan [imagem...]` | Escaneia com o Trivy as imagens construídas e a imagem do gateway Caddy |
+| `just scan-upstream` | Relata (sem nunca falhar) os achados HIGH e CRITICAL do PostgreSQL, do RustFS, do Trino e do proxy do socket do Docker |
 | `just test-bootstrap [chave de imagem...]` | Testa o `scripts/bootstrap-host.sh` em containers de distribuições limpas |
 
 ## Uso diário
@@ -366,7 +367,15 @@ Regenera o `tools/ci/uv.lock`, o lock das ferramentas Python que o CI usa (mkdoc
 just scan
 ```
 
-Verifica o Trivy travado com o cosign e então escaneia as imagens construídas: o grupo default do bake, ou os nomes de imagem que você passar (o `scripts/ci/image-list.sh` os imprime). Achados HIGH e CRITICAL falham a execução, a menos que estejam aceitos no `.trivyignore.yaml`. Precisa do `just build` antes; a imagem do Spark demora.
+Verifica o Trivy travado com o cosign e então escaneia as imagens construídas: o grupo default do bake mais a imagem do gateway Caddy (`CADDY_IMAGE`), ou os nomes de imagem que você passar (o `scripts/ci/image-list.sh` imprime o grupo do bake). Sem argumentos, a imagem do Caddy é baixada pelo digest quando não está no host, então o comando pode precisar de rede. Achados HIGH e CRITICAL falham a execução, a menos que estejam aceitos no `.trivyignore.yaml`. Precisa do `just build` antes; a imagem do Spark demora.
+
+### scan-upstream
+
+```bash
+just scan-upstream
+```
+
+Relata os achados HIGH e CRITICAL das imagens upstream de runtime que a stack executa mas não constrói: PostgreSQL, RustFS, Trino e o proxy do socket do Docker (`POSTGRES_IMAGE`, `RUSTFS_IMAGE`, `TRINO_IMAGE`, `DOCKER_SOCKET_PROXY_IMAGE`). Baixa cada uma pelo digest, verifica o Trivy travado com o cosign e escaneia com o mesmo Trivy e o mesmo `.trivyignore.yaml` do `just scan`, em modo relatório: achados nunca fazem o comando falhar, mas um erro do Trivy, do cosign ou de um download faz. Imprime uma tabela por imagem (HIGH, CRITICAL, quantos têm correção e quantos não têm) e grava os relatórios JSON em `scan-reports/upstream/`. Precisa de rede (as imagens e a base de vulnerabilidades) e não precisa do `just build`. No CI roda toda semana, nas execuções manuais e quando o `versions.env`, os scripts do scan ou o arquivo de ignore mudam, e não bloqueia nada.
 
 ### test-bootstrap
 
