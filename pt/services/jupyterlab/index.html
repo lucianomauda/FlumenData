@@ -2530,7 +2530,7 @@
 <tbody>
 <tr>
 <td>Tamanho mínimo</td>
-<td>12 caracteres</td>
+<td>16 caracteres (o entrypoint se recusa a subir abaixo de 12)</td>
 </tr>
 <tr>
 <td>Caracteres permitidos</td>
@@ -2542,9 +2542,9 @@
 </tr>
 </tbody>
 </table>
-<p>Um valor vazio, duas entradas diferentes ou um valor que quebre uma regra deixam o <code>.env</code> intocado. O entrypoint da imagem também se recusa a subir com menos de 12 caracteres, então um <code>.env</code> editado à mão não consegue guardar menos. A senha nunca é impressa nem passada como argumento de linha de comando; o entrypoint a transforma em hash argon2 na partida e a remove do ambiente do servidor e dos kernels. Isso protege contra acidentes (um dump do ambiente, um processo filho), não contra código que roda em um kernel: veja <a href="#security">Notas de segurança</a>. Mais em <a href="../../configuration/commands/#jupyter-password">Comandos</a> e <a href="../../configuration/environment/">Variáveis de ambiente</a>.</p>
+<p>Um valor vazio, duas entradas diferentes ou um valor que quebre uma regra deixam o <code>.env</code> intocado. O entrypoint da imagem se recusa a subir com menos de 12 caracteres, então um <code>.env</code> editado à mão não consegue guardar menos que isso. O JupyterLab não tem limitação de tentativas de login, e é por isso que a receita pede 16. A senha nunca é impressa nem passada como argumento de linha de comando; o entrypoint a transforma em hash argon2 na partida e a remove do ambiente do servidor e dos kernels. Isso protege contra acidentes (um dump do ambiente, um processo filho), não contra código que roda em um kernel: veja <a href="#security">Notas de segurança</a>. Mais em <a href="../../configuration/commands/#jupyter-password">Comandos</a> e <a href="../../configuration/environment/">Variáveis de ambiente</a>.</p>
 <h2 id="lan">Uso pela rede local<a class="headerlink" href="#lan" title="Permanent link">&para;</a></h2>
-<p>O servidor fala HTTP puro até o gateway da fase 5, então com <code>BIND_ADDRESS</code> em um endereço da rede local a senha e o cookie de sessão trafegam em claro. De outra máquina, prefira um túnel SSH e mantenha o endereço de bind padrão:</p>
+<p>O próprio servidor fala HTTP puro, então com <code>BIND_ADDRESS</code> em um endereço da rede local a senha e o cookie de sessão trafegam em claro. De outra máquina, prefira o gateway com TLS (<a href="../../getting-started/remote-access/#gateway">Acesso remoto</a>), que serve o JupyterLab em <code>https://&lt;PUBLIC_HOST&gt;:8447/</code> (uma porta própria, portanto uma origem de navegador própria; o <code>http://localhost:8888/</code> direto no próprio host não muda), ou um túnel SSH com o endereço de bind padrão:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>ssh<span class="w"> </span>-N<span class="w"> </span>-L<span class="w"> </span><span class="m">127</span>.0.0.1:8888:127.0.0.1:8888<span class="w"> </span>user@server
 </code></pre></div>
 <p>Depois abra <code>http://localhost:8888</code> na sua própria máquina. Use um endereço da rede local só em uma rede em que você confia, e lembre que o <code>BIND_ADDRESS</code> publica também o RustFS (e o Superset, quando o <code>bi</code> está no ar), não só o JupyterLab. O <a href="../../getting-started/remote-access/">Acesso remoto</a> descreve os dois caminhos para os três tipos de host (WSL2, Linux bare-metal e servidor headless).</p>

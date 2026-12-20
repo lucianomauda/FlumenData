@@ -2518,6 +2518,15 @@
         POSTGRES[("PostgreSQL&lt;br/&gt;metadados")]
     end
 
+    GATEWAY["Gateway Caddy&lt;br/&gt;TLS, login · profile gateway"]
+
+    GATEWAY --&gt;|TLS, login| JUPYTER
+    GATEWAY --&gt;|TLS, login| SUPERSET
+    GATEWAY --&gt;|TLS, login| AIRFLOW
+    GATEWAY --&gt;|UIs, token| MASTER
+    GATEWAY --&gt;|token| CONNECT
+    GATEWAY --&gt;|login| TRINO
+    GATEWAY --&gt;|S3, console| RUSTFS
     PIPE --&gt;|Spark Connect| CONNECT
     JUPYTER --&gt;|Spark Connect| CONNECT
     JUPYTER --&gt;|S3| RUSTFS
@@ -2550,15 +2559,15 @@
     classDef layer fill:#9CA3AF14,stroke:#9CA3AF
     classDef group fill:#00D2C414,stroke:#008497
     class JUPYTER,CONNECT,MASTER,WORKERS,HISTORY,HIVE core
-    class PIPE,SUPERSET,AIRFLOW,PROXY,TRINO,LAB optional
+    class PIPE,SUPERSET,AIRFLOW,PROXY,TRINO,LAB,GATEWAY optional
     class POSTGRES,RUSTFS store
     class tools,engines,foundation layer
     class spark group</code></pre>
-<p>Os serviços em verde-azulado são o núcleo e os cinza guardam os dados; o <code>just up</code> sempre sobe os dois grupos. Os azuis são opcionais. A seta vai do serviço que faz o pedido para o que o atende; o Spark Connect e os workers conversam nos dois sentidos. Os one-shots de inicialização (<code>postgres-init</code>, <code>storage-init</code>, <code>superset-init</code>, <code>airflow-init</code>), o container de testes e o gerador de dados e o carregador do laboratório de engines (<code>bench-datagen</code>, <code>bench-load</code>) ficaram de fora; a tabela de <a href="#componentes">Componentes</a> mostra todos. O runner do laboratório de engines é iniciado pelo Airflow através do proxy do socket, ou pelo <code>just bench</code>, e compara o Spark Connect, o Trino e sete engines que rodam dentro do próprio runner (<a href="../../benchmark/methodology/">metodologia</a>). O diagrama em <a href="#redes">Redes</a> mostra as três redes e as portas principais.</p>
+<p>Os serviços em verde-azulado são o núcleo e os cinza guardam os dados; o <code>just up</code> sempre sobe os dois grupos. Os azuis são opcionais. A seta vai do serviço que faz o pedido para o que o atende; o Spark Connect e os workers conversam nos dois sentidos. Os one-shots de inicialização (<code>postgres-init</code>, <code>storage-init</code>, <code>superset-init</code>, <code>airflow-init</code>), o container de testes e o gerador de dados e o carregador do laboratório de engines (<code>bench-datagen</code>, <code>bench-load</code>) ficaram de fora; a tabela de <a href="#componentes">Componentes</a> mostra todos. O runner do laboratório de engines é iniciado pelo Airflow através do proxy do socket, ou pelo <code>just bench</code>, e compara o Spark Connect, o Trino e sete engines que rodam dentro do próprio runner (<a href="../../benchmark/methodology/">metodologia</a>). O diagrama em <a href="#redes">Redes</a> mostra as redes e as portas principais.</p>
 <h3 id="proposta-a-20-completa">Proposta: a 2.0 completa<a class="headerlink" href="#proposta-a-20-completa" title="Permanent link">&para;</a></h3>
 <pre class="mermaid"><code>graph TB
     USERS["Navegador na rede local"]
-    GATEWAY["Gateway Caddy&lt;br/&gt;login, TLS, roteamento&lt;br/&gt;fase 5"]
+    GATEWAY["Gateway Caddy&lt;br/&gt;login, TLS, roteamento"]
 
     subgraph tools["Notebooks, pipelines, BI e orquestração"]
         PIPE["Declarative Pipelines"]
@@ -2611,9 +2620,10 @@
     class JUPYTER,SPARK,HIVE core
     class PIPE,SUPERSET,AIRFLOW,TRINO,BENCH optional
     class POSTGRES,RUSTFS store
-    class GATEWAY,UNITY planned
+    class GATEWAY optional
+    class UNITY planned
     class tools,engines,foundation,USERS layer</code></pre>
-<p>As cores são as do diagrama da situação atual; o laboratório de engines não é mais planejado. As caixas roxas com borda tracejada ainda não existem; cada uma mostra a fase que a traz, e elas também serão opcionais. O gateway também ficará na frente das UIs do Spark, do Spark Connect, do Trino e do RustFS. A prova de conceito do Unity Catalog está concluída: a recomendação é no-go como catálogo padrão, então o Hive Metastore continua sendo o catálogo e o Unity Catalog fica como um profile experimental opcional, o <code>uc</code> (<a href="../../services/unity-catalog/">Unity Catalog</a>, <a href="../../adr/0012-unity-catalog/">ADR-012</a>).</p>
+<p>As cores são as do diagrama da situação atual; o laboratório de engines não é mais planejado. A caixa roxa com borda tracejada é o Unity Catalog. O gateway (<code>just gateway-on</code>) também fica na frente das UIs do Spark, do Spark Connect, do Trino e do RustFS. A prova de conceito do Unity Catalog está concluída: a recomendação é no-go como catálogo padrão, então o Hive Metastore continua sendo o catálogo e o Unity Catalog fica como um profile experimental opcional, o <code>uc</code> (<a href="../../services/unity-catalog/">Unity Catalog</a>, <a href="../../adr/0012-unity-catalog/">ADR-012</a>).</p>
 <h2 id="componentes">Componentes<a class="headerlink" href="#componentes" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -2710,6 +2720,16 @@
 <td>baixada, travada por digest</td>
 </tr>
 <tr>
+<td><code>caddy</code></td>
+<td>Profile <code>gateway</code>: o gateway, a única entrada TLS vinda da LAN (<code>just gateway-on</code>). Publica cinco portas em <code>GATEWAY_BIND_ADDRESS</code>, autentica as UIs do Spark, o Trino e o Spark Connect, e faz proxy do Superset, do Airflow, do JupyterLab e do RustFS até os logins próprios deles. Configuração em <code>conf/caddy/</code>, 128 MB (<a href="../remote-access/#gateway">Acesso remoto</a>)</td>
+<td>baixada, travada por digest</td>
+</tr>
+<tr>
+<td><code>gateway-probe</code></td>
+<td>Profile <code>test</code>, iniciado só pelo <code>just test</code> e só quando o <code>caddy</code> está rodando (<code>scripts/gateway-probe.sh</code>): um cliente na rede <code>edge</code> que roda <code>tests/test_15_gateway.py</code> e mais nada</td>
+<td>construída localmente (a imagem de testes)</td>
+</tr>
+<tr>
 <td><code>bench-datagen</code></td>
 <td>One-shot, profile <code>bench</code>, rodado só pelo <code>just bench-data</code>: gera os arquivos Parquet derivados do TPC-H, envia-os ao bucket <code>bench</code> do RustFS e os registra como tabelas externas no metastore (pelo Spark Connect). Só na rede de clientes</td>
 <td>construída localmente (a imagem do laboratório de engines)</td>
@@ -2733,7 +2753,7 @@
 </table>
 <p>O Spark Connect é por onde todos os clientes escrevem nas tabelas compartilhadas, e continua sendo o escritor principal. O Delta 4.5 grava os commits no S3 com uma criação condicional que o RustFS faz valer, então um commit que colide é recusado e repetido em vez de perdido, seja o outro escritor um segundo driver Spark ou o Trino. Uma tabela escrita pelo Spark e pelo Trino ao mesmo tempo foi testada e não perdeu nenhum commit; <code>UPDATE</code>, <code>DELETE</code> e <code>MERGE</code> podem falhar com um erro de conflito que você executa de novo (<a href="../../services/spark/#two-rules">Apache Spark</a>, <a href="../../adr/0003-spark-delta-connect/#emenda-2026-12-15">ADR-003</a>). Qualquer escritor que não seja o Spark Connect ou o Trino, inclusive um segundo driver Spark, só escreve numa tabela compartilhada quando nada mais a escreve. O custo da porta de entrada única é que a memória dela é dividida entre todas as sessões; veja as <a href="../../reference/known-limitations/#local-data">Limitações conhecidas</a>. A versão travada de cada componente está na <a href="../../reference/compatibility/">matriz de compatibilidade</a>.</p>
 <h2 id="redes">Redes<a class="headerlink" href="#redes" title="Permanent link">&para;</a></h2>
-<p>A stack tem duas redes bridge, e uma terceira enquanto o profile <code>orchestration</code> está no ar. A divisão é uma fronteira de segmentação: um container cliente não alcança o metastore nem o RPC interno do Spark porque não tem rota até eles, e não porque uma regra de firewall o impede.</p>
+<p>A stack tem duas redes bridge, uma terceira enquanto o profile <code>orchestration</code> está no ar e mais duas enquanto o profile <code>gateway</code> está no ar. A divisão é uma fronteira de segmentação: um container cliente não alcança o metastore nem o RPC interno do Spark porque não tem rota até eles, e não porque uma regra de firewall o impede.</p>
 <pre class="mermaid"><code>graph TB
     U[Cliente: shell PySpark, testes, navegador]
 
@@ -2820,6 +2840,18 @@
 <td><code>airflow</code> e <code>docker-socket-proxy</code>, mais ninguém (profile <code>orchestration</code>)</td>
 <td>As chamadas à API do Docker que a DAG de benchmark envia pelo proxy (porta 2375, não publicada)</td>
 </tr>
+<tr>
+<td><code>gateway</code></td>
+<td><code>flumendata_gateway</code></td>
+<td><code>caddy</code>, <code>superset</code> e <code>airflow</code>, mais ninguém (profile <code>gateway</code>, modo gateway)</td>
+<td>O tráfego do gateway até o Superset (8088) e o Airflow (8080), sob os aliases <code>superset-gw</code> e <code>airflow-gw</code>; uma sub-rede fixa e um endereço fixo para o <code>caddy</code></td>
+</tr>
+<tr>
+<td><code>edge</code></td>
+<td><code>flumendata_edge</code></td>
+<td><code>caddy</code> e o probe de testes <code>gateway-probe</code>, mais ninguém (profile <code>gateway</code>)</td>
+<td>O lado parecido com a LAN: um cliente aqui tem rota até o gateway e até mais nada (<code>tests/test_15_gateway.py</code>)</td>
+</tr>
 </tbody>
 </table>
 <ul>
@@ -2829,6 +2861,7 @@
 <li>O <code>unity-catalog</code> (profile <code>uc</code>) fica só na <code>cluster</code>, como o <code>hive-metastore</code>, e a porta 8080 nunca é publicada. O Spark o alcança por ali; um container cliente não tem rota até ele.</li>
 <li>Os containers de benchmark ficam só na <code>default</code>, não publicam nada e não têm rota até o metastore nem até o RPC interno do Spark. Como todo container cliente, eles alcançam o Spark Connect e o Trino, que não têm autenticação própria, e isso é uma condição registrada (<a href="../../reference/compatibility/">Compatibilidade, H11</a>).</li>
 <li>A <code>internal</code> é uma rede Compose com <code>internal: true</code>: não tem rota até a internet, e só o <code>airflow</code> e o <code>docker-socket-proxy</code> estão nela, então o JupyterLab, o Superset e os seus notebooks não alcançam o proxy (<a href="../../services/airflow/#docker-proxy">Airflow</a>).</li>
+<li>O <code>caddy</code> está em <code>default</code> e <code>cluster</code> (para alcançar todos os upstreams: Spark Connect, Trino, JupyterLab e RustFS em <code>default</code>, a UI do Spark master e o History Server em <code>cluster</code>), em <code>gateway</code> e em <code>edge</code>. O Superset e o Airflow entram em <code>gateway</code> só no modo gateway, e confiam no endereço de cliente encaminhado vindo do endereço fixo do <code>caddy</code> nela e de mais nenhum lugar (<a href="../../adr/0008-remote-access/">ADR-008</a>).</li>
 <li>Só os endpoints listados em <a href="../remote-access/">Acesso remoto</a> são publicados no host.</li>
 </ul>
 <div class="admonition warning">
@@ -2889,13 +2922,18 @@
 <td>Some quando o container para</td>
 </tr>
 <tr>
+<td>A autoridade certificadora e o certificado próprio do gateway</td>
+<td><code>DATA_DIR/gateway</code> no host (bind mount)</td>
+<td>Criado pelo <code>just init</code>; guarda a chave raiz da CA do gateway e, no modo de certificado próprio, o <code>own-tls/</code></td>
+</tr>
+<tr>
 <td>Hive Metastore</td>
 <td>Nada em disco</td>
 <td>Sem estado; o schema dele fica no PostgreSQL</td>
 </tr>
 </tbody>
 </table>
-<p>O <code>just down</code> mantém tudo isso. O <code>just clean --data</code> apaga o volume do PostgreSQL, o <code>DATA_DIR/rustfs</code> e <strong>os seus notebooks</strong> em <code>DATA_DIR/notebooks</code>, depois que você digita o caminho. Os volumes de diretório de trabalho do Spark também são removidos pelo <code>just clean --data</code>; eles só guardam arquivos regeneráveis.</p>
+<p>O <code>just down</code> mantém tudo isso. O <code>just clean --data</code> apaga o volume do PostgreSQL, o <code>DATA_DIR/rustfs</code>, o <code>DATA_DIR/gateway</code> (a CA, então os clientes precisam confiar na nova) e <strong>os seus notebooks</strong> em <code>DATA_DIR/notebooks</code>, depois que você digita o caminho. Os volumes de diretório de trabalho do Spark também são removidos pelo <code>just clean --data</code>; eles só guardam arquivos regeneráveis.</p>
 <h2 id="profiles">Profiles<a class="headerlink" href="#profiles" title="Permanent link">&para;</a></h2>
 <p>Um <code>just up</code> simples sobe o núcleo. Os componentes opcionais são profiles do Compose, listados no <code>compose.yaml</code>:</p>
 <table>
@@ -2931,8 +2969,12 @@
 <td>O laboratório de engines: o gerador de dados (<code>bench-datagen</code>), os dois runners (<code>bench-runner</code>, <code>bench-runner-2</code>) e o carregador (<code>bench-load</code>). Nunca habilitado no <code>up</code>: o <code>just bench-data</code>, o <code>just bench</code>, o <code>just bench-create</code> e o <code>just bench-load</code> cuidam deles, e a DAG de benchmark inicia um runner que o <code>just bench-create</code> criou</td>
 </tr>
 <tr>
-<td><code>gateway</code>, <code>uc</code></td>
-<td>Reservados para as próximas fases; nenhum serviço os usa ainda</td>
+<td><code>gateway</code></td>
+<td><code>caddy</code>, o gateway TLS: o <code>just gateway-on</code> o escreve no <code>COMPOSE_PROFILES</code> junto com o arquivo do modo gateway (<code>COMPOSE_FILE</code>), e o <code>just up</code> o sobe</td>
+</tr>
+<tr>
+<td><code>uc</code></td>
+<td>Reservado para uma fase posterior; nenhum serviço o usa ainda</td>
 </tr>
 </tbody>
 </table>

@@ -1245,6 +1245,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#gateway" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Gateway
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#airflow" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2435,6 +2446,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#gateway" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Gateway
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#airflow" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2578,17 +2600,22 @@
 <tr>
 <td><code>BIND_ADDRESS</code></td>
 <td><code>127.0.0.1</code></td>
-<td>Endereço em que publicam os serviços com autenticação nativa: o RustFS (API e console), o JupyterLab, o Superset (profile <code>bi</code>) e o Airflow (profile <code>orchestration</code>) hoje (uma só variável publica todos), e o gateway depois. Use um endereço da LAN só em rede confiável: o tráfego é HTTP puro, então a senha root do RustFS, a senha do JupyterLab e as senhas do Superset e do Airflow (com os cookies de sessão) atravessam a LAN em claro a cada login e todos os dados S3 ficam sem criptografia. Um túnel SSH evita isso (<a href="../../getting-started/remote-access/">Acesso remoto</a>)</td>
+<td>Endereço em que publicam os serviços com autenticação nativa: o RustFS (API e console), o JupyterLab, o Superset (profile <code>bi</code>) e o Airflow (profile <code>orchestration</code>) (uma só variável publica todos); no modo gateway o Superset e o Airflow não publicam porta. Use um endereço da LAN só em rede confiável: o tráfego é HTTP puro, então a senha root do RustFS, a senha do JupyterLab e as senhas do Superset e do Airflow (com os cookies de sessão) atravessam a LAN em claro a cada login e todos os dados S3 ficam sem criptografia. Um túnel SSH evita isso (<a href="../../getting-started/remote-access/">Acesso remoto</a>)</td>
 </tr>
 <tr>
 <td><code>LOCAL_BIND_ADDRESS</code></td>
 <td><code>127.0.0.1</code></td>
-<td>Endereço dos endpoints sem autenticação: UI do Spark master, History Server, Spark Connect e Trino. Deve continuar em loopback: o <code>scripts/check-pins.sh</code> recusa qualquer outro, porque quem alcança o Spark Connect executa código. De outra máquina, use um túnel SSH</td>
+<td>Endereço dos endpoints sem autenticação: UI do Spark master, History Server, Spark Connect e Trino. Deve continuar em loopback: o <code>scripts/check-pins.sh</code> recusa qualquer outro, porque quem alcança o Spark Connect executa código. De outra máquina, use o gateway ou um túnel SSH</td>
+</tr>
+<tr>
+<td><code>GATEWAY_BIND_ADDRESS</code></td>
+<td><code>127.0.0.1</code></td>
+<td>Endereço em que o gateway Caddy (profile <code>gateway</code>) publica as suas cinco portas TLS, e o único serviço que deve usá-lo. Defina o endereço do servidor na LAN para servir a stack na rede por TLS, e mantenha o <code>BIND_ADDRESS</code> em loopback. O <code>scripts/check-pins.sh</code> recusa <code>0.0.0.0</code>, e recusa qualquer outro serviço neste endereço quando ele é um endereço da LAN diferente de <code>BIND_ADDRESS</code> (<a href="../../getting-started/remote-access/#gateway">Acesso remoto</a>)</td>
 </tr>
 <tr>
 <td><code>PUBLIC_HOST</code></td>
 <td><code>localhost</code></td>
-<td>Nome de host que as pessoas digitam no navegador. Compõe a origem CORS padrão do console do RustFS. Use o nome DNS ou o IP da LAN do servidor quando a stack roda em outra máquina. É também o único nome de <code>Host</code> extra que o Superset e o Airflow aceitam (além de <code>localhost</code>, do nome do próprio serviço e de endereços IP). Não pode conter <code>*</code></td>
+<td>Nome de host que as pessoas digitam no navegador. Compõe a origem CORS padrão do console do RustFS. Use o nome DNS ou o IP da LAN do servidor quando a stack roda em outra máquina. É também o único nome de <code>Host</code> extra que o Superset e o Airflow aceitam (além de <code>localhost</code>, do nome do próprio serviço e de endereços IP). Com o gateway, é também o nome que os clientes digitam, o nome no certificado (use aqui o IP do servidor na LAN quando não há DNS) e a URL pública do Airflow. Não pode conter <code>*</code></td>
 </tr>
 </tbody>
 </table>
@@ -2606,7 +2633,7 @@
 <tr>
 <td><code>DATA_DIR</code></td>
 <td><code>./data</code></td>
-<td>Onde o RustFS guarda os objetos (<code>$DATA_DIR/rustfs</code>) e onde o JupyterLab guarda os seus notebooks (<code>$DATA_DIR/notebooks</code>). Caminhos relativos partem da raiz do repositório. Mantenha no sistema de arquivos do Linux (ext4 ou xfs), não em <code>/mnt/c</code> no WSL2. O PostgreSQL não fica aqui: usa o volume nomeado <code>postgres-data</code>, e cada serviço do Spark tem seu próprio volume de work-dir</td>
+<td>Onde o RustFS guarda os objetos (<code>$DATA_DIR/rustfs</code>), onde o JupyterLab guarda os seus notebooks (<code>$DATA_DIR/notebooks</code>) e onde o gateway guarda a autoridade certificadora e o seu certificado próprio (<code>$DATA_DIR/gateway</code>). Caminhos relativos partem da raiz do repositório. Mantenha no sistema de arquivos do Linux (ext4 ou xfs), não em <code>/mnt/c</code> no WSL2. O PostgreSQL não fica aqui: usa o volume nomeado <code>postgres-data</code>, e cada serviço do Spark tem seu próprio volume de work-dir</td>
 </tr>
 <tr>
 <td><code>RUSTFS_MEM_LIMIT</code></td>
@@ -2621,11 +2648,16 @@
 <tr>
 <td><code>COMPOSE_PROFILES</code></td>
 <td>vazio</td>
-<td>Profiles, separados por vírgula, que um <code>just up</code> ou <code>docker compose up</code> simples também sobe: <code>scale</code>, <code>sql</code>, <code>bi</code>, <code>orchestration</code>, <code>gateway</code>, <code>uc</code>. Vazio significa só o core. <code>scale</code>, <code>sql</code>, <code>bi</code> e <code>orchestration</code> existem hoje (o <code>bi</code> traz o Trino sozinho, e o <code>just up</code> constrói a imagem do Superset quando o <code>bi</code> está ativo e a do Airflow quando o <code>orchestration</code> está), e o experimental <code>uc</code> também (o servidor do Unity Catalog, <a href="../../services/unity-catalog/">detalhes</a>); os demais chegam com suas fases (<a href="../../roadmap/v2-plan/">plano</a>). Não coloque <code>test</code>, <code>pipeline</code> nem <code>bench</code> aqui: o <code>just test</code>, o <code>just pipeline-run</code> e o <code>just bench-create</code> cuidam deles</td>
+<td>Profiles, separados por vírgula, que um <code>just up</code> ou <code>docker compose up</code> simples também sobe: <code>scale</code>, <code>sql</code>, <code>bi</code>, <code>orchestration</code>, <code>gateway</code>, <code>uc</code>. Vazio significa só o core. <code>scale</code>, <code>sql</code>, <code>bi</code>, <code>orchestration</code> e <code>gateway</code> existem hoje (o <code>bi</code> traz o Trino sozinho, e o <code>just up</code> constrói a imagem do Superset quando o <code>bi</code> está ativo e a do Airflow quando o <code>orchestration</code> está), e o experimental <code>uc</code> também (o servidor do Unity Catalog, <a href="../../services/unity-catalog/">detalhes</a>). O <code>gateway</code> é colocado aqui pelo <code>just gateway-on</code>, junto com o <code>COMPOSE_FILE</code>; não o acrescente à mão. Não coloque <code>test</code>, <code>pipeline</code> nem <code>bench</code> aqui: o <code>just test</code>, o <code>just pipeline-run</code> e o <code>just bench-create</code> cuidam deles</td>
+</tr>
+<tr>
+<td><code>COMPOSE_FILE</code></td>
+<td>não definido</td>
+<td>Escrito pelo <code>just gateway-on</code> como <code>compose.yaml:compose/gateway-mode.yaml</code> e removido pelo <code>just gateway-off</code>. O segundo arquivo é o modo gateway: o Superset e o Airflow não publicam porta e confiam nos cabeçalhos encaminhados do gateway. O <code>scripts/check-pins.sh</code> recusa o profile <code>gateway</code> sem este arquivo e este arquivo sem o profile</td>
 </tr>
 </tbody>
 </table>
-<p>O <code>just init</code> cria <code>$DATA_DIR/rustfs</code> e <code>$DATA_DIR/notebooks</code> (modo 700) e um arquivo marcador, <code>$DATA_DIR/.flumendata-data</code>. O <code>just clean --data</code> se recusa a apagar qualquer coisa num diretório sem esse marcador; quando roda, apaga os seus notebooks junto com os objetos.</p>
+<p>O <code>just init</code> cria <code>$DATA_DIR/rustfs</code>, <code>$DATA_DIR/notebooks</code> e <code>$DATA_DIR/gateway</code> (modo 700) e um arquivo marcador, <code>$DATA_DIR/.flumendata-data</code>. O <code>just clean --data</code> se recusa a apagar qualquer coisa num diretório sem esse marcador; quando roda, apaga os seus notebooks junto com os objetos, e também o <code>$DATA_DIR/gateway</code>: a autoridade certificadora do gateway (todo cliente terá de confiar em uma raiz nova) e o seu certificado e chave próprios (guarde uma cópia fora do <code>DATA_DIR</code>).</p>
 <h2 id="dimensionamento-do-spark">Dimensionamento do Spark<a class="headerlink" href="#dimensionamento-do-spark" title="Permanent link">&para;</a></h2>
 <p>Estas três configurações valem para cada worker do Spark. O desenho padrão tem dois workers, cada um num container de 4,5 GiB que roda um executor de 3 GiB. O worker 2 só roda com o profile <code>scale</code> (<code>just scale-on</code>).</p>
 <table>
@@ -2787,13 +2819,13 @@
 <td><code>SUPERSET_PORT</code></td>
 <td><code>8088</code></td>
 <td>Superset (profile <code>bi</code>; tem login próprio)</td>
-<td><code>BIND_ADDRESS</code></td>
+<td><code>BIND_ADDRESS</code> (nenhuma porta no modo gateway)</td>
 </tr>
 <tr>
 <td><code>AIRFLOW_PORT</code></td>
 <td><code>8085</code></td>
 <td>Airflow (profile <code>orchestration</code>; tem login próprio)</td>
-<td><code>BIND_ADDRESS</code></td>
+<td><code>BIND_ADDRESS</code> (nenhuma porta no modo gateway)</td>
 </tr>
 <tr>
 <td><code>SPARK_MASTER_UI_PORT</code></td>
@@ -2819,9 +2851,82 @@
 <td>Trino (profiles <code>sql</code> e <code>bi</code>; sem autenticação)</td>
 <td><code>LOCAL_BIND_ADDRESS</code></td>
 </tr>
+<tr>
+<td><code>GATEWAY_PORT</code></td>
+<td><code>8443</code></td>
+<td>Gateway: as UIs por caminho e o Spark Connect (profile <code>gateway</code>)</td>
+<td><code>GATEWAY_BIND_ADDRESS</code></td>
+</tr>
+<tr>
+<td><code>GATEWAY_TRINO_PORT</code></td>
+<td><code>8444</code></td>
+<td>Gateway: o Trino</td>
+<td><code>GATEWAY_BIND_ADDRESS</code></td>
+</tr>
+<tr>
+<td><code>GATEWAY_S3_PORT</code></td>
+<td><code>8445</code></td>
+<td>Gateway: a API S3 do RustFS</td>
+<td><code>GATEWAY_BIND_ADDRESS</code></td>
+</tr>
+<tr>
+<td><code>GATEWAY_CONSOLE_PORT</code></td>
+<td><code>8446</code></td>
+<td>Gateway: o console do RustFS</td>
+<td><code>GATEWAY_BIND_ADDRESS</code></td>
+</tr>
+<tr>
+<td><code>GATEWAY_JUPYTER_PORT</code></td>
+<td><code>8447</code></td>
+<td>Gateway: o JupyterLab, em <code>/</code> de uma origem própria</td>
+<td><code>GATEWAY_BIND_ADDRESS</code></td>
+</tr>
 </tbody>
 </table>
 <p>O PostgreSQL (5432) e o Hive Metastore (9083) nunca são publicados, nem as portas de RPC do Spark. O <code>scripts/check-pins.sh</code> confere isso na configuração resolvida a cada <code>just up</code>.</p>
+<h2 id="gateway">Gateway<a class="headerlink" href="#gateway" title="Permanent link">&para;</a></h2>
+<p>Configurações do gateway Caddy (profile <code>gateway</code>). Ligue-o com <code>just gateway-on</code>; o que ele roteia e como usá-lo está em <a href="../../getting-started/remote-access/#gateway">Acesso remoto</a>. As portas e o <code>GATEWAY_BIND_ADDRESS</code> estão nas duas tabelas acima.</p>
+<table>
+<thead>
+<tr>
+<th>Variável</th>
+<th>Padrão</th>
+<th>Significado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GATEWAY_USER</code></td>
+<td><code>flumen</code></td>
+<td>O usuário do gateway: o login da UI do Spark master, do History Server e do Trino, e a identidade no Trino de toda consulta que passa pelo gateway. Não é secreto</td>
+</tr>
+<tr>
+<td><code>GATEWAY_CPUS</code></td>
+<td><code>1</code> (comentada no <code>.env.example</code>)</td>
+<td>O limite de CPU do container <code>caddy</code>. Cada senha errada enviada a uma rota com autenticação basic custa uma verificação bcrypt, então o limite impede que uma enxurrada de senhas erradas tome os núcleos do host; ela deixa lento só o gateway. O <code>scripts/check-pins.sh</code> exige um limite</td>
+</tr>
+<tr>
+<td><code>GATEWAY_OWN_CERT</code></td>
+<td>não definido</td>
+<td><code>1</code> usa o seu próprio certificado: a cadeia completa em <code>$DATA_DIR/gateway/own-tls/cert.pem</code> e a chave em <code>$DATA_DIR/gateway/own-tls/key.pem</code> (o gateway se recusa a iniciar sem eles), em vez da CA interna do Caddy. Guarde uma cópia dos dois fora do <code>DATA_DIR</code>: o <code>just clean --data</code> os apaga. O <code>just test</code> então lê a CA que o assinou em <code>$DATA_DIR/gateway/own-tls/ca.pem</code>, e o certificado também precisa nomear <code>gateway</code> e <code>localhost</code> (os nomes da sonda); este modo não foi executado de verdade com o <code>just test</code></td>
+</tr>
+<tr>
+<td><code>GATEWAY_SUBNET</code></td>
+<td><code>172.30.254.0/24</code> (comentada no <code>.env.example</code>)</td>
+<td>A sub-rede da rede privada <code>gateway</code> que o <code>caddy</code>, o Superset e o Airflow dividem. Mude-a, junto com as duas variáveis abaixo, só quando ela colidir com uma rede sua</td>
+</tr>
+<tr>
+<td><code>GATEWAY_IP_RANGE</code></td>
+<td><code>172.30.254.128/25</code> (comentada no <code>.env.example</code>)</td>
+<td>A parte da sub-rede que o Docker distribui ao Superset e ao Airflow. Ela exclui o <code>GATEWAY_PROXY_IP</code>, então nenhum outro container pode tomá-lo. Deve estar dentro de <code>GATEWAY_SUBNET</code></td>
+</tr>
+<tr>
+<td><code>GATEWAY_PROXY_IP</code></td>
+<td><code>172.30.254.2</code> (comentada no <code>.env.example</code>)</td>
+<td>O endereço fixo do <code>caddy</code> nessa rede. O Superset e o Airflow confiam no endereço de cliente encaminhado só deste endereço. Deve estar dentro de <code>GATEWAY_SUBNET</code> e fora de <code>GATEWAY_IP_RANGE</code>; o <code>scripts/check-pins.sh</code> recusa qualquer outra combinação</td>
+</tr>
+</tbody>
+</table>
 <h2 id="airflow">Airflow<a class="headerlink" href="#airflow" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -2890,7 +2995,7 @@
 <tr>
 <td><code>RUSTFS_CORS_ORIGINS</code></td>
 <td>comentada</td>
-<td>Origens permitidas pelo console e pela API do RustFS, separadas por vírgula, sem <code>*</code>. Sem ela, a origem é <code>http://&lt;PUBLIC_HOST&gt;:&lt;RUSTFS_CONSOLE_PORT&gt;</code></td>
+<td>Origens permitidas pelo console e pela API do RustFS, separadas por vírgula, sem <code>*</code>. Sem ela, a origem é <code>http://&lt;PUBLIC_HOST&gt;:&lt;RUSTFS_CONSOLE_PORT&gt;</code>, e no modo gateway também <code>https://&lt;PUBLIC_HOST&gt;:&lt;GATEWAY_CONSOLE_PORT&gt;</code>. Se você a definir no modo gateway, inclua a origem <code>https://</code> do gateway, ou o login no console pela porta do gateway deixa de funcionar</td>
 </tr>
 </tbody>
 </table>
@@ -2953,7 +3058,7 @@
 <tr>
 <td><code>JUPYTER_PASSWORD</code></td>
 <td>JupyterLab, testes</td>
-<td>Senha de login, em texto puro no <code>.env</code> (modo 600). O <code>just init</code> gera uma aleatória só quando ela está vazia ou ausente; escolha ou troque com <code>just jupyter-password</code> (no mínimo 12 caracteres). O container faz o hash dela na partida</td>
+<td>Senha de login, em texto puro no <code>.env</code> (modo 600). O <code>just init</code> gera uma aleatória só quando ela está vazia ou ausente; escolha ou troque com <code>just jupyter-password</code> (no mínimo 16 caracteres; a própria imagem recusa qualquer uma com menos de 12). O container faz o hash dela na partida</td>
 </tr>
 <tr>
 <td><code>TRINO_SHARED_SECRET</code></td>
@@ -2989,6 +3094,16 @@
 <td><code>AIRFLOW_JWT_SECRET</code></td>
 <td>Airflow (profile <code>orchestration</code>)</td>
 <td>Assina os tokens de API (o navegador também usa um)</td>
+</tr>
+<tr>
+<td><code>GATEWAY_PASSWORD</code></td>
+<td>Gateway (profile <code>gateway</code>)</td>
+<td>Senha do usuário do gateway <code>GATEWAY_USER</code>, em texto puro no <code>.env</code> (modo 600). O container do gateway a transforma em hash bcrypt a cada partida e remove o valor em texto puro do seu ambiente. Ela protege as UIs do Spark e o Trino, e não tem limite de tentativas, então mantenha-a aleatória</td>
+</tr>
+<tr>
+<td><code>SPARK_CONNECT_GATEWAY_TOKEN</code></td>
+<td>Gateway (profile <code>gateway</code>), testes</td>
+<td>O token bearer que os clientes do Spark Connect enviam pelo gateway: <code>sc://&lt;host&gt;:8443/;use_ssl=true;token=&lt;este valor&gt;</code>. O próprio servidor Spark nunca o verifica</td>
 </tr>
 <tr>
 <td><code>UC_DB_PASSWORD</code></td>
@@ -3113,6 +3228,16 @@
 <td><code>AIRFLOW_ADMIN_PASSWORD</code></td>
 <td>Esvaziá-la e rodar <code>just init</code> só gera um valor para o <code>.env</code>: um admin existente mantém a senha, porque o <code>airflow-init</code> cria o usuário uma vez, e o teste de login falha até os dois voltarem a coincidir</td>
 <td>Não a esvazie: use <code>just airflow-password</code> para trocar a senha no Airflow e no <code>.env</code> juntos</td>
+</tr>
+<tr>
+<td><code>GATEWAY_PASSWORD</code></td>
+<td>O container <code>caddy</code> é recriado e calcula o hash da nova senha na partida; os navegadores que estavam autenticados nas UIs do Spark e no Trino são questionados de novo</td>
+<td>Nenhum: o <code>just up</code> inclui o profile <code>gateway</code> pelo <code>COMPOSE_PROFILES</code>. Avise quem usa o usuário do gateway</td>
+</tr>
+<tr>
+<td><code>SPARK_CONNECT_GATEWAY_TOKEN</code></td>
+<td>O container <code>caddy</code> é recriado com o novo token; o antigo para de funcionar na hora, e uma sessão do Spark Connect que veio pelo gateway falha na próxima chamada</td>
+<td>Nenhum: <code>just up</code>. Entregue o novo valor a todo cliente que se conecta pelo gateway. Os clientes dentro da rede Docker nunca o usaram</td>
 </tr>
 <tr>
 <td><code>UC_DB_PASSWORD</code></td>

@@ -2366,7 +2366,7 @@
 </tr>
 </tbody>
 </table>
-<p>Entering <code>http://&lt;PUBLIC_HOST&gt;:8888</code> with <code>BIND_ADDRESS</code> set to a LAN address also works, but the password and the session cookie then cross the network in clear: <a href="../../getting-started/remote-access/#lan">Remote access</a> and <a href="../../services/jupyterlab/#lan">JupyterLab</a> explain why the tunnel is the better default.</p>
+<p>Entering <code>http://&lt;PUBLIC_HOST&gt;:8888</code> with <code>BIND_ADDRESS</code> set to a LAN address also works, but the password and the session cookie then cross the network in clear: <a href="../../getting-started/remote-access/#lan">Remote access</a> and <a href="../../services/jupyterlab/#lan">JupyterLab</a> explain why the tunnel is the better default. With the gateway on, JupyterLab is also at <code>https://&lt;PUBLIC_HOST&gt;:8447/</code> (TLS, its own origin); for a browser that is the way to use it from the LAN. Connecting VS Code to that address was not tested, and VS Code must trust the gateway's root certificate first, so keep the tunnel for VS Code.</p>
 <h2 id="limits">What to know before you rely on it<a class="headerlink" href="#limits" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>The kernel runs in the container, not on your computer.</strong> It has the Python packages of the image (pandas, polars, DuckDB, pyarrow, matplotlib, <code>deltalake</code> and the Spark client) and you cannot install more, because the image has no <code>pip</code> (<a href="../../services/jupyterlab/#image">JupyterLab</a>). The virtual environment you selected in VS Code for other work is not used.</li>

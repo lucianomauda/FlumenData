@@ -2366,7 +2366,7 @@
 </tr>
 </tbody>
 </table>
-<p>Informar <code>http://&lt;PUBLIC_HOST&gt;:8888</code> com o <code>BIND_ADDRESS</code> em um endereço da rede local também funciona, mas então a senha e o cookie de sessão trafegam em claro pela rede: o <a href="../../getting-started/remote-access/#lan">Acesso remoto</a> e o <a href="../../services/jupyterlab/#lan">JupyterLab</a> explicam por que o túnel é o melhor padrão.</p>
+<p>Informar <code>http://&lt;PUBLIC_HOST&gt;:8888</code> com o <code>BIND_ADDRESS</code> em um endereço da rede local também funciona, mas então a senha e o cookie de sessão trafegam em claro pela rede: o <a href="../../getting-started/remote-access/#lan">Acesso remoto</a> e o <a href="../../services/jupyterlab/#lan">JupyterLab</a> explicam por que o túnel é o melhor padrão. Com o gateway ligado, o JupyterLab também fica em <code>https://&lt;PUBLIC_HOST&gt;:8447/</code> (TLS, origem própria); para um navegador, é o caminho para usá-lo a partir da rede local. A conexão do VS Code a esse endereço não foi testada, e o VS Code precisaria confiar antes no certificado raiz do gateway, então mantenha o túnel para o VS Code.</p>
 <h2 id="limits">O que saber antes de depender disso<a class="headerlink" href="#limits" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>O kernel roda no container, não no seu computador.</strong> Ele tem os pacotes Python da imagem (pandas, polars, DuckDB, pyarrow, matplotlib, <code>deltalake</code> e o cliente Spark) e você não consegue instalar outros, porque a imagem não tem <code>pip</code> (<a href="../../services/jupyterlab/#image">JupyterLab</a>). O ambiente virtual que você escolheu no VS Code para outros trabalhos não é usado.</li>

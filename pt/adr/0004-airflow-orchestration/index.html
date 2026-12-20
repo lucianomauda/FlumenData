@@ -2497,7 +2497,7 @@
 <li><strong>Uma pessoa cria o runner.</strong> O <code>just bench-create</code> é necessário depois do <code>just up orchestration</code> e depois de todo <code>just down</code>; sem o container, a tarefa de benchmark é ignorada (skipped), não falha, com uma mensagem que cita a receita. Os nomes que o proxy permite são os dos dois runners, listados um a um, nunca um padrão.</li>
 <li><strong>Toda escrita de uma DAG de exemplo deve ser um overwrite ou um <code>MERGE</code>,</strong> e o pool <code>fd_writer</code> serializa só as tarefas do Airflow que o declaram; uma DAG sem ele, um notebook, o <code>just pipeline-run</code> e o Trino não são cobertos. Depois de uma interrupção o próximo escritor cancela a sessão antiga e espera 30 segundos; um fluxo que precise de mais tempo ainda pode gravar um commit depois dele. Só a DAG medallion verifica isso (<code>check_gold</code>, chave repetida em silver ou gold), e rodar de novo repara (<a href="../../services/airflow/#rerun">Airflow</a>).</li>
 <li><strong>Uma migração de metadados não pode ser desfeita</strong>, então uma atualização começa com um dump do banco <code>airflow</code>.</li>
-<li><strong>A página web é HTTP puro na rede local</strong> até o gateway da fase 5; um túnel SSH é o caminho mais seguro.</li>
+<li><strong>A página web é HTTP puro na rede local</strong> quando o <code>BIND_ADDRESS</code> a publica; o gateway com TLS (tarefa 5.1, <a href="../0008-remote-access/">ADR-008</a>) ou um túnel SSH é o caminho mais seguro.</li>
 </ul>
 <h2 id="implementacao">Implementação<a class="headerlink" href="#implementacao" title="Permanent link">&para;</a></h2>
 <ul>

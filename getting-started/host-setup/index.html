@@ -3186,11 +3186,11 @@
 <a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a>sudo<span class="w"> </span>scripts/bootstrap-host.sh
 <a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="nb">exit</span><span class="w">   </span><span class="c1"># reconnect so the docker group applies</span>
 </code></pre></div>
-<p>FlumenData publishes its ports on <code>127.0.0.1</code> by default, so nothing is reachable from the network. Several endpoints (Spark Connect, the Spark UIs) have no authentication of their own, so they stay on the loopback interface until the authenticated gateway arrives in phase 5. Until then, keep the default and reach each service through an SSH tunnel from your computer:</p>
+<p>FlumenData publishes its ports on <code>127.0.0.1</code> by default, so nothing is reachable from the network. Several endpoints (Spark Connect, the Spark UIs) have no authentication of their own, so they stay on the loopback interface and reach the network only through the authenticated TLS gateway (<a href="../remote-access/#gateway">Remote Access</a>, <code>just gateway-on</code>). Without the gateway, keep the default and reach each service through an SSH tunnel from your computer:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>ssh<span class="w"> </span>-N<span class="w"> </span>-L<span class="w"> </span><span class="m">127</span>.0.0.1:&lt;port&gt;:127.0.0.1:&lt;port&gt;<span class="w"> </span>&lt;user&gt;@&lt;server&gt;
 </code></pre></div>
 <p>Loopback is per host, not per user: any local account or process on the server can reach those endpoints, so use this setup only on a server whose users you trust.</p>
-<p>Then open <code>http://localhost:&lt;port&gt;</code> on your computer. <a href="../remote-access/">Remote Access</a> lists the ports, the tunnel command for the whole stack and the three variables that control exposure.</p>
+<p>Then open <code>http://localhost:&lt;port&gt;</code> on your computer. <a href="../remote-access/">Remote Access</a> lists the ports, the tunnel command for the whole stack, the gateway and the four variables that control exposure.</p>
 <h2 id="security-note-the-docker-group">Security note: the <code>docker</code> group<a class="headerlink" href="#security-note-the-docker-group" title="Permanent link">&para;</a></h2>
 <p>Members of the <code>docker</code> group control the Docker daemon, which runs as root. In practice they are <strong>root on the host</strong>: they can start privileged containers and mount any host directory, including <code>/</code>.</p>
 <ul>

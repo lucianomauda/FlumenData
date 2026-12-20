@@ -2530,7 +2530,7 @@
 <tbody>
 <tr>
 <td>Minimum length</td>
-<td>12 characters</td>
+<td>16 characters (the entrypoint refuses to start below 12)</td>
 </tr>
 <tr>
 <td>Allowed characters</td>
@@ -2542,9 +2542,9 @@
 </tr>
 </tbody>
 </table>
-<p>An empty value, two different entries or a value that breaks a rule leave <code>.env</code> untouched. The image's entrypoint refuses to start with fewer than 12 characters as well, so a hand-edited <code>.env</code> cannot hold less. The password is never printed and never passed as a command-line argument; the entrypoint hashes it with argon2 at start-up and removes it from the environment of the server and of the kernels. That protects against accidents (an environment dump, a child process), not against code that runs in a kernel: see <a href="#security">Security notes</a>. More in <a href="../../configuration/commands/#jupyter-password">Commands</a> and <a href="../../configuration/environment/">Environment variables</a>.</p>
+<p>An empty value, two different entries or a value that breaks a rule leave <code>.env</code> untouched. The image's entrypoint refuses to start with fewer than 12 characters, so a hand-edited <code>.env</code> cannot hold less than that. JupyterLab has no login throttle, which is why the recipe asks for 16. The password is never printed and never passed as a command-line argument; the entrypoint hashes it with argon2 at start-up and removes it from the environment of the server and of the kernels. That protects against accidents (an environment dump, a child process), not against code that runs in a kernel: see <a href="#security">Security notes</a>. More in <a href="../../configuration/commands/#jupyter-password">Commands</a> and <a href="../../configuration/environment/">Environment variables</a>.</p>
 <h2 id="lan">LAN use<a class="headerlink" href="#lan" title="Permanent link">&para;</a></h2>
-<p>The server speaks plain HTTP until the gateway of phase 5, so with <code>BIND_ADDRESS</code> set to a LAN address the password and the session cookie cross the network in clear. From another machine, prefer an SSH tunnel and keep the default bind address:</p>
+<p>The server itself speaks plain HTTP, so with <code>BIND_ADDRESS</code> set to a LAN address the password and the session cookie cross the network in clear. From another machine, prefer the TLS gateway (<a href="../../getting-started/remote-access/#gateway">Remote access</a>), which serves JupyterLab at <code>https://&lt;PUBLIC_HOST&gt;:8447/</code> (a port of its own, so its own browser origin; the direct <code>http://localhost:8888/</code> on the host itself does not change), or an SSH tunnel with the default bind address:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>ssh<span class="w"> </span>-N<span class="w"> </span>-L<span class="w"> </span><span class="m">127</span>.0.0.1:8888:127.0.0.1:8888<span class="w"> </span>user@server
 </code></pre></div>
 <p>Then open <code>http://localhost:8888</code> on your own machine. Use a LAN address only on a network you trust, and remember that <code>BIND_ADDRESS</code> publishes RustFS (and Superset, when <code>bi</code> is up) as well, not only JupyterLab. <a href="../../getting-started/remote-access/">Remote access</a> describes both ways for the three host types (WSL2, bare-metal Linux and a headless server).</p>

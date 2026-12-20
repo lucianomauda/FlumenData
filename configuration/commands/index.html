@@ -1439,6 +1439,56 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#gateway" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Gateway
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Gateway">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#gateway-on-and-gateway-off" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        gateway-on and gateway-off
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#gateway-ca" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        gateway-ca
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#urls" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        urls
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#tests" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2862,6 +2912,56 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#gateway" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Gateway
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Gateway">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#gateway-on-and-gateway-off" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        gateway-on and gateway-off
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#gateway-ca" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        gateway-ca
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#urls" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        urls
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#tests" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3112,6 +3212,18 @@
 <td>Starts or stops Spark worker 2</td>
 </tr>
 <tr>
+<td><code>just gateway-on</code>, <code>just gateway-off</code></td>
+<td>Turns the gateway mode (profile <code>gateway</code> and its compose file) on or off in <code>.env</code></td>
+</tr>
+<tr>
+<td><code>just gateway-ca</code></td>
+<td>Exports the gateway's root certificate and prints its SHA-256 fingerprint</td>
+</tr>
+<tr>
+<td><code>just urls</code></td>
+<td>Prints the addresses of the stack for the current mode</td>
+</tr>
+<tr>
 <td><code>just pipeline-run [name]</code>, <code>just pipeline-dry-run [name]</code></td>
 <td>Runs or validates a Spark Declarative Pipeline (default <code>medallion</code>)</td>
 </tr>
@@ -3201,14 +3313,14 @@
 <h3 id="init">init<a class="headerlink" href="#init" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>just<span class="w"> </span>init
 </code></pre></div>
-<p>First-time setup, safe to repeat. It checks that <code>conf/</code>, <code>tests/</code>, <code>notebooks/</code>, <code>pipelines/</code> and <code>dags/</code> are world-readable (the containers run as other uids; a umask 027 or 077 checkout fails here with the fix <code>chmod -R a+rX conf tests notebooks pipelines dags</code>; for the same reason never put a credential in <code>conf/</code>, which is world-readable by design: secrets live in <code>.env</code>), runs <code>scripts/gen-secrets.sh</code>, creates <code>$DATA_DIR/rustfs</code> and <code>$DATA_DIR/notebooks</code> with mode 700 and the marker <code>$DATA_DIR/.flumendata-data</code>, prints the resolved data directory and runs <code>scripts/check-pins.sh</code>.</p>
-<p><code>scripts/gen-secrets.sh</code> creates <code>.env</code> from <code>.env.example</code> only when <code>.env</code> does not exist, fills every empty secret with a random value, sets <code>HOST_UID</code> and <code>HOST_GID</code>, and never overwrites a value that is already set (so a <code>JUPYTER_PASSWORD</code> you chose stays). <code>scripts/gen-secrets.sh --set KEY</code> writes one key from standard input into <code>.env</code>, atomically and keeping <code>.env</code> a symlink if it is one; <code>just jupyter-password</code>, <code>just superset-password</code> and <code>just airflow-password</code> use it. Run it again after an upgrade to add keys a newer version needs: an older <code>.env</code> lacks keys such as <code>SPARK_AUTH_SECRET</code>, <code>JUPYTER_PASSWORD</code>, <code>TRINO_SHARED_SECRET</code>, the Superset and Airflow ones and <code>BENCH_S3_ACCESS_KEY</code> and <code>BENCH_S3_SECRET_KEY</code> (the read-only key of the benchmark runner), and because Compose reads them even for profiles that are off, every recipe stops with a message to run <code>just init</code> until they exist. It does not run as root.</p>
+<p>First-time setup, safe to repeat. It checks that <code>conf/</code>, <code>tests/</code>, <code>notebooks/</code>, <code>pipelines/</code> and <code>dags/</code> are world-readable (the containers run as other uids; a umask 027 or 077 checkout fails here with the fix <code>chmod -R a+rX conf tests notebooks pipelines dags</code>; for the same reason never put a credential in <code>conf/</code>, which is world-readable by design: secrets live in <code>.env</code>), runs <code>scripts/gen-secrets.sh</code>, creates <code>$DATA_DIR/rustfs</code>, <code>$DATA_DIR/notebooks</code> and <code>$DATA_DIR/gateway</code> with mode 700 and the marker <code>$DATA_DIR/.flumendata-data</code>, prints the resolved data directory and runs <code>scripts/check-pins.sh</code>.</p>
+<p><code>scripts/gen-secrets.sh</code> creates <code>.env</code> from <code>.env.example</code> only when <code>.env</code> does not exist, fills every empty secret with a random value, sets <code>HOST_UID</code> and <code>HOST_GID</code>, and never overwrites a value that is already set (so a <code>JUPYTER_PASSWORD</code> you chose stays). <code>scripts/gen-secrets.sh --set KEY</code> writes one key from standard input into <code>.env</code>, atomically and keeping <code>.env</code> a symlink if it is one; <code>just jupyter-password</code>, <code>just superset-password</code>, <code>just airflow-password</code> and <code>just gateway-on</code> use it. <code>scripts/gen-secrets.sh --clear KEY</code> removes the <code>COMPOSE_PROFILES</code> or <code>COMPOSE_FILE</code> line (an empty <code>COMPOSE_FILE=</code> is an error of Compose, so the line has to go); <code>just gateway-off</code> uses it. Run it again after an upgrade to add keys a newer version needs: an older <code>.env</code> lacks keys such as <code>SPARK_AUTH_SECRET</code>, <code>JUPYTER_PASSWORD</code>, <code>TRINO_SHARED_SECRET</code>, the Superset and Airflow ones and <code>BENCH_S3_ACCESS_KEY</code> and <code>BENCH_S3_SECRET_KEY</code> (the read-only key of the benchmark runner), and because Compose reads them even for profiles that are off, every recipe stops with a message to run <code>just init</code> until they exist. It does not run as root.</p>
 <h3 id="up">up<a class="headerlink" href="#up" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>just<span class="w"> </span>up
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>just<span class="w"> </span>up<span class="w"> </span>scale
 <a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="nv">WAIT_TIMEOUT</span><span class="o">=</span><span class="m">900</span><span class="w"> </span>just<span class="w"> </span>up<span class="w"> </span>scale
 </code></pre></div>
-<p>Starts the core plus the profiles you name, in this order: the permissions check, <code>scripts/check-pins.sh</code>, <code>scripts/ci/build-plan.sh ensure &lt;images&gt;</code> (the locally built images, <code>flumendata.local/&lt;name&gt;</code>, of the services that Compose selects with the profiles you name and <code>COMPOSE_PROFILES</code>, from <code>docker compose config --images</code>; it builds an image only when the local one is not current), then <code>docker compose up -d --wait --wait-timeout "${WAIT_TIMEOUT:-300}"</code>. <code>--wait</code> returns only when every long-running service is healthy and every one-shot (<code>postgres-init</code>, <code>storage-init</code>) has exited 0, so when <code>just up</code> finishes the stack is ready. The first run builds the images and takes a while. Later runs skip every image whose local copy carries the revision of its inputs (a clean commit; see <a href="#build">build</a>), so they need neither internet access nor the build cache, and print <code>build-plan: &lt;target&gt;: up to date (&lt;first 12 characters of the revision&gt;), build skipped</code>; an image whose inputs changed, or have uncommitted changes, is rebuilt first. Profiles can also be set permanently with <code>COMPOSE_PROFILES</code> in <code>.env</code>; <code>scale</code>, <code>sql</code>, <code>bi</code> and <code>orchestration</code> exist now (<code>just up bi</code> also starts Trino and builds the Superset image; <code>just up orchestration</code> starts Airflow and builds its image), and so does the experimental <code>uc</code> (<code>just up uc</code> starts the Unity Catalog server and builds its image, about 1 GiB more of limit; see <a href="../../services/unity-catalog/">Unity Catalog</a>); the others arrive with their phases. <code>just up test</code> is refused: the <code>test</code> profile belongs to <code>just test</code>. So is <code>just up bench</code>: the runner container is created by <code>just bench-create</code> and started by the benchmark DAG. Raise the timeout with <code>WAIT_TIMEOUT=900 just up</code> (see <a href="../environment/">Environment variables</a>).</p>
+<p>Starts the core plus the profiles you name, in this order: the permissions check, <code>scripts/check-pins.sh</code>, <code>scripts/ci/build-plan.sh ensure &lt;images&gt;</code> (the locally built images, <code>flumendata.local/&lt;name&gt;</code>, of the services that Compose selects with the profiles you name and <code>COMPOSE_PROFILES</code>, from <code>docker compose config --images</code>; it builds an image only when the local one is not current), then <code>docker compose up -d --wait --wait-timeout "${WAIT_TIMEOUT:-300}"</code>. <code>--wait</code> returns only when every long-running service is healthy and every one-shot (<code>postgres-init</code>, <code>storage-init</code>) has exited 0, so when <code>just up</code> finishes the stack is ready. The first run builds the images and takes a while. Later runs skip every image whose local copy carries the revision of its inputs (a clean commit; see <a href="#build">build</a>), so they need neither internet access nor the build cache, and print <code>build-plan: &lt;target&gt;: up to date (&lt;first 12 characters of the revision&gt;), build skipped</code>; an image whose inputs changed, or have uncommitted changes, is rebuilt first. Profiles can also be set permanently with <code>COMPOSE_PROFILES</code> in <code>.env</code>; <code>scale</code>, <code>sql</code>, <code>bi</code>, <code>orchestration</code> and <code>gateway</code> exist now (<code>just up bi</code> also starts Trino and builds the Superset image; <code>just up orchestration</code> starts Airflow and builds its image), and so does the experimental <code>uc</code> (<code>just up uc</code> starts the Unity Catalog server and builds its image, about 1 GiB more of limit; see <a href="../../services/unity-catalog/">Unity Catalog</a>). <code>just up test</code> is refused: the <code>test</code> profile belongs to <code>just test</code>. So is <code>just up bench</code>: the runner container is created by <code>just bench-create</code> and started by the benchmark DAG. Raise the timeout with <code>WAIT_TIMEOUT=900 just up</code> (see <a href="../environment/">Environment variables</a>). The profiles of <code>COMPOSE_PROFILES</code> are added to the ones you name (Compose would otherwise ignore the variable as soon as one <code>--profile</code> is given), so <code>just up bi</code> in gateway mode still starts the gateway; <code>just up gateway</code> is refused unless <code>just gateway-on</code> has turned the mode on.</p>
 <h3 id="down">down<a class="headerlink" href="#down" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>just<span class="w"> </span>down
 </code></pre></div>
@@ -3253,15 +3365,15 @@
 <h3 id="jupyter-password">jupyter-password<a class="headerlink" href="#jupyter-password" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>just<span class="w"> </span>jupyter-password
 </code></pre></div>
-<p>Asks twice, with a hidden prompt, for the JupyterLab password (at least 12 characters, no spaces, no quotes, <code>$</code>, <code>#</code>, backslash or backtick), writes it to <code>.env</code> and recreates only <code>jupyterlab</code> if it is running (otherwise the new password applies at the next <code>just up</code>). The password is never printed and never appears on a command line. Open sessions and kernels end when the container is recreated.</p>
+<p>Asks twice, with a hidden prompt, for the JupyterLab password (at least 16 characters, because JupyterLab has no login throttle; no spaces, no quotes, <code>$</code>, <code>#</code>, backslash or backtick), writes it to <code>.env</code> and recreates only <code>jupyterlab</code> if it is running (otherwise the new password applies at the next <code>just up</code>). The password is never printed and never appears on a command line. Open sessions and kernels end when the container is recreated.</p>
 <h3 id="superset-password">superset-password<a class="headerlink" href="#superset-password" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>just<span class="w"> </span>superset-password
 </code></pre></div>
-<p>Needs Superset running (<code>just up bi</code>). Asks twice, with a hidden prompt, for the new password of the Superset user <code>admin</code> (same rules as <code>jupyter-password</code>: at least 12 characters, no spaces, no quotes, <code>$</code>, <code>#</code>, backslash or backtick). It sets the password inside the running application through Superset's own security manager, then writes it to <code>.env</code> as <code>SUPERSET_ADMIN_PASSWORD</code>, because the smoke tests log in with that value. The password travels on standard input only and is never printed. The change is immediate and needs no restart; open sessions stay valid. The Superset UI (the <strong>Settings</strong> menu, top right, then <strong>Info</strong> under <strong>User</strong>, then "Reset my password") changes the password too, but leaves <code>.env</code> with the old value.</p>
+<p>Needs Superset running (<code>just up bi</code>). Asks twice, with a hidden prompt, for the new password of the Superset user <code>admin</code> (same rules as <code>jupyter-password</code>, except the length: at least 12 characters, no spaces, no quotes, <code>$</code>, <code>#</code>, backslash or backtick). It sets the password inside the running application through Superset's own security manager, then writes it to <code>.env</code> as <code>SUPERSET_ADMIN_PASSWORD</code>, because the smoke tests log in with that value. The password travels on standard input only and is never printed. The change is immediate and needs no restart; open sessions stay valid. The Superset UI (the <strong>Settings</strong> menu, top right, then <strong>Info</strong> under <strong>User</strong>, then "Reset my password") changes the password too, but leaves <code>.env</code> with the old value.</p>
 <h3 id="airflow-password">airflow-password<a class="headerlink" href="#airflow-password" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>just<span class="w"> </span>airflow-password
 </code></pre></div>
-<p>Needs PostgreSQL running (any <code>just up</code>), not Airflow itself. Asks twice, with a hidden prompt, for the new password of the Airflow user <code>admin</code> (same rules as <code>jupyter-password</code>: at least 12 characters, no spaces, no quotes, <code>$</code>, <code>#</code>, backslash or backtick). It builds the Airflow image if the local one is not current, sets the password in Airflow's database through the FAB security manager in a short-lived container of <code>airflow-init</code>, then writes it to <code>.env</code> as <code>AIRFLOW_ADMIN_PASSWORD</code>, because the smoke tests log in with that value. The password travels on standard input only and is never printed. The new password works at once; every browser session and API token issued before it ends within about 2 seconds. The Airflow UI (the user menu, "Reset my password") changes the password too, but leaves <code>.env</code> with the old value. More in <a href="../../services/airflow/#password">Airflow</a>.</p>
+<p>Needs PostgreSQL running (any <code>just up</code>), not Airflow itself. Asks twice, with a hidden prompt, for the new password of the Airflow user <code>admin</code> (same rules as <code>jupyter-password</code>, except the length: at least 12 characters, no spaces, no quotes, <code>$</code>, <code>#</code>, backslash or backtick). It builds the Airflow image if the local one is not current, sets the password in Airflow's database through the FAB security manager in a short-lived container of <code>airflow-init</code>, then writes it to <code>.env</code> as <code>AIRFLOW_ADMIN_PASSWORD</code>, because the smoke tests log in with that value. The password travels on standard input only and is never printed. The new password works at once; every browser session and API token issued before it ends within about 2 seconds. The Airflow UI (the user menu, "Reset my password") changes the password too, but leaves <code>.env</code> with the old value. More in <a href="../../services/airflow/#password">Airflow</a>.</p>
 <h2 id="airflow-dags">Airflow DAGs<a class="headerlink" href="#airflow-dags" title="Permanent link">&para;</a></h2>
 <h3 id="dag-run">dag-run<a class="headerlink" href="#dag-run" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>just<span class="w"> </span>dag-run<span class="w"> </span>example_pyspark_job
@@ -3315,40 +3427,55 @@
 </code></pre></div>
 <p><code>scale-on</code> starts <code>spark-worker-2</code> (profile <code>scale</code>) and waits for it to be healthy; it needs about 4.5 GiB more memory. <code>scale-off</code> stops and removes it. <code>just test</code> detects the running workers and checks that tasks ran on each of them. Dynamic allocation places executors on demand, so the second worker only does work when a query is large enough to need it. What the second worker is worth, measured, is on <a href="../../guides/cluster-size/">Cluster size and data growth</a>.</p>
 <p>If the Spark master restarts on its own (a crash, or a restart outside Compose such as <code>docker restart flumendata-spark-master-1</code>), restart Spark Connect afterwards with <code>docker compose restart spark-connect</code>: the master forgets its applications and the Connect driver does not register again by itself. When you restart the master through Compose, Compose restarts Spark Connect for you.</p>
+<h2 id="gateway">Gateway<a class="headerlink" href="#gateway" title="Permanent link">&para;</a></h2>
+<h3 id="gateway-on-and-gateway-off">gateway-on and gateway-off<a class="headerlink" href="#gateway-on-and-gateway-off" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>just<span class="w"> </span>gateway-on
+<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>just<span class="w"> </span>up<span class="w"> </span>bi<span class="w"> </span>orchestration
+<a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a>just<span class="w"> </span>gateway-off
+</code></pre></div>
+<p><code>gateway-on</code> turns the gateway mode on: it adds <code>gateway</code> to <code>COMPOSE_PROFILES</code> and writes <code>COMPOSE_FILE=compose.yaml:compose/gateway-mode.yaml</code> into <code>.env</code> (atomically, mode 600), then runs <code>scripts/check-pins.sh</code>. It needs <code>just init</code> first (the data directory and the two gateway secrets) and starts nothing: run <code>just up</code> next, with your profiles. It is safe to repeat and keeps the other profiles of <code>COMPOSE_PROFILES</code>. <code>gateway-off</code> removes <code>gateway</code> from <code>COMPOSE_PROFILES</code> (the other profiles stay) and deletes the <code>COMPOSE_FILE</code> line, then removes the <code>caddy</code> container (<code>docker compose --profile gateway rm -sf caddy</code>), so nothing keeps listening on <code>GATEWAY_BIND_ADDRESS</code>; Superset and Airflow get their own ports back at the next <code>just up</code>. Both recipes are thin wrappers over <code>scripts/gateway-mode.sh</code>. The certificate authority stays in <code>$DATA_DIR/gateway</code>. How to use the gateway is in <a href="../../getting-started/remote-access/#gateway">Remote access</a>.</p>
+<h3 id="gateway-ca">gateway-ca<a class="headerlink" href="#gateway-ca" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a>just<span class="w"> </span>gateway-ca
+</code></pre></div>
+<p>Copies the public root certificate of the gateway's authority to <code>$DATA_DIR/gateway/flumendata-root.crt</code> and prints its path, subject, expiry and SHA-256 fingerprint. Compare the fingerprint on each client before it trusts the file (<a href="../../getting-started/remote-access/#gateway-ca">Remote access</a>). It fails until the gateway has started once; the private key stays in <code>$DATA_DIR/gateway/caddy/pki</code> and is never printed.</p>
+<h3 id="urls">urls<a class="headerlink" href="#urls" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a>just<span class="w"> </span>urls
+</code></pre></div>
+<p>Prints the addresses of the stack for the current mode: the gateway addresses (<code>https://&lt;PUBLIC_HOST&gt;:&lt;port&gt;/...</code>, with the login of each; JupyterLab is on its own port, 8447) in gateway mode, and the plain-HTTP addresses of every published port otherwise. The profiles you run decide which of them answer.</p>
 <h2 id="tests">Tests<a class="headerlink" href="#tests" title="Permanent link">&para;</a></h2>
 <h3 id="test">test<a class="headerlink" href="#test" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>just<span class="w"> </span><span class="nb">test</span>
-<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>just<span class="w"> </span><span class="nb">test</span><span class="w"> </span>-m<span class="w"> </span><span class="s2">"not large"</span>
-<a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a>just<span class="w"> </span><span class="nb">test</span><span class="w"> </span>-k<span class="w"> </span>delta
+<div class="highlight"><pre><span></span><code><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a>just<span class="w"> </span><span class="nb">test</span>
+<a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a>just<span class="w"> </span><span class="nb">test</span><span class="w"> </span>-m<span class="w"> </span><span class="s2">"not large"</span>
+<a id="__codelineno-19-3" name="__codelineno-19-3" href="#__codelineno-19-3"></a>just<span class="w"> </span><span class="nb">test</span><span class="w"> </span>-k<span class="w"> </span>delta
 </code></pre></div>
-<p>Runs the smoke tests (<code>pytest</code> in the <code>tests</code> container, on the client network) against the running stack, then checks the Hive Metastore log and, when <code>airflow</code> is running, the Airflow logs. It builds the <code>tests</code> image when the local one is not current, reads which Spark workers are running and refuses to start when there is none (run <code>just up</code> first). Extra arguments go to pytest. The suite writes only under the <code>fdsmoke/</code> prefix and into databases named <code>fdsmoke_*</code> (in Airflow, temporary <code>fdsmoke_*</code> users and one DAG run), and removes them at the end, so it is safe on a stack that holds your data.</p>
+<p>Runs the smoke tests (<code>pytest</code> in the <code>tests</code> container, on the client network) against the running stack, then checks the Hive Metastore log and, when <code>airflow</code> is running, the Airflow logs. When <code>caddy</code> is running, <code>just test</code> also runs the module <code>test_15_gateway.py</code> in a probe container (<code>gateway-probe</code>) that is on the <code>edge</code> network only, like a computer on the LAN, with the gateway's public root certificate, and then checks with <code>scripts/ci/check-gateway-live.sh</code> what the stack really publishes (the probe run is <code>scripts/gateway-probe.sh</code>; it runs <code>test_15_gateway.py</code> only, so a file argument such as <code>just test test_03_delta.py</code> selects tests in the main run and does not break the probe). It builds the <code>tests</code> image when the local one is not current, reads which Spark workers are running and refuses to start when there is none (run <code>just up</code> first). Extra arguments go to pytest. The suite writes only under the <code>fdsmoke/</code> prefix and into databases named <code>fdsmoke_*</code> (in Airflow, temporary <code>fdsmoke_*</code> users and one DAG run), and removes them at the end, so it is safe on a stack that holds your data.</p>
 <p>Run it on an idle stack, or with <code>-m "not large"</code>: the <code>large</code> module loads the shared Spark Connect driver, which would slow down or interrupt someone else's session (<a href="../../reference/known-limitations/#busy-stack-tests">details</a>). The exit status is non-zero when pytest or the log check fails. What the suite covers and how it runs are in <a href="../../development/testing/">Testing and CI</a>.</p>
 <h3 id="test-notebooks">test-notebooks<a class="headerlink" href="#test-notebooks" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a>just<span class="w"> </span>test-notebooks
-<a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a>just<span class="w"> </span>test-notebooks<span class="w"> </span>01_quickstart.ipynb
+<div class="highlight"><pre><span></span><code><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a>just<span class="w"> </span>test-notebooks
+<a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a>just<span class="w"> </span>test-notebooks<span class="w"> </span>01_quickstart.ipynb
 </code></pre></div>
 <p>Runs the example notebooks of <code>notebooks/examples</code> top to bottom, headless (<code>jupyter nbconvert --execute</code>), inside the running <code>jupyterlab</code> container, through Spark Connect. With no argument it runs all of them; names pick some. It writes the executed copies under a temporary directory of the container, not into <code>notebooks/</code>, and the notebooks remove the tables they create. Run <code>just up</code> first. <code>02_parallelism</code> adapts to one or two workers. <code>05_engine_lab</code> needs no benchmark results: with no reference round in <code>bench.results</code> it says how to produce one and ends cleanly (<a href="../../guides/example-notebooks/#notebook-05">Example notebooks</a>). <code>04_stress_test</code> is a benchmark that processes 50 million rows at its default size, so here it runs as a smoke test: at scale <code>0.02</code> (override with <code>STRESS_SCALE=0.1 just test-notebooks 04_stress_test.ipynb</code>), in its own database <code>fd_stress_check</code> and with its results in <code>/tmp</code>, so the tables and saved results of a real run are untouched. Do not run it during a real run: both share the cores, and the timings change. Each cell may take at most 900 seconds, so keep the scale small here and use JupyterLab for a real measurement.</p>
 <h2 id="cleaning">Cleaning<a class="headerlink" href="#cleaning" title="Permanent link">&para;</a></h2>
 <h3 id="clean">clean<a class="headerlink" href="#clean" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a>just<span class="w"> </span>clean
-<a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a>just<span class="w"> </span>clean<span class="w"> </span>--yes
-<a id="__codelineno-18-3" name="__codelineno-18-3" href="#__codelineno-18-3"></a>just<span class="w"> </span>clean<span class="w"> </span>--data
+<div class="highlight"><pre><span></span><code><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a>just<span class="w"> </span>clean
+<a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a>just<span class="w"> </span>clean<span class="w"> </span>--yes
+<a id="__codelineno-21-3" name="__codelineno-21-3" href="#__codelineno-21-3"></a>just<span class="w"> </span>clean<span class="w"> </span>--data
 </code></pre></div>
-<p>Without flags it asks you to type <code>yes</code>, then does what <code>just down</code> does. <code>--yes</code> skips the question. <code>--data</code> is the destructive one: it also removes <strong>every named volume of the project</strong> (PostgreSQL with the metastore, the Spark work directories, Airflow task logs) <code>$DATA_DIR/rustfs</code> (all RustFS objects) and <code>$DATA_DIR/notebooks</code> (<strong>your own notebooks</strong>; the examples in <code>notebooks/examples</code> are part of the repository and stay). Before deleting anything it checks that <code>DATA_DIR</code> is not <code>/</code>, your home, the repository or a parent of it, that the directory contains the <code>.flumendata-data</code> marker written by <code>just init</code>, and then makes you type the full path of <code>DATA_DIR</code>. <code>--data</code> is never skippable, and <code>--yes</code> does not apply to it. Images are kept either way.</p>
+<p>Without flags it asks you to type <code>yes</code>, then does what <code>just down</code> does. <code>--yes</code> skips the question. <code>--data</code> is the destructive one: it also removes <strong>every named volume of the project</strong> (PostgreSQL with the metastore, the Spark work directories, Airflow task logs) <code>$DATA_DIR/rustfs</code> (all RustFS objects), <code>$DATA_DIR/notebooks</code> (<strong>your own notebooks</strong>; the examples in <code>notebooks/examples</code> are part of the repository and stay) and <code>$DATA_DIR/gateway</code> (the gateway's certificate authority, so every client must trust a new root afterwards, and your own <code>own-tls/</code> certificate and key: keep a copy outside <code>DATA_DIR</code>). Before deleting anything it checks that <code>DATA_DIR</code> is not <code>/</code>, your home, the repository or a parent of it, that the directory contains the <code>.flumendata-data</code> marker written by <code>just init</code>, and then makes you type the full path of <code>DATA_DIR</code>. <code>--data</code> is never skippable, and <code>--yes</code> does not apply to it. Images are kept either way.</p>
 <h2 id="images-and-maintenance">Images and maintenance<a class="headerlink" href="#images-and-maintenance" title="Permanent link">&para;</a></h2>
 <p>These recipes serve people who change the repository; a user who only runs the stack needs <code>up</code>, <code>test</code> and the ones above.</p>
 <h3 id="build">build<a class="headerlink" href="#build" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a>just<span class="w"> </span>build
-<a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a>just<span class="w"> </span>build<span class="w"> </span>stack
-<a id="__codelineno-19-3" name="__codelineno-19-3" href="#__codelineno-19-3"></a>just<span class="w"> </span>build<span class="w"> </span>spark
-<a id="__codelineno-19-4" name="__codelineno-19-4" href="#__codelineno-19-4"></a>just<span class="w"> </span>build<span class="w"> </span>--no-cache<span class="w"> </span>hive
+<div class="highlight"><pre><span></span><code><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a>just<span class="w"> </span>build
+<a id="__codelineno-22-2" name="__codelineno-22-2" href="#__codelineno-22-2"></a>just<span class="w"> </span>build<span class="w"> </span>stack
+<a id="__codelineno-22-3" name="__codelineno-22-3" href="#__codelineno-22-3"></a>just<span class="w"> </span>build<span class="w"> </span>spark
+<a id="__codelineno-22-4" name="__codelineno-22-4" href="#__codelineno-22-4"></a>just<span class="w"> </span>build<span class="w"> </span>--no-cache<span class="w"> </span>hive
 </code></pre></div>
 <p>Always builds: it runs <code>docker buildx bake -f docker-bake.hcl</code> with every pin of <code>versions.env</code> passed as a variable, through <code>scripts/ci/build-plan.sh bake</code>. Targets: <code>hive</code>, <code>spark</code>, <code>tests</code>, <code>jupyter</code>, <code>superset</code>, <code>airflow</code>, <code>bench</code>, <code>unitycatalog</code>; the groups are <code>stack</code> (<code>hive</code>, <code>spark</code> and <code>jupyter</code>, the images of the core) and <code>default</code> (all eight, what CI builds and scans). <code>just up</code> builds the images of the services Compose selects, so <code>superset</code> is built only when the <code>bi</code> profile is active, <code>airflow</code> only when the <code>orchestration</code> profile is and <code>unitycatalog</code> only when <code>uc</code> is (<code>just build unitycatalog</code> builds it alone). Extra arguments go to bake. The targets still build in parallel in one bake run, but each gets its own build date (<code>SOURCE_DATE_EPOCH</code>) and <code>org.opencontainers.image.revision</code> label: the last commit that changed what that image consumes, which is <code>images/&lt;image&gt;</code>, <code>conf/&lt;image&gt;</code> (when it exists), <code>docker-bake.hcl</code> and the <code>versions.env</code> keys the image uses. The keys are read from the bake definition (a build arg has the name of its <code>versions.env</code> key), so a change under <code>images/hive</code> rebuilds Hive only, a bump of a key only Spark uses leaves Hive alone, and a docs-only commit or an edited comment in <code>versions.env</code> changes nothing; a change to <code>docker-bake.hcl</code> moves every image. History is followed along the first parent only, so the label identifies one set of inputs: a merge that brings a change to an image's inputs (a task branch, a dependency bump) is itself the commit that changed them, and after it the revision is the merge commit, not the commit on the branch; a merge that brings nothing for an image does not move that image. The label is therefore usually older than <code>HEAD</code>. It needs git 2.31 or newer (the script stops with a message on an older one) and ignores your git configuration (colours, <code>status.showUntrackedFiles</code>, signatures, external diff, <code>.gitattributes</code> and textconv filters). Uncommitted changes to those inputs (untracked and ignored files included) add <code>-dirty</code> to the revision, and so does an input marked with <code>git update-index --assume-unchanged</code> or <code>--skip-worktree</code>, because those flags hide edits from git. Without git history (a tarball) the date is fixed (2026-01-01) and the revision is <code>unknown</code>; a shallow clone gives <code>HEAD</code> for every path, so it builds images that differ from the ones of a full clone.</p>
 <p><code>just up</code> and <code>just test</code> call <code>build-plan.sh ensure</code> instead: it skips an image whose local copy carries exactly the computed revision, provided that revision is a clean commit (a full commit hash, 40 hexadecimal characters or 64 in a SHA-256 repository: never <code>-dirty</code> or <code>unknown</code>), and builds the others. It refuses to run when <code>FD_SOURCE_DATE_EPOCH</code> or <code>FD_GIT_REVISION</code> is set (they force one value on every target and exist only for the stale-cache test).</p>
 <p>A raw <code>docker buildx bake</code> gives every target one epoch and one revision, so it is not the supported path and <code>just up</code> must never take its images for current: if you run one by hand, label it <code>GIT_REVISION=manual</code> (the header of <code>docker-bake.hcl</code> has the command). Use <code>just build</code>.</p>
 <p>To see what a build would use, without building anything:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a>scripts/ci/build-plan.sh<span class="w"> </span>plan
-<a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a>scripts/ci/build-plan.sh<span class="w"> </span>keys<span class="w"> </span>hive
+<div class="highlight"><pre><span></span><code><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a>scripts/ci/build-plan.sh<span class="w"> </span>plan
+<a id="__codelineno-23-2" name="__codelineno-23-2" href="#__codelineno-23-2"></a>scripts/ci/build-plan.sh<span class="w"> </span>keys<span class="w"> </span>hive
 </code></pre></div>
 <p><code>plan [target|group...]</code> prints one line per image with the target, the epoch and the revision; <code>keys [target|group...]</code> prints the <code>versions.env</code> keys each image uses. <code>plan</code> reads the bake definition through <code>docker buildx</code> and also the history through <code>git</code>; <code>keys</code> reads only the bake definition; neither builds anything. To see why an image is <code>-dirty</code>, run <code>git status --porcelain --ignored --untracked-files=all -- images/&lt;image&gt; conf/&lt;image&gt; docker-bake.hcl</code>.</p>
 <p>To add an image, follow these rules. The tool that enforces each one is named at the end of the item:</p>
@@ -3363,37 +3490,37 @@
 <li>In its Dockerfile, every stage that has a <code>RUN</code> declares <code>ARG SOURCE_DATE_EPOCH</code> before it, and no stage uses <code>COPY --from</code> of a stage that has a <code>RUN</code> before its own first <code>RUN</code>. <code>COPY --link --from</code>, <code>RUN --mount=type=cache</code>, a <code># syntax=</code> directive and a heredoc that is never terminated are rejected. A <code>$</code> reference in <code>FROM</code> or <code>COPY --from</code> is not resolved: it is checked against every local stage it could match (it fails closed), so it is a violation only when one of those stages has a <code>RUN</code>, directly or through its bases or copies, and the <code>COPY</code> comes before the copying stage's first <code>RUN</code> (<code>just lint dockerfile-epoch</code>; see <a href="../../development/testing/">Testing and CI</a>).</li>
 </ul>
 <h3 id="lock">lock<a class="headerlink" href="#lock" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a>just<span class="w"> </span>lock<span class="w"> </span>spark
-<a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a>just<span class="w"> </span>lock<span class="w"> </span>spark<span class="w"> </span>--upgrade-package<span class="w"> </span>pyarrow
+<div class="highlight"><pre><span></span><code><a id="__codelineno-24-1" name="__codelineno-24-1" href="#__codelineno-24-1"></a>just<span class="w"> </span>lock<span class="w"> </span>spark
+<a id="__codelineno-24-2" name="__codelineno-24-2" href="#__codelineno-24-2"></a>just<span class="w"> </span>lock<span class="w"> </span>spark<span class="w"> </span>--upgrade-package<span class="w"> </span>pyarrow
 </code></pre></div>
 <p>Regenerates <code>images/&lt;image&gt;/uv.lock</code> from its <code>pyproject.toml</code>, with the pinned <code>uv</code> inside the pinned Python container; the file is written as your user. Extra arguments go to <code>uv lock</code>.</p>
 <h3 id="lint">lint<a class="headerlink" href="#lint" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a>just<span class="w"> </span>lint
-<a id="__codelineno-22-2" name="__codelineno-22-2" href="#__codelineno-22-2"></a>just<span class="w"> </span>lint<span class="w"> </span>mkdocs<span class="w"> </span>bilingual
+<div class="highlight"><pre><span></span><code><a id="__codelineno-25-1" name="__codelineno-25-1" href="#__codelineno-25-1"></a>just<span class="w"> </span>lint
+<a id="__codelineno-25-2" name="__codelineno-25-2" href="#__codelineno-25-2"></a>just<span class="w"> </span>lint<span class="w"> </span>mkdocs<span class="w"> </span>bilingual
 </code></pre></div>
-<p>Runs <code>scripts/ci/lint.sh</code> with the pinned tools in containers. With no argument it runs every check; otherwise the ones you name: <code>hadolint</code>, <code>shellcheck</code>, <code>yamllint</code>, <code>ruff</code>, <code>actionlint</code>, <code>dockerfile-epoch</code>, <code>dockerfile-apt</code> (every <code>apt-get update</code> in a Dockerfile has <code>-o APT::Update::Error-Mode=any</code>, because without it apt exits 0 when the archive cannot be reached), <code>versions</code>, <code>bench-columns</code> (the columns of <code>bench.results</code> that the engine-lab notebook and dashboard list or read must match <code>COLUMNS</code> in <code>bench/flumendata_bench/load.py</code>, in name and type), <code>docs-versions</code>, <code>bilingual</code>, <code>trivyignore</code>, <code>renovate</code>, <code>pins</code>, <code>conf</code>, <code>relock</code>, <code>mkdocs</code>.</p>
+<p>Runs <code>scripts/ci/lint.sh</code> with the pinned tools in containers. With no argument it runs every check; otherwise the ones you name: <code>hadolint</code>, <code>shellcheck</code>, <code>yamllint</code>, <code>ruff</code>, <code>actionlint</code>, <code>dockerfile-epoch</code>, <code>dockerfile-apt</code> (every <code>apt-get update</code> in a Dockerfile has <code>-o APT::Update::Error-Mode=any</code>, because without it apt exits 0 when the archive cannot be reached), <code>versions</code>, <code>bench-columns</code> (the columns of <code>bench.results</code> that the engine-lab notebook and dashboard list or read must match <code>COLUMNS</code> in <code>bench/flumendata_bench/load.py</code>, in name and type), <code>docs-versions</code>, <code>bilingual</code>, <code>trivyignore</code>, <code>renovate</code>, <code>pins</code>, <code>gateway</code> (the Caddyfile validates with the pinned Caddy in both certificate modes, listens on 8443 to 8447 only, with no port 80, no admin endpoint and no HTTP/3, and <code>conf/caddy/start.sh</code> refuses a missing secret), <code>conf</code>, <code>relock</code>, <code>mkdocs</code>.</p>
 <h3 id="pins-remote">pins-remote<a class="headerlink" href="#pins-remote" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a>just<span class="w"> </span>pins-remote
-<a id="__codelineno-23-2" name="__codelineno-23-2" href="#__codelineno-23-2"></a>just<span class="w"> </span>pins-remote<span class="w"> </span>checksums
-<a id="__codelineno-23-3" name="__codelineno-23-3" href="#__codelineno-23-3"></a>just<span class="w"> </span>pins-remote<span class="w"> </span>images
-<a id="__codelineno-23-4" name="__codelineno-23-4" href="#__codelineno-23-4"></a>just<span class="w"> </span>pins-remote<span class="w"> </span>constraints
+<div class="highlight"><pre><span></span><code><a id="__codelineno-26-1" name="__codelineno-26-1" href="#__codelineno-26-1"></a>just<span class="w"> </span>pins-remote
+<a id="__codelineno-26-2" name="__codelineno-26-2" href="#__codelineno-26-2"></a>just<span class="w"> </span>pins-remote<span class="w"> </span>checksums
+<a id="__codelineno-26-3" name="__codelineno-26-3" href="#__codelineno-26-3"></a>just<span class="w"> </span>pins-remote<span class="w"> </span>images
+<a id="__codelineno-26-4" name="__codelineno-26-4" href="#__codelineno-26-4"></a>just<span class="w"> </span>pins-remote<span class="w"> </span>constraints
 </code></pre></div>
 <p>Needs the internet and downloads a few hundred MB: verifies every artifact checksum for both CPU architectures (<code>checksums</code>), that every image digest is served by its registry as a multi-arch index (<code>images</code>) and that the official Airflow constraints file is still served with the sha256 recorded in <code>images/airflow/pyproject.toml</code> (<code>constraints</code>).</p>
 <h3 id="trivyignore">trivyignore<a class="headerlink" href="#trivyignore" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-24-1" name="__codelineno-24-1" href="#__codelineno-24-1"></a>just<span class="w"> </span>trivyignore
+<div class="highlight"><pre><span></span><code><a id="__codelineno-27-1" name="__codelineno-27-1" href="#__codelineno-27-1"></a>just<span class="w"> </span>trivyignore
 </code></pre></div>
 <p>Regenerates <code>.trivyignore.yaml</code> from the accepted-risk table of the <a href="../../reference/compatibility/">compatibility page</a>. Run it after reviewing that table.</p>
 <h3 id="lock-ci">lock-ci<a class="headerlink" href="#lock-ci" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-25-1" name="__codelineno-25-1" href="#__codelineno-25-1"></a>just<span class="w"> </span>lock-ci
+<div class="highlight"><pre><span></span><code><a id="__codelineno-28-1" name="__codelineno-28-1" href="#__codelineno-28-1"></a>just<span class="w"> </span>lock-ci
 </code></pre></div>
 <p>Regenerates <code>tools/ci/uv.lock</code>, the lock of the Python tools that CI uses (mkdocs and others).</p>
 <h3 id="scan">scan<a class="headerlink" href="#scan" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-26-1" name="__codelineno-26-1" href="#__codelineno-26-1"></a>just<span class="w"> </span>scan
+<div class="highlight"><pre><span></span><code><a id="__codelineno-29-1" name="__codelineno-29-1" href="#__codelineno-29-1"></a>just<span class="w"> </span>scan
 </code></pre></div>
 <p>Verifies the pinned Trivy with cosign, then scans the built images: the default bake group, or the image names you pass (<code>scripts/ci/image-list.sh</code> prints them). HIGH and CRITICAL findings fail the run unless they are accepted in <code>.trivyignore.yaml</code>. Needs <code>just build</code> first; the Spark image takes long.</p>
 <h3 id="test-bootstrap">test-bootstrap<a class="headerlink" href="#test-bootstrap" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-27-1" name="__codelineno-27-1" href="#__codelineno-27-1"></a>just<span class="w"> </span>test-bootstrap
-<a id="__codelineno-27-2" name="__codelineno-27-2" href="#__codelineno-27-2"></a>just<span class="w"> </span>test-bootstrap<span class="w"> </span>UBUNTU_2404_IMAGE
+<div class="highlight"><pre><span></span><code><a id="__codelineno-30-1" name="__codelineno-30-1" href="#__codelineno-30-1"></a>just<span class="w"> </span>test-bootstrap
+<a id="__codelineno-30-2" name="__codelineno-30-2" href="#__codelineno-30-2"></a>just<span class="w"> </span>test-bootstrap<span class="w"> </span>UBUNTU_2404_IMAGE
 </code></pre></div>
 <p>Runs the function tests of <code>scripts/bootstrap-host.sh</code> in clean distribution containers (each Ubuntu and Debian release the script supports), as root (uid 0), as the unprivileged <code>nobody</code> (uid 65534) and as uid 4242, which has no <code>passwd</code> entry. The arguments are keys of <code>versions.env</code>.</p>
 

@@ -3186,11 +3186,11 @@
 <a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a>sudo<span class="w"> </span>scripts/bootstrap-host.sh
 <a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="nb">exit</span><span class="w">   </span><span class="c1"># reconecte para que o grupo docker passe a valer</span>
 </code></pre></div>
-<p>Por padrão, o FlumenData publica as portas em <code>127.0.0.1</code>, então nada fica acessível pela rede. Vários endpoints (Spark Connect, as interfaces do Spark) não têm autenticação própria, por isso ficam na interface de loopback até a chegada do gateway autenticado, na fase 5. Até lá, mantenha o padrão e acesse cada serviço por um túnel SSH a partir do seu computador:</p>
+<p>Por padrão, o FlumenData publica as portas em <code>127.0.0.1</code>, então nada fica acessível pela rede. Vários endpoints (Spark Connect, as interfaces do Spark) não têm autenticação própria, por isso ficam na interface de loopback e chegam à rede só pelo gateway autenticado com TLS (<a href="../remote-access/#gateway">Acesso remoto</a>, <code>just gateway-on</code>). Sem o gateway, mantenha o padrão e acesse cada serviço por um túnel SSH a partir do seu computador:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>ssh<span class="w"> </span>-N<span class="w"> </span>-L<span class="w"> </span><span class="m">127</span>.0.0.1:&lt;porta&gt;:127.0.0.1:&lt;porta&gt;<span class="w"> </span>&lt;usuário&gt;@&lt;servidor&gt;
 </code></pre></div>
 <p>O loopback vale por host, não por usuário: qualquer conta ou processo local do servidor alcança esses endpoints, então use este arranjo apenas em um servidor cujos usuários você conhece e em quem confia.</p>
-<p>Depois abra <code>http://localhost:&lt;porta&gt;</code> no seu computador. O <a href="../remote-access/">Acesso remoto</a> lista as portas, o comando de túnel para a stack inteira e as três variáveis que controlam a exposição.</p>
+<p>Depois abra <code>http://localhost:&lt;porta&gt;</code> no seu computador. O <a href="../remote-access/">Acesso remoto</a> lista as portas, o comando de túnel para a stack inteira, o gateway e as quatro variáveis que controlam a exposição.</p>
 <h2 id="nota-de-seguranca-o-grupo-docker">Nota de segurança: o grupo <code>docker</code><a class="headerlink" href="#nota-de-seguranca-o-grupo-docker" title="Permanent link">&para;</a></h2>
 <p>Os membros do grupo <code>docker</code> controlam o daemon do Docker, que roda como root. Na prática, eles são <strong>root no host</strong>: podem iniciar containers privilegiados e montar qualquer diretório do host, inclusive <code>/</code>.</p>
 <ul>

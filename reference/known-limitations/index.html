@@ -1763,6 +1763,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#gateway" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Behind the gateway
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#tests-image-findings" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2468,6 +2479,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#gateway" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Behind the gateway
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#tests-image-findings" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2692,6 +2714,17 @@
 <h2 id="pipelines-dependency">Pipelines that transform an upstream dataset (SPARK-62332)<a class="headerlink" href="#pipelines-dependency" title="Permanent link">&para;</a></h2>
 <p>In Spark Declarative Pipelines (the <code>just pipeline-run</code> example), a flow that reads another dataset of the same pipeline and then applies calls such as <code>withColumn</code>, <code>withColumnRenamed</code>, any <code>na.*</code> method, <code>to</code> or <code>withWatermark</code> (among others) loses its dependency on that dataset when the pipeline runs again. The downstream table can then end up stale or empty, <strong>and no error is raised</strong>; a dry run does not show it. The issue is <a href="https://issues.apache.org/jira/browse/SPARK-62332">SPARK-62332</a>, open on 2026-12-15, and it affects Spark 4.2.x and 4.3.0.</p>
 <p>The medallion example in <code>pipelines/</code> does call <code>withColumn</code> (<code>pipelines/medallion/transformations/bronze.py</code>), but only on local data built with <code>createDataFrame</code>, never on another dataset of the pipeline, so it is not affected. If you write your own pipeline, use <code>select</code> instead of <code>withColumn</code> (the workaround given in the issue) and keep the other calls out of flows that read from another dataset of the pipeline until the issue is fixed. If you cannot avoid one, check the downstream table after a rerun.</p>
+<h2 id="gateway">Behind the gateway<a class="headerlink" href="#gateway" title="Permanent link">&para;</a></h2>
+<p>Behaviours of the Caddy gateway (profile <code>gateway</code>, <a href="../../getting-started/remote-access/#gateway">Remote access</a>).</p>
+<ul>
+<li><strong>The Spark UIs work through the gateway only.</strong> In gateway mode every Spark role writes its links under the relative <code>/spark</code> (<code>spark.ui.reverseProxyUrl</code>), which only the gateway serves. The master UI reached directly (loopback port 8080) or through an SSH tunnel renders without styles and its links answer 404. Use <code>https://&lt;PUBLIC_HOST&gt;:8443/spark/</code> in this mode. The History Server is served under <code>/history/</code> and is not affected.</li>
+<li><strong>No lockout on the gateway user, and a wrong password costs CPU.</strong> Caddy's basic authentication has no login throttle. The password (<code>GATEWAY_PASSWORD</code>) is long and random; do not replace it with a short one. Each wrong password costs one bcrypt check (cost 10); the <code>caddy</code> CPU limit (<code>GATEWAY_CPUS</code>, default 1) bounds the effect to a slower gateway.</li>
+<li><strong>JupyterLab has no login throttle</strong> either (port 8447 and port 8888). Keep its password random or a long passphrase (<code>just jupyter-password</code> requires 16 characters or more).</li>
+<li><strong>Superset, Airflow and the Spark UIs share one browser origin</strong> (<code>https://&lt;PUBLIC_HOST&gt;:8443</code>), so a script in one of them can act with your session in the others. JupyterLab, Trino and the RustFS console have origins of their own. Accepted risk, recorded in <a href="../../adr/0008-remote-access/">ADR-008</a>.</li>
+<li><strong>Clients type <code>PUBLIC_HOST</code>.</strong> The gateway does not rewrite the <code>Host</code> header, and Superset and Airflow accept only <code>localhost</code>, an IP address or <code>PUBLIC_HOST</code> (a 400 otherwise). The certificate names <code>localhost</code>, <code>gateway</code> and <code>PUBLIC_HOST</code>; <code>127.0.0.1</code> is not a name of it.</li>
+<li><strong>Port 443 is untested.</strong> <code>GATEWAY_PORT=443</code> changes only the host side of the mapping (the container keeps 8443), and it was not tried.</li>
+<li><strong>The Docker network is as trusted as before.</strong> The gateway authenticates what comes from the LAN. A container on the client network still reaches Spark Connect and Trino without a token and with any Trino user name.</li>
+</ul>
 <h2 id="tests-image-findings">Accepted findings in the tests image<a class="headerlink" href="#tests-image-findings" title="Permanent link">&para;</a></h2>
 <p>The vulnerability scan of the <code>tests</code> image reports Debian packages that have no fix yet (<code>mount</code> and <code>nsenter</code> from util-linux, <code>infocmp</code> from ncurses, SQLite, systemd libraries, Perl, and others). They are accepted under hard condition <strong>H7</strong>: the image runs only on demand and only through its Compose service <code>tests</code> (<code>just test</code>, its documented Compose equivalent, or the quickstart client exactly as written, never with extra <code>run</code> flags such as <code>-p</code>, <code>-v</code>, <code>--user</code>, <code>--cap-add</code>, <code>--privileged</code> or <code>--network</code>), with interactive sessions running only the operator's own code, as a non-root user, on the client network only, with no published port, a read-only root filesystem, no capabilities and <code>no-new-privileges</code>, and it starts none of the affected tools. The exceptions are scoped to that image. Publishing a port, mounting the Docker socket, adding a capability or running it as root reopens them. The accepted-risk table, with the identifiers and the recheck date, is on the <a href="../compatibility/">compatibility page</a>.</p>
 <h2 id="jupyterlab-image-findings">Accepted findings in the JupyterLab image<a class="headerlink" href="#jupyterlab-image-findings" title="Permanent link">&para;</a></h2>
@@ -2717,7 +2750,7 @@
 <li><strong>Add only the connection kinds that exist.</strong> The provisioned Trino connection and the PostgreSQL metadata database are all it uses. Do not add connections that run on <code>apsw</code> (Google Sheets <code>gsheets://</code>, <code>shillelagh+safe://</code>, <code>metricflow://</code>): they use a SQLite copy that no row covers.</li>
 <li><strong>Add no results backend and no Redis.</strong> Superset's caches stay in memory, and that is why the <code>msgpack</code> and <code>pyarrow</code> findings never see data from outside the process.</li>
 <li><strong>Do not configure Kerberos, LDAP, SAML or OAuth.</strong> The findings in the Kerberos and LDAP libraries assume nobody negotiates them.</li>
-<li><strong>Keep the proxy-header setting off</strong> (<code>ENABLE_PROXY_FIX</code>) unless the gateway is the only way to reach Superset and the change has been reviewed.</li>
+<li><strong>Keep the proxy-header setting off</strong> (<code>ENABLE_PROXY_FIX</code>): it would trust the header from every container. Gateway mode (<code>just gateway-on</code>) uses a narrower rule instead, a <code>ProxyFix</code> that applies only to requests whose TCP peer is the gateway's fixed address, and Superset publishes no port there.</li>
 <li><strong>Do not run the container as root, add a capability, or mount the Docker socket.</strong></li>
 </ul>
 <p>The image has no compiler, no <code>pip</code>, no <code>uv</code> and no <code>-dev</code> package, and the build fails if a setuid file or the <code>dpkg-source</code> script is left in it, so there is nothing for you to remove.</p>
@@ -2729,7 +2762,7 @@
 <li><strong>Whoever can add a DAG is an administrator.</strong> A DAG is code with the rights of the service and the environment of the container (the database password, the Fernet key). Do not feed untrusted input (SQLite databases, XML, archives) to code in a DAG: the findings in SQLite and expat assume nobody does.</li>
 <li><strong>Keep the container sealed.</strong> Do not run it as root, add a capability, publish another port or mount the Docker socket.</li>
 <li><strong>Do not configure Kerberos, LDAP or OAuth.</strong> The findings in the Kerberos libraries assume nobody negotiates them.</li>
-<li><strong>Keep the proxy-header setting off</strong> while port 8085 is published; only the gateway of phase 5 may be that proxy, after a review.</li>
+<li><strong>Keep the proxy-header setting off</strong> while port 8085 is published; only the gateway may be that proxy, and gateway mode (<code>just gateway-on</code>) turns it on and removes the port together.</li>
 <li><strong>Read the security advisories of Airflow by hand.</strong> The scan sees Debian packages, not the Python libraries of Airflow and its providers, so a published vulnerability in them shows up only in the Apache Airflow security page (<a href="https://security.apache.org/projects/airflow/">https://security.apache.org/projects/airflow/</a>) and in the CVE records, before a new release moves the lock.</li>
 </ul>
 <h2 id="unity-catalog">Unity Catalog (experimental)<a class="headerlink" href="#unity-catalog" title="Permanent link">&para;</a></h2>

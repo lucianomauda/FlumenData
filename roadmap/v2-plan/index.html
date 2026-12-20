@@ -2791,7 +2791,7 @@
 </tr>
 <tr>
 <td>ADR-008</td>
-<td><strong>Remote access</strong>: configurable <code>BIND_ADDRESS</code> (natively authenticated services and the gateway), <code>LOCAL_BIND_ADDRESS</code> (endpoints without authentication: Spark UIs, Spark Connect, Trino — loopback by default) and <code>PUBLIC_HOST</code>; reverse proxy for the Spark UI; optional Caddy gateway with authentication (profile <code>gateway</code>)</td>
+<td><strong>Remote access</strong>: configurable <code>BIND_ADDRESS</code> (natively authenticated services), <code>LOCAL_BIND_ADDRESS</code> (endpoints without authentication: Spark UIs, Spark Connect, Trino — loopback by default), <code>GATEWAY_BIND_ADDRESS</code> (the gateway's own address, so the LAN sees only TLS) and <code>PUBLIC_HOST</code>; reverse proxy for the Spark UI; optional Caddy gateway with authentication (profile <code>gateway</code>)</td>
 <td>Expose every port with one variable</td>
 <td>A server on the LAN is a first-class scenario; endpoints without authentication must never reach the LAN except through the gateway — unauthenticated Spark Connect would let any LAN device run code with the workload's S3 credentials</td>
 </tr>
@@ -3059,9 +3059,9 @@
 <td>caddy</td>
 <td><code>gateway</code></td>
 <td>128 MB</td>
-<td>—</td>
-<td>—</td>
-<td></td>
+<td>≈ 25</td>
+<td>32</td>
+<td>the gateway of task 5.1: 25.1 MiB right after start, 27.3 MiB at the sampled peak during a full <code>just test</code> in gateway mode with <code>bi</code> and <code>orchestration</code> up (peak 28-32 MiB in the QA runs, cgroup peak 40 MiB, about 25% of the limit); the limit is the plan's 128 MB; with <code>cpus: 1</code>, a flood of wrong passwords keeps it at its quota and <code>/healthz</code> answers in about 1.5 s instead of 4 ms; WSL2, 2026-12-20</td>
 </tr>
 <tr>
 <td>unity-catalog</td>
@@ -3100,24 +3100,25 @@
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>compose/                    # per-domain fragments
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>  storage.yaml  catalog.yaml  spark.yaml  notebooks.yaml  pipelines.yaml  tests.yaml
 <a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>  sql.yaml  bi.yaml  orchestration.yaml  bench.yaml  gateway.yaml  uc.yaml
-<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>versions.env                # SINGLE source of versions, digests and checksums
-<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>.env.example                # host configuration: paths, ports, BIND_ADDRESS, PUBLIC_HOST, memory
-<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>docker-bake.hcl             # build of all images
-<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>images/                     # one directory per image (Dockerfile + pyproject.toml/uv.lock when Python is involved)
-<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>  spark/  hive/  tests/  jupyter/  superset/  airflow/  bench/
-<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>conf/                       # versioned static configs (spark, hive, trino, superset, caddy)
-<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>justfile                    # project CLI
-<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>scripts/                    # bootstrap-host.sh, gen-secrets.sh, check-bilingual.py
-<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>tests/                      # smoke tests (pytest) run in a container
-<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>pipelines/                  # Spark Declarative Pipelines (medallion example)
-<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a>dags/                       # Airflow DAGs
-<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a>bench/                      # benchmark harness, queries, per-engine adapters
-<a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a>notebooks/examples/         # example notebooks (read-only in Jupyter)
-<a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a>docs/                       # EN + PT, including docs/adr/ and docs/roadmap/
-<a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a>.github/workflows/          # CI and documentation publishing
-<a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a>renovate.json               # automated version updates via PR
-<a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a>.claude/                    # Claude Code agents and settings
-<a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a>CLAUDE.md                   # project rules for agents
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>  gateway-mode.yaml         # NOT an include: added to COMPOSE_FILE by `just gateway-on` (ADR-005, ADR-008)
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>versions.env                # SINGLE source of versions, digests and checksums
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>.env.example                # host configuration: paths, ports, BIND_ADDRESS, PUBLIC_HOST, memory
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>docker-bake.hcl             # build of all images
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>images/                     # one directory per image (Dockerfile + pyproject.toml/uv.lock when Python is involved)
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>  spark/  hive/  tests/  jupyter/  superset/  airflow/  bench/
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>conf/                       # versioned static configs (spark, hive, trino, superset, caddy)
+<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>justfile                    # project CLI
+<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>scripts/                    # bootstrap-host.sh, gen-secrets.sh, check-bilingual.py
+<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>tests/                      # smoke tests (pytest) run in a container
+<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a>pipelines/                  # Spark Declarative Pipelines (medallion example)
+<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a>dags/                       # Airflow DAGs
+<a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a>bench/                      # benchmark harness, queries, per-engine adapters
+<a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a>notebooks/examples/         # example notebooks (read-only in Jupyter)
+<a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a>docs/                       # EN + PT, including docs/adr/ and docs/roadmap/
+<a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a>.github/workflows/          # CI and documentation publishing
+<a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a>renovate.json               # automated version updates via PR
+<a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a>.claude/                    # Claude Code agents and settings
+<a id="__codelineno-0-23" name="__codelineno-0-23" href="#__codelineno-0-23"></a>CLAUDE.md                   # project rules for agents
 </code></pre></div>
 <p>To be removed: <code>flumen</code>, <code>Makefile</code>, <code>scripts/flumendata/</code>, <code>scripts/render_config.py</code>, <code>scripts/init_dirs.py</code>, <code>templates/</code>, <code>docker-compose.tier*.yml</code>, <code>docker/</code>.</p>
 <h2 id="6-phases-and-tasks">6. Phases and tasks<a class="headerlink" href="#6-phases-and-tasks" title="Permanent link">&para;</a></h2>
@@ -3395,7 +3396,7 @@
 <tbody>
 <tr>
 <td>5.1</td>
-<td>Caddy gateway (<code>gateway</code>): single entry point, routing by path or hostname, basic auth on the UIs without authentication, TLS (required for Trino password auth), gRPC (h2c) proxying of Spark Connect with token authentication; Superset behind the gateway: <code>ProxyFix</code> (<code>ENABLE_PROXY_FIX</code>: the client address for the login throttle, the scheme and the host) is switched on only when the gateway is the only way to reach Superset (port 8088 not published), and the gateway must send a <code>Host</code> equal to <code>PUBLIC_HOST</code> (the Host guard of <code>conf/superset/superset_config.py</code> answers 400 to any other name). Airflow behind the gateway: the gateway must send a <code>Host</code> equal to <code>PUBLIC_HOST</code> too (<code>conf/airflow/flumendata_auth.py</code>), <code>[api] base_url</code> is the public address while <code>[core] execution_api_server_url</code> stays on <code>localhost</code> (the tasks use it), and the api-server trusts proxy headers only when port 8085 is not published.</td>
+<td>Caddy gateway (<code>gateway</code>): single entry point, routing by path or hostname, basic auth on the UIs without authentication, TLS (required for Trino password auth), gRPC (h2c) proxying of Spark Connect with token authentication; Superset behind the gateway: <code>ProxyFix</code> (<code>ENABLE_PROXY_FIX</code>: the client address for the login throttle, the scheme and the host) is switched on only when the gateway is the only way to reach Superset (port 8088 not published), and the <code>Host</code> the client sends must be <code>PUBLIC_HOST</code>, <code>localhost</code> or an IP address (the gateway does not rewrite it; the Host guard of <code>conf/superset/superset_config.py</code> answers 400 to any other name; see ADR-008). Airflow behind the gateway: the same rule applies to the <code>Host</code> (<code>conf/airflow/flumendata_auth.py</code>), <code>[api] base_url</code> is the public address while <code>[core] execution_api_server_url</code> stays on <code>localhost</code> (the tasks use it), and the api-server trusts proxy headers only when port 8085 is not published.</td>
 <td>PE</td>
 <td>SR, AR</td>
 <td>Access from another computer on the LAN with everything authenticated</td>
@@ -3606,7 +3607,7 @@
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled checked/><span class="task-list-indicator"></span></label> 4.3 Isolated runner + results</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled checked/><span class="task-list-indicator"></span></label> 4.4 Analysis notebook and dashboard</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled checked/><span class="task-list-indicator"></span></label> 4.5 Methodology</li>
-<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> 5.1 Caddy gateway</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled checked/><span class="task-list-indicator"></span></label> 5.1 Caddy gateway</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> 5.2 Security review</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled checked/><span class="task-list-indicator"></span></label> 5.3 Unity Catalog PoC</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> 5.4 Release 2.0.0</li>

@@ -2398,11 +2398,11 @@
 <tbody>
 <tr>
 <td>Status</td>
-<td>Aceito — endereços de bind implementados na tarefa 1.1; o gateway chega com a tarefa 5.1</td>
+<td>Aceito — endereços de bind implementados na tarefa 1.1; o gateway implementado na tarefa 5.1 (emendado em 2026-12-20)</td>
 </tr>
 <tr>
 <td>Data</td>
-<td>2026-12-11 (divisão do bind decidida em 2026-12-11, onda A da fase 1)</td>
+<td>2026-12-11 (divisão do bind decidida em 2026-12-11, onda A da fase 1; decisões G1 a G4 e G1a do gateway em 2026-12-20, fase 5)</td>
 </tr>
 <tr>
 <td>Tarefas</td>
@@ -2415,7 +2415,7 @@
 <h2 id="decisao">Decisão<a class="headerlink" href="#decisao" title="Permanent link">&para;</a></h2>
 <ol>
 <li>
-<p><strong>Três variáveis, no <code>.env</code>.</strong></p>
+<p><strong>Quatro variáveis, no <code>.env</code>.</strong> A fase 1 tinha três; o gateway acrescentou <code>GATEWAY_BIND_ADDRESS</code>.</p>
 <table>
 <thead>
 <tr>
@@ -2428,34 +2428,67 @@
 <tr>
 <td><code>BIND_ADDRESS</code></td>
 <td><code>127.0.0.1</code></td>
-<td>Serviços com autenticação própria (API e console do RustFS, e depois JupyterLab, Superset, Airflow) e o gateway</td>
+<td>Serviços com autenticação própria (API e console do RustFS, JupyterLab, Superset, Airflow). HTTP puro</td>
 </tr>
 <tr>
 <td><code>LOCAL_BIND_ADDRESS</code></td>
 <td><code>127.0.0.1</code></td>
-<td>Endpoints sem autenticação: UI do master do Spark, Spark Connect, History Server (e depois o Trino). Deve permanecer em loopback</td>
+<td>Endpoints sem autenticação: UI do master do Spark, Spark Connect, History Server, Trino. Deve permanecer em loopback</td>
+</tr>
+<tr>
+<td><code>GATEWAY_BIND_ADDRESS</code></td>
+<td><code>127.0.0.1</code></td>
+<td>O gateway Caddy e nada mais: o único serviço pensado para a LAN, porque tem TLS e um login em tudo. É separada do <code>BIND_ADDRESS</code> para que servir o gateway na rede não publique junto as portas em HTTP puro do RustFS e do JupyterLab</td>
 </tr>
 <tr>
 <td><code>PUBLIC_HOST</code></td>
 <td><code>localhost</code></td>
-<td>O nome que o usuário digita no navegador. Compõe as origens CORS do console e os links dos serviços que precisam de uma URL externa</td>
+<td>O nome que o usuário digita no navegador. Compõe as origens CORS do console, o certificado do gateway e a URL pública do Airflow</td>
 </tr>
 </tbody>
 </table>
 </li>
 <li>
-<p><strong>Nada sem autenticação chega à LAN diretamente.</strong> Abrir a stack para a LAN significa definir <code>BIND_ADDRESS</code> (para os serviços que têm login). Os endpoints sem autenticação ficam em loopback e são acessados de outra máquina de duas formas:</p>
+<p><strong>Nada sem autenticação chega à LAN diretamente.</strong> Os endpoints sem autenticação ficam em loopback e são acessados de outra máquina de duas formas:</p>
 <ul>
-<li><strong>Antes da fase 5:</strong> um túnel SSH até o servidor. Veja o <a href="../../getting-started/remote-access/">guia de acesso remoto</a>.</li>
-<li><strong>A partir da fase 5:</strong> um gateway Caddy opcional (profile <code>gateway</code>) que publica em <code>BIND_ADDRESS</code>, exige autenticação, adiciona TLS, roteia as UIs e faz proxy do tráfego gRPC do Spark Connect (tarefa 5.1).</li>
+<li><strong>Um túnel SSH</strong> até o servidor. Veja o <a href="../../getting-started/remote-access/#ssh-tunnel">guia de acesso remoto</a>.</li>
+<li><strong>O gateway Caddy</strong> (profile <code>gateway</code>, tarefa 5.1), que publica em <code>GATEWAY_BIND_ADDRESS</code>, adiciona TLS, autentica cada rota e roteia as UIs e o tráfego gRPC do Spark Connect. Definir <code>BIND_ADDRESS</code> com um endereço da LAN (HTTP puro, para os serviços que têm login) continua possível e não é recomendado; o <code>scripts/check-pins.sh</code> avisa quando o modo gateway está ligado e <code>BIND_ADDRESS</code> não é loopback.</li>
 </ul>
 </li>
-<li><strong>A regra é imposta, não apenas documentada.</strong> O <code>scripts/check-pins.sh</code> falha quando <code>LOCAL_BIND_ADDRESS</code> não é um endereço de loopback, quando as origens CORS contêm <code>*</code> e, na configuração que o Compose realmente resolve, quando um serviço fora da lista de serviços com autenticação nativa publica uma porta em endereço que não é loopback. Também recusa uma chave protegida definida duas vezes no <code>.env</code> e qualquer publicação das portas que nunca são publicadas (PostgreSQL 5432, Hive Metastore 9083, RPC do Spark e portas dos workers). A guarda lê o <code>.env</code> como o Compose lê, então <code>export KEY=</code>, <code>KEY: value</code>, um BOM ou uma definição no fim do arquivo não a contornam.</li>
+<li><strong>A regra é imposta, não apenas documentada.</strong> O <code>scripts/check-pins.sh</code> falha quando <code>LOCAL_BIND_ADDRESS</code> não é um endereço de loopback, quando as origens CORS contêm <code>*</code> e, na configuração que o Compose realmente resolve, quando um serviço fora da lista de serviços com autenticação nativa publica uma porta em endereço que não é loopback. Também recusa uma chave protegida definida duas vezes no <code>.env</code> e qualquer publicação das portas que nunca são publicadas (PostgreSQL 5432, Hive Metastore 9083, RPC do Spark e portas dos workers). A guarda lê o <code>.env</code> como o Compose lê, então <code>export KEY=</code>, <code>KEY: value</code>, um BOM ou uma definição no fim do arquivo não a contornam. Para o gateway, ela também verifica:<ul>
+<li>o <code>caddy</code> publica só em <code>GATEWAY_BIND_ADDRESS</code> e só as portas de 8443 a 8447, e quando <code>GATEWAY_BIND_ADDRESS</code> é um endereço da LAN diferente de <code>BIND_ADDRESS</code>, nenhum outro serviço publica nele;</li>
+<li>o <code>caddy</code> não é root, tem sistema de arquivos raiz somente leitura, <code>cap_drop: ALL</code> e um limite de CPU;</li>
+<li>o profile do gateway e o arquivo do modo andam juntos;</li>
+<li>a confiança em proxy do Superset e do Airflow está ligada se e somente se o modo está ligado, com o endereço fixo do gateway e nunca <code>*</code>, e nenhuma das duas aplicações publica porta no modo;</li>
+<li><code>GATEWAY_PROXY_IP</code> está dentro de <code>GATEWAY_SUBNET</code> e fora de <code>GATEWAY_IP_RANGE</code>, e as redes <code>gateway</code> e <code>edge</code> são internas e só têm os seus membros.</li>
+</ul>
+</li>
 <li><strong>Defesa em profundidade dentro da stack.</strong><ul>
-<li>Duas redes: <code>default</code> para clientes e <code>cluster</code> para o engine. Só o Spark Connect é um papel Spark nas duas; o metastore e o RPC do Spark ficam só em <code>cluster</code>.</li>
+<li>Duas redes para a stack: <code>default</code> para clientes e <code>cluster</code> para o engine. Só o Spark Connect é um papel Spark nas duas; o metastore e o RPC do Spark ficam só em <code>cluster</code>. O gateway acrescenta mais duas, <code>gateway</code> e <code>edge</code>, ambas internas.</li>
 <li><code>spark.authenticate</code> com um segredo aleatório (<code>SPARK_AUTH_SECRET</code>) protege o RPC do próprio Spark.</li>
 <li>O servidor de submissão REST do master fica desligado, porque aceitaria aplicações sem autenticação.</li>
-<li>A UI do master faz proxy reverso das UIs de workers e aplicações, então elas não precisam de porta publicada, e os endpoints de UI que alteram estado ficam desligados.</li>
+<li>A UI do master faz proxy reverso das UIs de workers e aplicações, então elas não precisam de porta publicada, e os endpoints mutáveis da UI ficam desligados.</li>
+</ul>
+</li>
+<li><strong>O gateway, como construído (decisões G1 a G4 e G1a de 2026-12-20).</strong><ul>
+<li><strong>G1: roteamento por caminho.</strong> Uma porta HTTPS (<code>GATEWAY_PORT</code>, 8443) serve <code>/spark/</code>, <code>/history/</code>, <code>/superset/</code> e <code>/airflow/</code>, uma página inicial em <code>/</code> e o Spark Connect, então os clientes não precisam de nenhum nome DNS novo. Quatro serviços têm porta própria:<ul>
+<li><strong>Trino</strong> (8444): o protocolo de cliente dele não tem prefixo de caminho e a UI web é feita para a raiz de um host (<code>href="/ui/assets/..."</code>). É uma restrição do protocolo.</li>
+<li><strong>A API S3</strong> (8445): o SigV4 assina o host e o caminho da requisição, então não dá para acrescentar nem remover um prefixo no meio do caminho. É uma restrição do protocolo.</li>
+<li><strong>O console do RustFS</strong> (8446): uma escolha de separação de origem, não uma restrição do protocolo. É o console de administração do armazenamento, então mantém uma origem própria. Evidência no código: a API de administração dele é de mesma origem (a página chama <code>&lt;origem&gt;/rustfs/admin/v3</code>, assinada em SigV4 pelas chaves digitadas no login), um login assinado pela 8446 funciona e uma senha errada é recusada (<code>tests/test_15_gateway.py</code>). Pela G1 uma aplicação só ganha porta própria com evidência; aqui a evidência é que o console funciona na própria porta, e o motivo da porta é a origem.</li>
+<li><strong>JupyterLab</strong> (8447, G1a, decisão do dono em 2026-12-20): ele executa código arbitrário e renderiza a saída dos notebooks, então é servido em <code>/</code> de uma porta própria. Sob um caminho da 8443, um script em um notebook poderia comandar o Superset e o Airflow com a sessão da mesma origem. O <code>/jupyter*</code> da 8443 responde 404, e a 8447 responde 404 para <code>/superset*</code> e <code>/airflow*</code> (os cookies deles são enviados a todas as portas do host).</li>
+</ul>
+</li>
+<li><strong>G2: TLS da CA interna do Caddy.</strong> Toda porta serve TLS, e nada escuta na porta 80 nem em HTTP/3. O certificado raiz é exportado com <code>just gateway-ca</code>, com a impressão digital SHA-256, e cada cliente confia nele uma vez. A CA vive em <code>$DATA_DIR/gateway</code> (modo 700), então a raiz sobrevive a reinícios. <code>GATEWAY_OWN_CERT=1</code> usa o <code>cert.pem</code> e o <code>key.pem</code> do próprio dono. O Trino só aceita senhas sobre TLS, e esse é o motivo do TLS em tudo.</li>
+<li><strong>G3: o Superset e o Airflow não publicam porta no modo gateway.</strong> O modo é o profile <code>gateway</code> mais o segundo arquivo compose <code>compose/gateway-mode.yaml</code> no <code>COMPOSE_FILE</code>, ambos escritos pelo <code>just gateway-on</code>; um arquivo de sobreposição é necessário porque um profile não remove uma entrada <code>ports:</code> (veja o <a href="../0005-compose-include-profiles/">ADR-005</a>). A confiança em cabeçalhos de proxy só existe nesse modo. É uma <strong>confiança por endereço fixo</strong>: a rede <code>gateway</code> tem uma sub-rede fixa (<code>GATEWAY_SUBNET</code>, padrão 172.30.254.0/24, definida em <code>compose.yaml</code>), uma faixa dinâmica que exclui o endereço do Caddy (<code>GATEWAY_IP_RANGE</code>, padrão 172.30.254.128/25) e o Caddy tem um endereço fixo nela (<code>GATEWAY_PROXY_IP</code>, padrão <code>.2</code>), que nenhum outro container pode tomar. O Superset e o Airflow iniciam depois do Caddy. O Caddy alcança o Superset e o Airflow pelos aliases <code>superset-gw</code> e <code>airflow-gw</code>, que existem só nessa rede, então o endereço de origem dele é sempre o fixo. O Caddy define <code>X-Forwarded-For</code> como o endereço do par TCP e descarta qualquer valor que o cliente enviou. O Superset confia nos cabeçalhos encaminhados só desse endereço (um <code>ProxyFix</code> próprio limitado a <code>SUPERSET_PROXY_TRUSTED_ADDR</code>), e o Airflow roda com <code>--proxy-headers</code> e <code>FORWARDED_ALLOW_IPS</code> igual a esse endereço, nunca <code>*</code>. Um container da rede de clientes que fale diretamente com eles não consegue forjar um endereço de cliente, e as limitações de login veem o cliente real (testado com um <code>X-Forwarded-For</code> forjado).</li>
+<li><strong>G4: o token do Spark Connect é verificado no gateway.</strong> O Caddy termina o TLS, aceita só <code>Authorization: Bearer &lt;SPARK_CONNECT_GATEWAY_TOKEN&gt;</code> (gerado pelo <code>scripts/gen-secrets.sh</code>), remove o cabeçalho e faz proxy h2c para <code>spark-connect:15002</code> sem buffer, então uma consulta longa não é cortada. Qualquer outra requisição recebe o status gRPC 16 (<code>UNAUTHENTICATED</code>). A URL do cliente é <code>sc://&lt;host&gt;:8443/;use_ssl=true;token=&lt;token&gt;</code>. O token não é verificado pelo servidor Spark (<code>spark.connect.authenticate.token</code>, <code>SPARK_CONNECT_AUTHENTICATE_TOKEN</code>) porque o <code>pyspark-client</code> só envia um token sobre TLS ou para o host chamado exatamente <code>localhost</code> (Spark 4.3.0, <code>python/pyspark/sql/connect/client/core.py</code>: o canal é seguro quando <code>use_ssl</code> está definido ou há um token, e um token em texto puro só vai para <code>localhost</code>), então um token no servidor forçaria TLS em todo cliente dentro da rede Docker (JupyterLab, Airflow, o runner do benchmark).</li>
+<li><strong>O cabeçalho <code>Host</code> não é reescrito.</strong> A linha do plano da 5.1 pedia que o gateway enviasse um <code>Host</code> igual ao <code>PUBLIC_HOST</code>. Isso não foi feito: a verificação estrita de referer do Flask-WTF (os formulários de login do Superset e do Airflow) compara o host do <code>Referer</code> com o da própria requisição, e o JupyterLab compara o <code>Origin</code> de um websocket com ele, então a aplicação precisa ver o nome que o navegador usou. As guardas de Host das próprias aplicações (<code>conf/superset/superset_config.py</code>, <code>conf/airflow/flumendata_auth.py</code>) aceitam <code>localhost</code>, endereços IP e o <code>PUBLIC_HOST</code>. A consequência é a regra de que <strong>os clientes digitam o <code>PUBLIC_HOST</code></strong>: um nome DNS, ou o endereço do servidor na LAN quando não há DNS (então <code>PUBLIC_HOST</code> é esse endereço, e o <code>default_sni</code> serve o certificado dele a um cliente que não envia nome de servidor), ou <code>localhost</code> no servidor. O certificado nomeia <code>localhost</code>, <code>gateway</code> (o nome da sonda de testes) e o <code>PUBLIC_HOST</code>; <code>127.0.0.1</code> não é um nome suportado. Um segundo nome no certificado (o antigo <code>GATEWAY_EXTRA_NAME</code>) foi removido.</li>
+<li><strong>Cabeçalhos que um cliente usaria para alegar um endereço ou um esquema são removidos.</strong> Além de substituir <code>X-Forwarded-For</code>, <code>-Proto</code> e <code>-Host</code>, o gateway remove <code>Forwarded</code>, <code>X-Forwarded-Port</code>, <code>-Server</code>, <code>-Prefix</code>, <code>-Ssl</code>, <code>X-Real-Ip</code> e <code>X-Scheme</code>. O Trino respeita o <code>Forwarded</code> (<code>http-server.process-forwarded=true</code>) e o Tornado respeita <code>X-Real-Ip</code> e <code>X-Scheme</code>, então sem isso um cliente da LAN escolheria o endereço que o Trino registra. A opção <code>JUPYTER_TRUST_XHEADERS</code>, que um rascunho anterior acrescentou ao JupyterLab, não existe mais: com porta própria o JupyterLab não precisa de nenhuma.</li>
+<li><strong>O Trino tem identidade forçada.</strong> O Trino acredita no cabeçalho <code>X-Trino-User</code>. Depois da autenticação basic, o Caddy define esse cabeçalho como o usuário do gateway (<code>GATEWAY_USER</code>) e remove <code>X-Trino-Original-User</code>, <code>X-Trino-Extra-Credential</code> e <code>Authorization</code>, então um cliente da LAN não consegue agir como outro usuário do Trino e as regras de acesso de <code>conf/trino/rules.json</code> valem para o usuário do gateway (testado: um cliente que alega ser <code>superset</code> ou <code>admin</code> roda como o usuário do gateway). O <code>http-server.process-forwarded=true</code> faz o <code>nextUri</code> de uma consulta apontar de volta para o gateway.</li>
+<li><strong>As UIs do Spark compartilham uma configuração.</strong> <code>spark.ui.reverseProxyUrl</code> precisa ser idêntica em todo master, worker e driver, então o modo gateway define <code>SPARK_UI_REVERSE_PROXY_URL=/spark</code> no master, nos dois workers e no driver do Spark Connect (o <code>images/spark/entrypoint.sh</code> a acrescenta ao <code>spark-defaults.conf</code> temporário). A forma relativa funciona para qualquer nome que o cliente digitou. A consequência é que a UI é escrita para o gateway: acessada diretamente na porta 8080 ou por um túnel SSH, a UI do master aparece sem estilos e os links dela respondem 404. O History Server é servido em <code>/history/</code> por meio de <code>X-Forwarded-Context</code> e não usa essa configuração. Testes da sonda abrem a página do master, a página de cada worker e a página de jobs da aplicação do Spark Connect por <code>/spark/</code> e verificam que nenhum link sai dela.</li>
+<li><strong>A Execution API de tarefas não é roteada.</strong> <code>/airflow/execution/*</code> responde 404: ela é para as tarefas que rodam dentro do container do Airflow, e não há motivo para ela encarar a LAN.</li>
+<li><strong>Os cookies são <code>Secure</code>.</strong> Todo cookie do Superset, Airflow, Trino, console e JupyterLab recebe <code>Secure</code> no gateway.</li>
+<li><strong>A rede Docker interna não muda.</strong> Um container cliente em <code>default</code> ainda alcança o Spark Connect e o Trino diretamente, sem token e com qualquer nome de usuário do Trino, e o metastore sem autenticação; o Caddy entra em <code>default</code>, <code>cluster</code>, <code>gateway</code> e <code>edge</code>, então alcança todos os upstreams. O gateway protege o que vem da rede, não o que roda ao lado da stack, que é o modelo de confiança das outras decisões (condição H11 da <a href="../../reference/compatibility/">página de compatibilidade</a>).</li>
+<li><strong>Uma senha errada custa CPU, e o custo é limitado.</strong> O gateway faz o hash da senha com bcrypt de custo 10 (o padrão do Caddy é 14) e o container <code>caddy</code> tem um limite de CPU (<code>GATEWAY_CPUS</code>, padrão 1, exigido pelo <code>check-pins.sh</code>).</li>
 </ul>
 </li>
 </ol>
@@ -2473,47 +2506,95 @@
 <td>Um Spark Connect ou uma UI sem autenticação na LAN é execução remota de código com as credenciais S3</td>
 </tr>
 <tr>
-<td>Publicar tudo em <code>0.0.0.0</code> e confiar no firewall</td>
-<td>O firewall do host está fora do repositório, e os três tipos de host não compartilham um só</td>
+<td>Publicar tudo em <code>0.0.0.0</code> e confiar em um firewall</td>
+<td>O firewall do host está fora do repositório, e os três tipos de host não compartilham um</td>
 </tr>
 <tr>
-<td>Acrescentar autenticação a cada endpoint do Spark</td>
-<td>O Spark Connect e as UIs não têm login embutido; um gateway o acrescenta em um único lugar</td>
+<td>Adicionar autenticação a cada endpoint do Spark</td>
+<td>O Spark Connect e as UIs não têm login embutido; um gateway o adiciona em um lugar só</td>
 </tr>
 <tr>
-<td>Só túnel SSH, para sempre</td>
-<td>Serve para um usuário. O gateway dá uma entrada amigável ao navegador, com TLS, para a LAN, por isso continua planejado</td>
+<td>Só um túnel SSH, para sempre</td>
+<td>Serve para um usuário. O gateway dá uma entrada amigável ao navegador, com TLS, para a LAN; o túnel continua como alternativa</td>
+</tr>
+<tr>
+<td>Servir o gateway em <code>BIND_ADDRESS</code></td>
+<td>Publicaria as portas em HTTP puro do RustFS e do JupyterLab no mesmo endereço. A <code>GATEWAY_BIND_ADDRESS</code> deixa a LAN alcançar só as portas TLS</td>
+</tr>
+<tr>
+<td>Rotear por nome de host (<code>airflow.example.lan</code>, ...)</td>
+<td>Exige um nome DNS por aplicação em todo cliente e um certificado para cada; caminhos não exigem nada disso</td>
+</tr>
+<tr>
+<td>Uma porta por aplicação (origens próprias em tudo)</td>
+<td>Mais portas para abrir e lembrar. O dono escolheu caminhos para as UIs (G1) e uma porta própria só para a que executa código, o JupyterLab (G1a)</td>
+</tr>
+<tr>
+<td>JupyterLab em <code>/jupyter/</code> na 8443</td>
+<td>Colocava o código que um notebook executa na mesma origem de navegador do Superset, do Airflow e das UIs do Spark. Foi construído e depois substituído pela porta 8447</td>
+</tr>
+<tr>
+<td>Um certificado de CA pública (ACME)</td>
+<td>Exige um nome DNS público e acesso de saída, que um servidor de homelab muitas vezes não tem. O espaço para certificado próprio cobre um certificado que o dono já tem</td>
+</tr>
+<tr>
+<td>O token do Spark Connect no servidor Spark</td>
+<td>O <code>pyspark-client</code> só envia um token sobre TLS ou para <code>localhost</code>, então todo cliente interno precisaria de TLS</td>
+</tr>
+<tr>
+<td>Reescrever o <code>Host</code> para <code>PUBLIC_HOST</code> (a linha do plano)</td>
+<td>Quebra a verificação de referer (CSRF) dos formulários do Superset e do Airflow e a verificação de origem de websocket do JupyterLab</td>
+</tr>
+<tr>
+<td>Confiar em cabeçalhos encaminhados de qualquer endereço (<code>*</code>, ou <code>ENABLE_PROXY_FIX</code> como está)</td>
+<td>Um container que alcance a aplicação diretamente poderia forjar o endereço do cliente e zerar a limitação de login</td>
 </tr>
 </tbody>
 </table>
 <h2 id="consequencias">Consequências<a class="headerlink" href="#consequencias" title="Permanent link">&para;</a></h2>
 <p>Positivas:</p>
 <ul>
-<li>O padrão é seguro: uma instalação nova não expõe nada além do próprio host.</li>
-<li>Os estados inseguros são recusados pelo <code>scripts/check-pins.sh</code>, que roda na CI e no <code>just up</code> (um <code>docker compose up</code> puro não o executa), em vez de ficarem a cargo de quem lê a documentação.</li>
-<li>Os mesmos arquivos compose servem o notebook, o PC bare-metal e o servidor na LAN.</li>
+<li>O padrão é seguro: uma instalação nova não expõe nada além do host.</li>
+<li>Os estados inseguros são recusados pelo <code>scripts/check-pins.sh</code>, que roda na CI e no <code>just up</code> (um <code>docker compose up</code> simples não o executa), e não deixados ao leitor da documentação.</li>
+<li>Os mesmos arquivos compose servem o laptop, o PC bare-metal e o servidor da LAN.</li>
+<li>Uma chave (<code>just gateway-on</code>, depois o endereço no <code>.env</code>) serve a stack inteira na LAN sobre TLS com um login em toda rota, e o <code>just gateway-off</code> desfaz.</li>
 </ul>
-<p>Negativas:</p>
+<p>Negativas, e riscos residuais do gateway:</p>
 <ul>
-<li>Quem está em outra máquina precisa de um túnel SSH até o gateway existir, e de um forward por porta.</li>
-<li>O RustFS tem login próprio, então com <code>BIND_ADDRESS</code> na LAN ele fica acessível sem o gateway. As origens CORS do console seguem o <code>PUBLIC_HOST</code>, então o <code>PUBLIC_HOST</code> precisa ser o nome que o navegador usa.</li>
-<li>Publicar na LAN é HTTP simples: a senha root do RustFS e todos os dados cruzam a LAN em claro, então o túnel SSH é o caminho mais seguro até o TLS (tarefa 5.1).</li>
-<li>No WSL2, acessar as portas de loopback a partir do Windows depende do localhost forwarding do WSL ou do mirrored networking. Isso é uma nota de documentação, não código da stack.</li>
-<li>TLS, autenticação e proxy gRPC do Spark Connect ainda não estão implementados (tarefa 5.1).</li>
+<li><strong>O Superset, o Airflow e as UIs do Spark dividem uma origem de navegador</strong> (<code>https://&lt;PUBLIC_HOST&gt;:8443</code>). Um script em um deles pode agir com a sessão do usuário nos outros: por exemplo, um XSS armazenado em uma página da UI do Spark (descrições de jobs e texto SQL são escolhidos por qualquer cliente do Spark Connect) poderia chamar o Superset ou o Airflow como o usuário autenticado. O JupyterLab (8447), o Trino (8444) e o console (8446) têm origens próprias, que é o objetivo da G1a. Esse risco foi aceito pelo dono, não removido.</li>
+<li><strong>Uma porta separada é uma origem separada, não um conjunto de cookies separado.</strong> Os navegadores guardam cookies por nome de host, não por porta (RFC 6265, seção 8.5). Os cookies do JupyterLab (<code>Path=/</code>) são enviados às outras portas do host, inclusive aos upstreams do Superset e do Airflow na 8443, e os cookies dessas aplicações são enviados à 8447. O que separa as origens é a política de mesma origem e a verificação de <code>Origin</code> do JupyterLab (testado: a API e o websocket de kernel dele recusam a origem da porta 8443), além do 404 do gateway para <code>/superset*</code> e <code>/airflow*</code> na 8447, para que esses cookies nunca cheguem ao JupyterLab.</li>
+<li><strong>Senhas erradas custam CPU.</strong> A autenticação basic do gateway não tem limitação de tentativas (o Caddy não tem), então cada senha errada enviada a <code>/spark/</code>, <code>/history/</code> ou ao Trino custa uma verificação bcrypt. O custo é limitado pelo limite de CPU do <code>caddy</code>: em uma enxurrada medida (600 senhas erradas, 60 por vez) o container ficou na cota, o <code>/healthz</code> levou cerca de 1,5 s em vez de 4 ms e os outros containers não foram afetados. Um limite de taxa exigiria um plugin do Caddy, isto é, outra imagem.</li>
+<li><strong>O JupyterLab também não tem limitação de tentativas de login</strong>, na 8447 ou na 8888. A senha dele precisa continuar aleatória ou uma frase longa (o <code>just jupyter-password</code> exige 16 caracteres ou mais).</li>
+<li><strong>O endereço do cliente é tão bom quanto a sua origem.</strong> O Caddy registra o par TCP e remove os cabeçalhos que alegam outro endereço. Um cliente que fale diretamente com o Trino na rede Docker ainda pode fazê-lo registrar qualquer endereço, porque essa rede mantém o seu modelo de confiança (condição H11).</li>
+<li>Cada cliente precisa confiar uma vez no certificado raiz do gateway (ou o dono fornece um certificado em que já confia). A chave privada dessa raiz, em <code>$DATA_DIR/gateway</code>, pode assinar um certificado para qualquer site em todo cliente que confia nela: ela fica fora de backups sem criptografia, e depois de <code>just clean --data</code> (que a apaga) ou de uma chave perdida a raiz antiga é removida de todos os clientes.</li>
+<li>Um usuário em outra máquina que não use o gateway precisa de um túnel SSH e de um encaminhamento por porta.</li>
+<li>O RustFS tem login próprio, então com <code>BIND_ADDRESS</code> na LAN ele é alcançável sem o gateway, em HTTP puro. As origens CORS do console acompanham o <code>PUBLIC_HOST</code>, então o <code>PUBLIC_HOST</code> precisa ser o nome que o navegador usa; no modo gateway o padrão inclui também a origem do console no gateway, e um <code>RUSTFS_CORS_ORIGINS</code> explícito precisa listá-la.</li>
+<li>Publicar em <code>BIND_ADDRESS</code> é HTTP puro: a senha root do RustFS e todos os dados atravessam a LAN em claro. O gateway ou o túnel SSH é o caminho mais seguro.</li>
+<li>A rede Docker mantém seu modelo de confiança: um container ao lado da stack alcança o Spark Connect, o Trino e o metastore sem credenciais.</li>
+<li>No modo gateway o Superset e o Airflow não têm porta própria, então todo cliente, o host inclusive, passa pelo gateway (<code>https://localhost:8443/superset/</code>). O túnel SSH das portas próprias deles não existe nesse modo.</li>
+<li>As UIs do Spark acessadas diretamente (porta 8080, um túnel SSH) ficam quebradas no modo gateway; use o gateway para elas.</li>
+<li>O Superset e o Airflow rodam em duas formas: em <code>/</code> normalmente, e sob um caminho no modo gateway (o JupyterLab tem uma só, em <code>/</code> na porta própria). As duas formas rodam na CI a cada push (as entradas <code>core</code>, <code>bi</code> e <code>orchestration</code> e a entrada <code>gateway</code>), e uma atualização do Superset, do Airflow, do JupyterLab ou do Caddy precisa passar pela entrada <code>gateway</code>.</li>
+<li>No WSL2, alcançar as portas de loopback a partir do Windows depende do encaminhamento de localhost do WSL ou da rede mirrored. Isso é uma nota de documentação, não código da stack.</li>
+<li>A imagem do Caddy tem achados de vulnerabilidade aceitos que ainda não estão escritos; eles pertencem à revisão de segurança da fase 5 (tarefa 5.2) e ao release (tarefa 5.4).</li>
 </ul>
 <h2 id="implementacao">Implementação<a class="headerlink" href="#implementacao" title="Permanent link">&para;</a></h2>
 <ul>
-<li><code>.env.example</code> e <code>scripts/gen-secrets.sh</code>: as três variáveis, as variáveis de porta e os segredos.</li>
-<li><code>compose/*.yaml</code>: <code>ports:</code> ligadas a <code>${BIND_ADDRESS:-127.0.0.1}</code> ou <code>${LOCAL_BIND_ADDRESS:-127.0.0.1}</code>; as duas redes em <code>compose.yaml</code>.</li>
-<li><code>scripts/check-pins.sh</code>, com seus casos em <code>scripts/ci/test-check-pins.sh</code>; <code>tests/test_06_isolation.py</code> verifica o isolamento de rede do container de testes.</li>
-<li><code>conf/spark/spark-defaults.conf</code>: <code>spark.authenticate</code>, <code>spark.master.rest.enabled false</code>, <code>spark.ui.reverseProxy</code>, <code>spark.ui.killEnabled false</code>.</li>
+<li><code>.env.example</code> e <code>scripts/gen-secrets.sh</code>: as quatro variáveis, as variáveis de porta, as configurações do gateway (<code>GATEWAY_CPUS</code>, <code>GATEWAY_SUBNET</code>, <code>GATEWAY_IP_RANGE</code>, <code>GATEWAY_PROXY_IP</code>, <code>GATEWAY_OWN_CERT</code>) e os segredos <code>GATEWAY_PASSWORD</code> e <code>SPARK_CONNECT_GATEWAY_TOKEN</code>.</li>
+<li><code>compose/*.yaml</code>: <code>ports:</code> ligadas a <code>${BIND_ADDRESS:-127.0.0.1}</code>, <code>${LOCAL_BIND_ADDRESS:-127.0.0.1}</code> ou <code>${GATEWAY_BIND_ADDRESS:-127.0.0.1}</code>; as redes, inclusive a <code>gateway</code> com sub-rede fixa e <code>ip_range</code>, em <code>compose.yaml</code>.</li>
+<li><code>compose/gateway.yaml</code> (o serviço <code>caddy</code>), <code>compose/gateway-mode.yaml</code> (o arquivo do modo), <code>conf/caddy/Caddyfile</code>, <code>conf/caddy/start.sh</code> (o hash da senha na partida e a origem do certificado) e <code>conf/caddy/www/index.html</code> (a página inicial).</li>
+<li><code>justfile</code> e <code>scripts/gateway-mode.sh</code>: <code>gateway-on</code>, <code>gateway-off</code>, <code>gateway-ca</code>; <code>scripts/gateway-probe.sh</code> (a execução da sonda de testes); <code>urls</code>.</li>
+<li><code>scripts/check-pins.sh</code>, com os casos em <code>scripts/ci/test-check-pins.sh</code>; <code>scripts/ci/check-gateway.sh</code> (a verificação de lint <code>gateway</code>: o Caddyfile valida, sem porta 80, sem endpoint de administração, sem HTTP/3, as cinco portas TLS); <code>scripts/ci/check-gateway-live.sh</code> (os binds de porta do host em uma stack rodando); <code>tests/test_15_gateway.py</code> (executado pelo <code>just test</code> em um container sonda que está só na rede <code>edge</code>, como um computador da LAN); <code>tests/test_06_isolation.py</code> verifica o isolamento de rede do container de testes.</li>
+<li><code>conf/spark/spark-defaults.conf</code>: <code>spark.authenticate</code>, <code>spark.master.rest.enabled false</code>, <code>spark.ui.reverseProxy</code>, <code>spark.ui.killEnabled false</code>; <code>images/spark/entrypoint.sh</code>: <code>SPARK_UI_REVERSE_PROXY_URL</code>.</li>
+<li><code>conf/trino/config.properties</code>: <code>http-server.process-forwarded=true</code>.</li>
 </ul>
 <h2 id="referencias">Referências<a class="headerlink" href="#referencias" title="Permanent link">&para;</a></h2>
 <ul>
 <li>Segurança do Spark: <a href="https://spark.apache.org/docs/latest/security.html">https://spark.apache.org/docs/latest/security.html</a></li>
 <li>Encaminhamento local de portas do OpenSSH: <a href="https://man.openbsd.org/ssh#L">https://man.openbsd.org/ssh#L</a></li>
-<li><code>basic_auth</code> e proxy reverso do Caddy: <a href="https://caddyserver.com/docs/">https://caddyserver.com/docs/</a></li>
+<li><code>basic_auth</code>, proxy reverso e <code>tls internal</code> do Caddy: <a href="https://caddyserver.com/docs/">https://caddyserver.com/docs/</a></li>
+<li>RFC 6265 (cookies), seção 8.5: <a href="https://datatracker.ietf.org/doc/html/rfc6265#section-8.5">https://datatracker.ietf.org/doc/html/rfc6265#section-8.5</a></li>
 <li><a href="../../roadmap/v2-plan/">Plano, princípio P5, seção 3 e tarefa 5.1</a></li>
+<li><a href="../0005-compose-include-profiles/">ADR-005</a>: o arquivo do modo gateway</li>
 </ul>
 
 

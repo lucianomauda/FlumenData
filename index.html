@@ -2395,7 +2395,7 @@
 
 <div class="admonition info">
 <p class="admonition-title">Status: FlumenData 2.0 is in progress</p>
-<p>Phases 1 and 2 of the <a href="roadmap/v2-plan/">FlumenData 2.0 plan</a> deliver a reproducible core and the tools on top of it, which you can run today: notebooks, pipelines, SQL and BI. Phase 3 adds orchestration with Airflow (<code>just up orchestration</code>) and four example DAGs: a PySpark job, the medallion pipeline, Delta maintenance and a benchmark trigger. Phase 4 adds the engine lab, which runs the same 22 queries derived from TPC-H on nine engines under one CPU and memory budget (<code>just bench</code>; see the <a href="benchmark/methodology/">methodology</a>), with a notebook and a Superset dashboard for the results. The authenticated gateway arrives in a later phase. Coming from 1.x? Read <a href="getting-started/upgrade-from-1x/">Upgrading from 1.x</a>.</p>
+<p>Phases 1 and 2 of the <a href="roadmap/v2-plan/">FlumenData 2.0 plan</a> deliver a reproducible core and the tools on top of it, which you can run today: notebooks, pipelines, SQL and BI. Phase 3 adds orchestration with Airflow (<code>just up orchestration</code>) and four example DAGs: a PySpark job, the medallion pipeline, Delta maintenance and a benchmark trigger. Phase 4 adds the engine lab, which runs the same 22 queries derived from TPC-H on nine engines under one CPU and memory budget (<code>just bench</code>; see the <a href="benchmark/methodology/">methodology</a>), with a notebook and a Superset dashboard for the results. Phase 5 adds the Caddy gateway (<code>just gateway-on</code>), which serves the stack on the LAN over TLS with a login on every route (<a href="getting-started/remote-access/">Remote access</a>). Coming from 1.x? Read <a href="getting-started/upgrade-from-1x/">Upgrading from 1.x</a>.</p>
 </div>
 <h2 id="what-flumendata-is">What FlumenData is<a class="headerlink" href="#what-flumendata-is" title="Permanent link">&para;</a></h2>
 <p>FlumenData is a lakehouse homelab: the building blocks of a managed data platform, running on one machine you control. Tables are Delta Lake tables stored as files in S3-compatible object storage, a metastore keeps the catalog, and Apache Spark runs the queries. Everything is started with <code>just</code> recipes on top of a single Docker Compose project, and everything is pinned: container images by digest, JARs and binaries by checksum, Python dependencies by lockfile. The same repository runs unchanged on WSL2, on Linux installed directly on a PC and on a headless Linux server on your local network.</p>
@@ -2464,6 +2464,8 @@
 </table>
 <h2 id="how-the-services-connect">How the services connect<a class="headerlink" href="#how-the-services-connect" title="Permanent link">&para;</a></h2>
 <pre class="mermaid"><code>graph TB
+    GATEWAY["Caddy gateway&lt;br/&gt;TLS, login · profile gateway"]
+
     subgraph tools["Notebooks, pipelines, BI and orchestration"]
         PIPE["Declarative Pipelines&lt;br/&gt;just pipeline-run"]
         JUPYTER["JupyterLab&lt;br/&gt;notebooks"]
@@ -2489,6 +2491,13 @@
         POSTGRES[("PostgreSQL&lt;br/&gt;metadata")]
     end
 
+    GATEWAY --&gt; JUPYTER
+    GATEWAY --&gt; SUPERSET
+    GATEWAY --&gt; AIRFLOW
+    GATEWAY --&gt; MASTER
+    GATEWAY --&gt; CONNECT
+    GATEWAY --&gt; TRINO
+    GATEWAY --&gt; RUSTFS
     PIPE --&gt;|Spark Connect| CONNECT
     JUPYTER --&gt;|Spark Connect| CONNECT
     JUPYTER --&gt;|S3| RUSTFS
@@ -2523,6 +2532,7 @@
     class JUPYTER,CONNECT,MASTER,WORKERS,HISTORY,HIVE core
     class PIPE,SUPERSET,AIRFLOW,PROXY,TRINO,LAB optional
     class POSTGRES,RUSTFS store
+    class GATEWAY optional
     class tools,engines,foundation layer
     class spark group</code></pre>
 <p>Green-blue services are the core and grey ones store the data; <code>just up</code> always starts both. Blue ones are optional. An arrow goes from the service that makes a request to the one that serves it; Spark Connect and the workers talk in both directions. The <a href="getting-started/architecture/">Architecture</a> page has the networks, the ports and the start-up order.</p>
@@ -2537,14 +2547,14 @@
 <tbody>
 <tr>
 <td>5</td>
-<td>A gateway with authentication for remote access, and a Unity Catalog proof of concept</td>
+<td>A gateway with authentication for remote access (<code>just gateway-on</code>, <a href="getting-started/remote-access/#gateway">Remote access</a>), and a Unity Catalog proof of concept</td>
 </tr>
 </tbody>
 </table>
 <p>With all the phases done, the services will connect like this:</p>
 <pre class="mermaid"><code>graph TB
     USERS["Browser on the LAN"]
-    GATEWAY["Caddy gateway&lt;br/&gt;login, TLS, routing&lt;br/&gt;phase 5"]
+    GATEWAY["Caddy gateway&lt;br/&gt;login, TLS, routing"]
 
     subgraph tools["Notebooks, pipelines, BI and orchestration"]
         PIPE["Declarative Pipelines"]
@@ -2597,9 +2607,10 @@
     class JUPYTER,SPARK,HIVE core
     class PIPE,SUPERSET,AIRFLOW,TRINO,BENCH optional
     class POSTGRES,RUSTFS store
-    class GATEWAY,UNITY planned
+    class GATEWAY optional
+    class UNITY planned
     class tools,engines,foundation,USERS layer</code></pre>
-<p>The colours are those of the diagram of today. Purple boxes with a dashed border do not exist yet; each one shows the phase that brings it, and they will be optional too. The gateway will also front the Spark UIs, Spark Connect, Trino and RustFS. The Unity Catalog proof of concept is done: the recommendation is no-go as the default catalog, so the Hive Metastore stays the catalog and Unity Catalog remains an optional experimental profile, <code>uc</code> (<a href="services/unity-catalog/">Unity Catalog</a>, <a href="adr/0012-unity-catalog/">ADR-012</a>).</p>
+<p>The colours are those of the diagram of today. The purple box with a dashed border is Unity Catalog. The gateway (<code>just gateway-on</code>) also fronts the Spark UIs, Spark Connect, Trino and RustFS. The Unity Catalog proof of concept is done: the recommendation is no-go as the default catalog, so the Hive Metastore stays the catalog and Unity Catalog remains an optional experimental profile, <code>uc</code> (<a href="services/unity-catalog/">Unity Catalog</a>, <a href="adr/0012-unity-catalog/">ADR-012</a>).</p>
 <p>The tasks, decisions and acceptance criteria of every phase are in the <a href="roadmap/v2-plan/">FlumenData 2.0 plan</a>.</p>
 <h2 id="where-to-start">Where to start<a class="headerlink" href="#where-to-start" title="Permanent link">&para;</a></h2>
 <ol>

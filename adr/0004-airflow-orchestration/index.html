@@ -2497,7 +2497,7 @@
 <li><strong>A person creates the runner.</strong> <code>just bench-create</code> is needed after <code>just up orchestration</code> and after every <code>just down</code>; without the container the benchmark task is skipped, not failed, with a message that names the recipe. The names the proxy allows are the two runners', listed one by one, never a pattern.</li>
 <li><strong>Every write of an example DAG must be an overwrite or a <code>MERGE</code>,</strong> and the pool <code>fd_writer</code> serializes only the Airflow tasks that declare it; a DAG without it, a notebook, <code>just pipeline-run</code> and Trino are not covered. After a cut-off the next writer cancels the old session and waits 30 seconds; a flow that needs longer can still commit after it. Only the medallion DAG checks for that (<code>check_gold</code>, a repeated key in silver or gold), and a rerun repairs it (<a href="../../services/airflow/#rerun">Airflow</a>).</li>
 <li><strong>A metadata migration cannot be undone</strong>, so an upgrade starts with a dump of the <code>airflow</code> database.</li>
-<li><strong>The web page is plain HTTP on the LAN</strong> until the gateway of phase 5; an SSH tunnel is the safer way.</li>
+<li><strong>The web page is plain HTTP on the LAN</strong> when <code>BIND_ADDRESS</code> publishes it; the TLS gateway (task 5.1, <a href="../0008-remote-access/">ADR-008</a>) or an SSH tunnel is the safer way.</li>
 </ul>
 <h2 id="implementation">Implementation<a class="headerlink" href="#implementation" title="Permanent link">&para;</a></h2>
 <ul>
