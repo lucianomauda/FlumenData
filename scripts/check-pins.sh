@@ -19,7 +19,8 @@
 #       flumendata.local/jupyter:<SPARK_VERSION> and
 #       flumendata.local/bench:<SPARK_VERSION> and
 #       flumendata.local/superset:<SUPERSET_VERSION> and
-#       flumendata.local/airflow:<AIRFLOW_VERSION> (values from versions.env);
+#       flumendata.local/airflow:<AIRFLOW_VERSION> and
+#       flumendata.local/unitycatalog:<UNITYCATALOG_VERSION> (values from versions.env);
 #   (c) LOCAL_BIND_ADDRESS is not a loopback address (it publishes endpoints
 #       that have no authentication), or RUSTFS_CORS_ORIGINS / PUBLIC_HOST
 #       contains "*"; .env has a byte-order mark or a non-breaking space (forms
@@ -217,7 +218,7 @@ AUTH_SERVICES="rustfs,jupyterlab,superset,airflow,caddy,gateway"
 # Never published, whatever the host_ip: services (regex) and ports.
 # docker-socket-proxy (no authentication, a Docker API behind it) and its ports 2375/2376 are never published;
 # bench-runner is started through that proxy and never published either.
-NEVER_SERVICES='^(postgres|postgres-init|hive-metastore|storage-init|superset-init|airflow-init|tests|gateway-probe|pipeline|docker-socket-proxy|bench-runner|bench-runner-2|bench-load|bench-datagen|spark-worker-[0-9]+)$'
+NEVER_SERVICES='^(postgres|postgres-init|hive-metastore|storage-init|superset-init|airflow-init|tests|gateway-probe|pipeline|docker-socket-proxy|bench-runner|bench-runner-2|bench-load|bench-datagen|unity-catalog|spark-worker-[0-9]+)$'
 NEVER_PORTS="5432 9083 7077 6066 8081 7078 7079 4040 2375 2376"
 # The command of docker-socket-proxy, one flag per line (compose/orchestration.yaml). The allowlist is the two
 # patterns: an exact container name, an anchored path. Any other flag (a wider -allowPOST, -allowfrom=0.0.0.0/0,
@@ -585,6 +586,7 @@ if [ -f .env ]; then
   spark_v="$(sed -n 's/^SPARK_VERSION=//p' versions.env | head -n 1)"
   superset_v="$(sed -n 's/^SUPERSET_VERSION=//p' versions.env | head -n 1)"
   airflow_v="$(sed -n 's/^AIRFLOW_VERSION=//p' versions.env | head -n 1)"
+  uc_v="$(sed -n 's/^UNITYCATALOG_VERSION=//p' versions.env | head -n 1)"
   images="$(docker compose --profile '*' config --images)" \
     || { echo "check-pins: docker compose config failed" >&2; exit 1; }
   while IFS= read -r img; do
@@ -593,7 +595,8 @@ if [ -f .env ]; then
       || [ "$img" = "flumendata.local/tests:$spark_v" ] || [ "$img" = "flumendata.local/jupyter:$spark_v" ] \
       || [ "$img" = "flumendata.local/bench:$spark_v" ] \
       || { [ -n "$superset_v" ] && [ "$img" = "flumendata.local/superset:$superset_v" ]; } \
-      || { [ -n "$airflow_v" ] && [ "$img" = "flumendata.local/airflow:$airflow_v" ]; }; then
+      || { [ -n "$airflow_v" ] && [ "$img" = "flumendata.local/airflow:$airflow_v" ]; } \
+      || { [ -n "$uc_v" ] && [ "$img" = "flumendata.local/unitycatalog:$uc_v" ]; }; then
       continue
     fi
     case "$img" in

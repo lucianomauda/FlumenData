@@ -1,6 +1,6 @@
 # PostgreSQL
 
-PostgreSQL is the relational database of the platform. One server hosts one database and one role per service: the Hive Metastore, Superset (profile `bi`) and Airflow (profile `orchestration`). The image is pinned as `POSTGRES_IMAGE` in `versions.env` (version on the [compatibility page](../reference/compatibility.md)).
+PostgreSQL is the relational database of the platform. One server hosts one database and one role per service: the Hive Metastore, Superset (profile `bi`), Airflow (profile `orchestration`) and Unity Catalog (profile `uc`, experimental). The image is pinned as `POSTGRES_IMAGE` in `versions.env` (version on the [compatibility page](../reference/compatibility.md)).
 
 ## Access
 
@@ -21,8 +21,9 @@ just psql -d metastore -c '\dt'
 | `metastore` | `metastore` | `METASTORE_DB_PASSWORD` | Hive Metastore |
 | `superset` | `superset` | `SUPERSET_DB_PASSWORD` | [Superset](superset.md) (profile `bi`) |
 | `airflow` | `airflow` | `AIRFLOW_DB_PASSWORD` | [Airflow](airflow.md) (profile `orchestration`) |
+| `unitycatalog` | `unitycatalog` | `UC_DB_PASSWORD` | [Unity Catalog](unity-catalog.md) (profile `uc`, experimental); created on every `just up`, empty while the profile is off |
 
-The one-shot `postgres-init` creates them and keeps them in line with `.env`. It runs on **every** `just up`, as the superuser, with the script `conf/postgres/init-databases.sql`, and is idempotent. It creates missing roles and databases, resets each role's password to the value in `.env`, makes each role the owner of its own database and revokes access to it from everyone else. A password change in `.env` therefore needs only `just up` (`just up bi` for `SUPERSET_DB_PASSWORD` and `just up orchestration` for `AIRFLOW_DB_PASSWORD`, because a plain `just up` does not recreate Superset or Airflow; see [Environment variables](../configuration/environment.md) for the superuser's password, which is different). The service passwords are visible only to `postgres-init`, never to the `postgres` container. The services that need a database wait for the one-shot with `condition: service_completed_successfully`.
+The one-shot `postgres-init` creates them and keeps them in line with `.env`. It runs on **every** `just up`, as the superuser, with the script `conf/postgres/init-databases.sql`, and is idempotent. It creates missing roles and databases, resets each role's password to the value in `.env`, makes each role the owner of its own database and revokes access to it from everyone else. A password change in `.env` therefore needs only `just up` (`just up bi` for `SUPERSET_DB_PASSWORD` and `just up orchestration` for `AIRFLOW_DB_PASSWORD` and `just up uc` for `UC_DB_PASSWORD`, because a plain `just up` does not recreate Superset, Airflow or the Unity Catalog server; see [Environment variables](../configuration/environment.md) for the superuser's password, which is different). The service passwords are visible only to `postgres-init`, never to the `postgres` container. The services that need a database wait for the one-shot with `condition: service_completed_successfully`.
 
 ## Storage
 

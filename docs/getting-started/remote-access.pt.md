@@ -32,7 +32,7 @@ O Spark Connect não tem autenticação: quem o alcança executa código com a c
 
 O loopback protege contra outros computadores, não contra outros usuários: o `127.0.0.1` vale por host, não por usuário, então qualquer conta ou processo local da máquina alcança esses endpoints. Mantenha a stack em um host em que você confia em todos que podem fazer login.
 
-O PostgreSQL (5432), o Hive Metastore (9083), o RPC do Spark master (7077), o servidor de submissão REST do master (6066, desligado), a UI do worker (8081), o RPC do driver e o block manager (7078, 7079) e a UI da aplicação (4040) nunca são publicados.
+O PostgreSQL (5432), o Hive Metastore (9083), o RPC do Spark master (7077), o servidor de submissão REST do master (6066, desligado), a UI do worker (8081), o RPC do driver e o block manager (7078, 7079) e a UI da aplicação (4040) nunca são publicados. O mesmo vale para o servidor experimental do Unity Catalog (8080, profile `uc`): ele não tem login, então nunca é publicado e o gateway nunca o roteia ([Unity Catalog](../services/unity-catalog.md)).
 
 O `scripts/check-pins.sh` roda na CI e em `just init`, `just up`, `just config`, `just scale-on`, `just gateway-on`, `just gateway-off` e `just test`; um `docker compose up` simples não o executa, então rode-o você mesmo depois de qualquer mudança no `.env` se subir a stack assim. Ele se recusa a continuar quando qualquer uma destas condições ocorre:
 
@@ -40,6 +40,7 @@ O `scripts/check-pins.sh` roda na CI e em `just init`, `just up`, `just config`,
 - um serviço que não está na lista de serviços com autenticação nativa publica uma porta em um endereço fora do loopback, ou qualquer serviço publica em todas as interfaces (`0.0.0.0` ou `::`), o que inclui `BIND_ADDRESS=0.0.0.0` e `GATEWAY_BIND_ADDRESS=0.0.0.0`: use um endereço específico;
 - `GATEWAY_BIND_ADDRESS` é um endereço da rede local diferente de `BIND_ADDRESS` e um serviço que não seja o `caddy` publica nele (com os padrões de loopback, todos os serviços publicam ali, e isso é normal), ou o `caddy` publica em outro lugar ou em uma porta que não seja de 8443 a 8447;
 - um serviço publica uma das portas nunca publicadas acima;
+- um serviço que nunca pode ser publicado publica qualquer porta: os one-shots de inicialização, o PostgreSQL, o Hive Metastore, os workers do Spark, o runner do pipeline, o proxy do socket do Docker, os containers do laboratório de engines, os containers de teste (`tests`, `gateway-probe`) e o `unity-catalog` (`NEVER_SERVICES` no `scripts/check-pins.sh`);
 - o profile `gateway` está ligado sem o arquivo do modo gateway no `COMPOSE_FILE`, ou o contrário;
 - o Superset ou o Airflow confiam em cabeçalhos encaminhados fora do modo gateway, publicam uma porta dentro dele, ou confiam em um endereço que não é o fixo do gateway;
 - `GATEWAY_PROXY_IP` está fora de `GATEWAY_SUBNET` ou dentro de `GATEWAY_IP_RANGE`, a rede `gateway` ou `edge` não é `internal`, ou o `caddy` não tem limite de CPU;
@@ -280,7 +281,7 @@ Para usar um certificado em que seus clientes já confiam (uma CA da empresa, po
 - **Conflito de sub-rede.** O gateway, o Superset e o Airflow dividem uma rede privada. Os padrões são `GATEWAY_SUBNET=172.30.254.0/24`, `GATEWAY_IP_RANGE=172.30.254.128/25` (os endereços que o Docker distribui ao Superset e ao Airflow) e `GATEWAY_PROXY_IP=172.30.254.2` (o endereço fixo do gateway, o único em que o Superset e o Airflow confiam). Se a sub-rede colidir com uma rede sua, defina as três juntas no `.env`: `GATEWAY_PROXY_IP` dentro da nova sub-rede e fora da nova faixa. O `check-pins.sh` recusa qualquer outra combinação.
 - **O log de acesso e o endereço do cliente.** O Caddy registra o endereço da conexão TCP e o escreve em `X-Forwarded-For`; os cabeçalhos que um cliente poderia enviar para alegar outro endereço (`Forwarded`, `X-Real-Ip` e os demais) são removidos. Um cliente na rede Docker ainda pode alegar qualquer endereço quando fala com um serviço diretamente.
 - **HTTP puro ao lado do gateway.** Se `BIND_ADDRESS` é um endereço da rede local enquanto o gateway está ligado, o JupyterLab e o RustFS continuam servidos em HTTP puro ali; o `just gateway-on` e o `just up` imprimem um aviso. Mantenha `BIND_ADDRESS` no loopback.
-- **Achados da imagem do Caddy.** A varredura da imagem do Caddy tem achados de severidade alta, a maioria na biblioteca padrão do Go, e ainda não existe uma versão corrigida do Caddy. O dono do projeto decidiu aceitá-los com prazo de validade se isso ainda valer no release, e eles serão registrados então (tarefa 5.4); veja também o [H13](../reference/compatibility.md).
+- **Achados da imagem do Caddy.** A varredura da imagem do Caddy tem achados de severidade alta, a maioria na biblioteca padrão do Go, e ainda não existe uma versão corrigida do Caddy. O dono do projeto decidiu aceitá-los com prazo de validade se isso ainda valer no release, e eles serão registrados então (tarefa 5.4); veja também o [H14](../reference/compatibility.md).
 
 ## Um túnel SSH até o servidor {#ssh-tunnel}
 

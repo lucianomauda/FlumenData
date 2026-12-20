@@ -282,7 +282,7 @@
       "dependencyDashboardApproval": true
     },
     {
-      "description": "hive-stack leaders: Hive and its runtime base",
+      "description": "hive-stack leaders: Hive and its runtime base (the Temurin base also feeds the Unity Catalog server image)",
       "groupName": "hive-stack",
       "matchPackageNames": [
         "docker.io/apache/hive",

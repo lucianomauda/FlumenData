@@ -122,7 +122,7 @@ jobs:
           fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      # Seven images (bench included) and the buildx cache: remove the unused preinstalled
+      # Eight images (bench and the Unity Catalog server included) and the buildx cache: remove the unused preinstalled
       # toolchains first, and print df before and after (scripts/ci/free-disk.sh).
       - name: Free disk space
         run: scripts/ci/free-disk.sh
@@ -180,7 +180,8 @@ jobs:
   # disk, and a failure of the reproducibility check does not skip it. Timeout: about 11
   # minutes for hive, spark and tests plus roughly 4 more for jupyter (six images with
   # superset and airflow, three builds each; seven with bench, task 4.1: its layers shared with spark,
-  # jupyter and tests are cache hits, and the job frees disk first, scripts/ci/free-disk.sh) on a developer machine with the downloads cached;
+  # jupyter and tests are cache hits; eight with the Unity Catalog server, task 5.3, whose layers are mostly its own jars,
+  # and the job frees disk first, scripts/ci/free-disk.sh) on a developer machine with the downloads cached;
   # airflow adds about 4 (a --no-cache build of it took 83 s there, task 3.1 QA); a hosted
   # runner is several times slower, so 120 minutes still leave a wide margin.
   stale-cache:
@@ -193,7 +194,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # Seven images (bench included) and the buildx cache: remove the unused preinstalled
+      # Eight images (bench and the Unity Catalog server included) and the buildx cache: remove the unused preinstalled
       # toolchains first, and print df before and after (scripts/ci/free-disk.sh).
       - name: Free disk space
         run: scripts/ci/free-disk.sh
@@ -221,7 +222,7 @@ jobs:
           fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      # Seven images (bench included) and the buildx cache: remove the unused preinstalled
+      # Eight images (bench and the Unity Catalog server included) and the buildx cache: remove the unused preinstalled
       # toolchains first, and print df before and after (scripts/ci/free-disk.sh).
       - name: Free disk space
         run: scripts/ci/free-disk.sh
@@ -344,10 +345,21 @@ jobs:
   # measured use, like the others (its job summary records it). It skips `large` (the `core` entry runs it)
   # and the notebooks, and runs one example DAG, `example_pyspark_job` through `just dag-run`, for the Airflow
   # URL of the mode file (the `orchestration` entry runs the others).
+  # The `uc` profile (Unity Catalog 0.8 proof of concept, task 5.3; `just up uc`) is an entry of the schedule and
+  # of manual runs only, like `sql` and `scale`: it is an experiment that the default lakehouse path does not
+  # use (ADR-012), so it does not gate pull requests. The inert connector jar is already proven by `core`, because
+  # the jar is in every Spark image. The entry: the server (1 GiB limit, about 0.4 GiB in use) next to the core, 13
+  # GiB of limits plus the tests container. `just up uc` waits for the server's healthcheck, which requires the
+  # catalog `uc` that the container's `post_start` hook creates (a failed hook fails `up`); `just test` then runs
+  # tests/test_16_unity_catalog.py (the server answers, a managed Delta table round trip through Spark Connect on
+  # RustFS, the default catalog untouched). Like `bi` it skips `large` (the `core` entry runs it) and the notebooks
+  # (they do not use Unity Catalog). The image is in the bake `default` group, so the `bake` and `scan` jobs
+  # already build and scan it on every push.
   stack:
     name: >-
       Stack + smoke tests (${{ matrix.stack == 'scale' && 'core + scale, shrunk executors'
       || matrix.stack == 'sql' && 'core + sql' || matrix.stack == 'bi' && 'core + bi'
+      || matrix.stack == 'uc' && 'core + uc'
       || matrix.stack == 'orchestration' && 'core + orchestration'
       || matrix.stack == 'gateway' && 'gateway mode + bi + orchestration' || 'core' }})
     needs: bake
@@ -359,7 +371,7 @@ jobs:
         # The entry is also the Compose profile it adds to the core (none for `core`).
         stack: >-
           ${{ fromJSON(contains(fromJSON('["schedule", "workflow_dispatch"]'), github.event_name)
-          && '["core", "bi", "orchestration", "gateway", "sql", "scale"]'
+          && '["core", "bi", "orchestration", "gateway", "uc", "sql", "scale"]'
           || '["core", "bi", "orchestration", "gateway"]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -367,7 +379,7 @@ jobs:
           fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      # Seven images (bench included) and the buildx cache: remove the unused preinstalled
+      # Eight images (bench and the Unity Catalog server included) and the buildx cache: remove the unused preinstalled
       # toolchains first, and print df before and after (scripts/ci/free-disk.sh).
       - name: Free disk space
         run: scripts/ci/free-disk.sh
@@ -404,7 +416,7 @@ jobs:
         run: scripts/ci/record-images.sh compare "${RUNNER_TEMP}/bake-metadata.json" "${DIGESTS}"
         env:
           DIGESTS: ${{ needs.bake.outputs.digests }}
-      # The runner's disk with every image built and the restored cache on it (seven images: the Airflow
+      # The runner's disk with every image built and the restored cache on it (eight images, the Unity Catalog server's 0.84 GB included: the Airflow
       # image is 2.01 GB of them, and the bench image, task 4.1, adds about 2 GB of unique layers: 12 of
       # its 15 layers are shared with spark, jupyter and tests, measured locally). The "Free disk space"
       # step above has already removed the unused preinstalled toolchains: the figure to read before adding
@@ -485,7 +497,9 @@ jobs:
       # ClassNotFoundException / NoClassDefFoundError since the container started.
       # annotate-tests.sh publishes the names of failed tests as an annotation (readable without a login).
       - name: just test
-        run: scripts/ci/measure-memory.sh run -- scripts/ci/annotate-tests.sh just test ${{ contains(fromJSON('["sql", "bi", "orchestration", "gateway"]'), matrix.stack) && '-m "not large"' || '' }}
+        run: >-
+          scripts/ci/measure-memory.sh run -- scripts/ci/annotate-tests.sh just test
+          ${{ contains(fromJSON('["sql", "bi", "orchestration", "gateway", "uc"]'), matrix.stack) && '-m "not large"' || '' }}
         env:
           MEASURE_TITLE: just test (${{ matrix.stack }})
       # Task 4.3: the benchmark DAG end to end with the REAL runner and the short `smoke` round (two engines, three
@@ -505,7 +519,7 @@ jobs:
       # the notebooks use neither Trino nor Superset. The orchestration entry skips them for the same
       # reason (the notebooks do not use Airflow), and so that its job stays short.
       - name: just test-notebooks
-        if: ${{ !contains(fromJSON('["sql", "bi", "orchestration", "gateway"]'), matrix.stack) }}
+        if: ${{ !contains(fromJSON('["sql", "bi", "orchestration", "gateway", "uc"]'), matrix.stack) }}
         run: scripts/ci/measure-memory.sh run -- scripts/ci/annotate-tests.sh just test-notebooks
         env:
           MEASURE_TITLE: just test-notebooks (${{ matrix.stack }})

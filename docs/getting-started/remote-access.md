@@ -32,7 +32,7 @@ Spark Connect has no authentication: whoever reaches it can run code with the wo
 
 Loopback protects against other computers, not against other users: `127.0.0.1` is per host, not per user, so any local account or process on the machine can reach these endpoints. Keep the stack on a host where you trust everyone who can log in.
 
-PostgreSQL (5432), the Hive Metastore (9083), the Spark master RPC (7077), the master's REST submission server (6066, switched off), the worker UI (8081), the driver RPC and block manager (7078, 7079) and the application UI (4040) are never published at all.
+PostgreSQL (5432), the Hive Metastore (9083), the Spark master RPC (7077), the master's REST submission server (6066, switched off), the worker UI (8081), the driver RPC and block manager (7078, 7079) and the application UI (4040) are never published at all. The same goes for the experimental Unity Catalog server (8080, profile `uc`): it has no login, so it is never published and the gateway never routes it ([Unity Catalog](../services/unity-catalog.md)).
 
 `scripts/check-pins.sh` runs in CI and in `just init`, `just up`, `just config`, `just scale-on`, `just gateway-on`, `just gateway-off` and `just test`; a plain `docker compose up` does not run it, so run it yourself after any `.env` change if you start the stack that way. It refuses to continue when any of these holds:
 
@@ -40,6 +40,7 @@ PostgreSQL (5432), the Hive Metastore (9083), the Spark master RPC (7077), the m
 - a service that is not on the allow-list of natively authenticated services publishes a port on a non-loopback address, or any service publishes on all interfaces (`0.0.0.0` or `::`), which includes `BIND_ADDRESS=0.0.0.0` and `GATEWAY_BIND_ADDRESS=0.0.0.0`: use a specific address instead;
 - `GATEWAY_BIND_ADDRESS` is a LAN address that differs from `BIND_ADDRESS` and a service other than `caddy` publishes on it (with the loopback defaults, every service publishes there, and that is fine), or `caddy` publishes anywhere else or on a port other than 8443 to 8447;
 - a service publishes one of the never-published ports above;
+- a service that must never be published publishes any port: the init one-shots, PostgreSQL, the Hive Metastore, the Spark workers, the pipeline runner, the Docker socket proxy, the engine-lab containers, the test containers (`tests`, `gateway-probe`) and `unity-catalog` (`NEVER_SERVICES` in `scripts/check-pins.sh`);
 - the `gateway` profile is on without the gateway mode file in `COMPOSE_FILE`, or the reverse;
 - Superset or Airflow trust forwarded headers outside the gateway mode, publish a port inside it, or trust any address other than the gateway's fixed one;
 - `GATEWAY_PROXY_IP` is outside `GATEWAY_SUBNET` or inside `GATEWAY_IP_RANGE`, the `gateway` or `edge` network is not `internal`, or `caddy` has no CPU limit;
@@ -280,7 +281,7 @@ To use a certificate that your clients already trust (a company CA, for example)
 - **A subnet clash.** The gateway, Superset and Airflow share a private network. Its defaults are `GATEWAY_SUBNET=172.30.254.0/24`, `GATEWAY_IP_RANGE=172.30.254.128/25` (the addresses Docker hands out to Superset and Airflow) and `GATEWAY_PROXY_IP=172.30.254.2` (the fixed address of the gateway, the one address that Superset and Airflow trust). If the subnet collides with a network of yours, set all three in `.env` together: `GATEWAY_PROXY_IP` inside the new subnet and outside the new range. `check-pins.sh` refuses any other combination.
 - **The access log and the client address.** Caddy records the address of the TCP connection and writes it in `X-Forwarded-For`; the headers a client could send to claim another address (`Forwarded`, `X-Real-Ip` and the others) are removed. A client on the Docker network can still claim any address when it talks to a service directly.
 - **Plain HTTP next to the gateway.** If `BIND_ADDRESS` is a LAN address while the gateway is on, JupyterLab and RustFS are still served in plain HTTP there; `just gateway-on` and `just up` print a warning. Keep `BIND_ADDRESS` on loopback.
-- **Caddy image findings.** The scan of the Caddy image has high-severity findings, mostly in Go's standard library, and no fixed Caddy release exists yet. The owner decided to accept them with an expiry if that is still true at the release, and they will be recorded then (task 5.4); see also [H13](../reference/compatibility.md).
+- **Caddy image findings.** The scan of the Caddy image has high-severity findings, mostly in Go's standard library, and no fixed Caddy release exists yet. The owner decided to accept them with an expiry if that is still true at the release, and they will be recorded then (task 5.4); see also [H14](../reference/compatibility.md).
 
 ## An SSH tunnel to the server {#ssh-tunnel}
 

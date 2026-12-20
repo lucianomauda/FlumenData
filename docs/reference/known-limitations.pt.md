@@ -14,6 +14,7 @@ Comportamentos da stack que podem surpreender, com o motivo e o que fazer em cad
 | [Superset: a coluna de número de linha e os mapas](#superset-display) | A tabela de resultados do SQL Lab e gráficos sobre mapa | Cosmético: os dados não são afetados; nada a fazer |
 | [Achados na imagem do Superset](#superset-image-findings) | Scan de vulnerabilidades | Aceitos, com condições; mantenha as proteções do Superset e não adicione results backend nem tipos especiais de conexão |
 | [Achados na imagem do Airflow](#airflow-image-findings) | Scan de vulnerabilidades | Aceitos, com condições; mantenha a proteção de login, o container selado e as DAGs em que você confia |
+| [Unity Catalog (experimental)](#unity-catalog) | Profile `uc` | Desligado por padrão; só pelo Spark, o Trino e o Superset não o enxergam, permissões não aplicadas no armazenamento |
 
 ## Dados locais pelo Spark Connect {#local-data}
 
@@ -158,3 +159,17 @@ O que isso pede de você:
 - **Não configure Kerberos, LDAP nem OAuth.** Os achados nas bibliotecas Kerberos supõem que ninguém as negocie.
 - **Mantenha desligada a configuração de cabeçalhos de proxy** enquanto a porta 8085 estiver publicada; só o gateway pode ser esse proxy, e o modo gateway (`just gateway-on`) liga a confiança e remove a porta juntos.
 - **Leia os avisos de segurança do Airflow à mão.** O scan vê pacotes Debian, não as bibliotecas Python do Airflow e dos providers, então uma vulnerabilidade publicada nelas só aparece na página de segurança do Apache Airflow (<https://security.apache.org/projects/airflow/>) e nos registros de CVE, antes de uma nova versão mover o lock.
+
+## Unity Catalog (experimental) {#unity-catalog}
+
+O profile `uc` é uma prova de conceito e o Hive Metastore continua sendo o catálogo ([Unity Catalog](../services/unity-catalog.md), [ADR-012](../adr/0012-unity-catalog.md)). Dentro do profile:
+
+- **O Trino e o Superset não o enxergam.** `uc` não é um catálogo do Trino (`Catalog 'uc' not found`), e o Superset lê só pelo Trino. Use o Spark Connect.
+- **Tabelas gerenciadas só são lidas pelo catálogo.** São tabelas Delta gerenciadas pelo catálogo (reader versão 3), e o Delta bloqueia o acesso a elas por caminho: registrar uma no Hive Metastore pelo Spark falha com `DELTA_PATH_BASED_ACCESS_TO_CATALOG_MANAGED_TABLE_BLOCKED`, então ela não pode ser registrada ali para o Trino. O `register_table` do próprio Trino está desligado nesta stack, então o Trino não foi testado num caminho gerenciado. Para dar os dados ao Trino, copie-os com `CREATE TABLE spark_catalog... AS SELECT`, ou use uma tabela externa e registre a location dela no Hive Metastore. Leia esse registro pelo catálogo `delta_ro` do Trino, somente leitura, e escreva a tabela só pelo `uc`: uma tabela externa também comita por `_delta_log/_staged_commits/`, e a regra é um escritor por tabela.
+- **Crie tabelas gerenciadas sem `LOCATION`.** O servidor escolhe o caminho em `s3://lakehouse/uc/`.
+- **Crie tabelas externas só em `s3://lakehouse/uc-external/`.** O servidor recusa um caminho fora de qualquer external location, mas aceita por engano um na raiz gerenciada `s3://lakehouse/uc/`: não o use.
+- **Uma tabela gerenciada apagada libera os arquivos cerca de três minutos depois**, quando o worker de limpeza do servidor roda. Os arquivos de uma tabela externa nunca são tocados.
+- **O catálogo não tem schema `default`**, e o `DROP SCHEMA` precisa de `CASCADE` quando o schema tem tabelas.
+- **As permissões não são aplicadas no armazenamento.** O servidor envia só o endpoint (`static-key-vending=endpoint-only`) e o Spark mantém a própria chave S3 de workload, então quem tem essa chave lê todos os objetos, seja qual for a regra do Unity Catalog.
+- **Não há autorização.** A API não tem login: só a rede `cluster` a protege, ela nunca é publicada e o gateway nunca a roteia. Ligar a autorização exige uma chave de assinatura estável, tokens para o healthcheck, o bootstrap e o Spark, e um provedor de identidade externo para tokens por usuário; nada disso está configurado.
+- **Achados na imagem.** O scan da imagem `unitycatalog` aponta 8 achados HIGH em jars do classpath do próprio servidor (Jackson, guava, snappy-java), aceitos sob a condição rígida **H13**: só rede interna, nenhuma porta publicada, sem rota pelo gateway. A tabela está na [página de compatibilidade](compatibility.md#achados-do-trivy-aceitos-nas-imagens-construidas). Publicar a porta ou roteá-la pelo gateway os reabre.

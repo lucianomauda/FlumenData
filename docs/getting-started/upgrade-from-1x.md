@@ -12,7 +12,7 @@ FlumenData 2.0 replaces the whole stack of 1.x: MinIO becomes RustFS, the metast
 | Networks | `flumendata_default` | `flumendata_net` (client) and `flumendata_cluster` (engine) |
 | Object storage | MinIO on 9000 (API) and 9001 (console) | RustFS on 9000 (API) and 9001 (console) |
 | MinIO data | `$DATA_DIR/minio/<bucket>` | RustFS: `$DATA_DIR/rustfs` |
-| PostgreSQL | published on 5432; one database `POSTGRES_DB` (default `flumendata`) holds the metastore, plus `superset` | not published; databases and roles `metastore`, `superset`, `airflow` |
+| PostgreSQL | published on 5432; one database `POSTGRES_DB` (default `flumendata`) holds the metastore, plus `superset` | not published; databases and roles `metastore`, `superset`, `airflow`, `unitycatalog` |
 | Notebooks, SQL, BI | JupyterLab, Trino and Superset in the higher tiers | JupyterLab starts with the core ([JupyterLab](../services/jupyterlab.md)); Trino with `just up sql` ([Trino](../services/trino.md)); Superset with `just up bi` ([Superset](../services/superset.md)) |
 | Credentials | fixed defaults in `.env.example` | random secrets generated into `.env` by `just init` |
 | Buckets | `lakehouse` (tables) and `storage` (staging) | `lakehouse`, `storage`, `spark-events`, `bench` |

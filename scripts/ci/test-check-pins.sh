@@ -324,6 +324,17 @@ else
     && real_case "airflow image with an unpinned tag" fail
   reset_real; mutate_compose orchestration.yaml 's|^    restart: "no"|    restart: "no"\n    ports: ["127.0.0.1:18085:8080"]|' '    restart: "no"' \
     && real_case "airflow-init publishing a port" fail
+  # Unity Catalog (profile uc, task 5.3): the locally built image with the exact UNITYCATALOG_VERSION tag, and no
+  # published port for the server (the API has no authentication and is not routed by the gateway).
+  reset_real; mutate_compose uc.yaml 's|^    mem_limit: 1g|    mem_limit: 1g|' '    mem_limit: 1g' \
+    && real_case "Unity Catalog services as they are (sanity)" pass
+  reset_real; mutate_compose uc.yaml 's|^    image: flumendata.local/unitycatalog:.*|    image: flumendata.local/unitycatalog:latest|' '    image: flumendata.local/unitycatalog:' \
+    && real_case "unitycatalog image with an unpinned tag" fail
+  reset_real; mutate_compose uc.yaml 's|^    hostname: unity-catalog|    hostname: unity-catalog\n    ports: ["127.0.0.1:18081:8080"]|' '    hostname: unity-catalog' \
+    && real_case "Unity Catalog server publishing a port" fail
+  reset_real; set_env BIND_ADDRESS=192.168.1.10
+  mutate_compose uc.yaml 's|^    hostname: unity-catalog|    hostname: unity-catalog\n    ports: ["${BIND_ADDRESS}:18081:8080"]|' '    hostname: unity-catalog' \
+    && real_case "Unity Catalog server published on the LAN address" fail
   # docker-socket-proxy (profile orchestration): the only service that mounts docker.sock, on the `internal` network
   # only (shared with airflow), and never publishing a port. The proxy's own `user: "0:0"` line anchors the cases.
   reset_real; mutate_compose orchestration.yaml 's|^    user: "0:0"|    user: "0:0"\n    ports: ["127.0.0.1:12375:2375"]|' '    user: "0:0"' \

@@ -1,6 +1,6 @@
 # PostgreSQL
 
-O PostgreSQL é o banco relacional da plataforma. Um único servidor abriga um banco e um role por serviço: o Hive Metastore, o Superset (profile `bi`) e o Airflow (profile `orchestration`). A imagem é travada como `POSTGRES_IMAGE` no `versions.env` (versão na [página de compatibilidade](../reference/compatibility.md)).
+O PostgreSQL é o banco relacional da plataforma. Um único servidor abriga um banco e um role por serviço: o Hive Metastore, o Superset (profile `bi`), o Airflow (profile `orchestration`) e o Unity Catalog (profile `uc`, experimental). A imagem é travada como `POSTGRES_IMAGE` no `versions.env` (versão na [página de compatibilidade](../reference/compatibility.md)).
 
 ## Acesso
 
@@ -21,8 +21,9 @@ O `just psql` roda o `psql` dentro do container como o superusuário `POSTGRES_U
 | `metastore` | `metastore` | `METASTORE_DB_PASSWORD` | Hive Metastore |
 | `superset` | `superset` | `SUPERSET_DB_PASSWORD` | [Superset](superset.md) (profile `bi`) |
 | `airflow` | `airflow` | `AIRFLOW_DB_PASSWORD` | [Airflow](airflow.md) (profile `orchestration`) |
+| `unitycatalog` | `unitycatalog` | `UC_DB_PASSWORD` | [Unity Catalog](unity-catalog.md) (profile `uc`, experimental); criado a cada `just up`, vazio enquanto o profile está desligado |
 
-O one-shot `postgres-init` os cria e os mantém alinhados com o `.env`. Ele roda a **cada** `just up`, como superusuário, com o script `conf/postgres/init-databases.sql`, e é idempotente. Cria os roles e bancos que faltam, redefine a senha de cada role para o valor do `.env`, faz cada role dono do próprio banco e revoga o acesso dos demais a ele. Trocar uma senha no `.env` exige, portanto, só o `just up` (`just up bi` para a `SUPERSET_DB_PASSWORD` e `just up orchestration` para a `AIRFLOW_DB_PASSWORD`, porque um `just up` simples não recria o Superset nem o Airflow; para a senha do superusuário, que é diferente, veja [Variáveis de ambiente](../configuration/environment.md)). As senhas dos serviços só são visíveis ao `postgres-init`, nunca ao container `postgres`. Os serviços que precisam de um banco esperam o one-shot com `condition: service_completed_successfully`.
+O one-shot `postgres-init` os cria e os mantém alinhados com o `.env`. Ele roda a **cada** `just up`, como superusuário, com o script `conf/postgres/init-databases.sql`, e é idempotente. Cria os roles e bancos que faltam, redefine a senha de cada role para o valor do `.env`, faz cada role dono do próprio banco e revoga o acesso dos demais a ele. Trocar uma senha no `.env` exige, portanto, só o `just up` (`just up bi` para a `SUPERSET_DB_PASSWORD` e `just up orchestration` para a `AIRFLOW_DB_PASSWORD` e `just up uc` para a `UC_DB_PASSWORD`, porque um `just up` simples não recria o Superset, o Airflow nem o servidor do Unity Catalog; para a senha do superusuário, que é diferente, veja [Variáveis de ambiente](../configuration/environment.md)). As senhas dos serviços só são visíveis ao `postgres-init`, nunca ao container `postgres`. Os serviços que precisam de um banco esperam o one-shot com `condition: service_completed_successfully`.
 
 ## Armazenamento
 

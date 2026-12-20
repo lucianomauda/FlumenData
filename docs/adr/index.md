@@ -21,3 +21,4 @@ An ADR is not rewritten when the stack changes. A new decision that replaces an 
 | [ADR-009](0009-engine-benchmark.md) | Engine benchmark: queries derived from TPC-H, one CPU and memory budget for every engine, the same Parquet files from RustFS | Accepted, implemented in tasks 4.0 to 4.5 ([plan](../roadmap/v2-plan.md)) |
 | [ADR-010](0010-docs-mkdocs-i18n.md) | Documentation with MkDocs Material and static i18n | Accepted |
 | [ADR-011](0011-python-313.md) | Python 3.13 everywhere PySpark runs | Accepted |
+| [ADR-012](0012-unity-catalog.md) | Unity Catalog OSS 0.8 proof of concept (profile `uc`): what works, what does not, and the go/no-go | Accepted (2026-12-20, owner confirmed the no-go), implemented in task 5.3 |

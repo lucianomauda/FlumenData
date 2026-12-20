@@ -87,13 +87,16 @@ include:
   - path: compose/bench.yaml
     project_directory: .
     env_file: *env-files
+  # Unity Catalog 0.8 proof of concept (profile uc, images/unitycatalog, configuration in conf/unitycatalog).
+  - path: compose/uc.yaml
+    project_directory: .
+    env_file: *env-files
   # Gateway (profile gateway, task 5.1): Caddy, the one TLS entry for the LAN. compose/gateway-mode.yaml (NOT an include:
-  #  selects it through COMPOSE_FILE) removes the published ports of Superset and Airflow and turns on
+  # `just gateway-on` selects it through COMPOSE_FILE) removes the published ports of Superset and Airflow and turns on
   # their proxy trust.
   - path: compose/gateway.yaml
     project_directory: .
     env_file: *env-files
-  # Later phases add: uc.
 
 # Networks (segmentation, plan condition H1)
 #
@@ -107,7 +110,8 @@ include:
 #             block manager) and the Spark UIs. Joined ONLY by the services that
 #             need it: hive-metastore, the Spark roles, and the two backends they
 #             read and write (rustfs, postgres), which sit on both networks.
-#             Trino (profiles sql, bi) joins it too (it needs the metastore). A client container
+#             Trino (profiles sql, bi) joins it too (it needs the metastore), and so does the Unity Catalog
+#             server (profile uc, experimental, its API has no authentication). A client container
 #             on `default` has no route to this network, so HMS and Spark RPC are
 #             unreachable from it by construction, not by firewall rule.
 #

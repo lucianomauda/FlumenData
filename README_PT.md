@@ -170,7 +170,7 @@ graph TB
     class tools,engines,foundation,USERS layer
 ```
 
-As cores são as do diagrama da situação atual. A caixa roxa com borda tracejada ainda não existe; ela mostra a fase que a traz, e também será opcional. O gateway (`just gateway-on`) também fica na frente das UIs do Spark, do Spark Connect, do Trino e do RustFS. O Unity Catalog é uma prova de conceito que termina numa decisão: até lá, o catálogo continua sendo o Hive Metastore.
+As cores são as do diagrama da situação atual. A caixa roxa com borda tracejada é o Unity Catalog. O gateway (`just gateway-on`) também fica na frente das UIs do Spark, do Spark Connect, do Trino e do RustFS. A prova de conceito do Unity Catalog está concluída: a recomendação é no-go como catálogo padrão, então o Hive Metastore continua sendo o catálogo e o Unity Catalog fica como um profile experimental opcional, o `uc` ([Unity Catalog](docs/services/unity-catalog.pt.md), [ADR-012](docs/adr/0012-unity-catalog.pt.md)).
 
 ## Requisitos
 
