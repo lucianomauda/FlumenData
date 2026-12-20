@@ -1,0 +1,10 @@
+# The build context is the repository root; send only what the Dockerfile uses.
+*
+!images/unitycatalog/flatten.sh
+!images/unitycatalog/entrypoint.sh
+!images/unitycatalog/healthcheck.sh
+!images/unitycatalog/bootstrap.sh
+!images/unitycatalog/verify-build.sh
+!images/unitycatalog/classpath-amd64.txt
+!images/unitycatalog/classpath-arm64.txt
+!conf/unitycatalog/

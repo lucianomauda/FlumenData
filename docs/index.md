@@ -172,7 +172,7 @@ graph TB
     class tools,engines,foundation,USERS layer
 ```
 
-The colours are those of the diagram of today. Purple boxes with a dashed border do not exist yet; each one shows the phase that brings it, and they will be optional too. The gateway will also front the Spark UIs, Spark Connect, Trino and RustFS. Unity Catalog is a proof of concept that ends in a decision: the Hive Metastore stays the catalog until then.
+The colours are those of the diagram of today. Purple boxes with a dashed border do not exist yet; each one shows the phase that brings it, and they will be optional too. The gateway will also front the Spark UIs, Spark Connect, Trino and RustFS. The Unity Catalog proof of concept is done: the recommendation is no-go as the default catalog, so the Hive Metastore stays the catalog and Unity Catalog remains an optional experimental profile, `uc` ([Unity Catalog](services/unity-catalog.md), [ADR-012](adr/0012-unity-catalog.md)).
 
 The tasks, decisions and acceptance criteria of every phase are in the [FlumenData 2.0 plan](roadmap/v2-plan.md).
 

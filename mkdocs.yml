@@ -155,6 +155,7 @@ nav:
       - Trino: services/trino.md
       - Superset: services/superset.md
       - Airflow: services/airflow.md
+      - Unity Catalog (experimental): services/unity-catalog.md
   - Configuration:
       - Environment Variables: configuration/environment.md
       - Commands: configuration/commands.md
@@ -183,5 +184,6 @@ nav:
       - ADR-009 Engine benchmark: adr/0009-engine-benchmark.md
       - ADR-010 Documentation: adr/0010-docs-mkdocs-i18n.md
       - ADR-011 Python 3.13: adr/0011-python-313.md
+      - ADR-012 Unity Catalog: adr/0012-unity-catalog.md
   - Roadmap:
       - FlumenData 2.0 plan: roadmap/v2-plan.md

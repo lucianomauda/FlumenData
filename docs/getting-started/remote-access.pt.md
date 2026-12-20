@@ -30,7 +30,7 @@ O Spark Connect não tem autenticação: quem o alcança executa código com a c
 
 O loopback protege contra outros computadores, não contra outros usuários: o `127.0.0.1` vale por host, não por usuário, então qualquer conta ou processo local da máquina alcança esses endpoints. Mantenha a stack em um host em que você confia em todos que podem fazer login.
 
-O PostgreSQL (5432), o Hive Metastore (9083), o RPC do Spark master (7077), o servidor de submissão REST do master (6066, desligado), a UI do worker (8081), o RPC do driver e o block manager (7078, 7079) e a UI da aplicação (4040) nunca são publicados.
+O PostgreSQL (5432), o Hive Metastore (9083), o RPC do Spark master (7077), o servidor de submissão REST do master (6066, desligado), a UI do worker (8081), o RPC do driver e o block manager (7078, 7079) e a UI da aplicação (4040) nunca são publicados. O mesmo vale para o servidor experimental do Unity Catalog (8080, profile `uc`): ele não tem login, então nunca é publicado e o gateway nunca o roteia ([Unity Catalog](../services/unity-catalog.md)).
 
 O `scripts/check-pins.sh` roda na CI e em `just init`, `just up`, `just config`, `just scale-on` e `just test`; um `docker compose up` simples não o executa, então rode-o você mesmo depois de qualquer mudança no `.env` se subir a stack assim. Ele se recusa a continuar quando qualquer uma destas condições ocorre:
 

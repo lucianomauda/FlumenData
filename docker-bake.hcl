@@ -271,6 +271,42 @@ variable "JACKSON_DATATYPE_JDK8_SHA256" {
     error_message = "JACKSON_DATATYPE_JDK8_SHA256 is not set: build through 'just build' (see the header)."
   }
 }
+variable "UNITYCATALOG_VERSION" {
+  validation {
+    condition     = UNITYCATALOG_VERSION != null && UNITYCATALOG_VERSION != ""
+    error_message = "UNITYCATALOG_VERSION is not set: build through 'just build' (see the header)."
+  }
+}
+variable "UNITYCATALOG_IMAGE" {
+  validation {
+    condition     = UNITYCATALOG_IMAGE != null && UNITYCATALOG_IMAGE != ""
+    error_message = "UNITYCATALOG_IMAGE is not set: build through 'just build' (see the header)."
+  }
+}
+variable "UNITYCATALOG_SPARK_ARTIFACT" {
+  validation {
+    condition     = UNITYCATALOG_SPARK_ARTIFACT != null && UNITYCATALOG_SPARK_ARTIFACT != ""
+    error_message = "UNITYCATALOG_SPARK_ARTIFACT is not set: build through 'just build' (see the header)."
+  }
+}
+variable "UNITYCATALOG_SPARK_SHA256" {
+  validation {
+    condition     = UNITYCATALOG_SPARK_SHA256 != null && UNITYCATALOG_SPARK_SHA256 != ""
+    error_message = "UNITYCATALOG_SPARK_SHA256 is not set: build through 'just build' (see the header)."
+  }
+}
+variable "UNITYCATALOG_CLIENT_SHA256" {
+  validation {
+    condition     = UNITYCATALOG_CLIENT_SHA256 != null && UNITYCATALOG_CLIENT_SHA256 != ""
+    error_message = "UNITYCATALOG_CLIENT_SHA256 is not set: build through 'just build' (see the header)."
+  }
+}
+variable "UNITYCATALOG_HADOOP_SHA256" {
+  validation {
+    condition     = UNITYCATALOG_HADOOP_SHA256 != null && UNITYCATALOG_HADOOP_SHA256 != ""
+    error_message = "UNITYCATALOG_HADOOP_SHA256 is not set: build through 'just build' (see the header)."
+  }
+}
 variable "POSTGRES_JDBC_VERSION" {
   validation {
     condition     = POSTGRES_JDBC_VERSION != null && POSTGRES_JDBC_VERSION != ""
@@ -376,7 +412,7 @@ variable "UV_LOCK_ARGS" {
 # ---- targets --------------------------------------------------------------------
 # Every image: what CI builds, scans, records and checks for reproducibility.
 group "default" {
-  targets = ["hive", "spark", "tests", "jupyter", "superset", "airflow", "bench"]
+  targets = ["hive", "spark", "tests", "jupyter", "superset", "airflow", "bench", "unitycatalog"]
 }
 
 # The images of the core stack (`just build stack`); the tests image is built by `just test`.
@@ -442,6 +478,7 @@ target "spark" {
     "io.flumendata.component.hadoop-aws"       = HADOOP_AWS_VERSION
     "io.flumendata.component.aws-sdk"          = AWS_SDK_BUNDLE_VERSION
     "io.flumendata.component.delta"            = DELTA_VERSION
+    "io.flumendata.component.unitycatalog"     = UNITYCATALOG_VERSION
     "io.flumendata.component.python"           = PYTHON_VERSION
     "io.flumendata.component.hive-client"      = HIVE_VERSION
     "io.flumendata.component.hive-client-shim" = SPARK_HIVE_METASTORE_SHIM
@@ -480,6 +517,11 @@ target "spark" {
     DELTA_UNITYCATALOG_HADOOP_SHA256 = DELTA_UNITYCATALOG_HADOOP_SHA256
     JACKSON_DATATYPE_JDK8_VERSION    = JACKSON_DATATYPE_JDK8_VERSION
     JACKSON_DATATYPE_JDK8_SHA256     = JACKSON_DATATYPE_JDK8_SHA256
+    UNITYCATALOG_VERSION             = UNITYCATALOG_VERSION
+    UNITYCATALOG_SPARK_ARTIFACT      = UNITYCATALOG_SPARK_ARTIFACT
+    UNITYCATALOG_SPARK_SHA256        = UNITYCATALOG_SPARK_SHA256
+    UNITYCATALOG_CLIENT_SHA256       = UNITYCATALOG_CLIENT_SHA256
+    UNITYCATALOG_HADOOP_SHA256       = UNITYCATALOG_HADOOP_SHA256
     POSTGRES_JDBC_VERSION            = POSTGRES_JDBC_VERSION
     POSTGRES_JDBC_SHA256             = POSTGRES_JDBC_SHA256
   }
@@ -627,6 +669,28 @@ target "bench" {
     DUCKDB_HTTPFS_SHA256_AARCH64     = DUCKDB_HTTPFS_SHA256_AARCH64
     DUCKDB_TPCH_SHA256_X86_64        = DUCKDB_TPCH_SHA256_X86_64
     DUCKDB_TPCH_SHA256_AARCH64       = DUCKDB_TPCH_SHA256_AARCH64
+  }
+}
+
+# Unity Catalog server (task 5.3, profile `uc`, a proof of concept): the jars of the pinned upstream image on the patched
+# Temurin JRE of the Hive Metastore image. Not in the "stack" group; `just up uc` builds it.
+target "unitycatalog" {
+  inherits   = ["_common"]
+  dockerfile = "images/unitycatalog/Dockerfile"
+  tags       = ["flumendata.local/unitycatalog:${UNITYCATALOG_VERSION}"]
+  output     = ["type=docker,rewrite-timestamp=true"]
+  labels = {
+    "org.opencontainers.image.title"       = "FlumenData Unity Catalog"
+    "org.opencontainers.image.version"     = UNITYCATALOG_VERSION
+    "org.opencontainers.image.revision"    = GIT_REVISION
+    "io.flumendata.component.unitycatalog" = UNITYCATALOG_VERSION
+  }
+  args = {
+    SOURCE_DATE_EPOCH       = SOURCE_DATE_EPOCH
+    UBUNTU_SNAPSHOT         = UBUNTU_SNAPSHOT
+    UNITYCATALOG_IMAGE      = UNITYCATALOG_IMAGE
+    UNITYCATALOG_VERSION    = UNITYCATALOG_VERSION
+    HIVE_RUNTIME_BASE_IMAGE = HIVE_RUNTIME_BASE_IMAGE
   }
 }
 

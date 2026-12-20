@@ -1,5 +1,6 @@
 # PostgreSQL (core), the image pinned as POSTGRES_IMAGE. One server, one
-# database + one role per service: metastore, superset, airflow.
+# database + one role per service: metastore, superset, airflow and unitycatalog
+# (the last one for the proof of concept of the `uc` profile).
 #
 # - Not published to the host: services reach it as postgres:5432 on the stack
 #   network; humans use `just psql`.
@@ -99,6 +100,7 @@ services:
       METASTORE_DB_PASSWORD: ${METASTORE_DB_PASSWORD:?run "just init" to generate secrets in .env}
       SUPERSET_DB_PASSWORD: ${SUPERSET_DB_PASSWORD:?run "just init" to generate secrets in .env}
       AIRFLOW_DB_PASSWORD: ${AIRFLOW_DB_PASSWORD:?run "just init" to generate secrets in .env}
+      UC_DB_PASSWORD: ${UC_DB_PASSWORD:?run "just init" to generate secrets in .env}
     entrypoint: ["psql", "-X", "-v", "ON_ERROR_STOP=1", "-f", "/init/init-databases.sql"]
     volumes:
       - ./conf/postgres/init-databases.sql:/init/init-databases.sql:ro

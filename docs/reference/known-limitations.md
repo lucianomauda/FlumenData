@@ -14,6 +14,7 @@ Behaviours of the stack that can surprise you, with the reason and what to do ab
 | [Superset: the row-number column and the maps](#superset-display) | The SQL Lab result table and charts on a map | Cosmetic: the data is not affected; nothing to do |
 | [Findings in the Superset image](#superset-image-findings) | Vulnerability scan | Accepted, with conditions; keep the guards of Superset and add no results backend or special connection kinds |
 | [Findings in the Airflow image](#airflow-image-findings) | Vulnerability scan | Accepted, with conditions; keep the login guard, the sealed container and the DAGs you trust |
+| [Unity Catalog (experimental)](#unity-catalog) | Profile `uc` | Off by default; Spark only, not seen by Trino or Superset, grants not enforced in storage |
 
 ## Local data through Spark Connect {#local-data}
 
@@ -146,3 +147,17 @@ What this asks of you:
 - **Do not configure Kerberos, LDAP or OAuth.** The findings in the Kerberos libraries assume nobody negotiates them.
 - **Keep the proxy-header setting off** while port 8085 is published; only the gateway of phase 5 may be that proxy, after a review.
 - **Read the security advisories of Airflow by hand.** The scan sees Debian packages, not the Python libraries of Airflow and its providers, so a published vulnerability in them shows up only in the Apache Airflow security page (<https://security.apache.org/projects/airflow/>) and in the CVE records, before a new release moves the lock.
+
+## Unity Catalog (experimental) {#unity-catalog}
+
+The `uc` profile is a proof of concept and the Hive Metastore stays the catalog ([Unity Catalog](../services/unity-catalog.md), [ADR-012](../adr/0012-unity-catalog.md)). Within the profile:
+
+- **Trino and Superset do not see it.** `uc` is not a Trino catalog (`Catalog 'uc' not found`), and Superset reads only through Trino. Use Spark Connect.
+- **Managed tables are read only through the catalog.** They are catalog-managed Delta tables (reader version 3), and Delta blocks path access to them: registering one in the Hive Metastore from Spark fails with `DELTA_PATH_BASED_ACCESS_TO_CATALOG_MANAGED_TABLE_BLOCKED`, so it cannot be registered there for Trino. Trino's own `register_table` is switched off in this stack, so Trino was not tested on a managed path. To give Trino the data, copy it with `CREATE TABLE spark_catalog... AS SELECT`, or use an external table and register its location in the Hive Metastore. Read that registration through Trino's read-only `delta_ro` catalog and write the table only through `uc`: an external table also commits through `_delta_log/_staged_commits/`, and one writer per table is the rule.
+- **Create managed tables without `LOCATION`.** The server chooses the path under `s3://lakehouse/uc/`.
+- **Create external tables only under `s3://lakehouse/uc-external/`.** The server refuses a path outside any external location, but it wrongly accepts one under the managed root `s3://lakehouse/uc/`: do not use it.
+- **A dropped managed table frees its files about three minutes later**, when the server's cleanup worker runs. An external table's files are never touched.
+- **The catalog has no `default` schema**, and `DROP SCHEMA` needs `CASCADE` when the schema has tables.
+- **Grants are not enforced in storage.** The server sends only the endpoint (`static-key-vending=endpoint-only`) and Spark keeps its own workload S3 key, so anyone who holds that key reads every object whatever Unity Catalog says.
+- **There is no authorization.** The API has no login: only the `cluster` network protects it, it is never published and the gateway never routes it. Turning authorization on needs a stable signing key, tokens for the healthcheck, the bootstrap and Spark, and an external identity provider for per-user tokens; none of it is set up.
+- **Findings in the image.** The scan of the `unitycatalog` image reports 8 HIGH findings in jars of the server's own classpath (Jackson, guava, snappy-java), accepted under hard condition **H13**: internal network only, no published port, not routed by the gateway. The table is on the [compatibility page](compatibility.md#accepted-trivy-findings-in-the-built-images). Publishing the port or routing it through the gateway reopens them.
