@@ -2,490 +2,532 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/"/>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/adr/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/adr/"/>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/adr/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/adr/0001-rustfs-object-storage/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/adr/0001-rustfs-object-storage/"/>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/adr/0001-rustfs-object-storage/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/adr/0002-hive-metastore-catalog/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/adr/0002-hive-metastore-catalog/"/>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/adr/0002-hive-metastore-catalog/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/adr/0003-spark-delta-connect/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/adr/0003-spark-delta-connect/"/>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/adr/0003-spark-delta-connect/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/adr/0004-airflow-orchestration/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/adr/0004-airflow-orchestration/"/>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/adr/0004-airflow-orchestration/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/adr/0005-compose-include-profiles/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/adr/0005-compose-include-profiles/"/>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/adr/0005-compose-include-profiles/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/adr/0006-reproducibility/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/adr/0006-reproducibility/"/>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/adr/0006-reproducibility/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/adr/0007-spark-workers/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/adr/0007-spark-workers/"/>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/adr/0007-spark-workers/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/adr/0008-remote-access/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/adr/0008-remote-access/"/>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/adr/0008-remote-access/"/>
     </url>
     <url>
+        <loc>https://lucianomauda.github.io/FlumenData/adr/0009-engine-benchmark/</loc>
+        <lastmod>2026-12-20</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/adr/0009-engine-benchmark/"/>
+        <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/adr/0009-engine-benchmark/"/>
+    </url>
+    <url>
         <loc>https://lucianomauda.github.io/FlumenData/adr/0010-docs-mkdocs-i18n/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/adr/0010-docs-mkdocs-i18n/"/>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/adr/0010-docs-mkdocs-i18n/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/adr/0011-python-313/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/adr/0011-python-313/"/>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/adr/0011-python-313/"/>
     </url>
     <url>
+        <loc>https://lucianomauda.github.io/FlumenData/benchmark/add-an-engine/</loc>
+        <lastmod>2026-12-20</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/benchmark/add-an-engine/"/>
+        <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/benchmark/add-an-engine/"/>
+    </url>
+    <url>
+        <loc>https://lucianomauda.github.io/FlumenData/benchmark/methodology/</loc>
+        <lastmod>2026-12-20</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/benchmark/methodology/"/>
+        <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/benchmark/methodology/"/>
+    </url>
+    <url>
         <loc>https://lucianomauda.github.io/FlumenData/configuration/commands/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/configuration/commands/"/>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/configuration/commands/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/configuration/environment/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/configuration/environment/"/>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/configuration/environment/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/development/testing/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/development/testing/"/>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/development/testing/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/getting-started/architecture/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/getting-started/architecture/"/>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/getting-started/architecture/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/getting-started/host-setup/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/getting-started/host-setup/"/>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/getting-started/host-setup/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/getting-started/installation/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/getting-started/installation/"/>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/getting-started/installation/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/getting-started/quickstart/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/getting-started/quickstart/"/>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/getting-started/quickstart/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/getting-started/remote-access/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/getting-started/remote-access/"/>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/getting-started/remote-access/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/getting-started/upgrade-from-1x/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/getting-started/upgrade-from-1x/"/>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/getting-started/upgrade-from-1x/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/guides/cluster-size/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/guides/cluster-size/"/>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/guides/cluster-size/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/guides/example-notebooks/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/guides/example-notebooks/"/>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/guides/example-notebooks/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/guides/vscode/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/guides/vscode/"/>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/guides/vscode/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/reference/compatibility/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/reference/compatibility/"/>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/reference/compatibility/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/reference/known-limitations/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/reference/known-limitations/"/>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/reference/known-limitations/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/roadmap/v2-plan/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/roadmap/v2-plan/"/>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/roadmap/v2-plan/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/services/airflow/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/services/airflow/"/>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/services/airflow/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/services/hive/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/services/hive/"/>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/services/hive/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/services/jupyterlab/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/services/jupyterlab/"/>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/services/jupyterlab/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/services/postgres/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/services/postgres/"/>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/services/postgres/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/services/rustfs/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/services/rustfs/"/>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/services/rustfs/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/services/spark/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/services/spark/"/>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/services/spark/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/services/superset/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/services/superset/"/>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/services/superset/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/services/trino/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/services/trino/"/>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/services/trino/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/pt/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/"/>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/pt/adr/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/adr/"/>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/adr/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/pt/adr/0001-rustfs-object-storage/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/adr/0001-rustfs-object-storage/"/>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/adr/0001-rustfs-object-storage/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/pt/adr/0002-hive-metastore-catalog/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/adr/0002-hive-metastore-catalog/"/>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/adr/0002-hive-metastore-catalog/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/pt/adr/0003-spark-delta-connect/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/adr/0003-spark-delta-connect/"/>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/adr/0003-spark-delta-connect/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/pt/adr/0004-airflow-orchestration/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/adr/0004-airflow-orchestration/"/>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/adr/0004-airflow-orchestration/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/pt/adr/0005-compose-include-profiles/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/adr/0005-compose-include-profiles/"/>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/adr/0005-compose-include-profiles/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/pt/adr/0006-reproducibility/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/adr/0006-reproducibility/"/>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/adr/0006-reproducibility/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/pt/adr/0007-spark-workers/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/adr/0007-spark-workers/"/>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/adr/0007-spark-workers/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/pt/adr/0008-remote-access/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/adr/0008-remote-access/"/>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/adr/0008-remote-access/"/>
     </url>
     <url>
+        <loc>https://lucianomauda.github.io/FlumenData/pt/adr/0009-engine-benchmark/</loc>
+        <lastmod>2026-12-20</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/adr/0009-engine-benchmark/"/>
+        <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/adr/0009-engine-benchmark/"/>
+    </url>
+    <url>
         <loc>https://lucianomauda.github.io/FlumenData/pt/adr/0010-docs-mkdocs-i18n/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/adr/0010-docs-mkdocs-i18n/"/>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/adr/0010-docs-mkdocs-i18n/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/pt/adr/0011-python-313/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/adr/0011-python-313/"/>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/adr/0011-python-313/"/>
     </url>
     <url>
+        <loc>https://lucianomauda.github.io/FlumenData/pt/benchmark/add-an-engine/</loc>
+        <lastmod>2026-12-20</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/benchmark/add-an-engine/"/>
+        <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/benchmark/add-an-engine/"/>
+    </url>
+    <url>
+        <loc>https://lucianomauda.github.io/FlumenData/pt/benchmark/methodology/</loc>
+        <lastmod>2026-12-20</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/benchmark/methodology/"/>
+        <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/benchmark/methodology/"/>
+    </url>
+    <url>
         <loc>https://lucianomauda.github.io/FlumenData/pt/configuration/commands/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/configuration/commands/"/>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/configuration/commands/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/pt/configuration/environment/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/configuration/environment/"/>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/configuration/environment/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/pt/development/testing/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/development/testing/"/>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/development/testing/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/pt/getting-started/architecture/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/getting-started/architecture/"/>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/getting-started/architecture/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/pt/getting-started/host-setup/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/getting-started/host-setup/"/>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/getting-started/host-setup/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/pt/getting-started/installation/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/getting-started/installation/"/>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/getting-started/installation/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/pt/getting-started/quickstart/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/getting-started/quickstart/"/>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/getting-started/quickstart/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/pt/getting-started/remote-access/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/getting-started/remote-access/"/>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/getting-started/remote-access/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/pt/getting-started/upgrade-from-1x/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/getting-started/upgrade-from-1x/"/>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/getting-started/upgrade-from-1x/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/pt/guides/cluster-size/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/guides/cluster-size/"/>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/guides/cluster-size/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/pt/guides/example-notebooks/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/guides/example-notebooks/"/>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/guides/example-notebooks/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/pt/guides/vscode/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/guides/vscode/"/>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/guides/vscode/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/pt/reference/compatibility/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/reference/compatibility/"/>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/reference/compatibility/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/pt/reference/known-limitations/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/reference/known-limitations/"/>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/reference/known-limitations/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/pt/roadmap/v2-plan/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/roadmap/v2-plan/"/>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/roadmap/v2-plan/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/pt/services/airflow/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/services/airflow/"/>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/services/airflow/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/pt/services/hive/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/services/hive/"/>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/services/hive/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/pt/services/jupyterlab/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/services/jupyterlab/"/>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/services/jupyterlab/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/pt/services/postgres/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/services/postgres/"/>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/services/postgres/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/pt/services/rustfs/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/services/rustfs/"/>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/services/rustfs/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/pt/services/spark/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/services/spark/"/>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/services/spark/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/pt/services/superset/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/services/superset/"/>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/services/superset/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/pt/services/trino/</loc>
-        <lastmod>2026-12-18</lastmod>
+        <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/services/trino/"/>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/services/trino/"/>
