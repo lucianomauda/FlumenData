@@ -32,8 +32,18 @@ RUN_PREFIX = re.compile(r"^fdsmoke/[0-9a-f]{8}/([a-z0-9_]+/)*$")
 STALE_AFTER_SECONDS = 3600
 
 
-def pytest_collection_modifyitems(items):
-    """Name order is the run order (pytest keeps file order, this makes it explicit)."""
+def pytest_collection_modifyitems(config, items):
+    """Name order is the run order (pytest keeps file order, this makes it explicit).
+
+    The gateway probe (GATEWAY_PROBE=1, container `gateway-probe` of compose/tests.yaml) is on the `edge` network only
+    and runs test_15_gateway.py alone: whatever else a command line names (`just test test_03_delta.py`) is
+    deselected there instead of failing on a service the probe cannot reach."""
+    if os.environ.get("GATEWAY_PROBE") == "1":
+        keep = [item for item in items if item.path.name == "test_15_gateway.py"]
+        dropped = [item for item in items if item.path.name != "test_15_gateway.py"]
+        if dropped:
+            config.hook.pytest_deselected(items=dropped)
+        items[:] = keep
     items.sort(key=lambda item: item.path.name)
 
 

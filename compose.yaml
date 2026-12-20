@@ -87,7 +87,13 @@ include:
   - path: compose/bench.yaml
     project_directory: .
     env_file: *env-files
-  # Later phases add: gateway, uc.
+  # Gateway (profile gateway, task 5.1): Caddy, the one TLS entry for the LAN. compose/gateway-mode.yaml (NOT an include:
+  #  selects it through COMPOSE_FILE) removes the published ports of Superset and Airflow and turns on
+  # their proxy trust.
+  - path: compose/gateway.yaml
+    project_directory: .
+    env_file: *env-files
+  # Later phases add: uc.
 
 # Networks (segmentation, plan condition H1)
 #
@@ -111,6 +117,12 @@ include:
 #             the Docker API, through a proxy that allows four calls on one container name. It is separate from
 #             `default` so that no other client (JupyterLab, Superset, a notebook) can reach the proxy.
 #
+#   gateway   "flumendata_gateway" (profile gateway): `internal: true`, a FIXED subnet (GATEWAY_SUBNET) and a fixed address for
+#             Caddy (GATEWAY_PROXY_IP), which lies OUTSIDE the dynamic range GATEWAY_IP_RANGE. Joined ONLY by caddy, superset and
+#             airflow: the two applications trust X-Forwarded-For and -Proto from that one address and from nobody else.
+#   edge      "flumendata_edge" (profile gateway): `internal: true`, the LAN-like side. Joined ONLY by caddy and the test probe
+#             gateway-probe (profile test): a client with a route to the gateway and to nothing else (no host, no internet).
+#
 #   Only spark-connect is on both networks as a Spark role: clients reach it on
 #   `default`, the executors reach its driver on `cluster` through the alias
 #   spark-driver (its RPC and block-manager sockets are bound to that address only).
@@ -128,6 +140,18 @@ networks:
     name: flumendata_cluster
   internal:
     name: flumendata_internal
+    internal: true
+  # `internal: true` on both: no route out of them, and Caddy publishes its ports through `default`. The ip_range keeps
+  # Docker's dynamic addresses (superset, airflow, the probe) away from GATEWAY_PROXY_IP, which only Caddy may hold.
+  gateway:
+    name: flumendata_gateway
+    internal: true
+    ipam:
+      config:
+        - subnet: ${GATEWAY_SUBNET:-172.30.254.0/24}
+          ip_range: ${GATEWAY_IP_RANGE:-172.30.254.128/25}
+  edge:
+    name: flumendata_edge
     internal: true
 
 # Volumes shared by two included files (a fragment may only name a volume that its own file or this one defines):

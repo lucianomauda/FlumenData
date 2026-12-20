@@ -60,7 +60,23 @@ if [ "${1:-}" = "--set" ]; then
   echo "$key updated in .env"
   exit 0
 fi
-[ "$#" -eq 0 ] || { echo "usage: $0 [--set KEY]" >&2; exit 2; }
+# --clear KEY: remove the KEY= lines from the existing .env. Used by `just gateway-off` for COMPOSE_PROFILES and
+# COMPOSE_FILE: --set refuses an empty value, and an empty COMPOSE_FILE is an error of Compose (it reads "" as a path),
+# so the line has to go. Same atomic write as set_value.
+if [ "${1:-}" = "--clear" ]; then
+  key="${2:-}"
+  [[ "$key" =~ ^(COMPOSE_PROFILES|COMPOSE_FILE)$ ]] || { echo "usage: $0 --clear COMPOSE_PROFILES|COMPOSE_FILE" >&2; exit 2; }
+  [ -f "$env_file" ] || { echo "error: no .env yet: run 'just init' first" >&2; exit 1; }
+  real="$(readlink -f -- "$env_file")"
+  tmp="$(mktemp "$(dirname -- "$real")/.env.XXXXXX")"
+  K="$key" awk 'BEGIN { k = ENVIRON["K"] } index($0, k "=") != 1 { print }' "$real" > "$tmp"
+  chmod 600 "$tmp"
+  mv -- "$tmp" "$real"
+  tmp=""
+  echo "$key removed from .env"
+  exit 0
+fi
+[ "$#" -eq 0 ] || { echo "usage: $0 [--set KEY | --clear KEY]" >&2; exit 2; }
 
 created=0
 if [ ! -f "$env_file" ]; then
@@ -91,6 +107,8 @@ secrets=(
   "AIRFLOW_JWT_SECRET:b64"
   "SPARK_AUTH_SECRET:hex"
   "TRINO_SHARED_SECRET:b64"
+  "GATEWAY_PASSWORD:hex"
+  "SPARK_CONNECT_GATEWAY_TOKEN:hex"
 )
 
 # Prints a new value on stdout. Fails (non-zero) if openssl fails or the value
@@ -149,6 +167,8 @@ Credentials are stored in:  $env_file   (never committed, mode 600)
   Spark RPC shared secret:  SPARK_AUTH_SECRET  (spark.authenticate; never on a command line)
   JupyterLab password:      JUPYTER_PASSWORD  (random until you choose yours: just jupyter-password)
   Superset / Airflow admin: SUPERSET_ADMIN_PASSWORD / AIRFLOW_ADMIN_PASSWORD
+  Gateway user (profile gateway): GATEWAY_USER / GATEWAY_PASSWORD  (Spark UIs and Trino through the gateway)
+  Spark Connect token:      SPARK_CONNECT_GATEWAY_TOKEN  (sc://<host>:<port>/;use_ssl=true;token=...)
 Service database passwords are applied to PostgreSQL by the postgres-init
 one-shot on every \`just up\`.
 EOF

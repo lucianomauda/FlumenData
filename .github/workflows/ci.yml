@@ -50,7 +50,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: scripts/ci/lint.sh versions bench-columns trivyignore renovate pins conf relock
+      - run: scripts/ci/lint.sh versions bench-columns trivyignore renovate pins gateway conf relock
 
   pins-remote:
     name: versions.env against the internet (checksums, image digests)
@@ -330,11 +330,26 @@ jobs:
   # worker filled by the `large` module, which this entry skips. Like `bi` it skips `large` (the `core` entry
   # runs it with no optional profile up) and the notebooks (they do not use Airflow). The Airflow image adds
   # 2.01 GB to the runner's disk (uncompressed, base image included) and 0.43 GB to the build cache.
+  #
+  # The `gateway` entry (task 5.1, the Caddy gateway of ADR-008) is a fourth entry on every push and pull
+  # request: the GATEWAY MODE with `bi` and `orchestration` (the two services that move behind the gateway
+  # and lose their published ports). `just gateway-on` writes `gateway` into COMPOSE_PROFILES and
+  # COMPOSE_FILE=compose.yaml:compose/gateway-mode.yaml into the runner's own .env (both are needed:
+  # scripts/check-pins.sh refuses one without the other), so `just up bi orchestration` takes the union of
+  # its arguments and the profiles of .env. `just test` then also runs the gateway probe (tests/test_15_gateway.py,
+  # from the `edge` network, over TLS, with the public root of the gateway's CA) and
+  # scripts/ci/check-gateway-live.sh (no published port on Superset and Airflow). Limits: core 12 GiB +
+  # trino 3 GiB + superset 1 GiB + airflow 1.5 GiB + caddy 0.125 GiB + the tests container 2 GiB = 19.6 GiB,
+  # and the probe container (1 GiB) runs after the tests container has exited; the entry is a claim about
+  # measured use, like the others (its job summary records it). It skips `large` (the `core` entry runs it)
+  # and the notebooks, and runs one example DAG, `example_pyspark_job` through `just dag-run`, for the Airflow
+  # URL of the mode file (the `orchestration` entry runs the others).
   stack:
     name: >-
       Stack + smoke tests (${{ matrix.stack == 'scale' && 'core + scale, shrunk executors'
       || matrix.stack == 'sql' && 'core + sql' || matrix.stack == 'bi' && 'core + bi'
-      || matrix.stack == 'orchestration' && 'core + orchestration' || 'core' }})
+      || matrix.stack == 'orchestration' && 'core + orchestration'
+      || matrix.stack == 'gateway' && 'gateway mode + bi + orchestration' || 'core' }})
     needs: bake
     runs-on: ubuntu-24.04
     timeout-minutes: 75
@@ -342,7 +357,10 @@ jobs:
       fail-fast: false
       matrix:
         # The entry is also the Compose profile it adds to the core (none for `core`).
-        stack: ${{ fromJSON(contains(fromJSON('["schedule", "workflow_dispatch"]'), github.event_name) && '["core", "bi", "orchestration", "sql", "scale"]' || '["core", "bi", "orchestration"]') }}
+        stack: >-
+          ${{ fromJSON(contains(fromJSON('["schedule", "workflow_dispatch"]'), github.event_name)
+          && '["core", "bi", "orchestration", "gateway", "sql", "scale"]'
+          || '["core", "bi", "orchestration", "gateway"]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -405,8 +423,12 @@ jobs:
         run: scripts/ci/size-for-ci.sh
         env:
           CI_ENV_OVERRIDES: ${{ matrix.stack == 'scale' && 'SPARK_EXECUTOR_MEMORY=2g SPARK_WORKER_MEM_LIMIT=3584m' || '' }}
+      # Gateway entry only (task 5.1): the mode goes into the runner's own .env (never a shared one), before `just up`.
+      - name: just gateway-on
+        if: ${{ matrix.stack == 'gateway' }}
+        run: just gateway-on
       - name: just up (waits until every service is healthy)
-        run: just up ${{ matrix.stack != 'core' && matrix.stack || '' }}
+        run: just up ${{ matrix.stack == 'gateway' && 'bi orchestration' || (matrix.stack != 'core' && matrix.stack || '') }}
       # Idle memory of every container, then the memory during the tests, in the job summary.
       - name: Memory at rest
         run: scripts/ci/measure-memory.sh snapshot
@@ -429,6 +451,13 @@ jobs:
       # maintenance. --timeout (seconds, per run) is far above that, for a slower runner: the four limits add up to
       # 37 minutes; with `just bench-data` (20) and the benchmark DAG step (15) below that is 72 of the 75 minutes
       # of the job, the upper bound these steps can add to it.
+      # Gateway entry (task 5.1): one quick DAG through `just dag-run`, a recipe that passes `--profile orchestration` (which
+      # replaces COMPOSE_PROFILES, so the project must still resolve without the gateway profile) and calls the API server
+      # under its /airflow path (AIRFLOW_URL of compose/gateway-mode.yaml).
+      - name: just dag-run example_pyspark_job (gateway mode)
+        if: ${{ matrix.stack == 'gateway' }}
+        timeout-minutes: 10
+        run: just dag-run example_pyspark_job --timeout 480
       - name: just dag-run example_pyspark_job
         if: ${{ matrix.stack == 'orchestration' }}
         timeout-minutes: 10
@@ -456,7 +485,7 @@ jobs:
       # ClassNotFoundException / NoClassDefFoundError since the container started.
       # annotate-tests.sh publishes the names of failed tests as an annotation (readable without a login).
       - name: just test
-        run: scripts/ci/measure-memory.sh run -- scripts/ci/annotate-tests.sh just test ${{ contains(fromJSON('["sql", "bi", "orchestration"]'), matrix.stack) && '-m "not large"' || '' }}
+        run: scripts/ci/measure-memory.sh run -- scripts/ci/annotate-tests.sh just test ${{ contains(fromJSON('["sql", "bi", "orchestration", "gateway"]'), matrix.stack) && '-m "not large"' || '' }}
         env:
           MEASURE_TITLE: just test (${{ matrix.stack }})
       # Task 4.3: the benchmark DAG end to end with the REAL runner and the short `smoke` round (two engines, three
@@ -476,7 +505,7 @@ jobs:
       # the notebooks use neither Trino nor Superset. The orchestration entry skips them for the same
       # reason (the notebooks do not use Airflow), and so that its job stays short.
       - name: just test-notebooks
-        if: ${{ !contains(fromJSON('["sql", "bi", "orchestration"]'), matrix.stack) }}
+        if: ${{ !contains(fromJSON('["sql", "bi", "orchestration", "gateway"]'), matrix.stack) }}
         run: scripts/ci/measure-memory.sh run -- scripts/ci/annotate-tests.sh just test-notebooks
         env:
           MEASURE_TITLE: just test-notebooks (${{ matrix.stack }})

@@ -22,7 +22,8 @@ AUTH_DIR = "/tmp/jupyter-auth"
 HASH_FILE = f"{AUTH_DIR}/password.hash"
 
 password = os.environ.pop("JUPYTER_PASSWORD", "")
-# The same minimum as `just jupyter-password` and the docs, so a hand-edited .env cannot hold less.
+# A floor, so a hand-edited .env cannot hold less. `just jupyter-password` asks for 16 or more (JupyterLab has no login
+# throttle and the gateway serves it to the LAN); the floor stays at 12 so existing installs with 12-15 keep starting.
 if len(password) < 12:
     sys.exit("JUPYTER_PASSWORD is missing or shorter than 12 characters: run 'just init' or 'just jupyter-password'")
 

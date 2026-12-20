@@ -101,3 +101,60 @@ services:
       # at use) is imported by tests/test_14_bench_results.py: read-only, and nothing else of bench/ is run here.
       - ./bench:/bench:ro
     command: ["pytest"]
+
+  # The "LAN" of the gateway tests (task 5.1, tests/test_15_gateway.py; run by `just test` when the gateway is up): the same
+  # image, but on the `edge` network ONLY, where the one other member is the gateway (its name there is `gateway`). Like a
+  # computer on the LAN it reaches Caddy's TLS ports and nothing else: not Spark Connect, not Superset, not a database.
+  # It holds the root certificate of the gateway's CA (GATEWAY_ROOT_PEM: the public certificate, passed by `just test`), the
+  # gateway user and the passwords of the applications it logs in to, the way a person on the LAN would. Same guard as
+  # `tests` in scripts/check-pins.sh (read-only root, cap_drop ALL, not root, ./tests read-only as its one mount), plus:
+  # `edge` is its only network.
+  gateway-probe:
+    extends:
+      file: compose/_common.yaml
+      service: hardened
+    profiles: [test]
+    image: flumendata.local/tests:${SPARK_VERSION:?SPARK_VERSION is defined in versions.env}
+    pull_policy: never
+    restart: "no"
+    mem_limit: 1024m
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    networks:
+      - edge
+    environment:
+      GATEWAY_PROBE: "1"
+      GATEWAY_ROOT_PEM: ${TEST_GATEWAY_ROOT_PEM:-}
+      # What a client of the LAN types: PUBLIC_HOST and the host port. The probe connects to `gateway` (container ports
+      # 8443-8447 of the edge network), checks the certificate against that name and sends this Host header.
+      GATEWAY_PUBLIC_HOST: ${PUBLIC_HOST:-localhost}
+      GATEWAY_PUBLIC_PORT: ${GATEWAY_PORT:-8443}
+      GATEWAY_JUPYTER_PUBLIC_PORT: ${GATEWAY_JUPYTER_PORT:-8447}
+      GATEWAY_USER: ${GATEWAY_USER:-flumen}
+      GATEWAY_PASSWORD: ${GATEWAY_PASSWORD:?run "just init" to generate secrets in .env}
+      SPARK_CONNECT_GATEWAY_TOKEN: ${SPARK_CONNECT_GATEWAY_TOKEN:?run "just init" to generate secrets in .env}
+      # The S3 API through the gateway (the workload key, as a notebook on the LAN would use it) and the CA for boto3.
+      AWS_ENDPOINT_URL: https://gateway:8445
+      AWS_CA_BUNDLE: /tmp/gateway-root.pem
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:?run "just init" to generate secrets in .env}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?run "just init" to generate secrets in .env}
+      AWS_REGION: us-east-1
+      S3_BUCKET: lakehouse
+      SUPERSET_ADMIN_USER: admin
+      SUPERSET_ADMIN_PASSWORD: ${SUPERSET_ADMIN_PASSWORD:?run "just init" to generate secrets in .env}
+      AIRFLOW_ADMIN_USER: admin
+      AIRFLOW_ADMIN_PASSWORD: ${AIRFLOW_ADMIN_PASSWORD:?run "just init" to generate secrets in .env}
+      JUPYTER_PASSWORD: ${JUPYTER_PASSWORD:?run "just init" to generate secrets in .env}
+      # Which optional services are running (set by `just test`), as for `tests`.
+      RUNNING_SERVICES: ${TEST_RUNNING_SERVICES:-}
+      CI: ${CI:-}
+    volumes:
+      - ./tests:/tests:ro
+    # Writes the root certificate to a file (boto3 and gRPC read a path), then runs the command.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - printf '%s' "$$GATEWAY_ROOT_PEM" > /tmp/gateway-root.pem && exec "$$@"
+      - probe
+    command: ["pytest", "test_15_gateway.py"]

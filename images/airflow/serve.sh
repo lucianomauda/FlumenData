@@ -19,8 +19,8 @@
 #
 # Stop (SIGTERM from `docker stop`, or one process died). It must end inside Compose's stop_grace_period (30 s),
 # or Docker kills the container, and with it the tasks, without a word. The order matters: a task reports its
-# result to the api-server (http://localhost:8080/execution/), so the api-server must stay up while the tasks
-# finish. Therefore:
+# result to the api-server (http://localhost:8080/execution/, or /airflow/execution/ in gateway mode), so the
+# api-server must stay up while the tasks finish. Therefore:
 #   1. SCHEDULER_STOP_SECONDS (18): the scheduler gets SIGTERM and the time to let the running tasks end. It does
 #      not start new ones. A task that ends within this time is recorded as success.
 #   2. The others get SIGTERM and ONE shared limit of STOP_SECONDS (8) together, then SIGKILL. Total at most
@@ -103,7 +103,18 @@ prune_logs
 # --skip-serve-logs: the scheduler and the triggerer would each start a log server (ports 8793 and 8794, on
 # all interfaces of the client network). The api-server reads the task logs from the local volume, and this
 # container is the only one that writes them, so the servers are not needed.
-start api-server airflow api-server
+# Gateway mode (compose/gateway-mode.yaml): AIRFLOW_PROXY_HEADERS=1 makes the api-server read X-Forwarded-For and
+# -Proto, and FORWARDED_ALLOW_IPS (read by uvicorn) limits that to the gateway's one fixed address. Never on
+# otherwise: with the port published any client could forge the header.
+api_flags=()
+case "${AIRFLOW_PROXY_HEADERS:-}" in
+  1) [ -n "${FORWARDED_ALLOW_IPS:-}" ] && [ "${FORWARDED_ALLOW_IPS:-}" != "*" ] \
+       || { echo "airflow: AIRFLOW_PROXY_HEADERS=1 needs FORWARDED_ALLOW_IPS set to the gateway address (not *)" >&2; exit 1; }
+     api_flags=(--proxy-headers) ;;
+  '') ;;
+  *) echo "airflow: AIRFLOW_PROXY_HEADERS must be 1 or empty" >&2; exit 1 ;;
+esac
+start api-server airflow api-server "${api_flags[@]}"
 start scheduler airflow scheduler --skip-serve-logs
 start dag-processor airflow dag-processor
 start triggerer airflow triggerer --skip-serve-logs

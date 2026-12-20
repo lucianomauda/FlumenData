@@ -14,10 +14,14 @@ from __future__ import annotations
 
 import datetime
 import json
+import os
 import sys
+import urllib.parse
 import urllib.request
 
-URL = "http://127.0.0.1:8080/api/v2/monitor/health"
+# The API lives under the path of [api] base_url when the gateway mode sets one (AIRFLOW__API__BASE_URL: /airflow/).
+PREFIX = urllib.parse.urlsplit(os.environ.get("AIRFLOW__API__BASE_URL", "")).path.rstrip("/")
+URL = f"http://127.0.0.1:8080{PREFIX}/api/v2/monitor/health"
 START_MARK = "/tmp/airflow-started"
 HEARTBEATS = {
     "scheduler": "latest_scheduler_heartbeat",

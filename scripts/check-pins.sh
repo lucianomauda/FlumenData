@@ -61,7 +61,17 @@
 #       the resolved service (embedded values, command, entrypoint, labels,
 #       healthcheck; names printed, never values);
 #   (e) .env defines a variable that only `just bench-scenario` sets (SCENARIO_ONLY
-#       below: the budget of a benchmark scenario must never be permanent).
+#       below: the budget of a benchmark scenario must never be permanent);
+#   (f) the GATEWAY (task 5.1, ADR-008). The profile `gateway` in COMPOSE_PROFILES and the mode file
+#       compose/gateway-mode.yaml in COMPOSE_FILE come together or not at all (`just gateway-on` writes both). In the
+#       resolved configuration: `caddy` is the only service that publishes on GATEWAY_BIND_ADDRESS (and on nothing else),
+#       and only on the ports 8443-8447; it is not root, has a read-only root filesystem, cap_drop ALL and no cap_add;
+#       `superset` and `airflow` trust forwarded headers (SUPERSET_PROXY_TRUSTED_ADDR, AIRFLOW_PROXY_HEADERS,
+#       FORWARDED_ALLOW_IPS) if and only if the mode is on, and then publish no port; the address they trust is the fixed
+#       address of caddy on the `gateway` network, never `*`; the networks `gateway` and `edge` have only their members
+#       (caddy, superset, airflow; caddy, gateway-probe) and `gateway-probe` joins `edge` only; both are `internal: true`;
+#       caddy has a CPU limit; the address of caddy lies inside GATEWAY_SUBNET and outside GATEWAY_IP_RANGE (the pool
+#       Docker hands out). With the mode on and a BIND_ADDRESS that is not loopback it WARNS (plain HTTP next to the gateway).
 #       Only keys and verdicts are printed, never resolved values (secrets).
 #
 # Usage: scripts/check-pins.sh        (needs .env for parts (b) and (c) of .env)
@@ -95,7 +105,7 @@ for k in "${keys[@]}"; do
 done
 
 # Settings guarded by this script.
-guarded=(LOCAL_BIND_ADDRESS BIND_ADDRESS RUSTFS_CORS_ORIGINS PUBLIC_HOST)
+guarded=(LOCAL_BIND_ADDRESS BIND_ADDRESS GATEWAY_BIND_ADDRESS RUSTFS_CORS_ORIGINS PUBLIC_HOST)
 
 # A byte-order mark or a non-breaking space hides a key from the text checks below; reject
 # them instead of guessing how Compose treats them.
@@ -160,6 +170,34 @@ case "$lba" in
        bad=1
      fi ;;
 esac
+# The gateway mode: the profile and the mode file (COMPOSE_FILE) must both be there or both be absent. The profile
+# without the file would start Caddy with Superset and Airflow still on their own ports and without proxy trust; the file
+# without the profile would leave Superset and Airflow with no way in.
+gw_profile=0
+IFS=, read -r -a gw_profiles <<<"$(setting COMPOSE_PROFILES)"
+for gw_p in ${gw_profiles[@]+"${gw_profiles[@]}"}; do
+  [ "$(sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' <<<"$gw_p")" != gateway ] || gw_profile=1
+done
+gw_mode=0
+if gateway_mode; then gw_mode=1; fi
+if [ "$gw_profile" -ne "$gw_mode" ]; then
+  if [ "$gw_profile" -eq 1 ]; then
+    echo "check-pins: COMPOSE_PROFILES has the gateway profile but COMPOSE_FILE lacks compose/gateway-mode.yaml; run 'just gateway-on'" >&2
+  else
+    echo "check-pins: COMPOSE_FILE names compose/gateway-mode.yaml but COMPOSE_PROFILES lacks the gateway profile; run 'just gateway-off' (or 'just gateway-on')" >&2
+  fi
+  bad=1
+fi
+gba="$(setting GATEWAY_BIND_ADDRESS)"; gba="${gba:-127.0.0.1}"
+ba="$(setting BIND_ADDRESS)"; ba="${ba:-127.0.0.1}"
+# Not an error (the 1.x LAN setup is legitimate without the gateway), but with the gateway on it defeats its purpose:
+# JupyterLab and the RustFS console and S3 API would be served in plain HTTP on the LAN next to the TLS gateway.
+if [ "$gw_mode" -eq 1 ]; then
+  case "$ba" in
+    127.* | localhost | ::1 | "[::1]") ;;
+    *) echo "check-pins: warning: the gateway mode is on but BIND_ADDRESS is $ba: JupyterLab and RustFS would be served in plain HTTP on that address; set BIND_ADDRESS=127.0.0.1 and put the LAN address in GATEWAY_BIND_ADDRESS" >&2 ;;
+  esac
+fi
 cors="$(setting RUSTFS_CORS_ORIGINS)"
 case "$cors" in
   *\**) echo "check-pins: RUSTFS_CORS_ORIGINS must not contain '*'" >&2; bad=1 ;;
@@ -179,7 +217,7 @@ AUTH_SERVICES="rustfs,jupyterlab,superset,airflow,caddy,gateway"
 # Never published, whatever the host_ip: services (regex) and ports.
 # docker-socket-proxy (no authentication, a Docker API behind it) and its ports 2375/2376 are never published;
 # bench-runner is started through that proxy and never published either.
-NEVER_SERVICES='^(postgres|postgres-init|hive-metastore|storage-init|superset-init|airflow-init|tests|pipeline|docker-socket-proxy|bench-runner|bench-runner-2|bench-load|bench-datagen|spark-worker-[0-9]+)$'
+NEVER_SERVICES='^(postgres|postgres-init|hive-metastore|storage-init|superset-init|airflow-init|tests|gateway-probe|pipeline|docker-socket-proxy|bench-runner|bench-runner-2|bench-load|bench-datagen|spark-worker-[0-9]+)$'
 NEVER_PORTS="5432 9083 7077 6066 8081 7078 7079 4040 2375 2376"
 # The command of docker-socket-proxy, one flag per line (compose/orchestration.yaml). The allowlist is the two
 # patterns: an exact container name, an anchored path. Any other flag (a wider -allowPOST, -allowfrom=0.0.0.0/0,
@@ -210,7 +248,7 @@ DATA_ROOT="$(sed -e 's|/\./|/|g' -e 's|/\.$||' -e 's|/*$||' <<<"$DATA_ROOT")"
 
 # Verdicts on the resolved configuration; prints "service: problem" lines, never values.
 resolved_verdicts() {
-  PROXY_COMMAND="$PROXY_COMMAND" SECRET_PAIRS="$SECRET_PAIRS" awk -v proj="$PWD" -v data="$DATA_ROOT" -v auth="$AUTH_SERVICES" -v never_svc="$NEVER_SERVICES" -v never_ports="$NEVER_PORTS" '
+  PROXY_COMMAND="$PROXY_COMMAND" SECRET_PAIRS="$SECRET_PAIRS" awk -v proj="$PWD" -v data="$DATA_ROOT" -v auth="$AUTH_SERVICES" -v never_svc="$NEVER_SERVICES" -v never_ports="$NEVER_PORTS" -v gba="$gba" -v ba="$ba" -v gwmode="$gw_mode" '
     # A host path is allowed when it is written plainly (absolute, no `..` or `.` component, no `//`) and lies
     # inside the project directory or DATA_DIR (never the directory itself).
     function path_ok(p) {
@@ -218,6 +256,15 @@ resolved_verdicts() {
       return index(p, proj "/") == 1 || index(p, data "/") == 1
     }
     function unquote(v) { gsub(/["\047]/, "", v); return v }
+    # An IPv4 address as a number, and whether one lies inside a CIDR block (-1 when either is not IPv4).
+    function ip2n(a,   o) { if (split(a, o, ".") != 4) return -1; return ((o[1] * 256 + o[2]) * 256 + o[3]) * 256 + o[4] }
+    function in_cidr(ip, cidr,   c, bits, size, base, n) {
+      if (split(cidr, c, "/") != 2) return 0
+      base = ip2n(c[1]); n = ip2n(ip); bits = c[2] + 0
+      if (base < 0 || n < 0 || bits < 8 || bits > 32) return 0
+      size = 2 ^ (32 - bits)
+      return (int(n / size) == int(base / size))
+    }
     # One entry of `volumes:` of a service is complete.
     function fin_vol() {
       if (v_open) {
@@ -227,6 +274,7 @@ resolved_verdicts() {
             if (v_target != "/var/run/docker.sock" || !v_ro || v_src !~ /^\/[^ ]*\.sock$/ || v_src ~ /\/\.\.?(\/|$)|\/\//)
               print svc ": its one mount must be the Docker socket on /var/run/docker.sock, read-only"
           } else if (!path_ok(v_src)) print svc ": the bind mount on " v_target " does not come from inside the project directory or DATA_DIR (or is written with .., // or a . component)"
+          else if (svc == "caddy" && v_target == "/etc/caddy" && !v_ro) print svc ": its configuration (/etc/caddy) must be mounted read-only"
           # A service of the engine lab image (the data generator and the benchmark runners): named volumes only, the one
           # bind mount the harness code (./bench on /opt/bench/harness, read-only).
           else if (bi_img && !(v_target == "/opt/bench/harness" && v_ro && v_src == proj "/bench"))
@@ -239,6 +287,13 @@ resolved_verdicts() {
       fin_vol()
       if (inport) {
         n_ports++
+        sp_ports[svc]++
+        if (svc == "caddy") {
+          # The gateway publishes on its own variable, GATEWAY_BIND_ADDRESS, and only its five TLS ports.
+          if (hostip != gba) print svc ": must publish on GATEWAY_BIND_ADDRESS (" gba ") only, found host_ip " hostip
+          if (target !~ /^844[3-7]$/) print svc ": publishes container port " target " (only 8443-8447 are the gateway ports)"
+        } else if (hostip == gba && gba != ba && hostip !~ /^127(\.[0-9]+){3}$/ && hostip != "::1" && hostip != "[::1]")
+          print svc ": publishes on GATEWAY_BIND_ADDRESS, which only caddy may use"
         if (svc ~ never_svc) print svc ": must not publish any port"
         if ((" " never_ports " ") ~ (" " target " ") || (" " never_ports " ") ~ (" " published " "))
           print svc ": publishes a port of the never-publish set (target " target ", published " published ")"
@@ -257,8 +312,11 @@ resolved_verdicts() {
     # and nothing else).
     # The Declarative Pipelines client (`pipeline`, a Spark Connect client run by
     # `just pipeline-run`) gets the same guard, with ./pipelines on /pipelines as its one mount.
-    function guarded(s) { return s == "tests" || s == "pipeline" }
-    function want_dir() { return svc == "tests" ? "tests" : "pipelines" }
+    # `gateway-probe` (the test client of the gateway, task 5.1) is the same image and the same guard as `tests`, with
+    # `edge` instead of `default` as its one network (the LAN-like side: it has a route to Caddy and to nothing else).
+    function guarded(s) { return s == "tests" || s == "pipeline" || s == "gateway-probe" }
+    function want_dir() { return svc == "pipeline" ? "pipelines" : "tests" }
+    function want_net() { return svc == "gateway-probe" ? "edge" : "default" }
     function fin_bind(   d) {
       d = want_dir()
       if (b_open && b_type == "bind") {
@@ -277,7 +335,8 @@ resolved_verdicts() {
       if (t_capadd) print svc ": cap_add is not allowed"
       if (t_priv) print svc ": must not be privileged"
       if (t_root) print svc ": must not run as root (user " t_user ")"
-      if (t_net != "") print svc ": joins the network(s)" t_net " (only default, the client network, is allowed)"
+      if (t_net != "") print svc ": joins the network(s)" t_net " (only " want_net() " is allowed)"
+      if (svc == "gateway-probe" && !t_netok) print svc ": must join the edge network"
       if (t_binds != t_goodbinds || t_main != 1) print svc ": must have ./" want_dir() " on /" want_dir() " read-only as its bind mount" (svc == "tests" ? ", and only ./dags on /dags and ./bench on /bench read-only besides" : "") " (found " t_binds ", valid " t_goodbinds ", main " t_main ")"
       if (!t_ro) print svc ": the root filesystem must be read_only"
       if (!t_capall) print svc ": cap_drop must contain ALL"
@@ -343,7 +402,9 @@ resolved_verdicts() {
     top == "networks" && /^  [A-Za-z0-9_.-]+:/ { nkey = $1; sub(/:$/, "", nkey) }
     top == "networks" && /^    name:/ { nname[nkey] = unquote($2) }
     top == "networks" && /^    internal:[ ]*true/ { ninternal[nkey] = 1 }
-    ins && /^  [A-Za-z0-9_.-]+:[ ]*$/ { flush(); check_tests(); check_bench(); bi_img = 0; bi_user = ""; bi_nnp = 0; bi_ro = 0; bi_capall = 0; bi_capadd = 0; bi_priv = 0; bi_net = ""; bi_tmpfs_bad = 0; bi_nenv = 0; blk_n = 0; svc = $1; sub(/:$/, "", svc); seen[svc] = 1; sect = ""; n_svc++; t_ro = 0; t_capall = 0; t_sock = 0; t_binds = 0; t_goodbinds = 0; t_main = 0; t_capadd = 0; t_priv = 0; t_root = 0; t_user = ""; t_net = ""; b_open = 0; b_type = ""; b_target = ""; b_src = ""; b_ro = 0; next }
+    top == "networks" && /^        - subnet:/ { nsubnet[nkey] = unquote($3) }
+    top == "networks" && /^          ip_range:/ { nrange[nkey] = unquote($2) }
+    ins && /^  [A-Za-z0-9_.-]+:[ ]*$/ { flush(); check_tests(); check_bench(); bi_img = 0; bi_user = ""; bi_nnp = 0; bi_ro = 0; bi_capall = 0; bi_capadd = 0; bi_priv = 0; bi_net = ""; bi_tmpfs_bad = 0; bi_nenv = 0; blk_n = 0; svc = $1; sub(/:$/, "", svc); seen[svc] = 1; sect = ""; n_svc++; t_netok = 0; t_ro = 0; t_capall = 0; t_sock = 0; t_binds = 0; t_goodbinds = 0; t_main = 0; t_capadd = 0; t_priv = 0; t_root = 0; t_user = ""; t_net = ""; b_open = 0; b_type = ""; b_target = ""; b_src = ""; b_ro = 0; next }
     ins && guarded(svc) &&/^    read_only:[ ]*true/ { t_ro = 1 }
     ins && guarded(svc) &&sect == "cap_drop" && /^      - ["\047]?ALL["\047]?[ ]*$/ { t_capall = 1 }
     ins && guarded(svc) &&sect == "volumes" && /docker\.sock/ { t_sock = 1 }
@@ -380,6 +441,18 @@ resolved_verdicts() {
     # the workload key. Not privileged, not root, no cap_add, cap_drop ALL, read-only root, the client network only,
     # and neither the RustFS root account nor the read-only benchmark key in its environment. Its volume is a named
     # volume (a bind mount follows the general rule above); the Docker socket is refused by the general rule.
+    # The gateway (task 5.1): not root, no capability, read-only root; the proxy-trust settings of Superset and Airflow
+    # and the fixed address of caddy on the gateway network are compared at the end.
+    ins && svc == "caddy" && /^    read_only:[ ]*true/ { cd_ro = 1 }
+    ins && svc == "caddy" && sect == "cap_drop" && /^      - ["\047]?ALL["\047]?[ ]*$/ { cd_capall = 1 }
+    ins && svc == "caddy" && sect == "cap_add" && /^      - / { cd_capadd = 1 }
+    ins && svc == "caddy" && /^    privileged:[ ]*true/ { cd_priv = 1 }
+    ins && svc == "caddy" && /^    cpus:/ { cd_cpus = unquote($2) + 0 }
+    ins && svc == "caddy" && /^    user:/ { split(unquote($2), cu, ":"); cd_user = cu[1] }
+    ins && svc == "caddy" && sect == "networks" && net == "gateway" && /^        ipv4_address:/ { cd_ip = unquote($2) }
+    ins && svc == "superset" && sect == "environment" && /^      SUPERSET_PROXY_TRUSTED_ADDR:/ { sup_trust = unquote($2) }
+    ins && svc == "airflow" && sect == "environment" && /^      AIRFLOW_PROXY_HEADERS:/ { af_proxy = unquote($2) }
+    ins && svc == "airflow" && sect == "environment" && /^      FORWARDED_ALLOW_IPS:/ { af_allow = unquote($2) }
     ins && svc == "bench-datagen" && /^    privileged:[ ]*true/ { print svc ": must not be privileged" }
     ins && svc == "bench-datagen" && /^    user:/ { split(unquote($2), du, ":"); if (du[1] == "" || du[1] == "0" || du[1] == "root") print svc ": must not run as root" }
     ins && svc == "bench-datagen" && sect == "cap_add" && /^      - / { print svc ": cap_add is not allowed" }
@@ -397,7 +470,7 @@ resolved_verdicts() {
     }
     ins && guarded(svc) &&sect == "cap_add" && /^      - / { t_capadd = 1 }
     ins && guarded(svc) &&sect == "networks" && /^      [A-Za-z0-9_.-]+:/ {
-      nn = $1; sub(/:$/, "", nn); if (nn != "default") t_net = t_net " " nn
+      nn = $1; sub(/:$/, "", nn); if (nn != want_net()) t_net = t_net " " nn; else t_netok = 1
     }
     ins && guarded(svc) &&sect == "volumes" && /^      - / { fin_bind(); b_open = 1 }
     ins && guarded(svc) &&sect == "volumes" && /^      - type:/ { b_type = $3 }
@@ -449,6 +522,49 @@ resolved_verdicts() {
         if (nname[jp[2]] == "flumendata_internal") {
           if (jp[1] != "airflow" && jp[1] != "docker-socket-proxy") print jp[1] ": joins the internal network (only airflow and docker-socket-proxy may)"
         } else if (jp[1] == "docker-socket-proxy") print jp[1] ": joins a network that is not the internal one (only internal is allowed)"
+        # The gateway network is the one on which Superset and Airflow trust the forwarded client address, and the edge
+        # network is the LAN-like side: each has its members and nobody else.
+        if (nname[jp[2]] == "flumendata_gateway" && jp[1] !~ /^(caddy|superset|airflow)$/) print jp[1] ": joins the gateway network (only caddy, superset and airflow may)"
+        if (nname[jp[2]] == "flumendata_edge" && jp[1] !~ /^(caddy|gateway-probe)$/) print jp[1] ": joins the edge network (only caddy and gateway-probe may)"
+      }
+      if ("caddy" in seen) {
+        if (!cd_ro) print "caddy: the root filesystem must be read_only"
+        if (!cd_capall) print "caddy: cap_drop must contain ALL"
+        if (cd_capadd) print "caddy: cap_add is not allowed"
+        if (cd_priv) print "caddy: must not be privileged"
+        if (cd_user == "" || cd_user == "0" || cd_user == "root") print "caddy: must not run as root"
+        if (cd_ip == "") print "caddy: must have a fixed address on the gateway network (ipv4_address)"
+        for (n in nname) if (nname[n] == "flumendata_gateway" && cd_ip != "" && !in_cidr(cd_ip, nsubnet[n])) print "caddy: its fixed address " cd_ip " (GATEWAY_PROXY_IP) is not inside the subnet of the gateway network (GATEWAY_SUBNET)"
+        # A wrong password costs one bcrypt check and nothing throttles it: the CPU quota bounds what a LAN client can take.
+        if (cd_cpus <= 0) print "caddy: must have a CPU limit (cpus > 0, GATEWAY_CPUS): a flood of wrong passwords would take every core of the host"
+      }
+      # The gateway and edge networks: internal (no route out), and on the gateway network the address of caddy is reserved:
+      # it lies outside the range Docker hands out to the other members (GATEWAY_IP_RANGE), which lies inside the subnet.
+      for (n in nname) {
+        if (nname[n] == "flumendata_gateway" || nname[n] == "flumendata_edge") if (!(n in ninternal)) print "networks: " nname[n] " must have internal: true"
+        if (nname[n] == "flumendata_gateway") {
+          split(nrange[n], rg, "/")
+          if (nrange[n] == "") print "networks: flumendata_gateway has no ip_range (GATEWAY_IP_RANGE): the address of caddy would be in the pool Docker hands out"
+          else if (!in_cidr(rg[1], nsubnet[n])) print "networks: the ip_range " nrange[n] " (GATEWAY_IP_RANGE) is not inside the subnet " nsubnet[n] " (GATEWAY_SUBNET)"
+          else if (cd_ip != "" && in_cidr(cd_ip, nrange[n])) print "networks: the fixed address of caddy " cd_ip " (GATEWAY_PROXY_IP) is inside the ip_range " nrange[n] " (GATEWAY_IP_RANGE): another container could take it"
+        }
+      }
+      # Proxy trust (the gateway mode): Superset and Airflow read X-Forwarded-For and -Proto from the gateway exactly when the
+      # mode is on, and in the mode they publish no port (a published port would let any client forge the headers).
+      gwm = (gwmode == "1")
+      trust_s = (sup_trust != "")
+      trust_a = (af_proxy != "" || af_allow != "")
+      if ("superset" in seen) {
+        if (trust_s && sp_ports["superset"] > 0) print "superset: trusts forwarded headers while it publishes a port"
+        if (gwm && sp_ports["superset"] > 0) print "superset: publishes a port in the gateway mode"
+        if (gwm != trust_s) print "superset: forwarded headers are trusted if and only if the gateway mode is on (SUPERSET_PROXY_TRUSTED_ADDR)"
+        if (trust_s && sup_trust != cd_ip) print "superset: SUPERSET_PROXY_TRUSTED_ADDR is not the fixed address of caddy on the gateway network"
+      }
+      if ("airflow" in seen) {
+        if (trust_a && sp_ports["airflow"] > 0) print "airflow: trusts forwarded headers while it publishes a port"
+        if (gwm && sp_ports["airflow"] > 0) print "airflow: publishes a port in the gateway mode"
+        if (gwm != trust_a) print "airflow: forwarded headers are trusted if and only if the gateway mode is on (AIRFLOW_PROXY_HEADERS, FORWARDED_ALLOW_IPS)"
+        if (trust_a && (af_proxy != "1" || af_allow == "" || af_allow ~ /\*/ || af_allow != cd_ip)) print "airflow: the forwarded-allow list must be exactly the fixed address of caddy on the gateway network (never *)"
       }
       if ("bench-datagen" in seen) {
         if (!dg_ro) print "bench-datagen: the root filesystem must be read_only"
