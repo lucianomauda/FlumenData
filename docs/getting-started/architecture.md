@@ -1,6 +1,6 @@
 # Architecture
 
-FlumenData is one Docker Compose project, `flumendata`. `compose.yaml` includes the fragments in `compose/` (database, storage, catalog, Spark, JupyterLab, pipelines, Trino, Superset, Airflow, the engine lab and the smoke tests), shared settings live in `compose/_common.yaml`, and configuration files live in `conf/`. This page describes what runs today and how the parts connect. The full plan, including the services that arrive in later phases, is in the [FlumenData 2.0 plan](../roadmap/v2-plan.md).
+FlumenData is one Docker Compose project, `flumendata`. `compose.yaml` includes the fragments in `compose/` (database, storage, catalog, Spark, JupyterLab, pipelines, Trino, Superset, Airflow, the experimental Unity Catalog server, the engine lab and the smoke tests), shared settings live in `compose/_common.yaml`, and configuration files live in `conf/`. This page describes what runs today and how the parts connect. The full plan, including the services that arrive in later phases, is in the [FlumenData 2.0 plan](../roadmap/v2-plan.md).
 
 ## Overview
 
@@ -137,13 +137,13 @@ graph TB
     class tools,engines,foundation,USERS layer
 ```
 
-The colours are those of the diagram of today; the engine lab is no longer planned. Purple boxes with a dashed border do not exist yet; each one shows the phase that brings it, and they will be optional too. The gateway will also front the Spark UIs, Spark Connect, Trino and RustFS. Unity Catalog is a proof of concept that ends in a decision: the Hive Metastore stays the catalog until then.
+The colours are those of the diagram of today; the engine lab is no longer planned. Purple boxes with a dashed border do not exist yet; each one shows the phase that brings it, and they will be optional too. The gateway will also front the Spark UIs, Spark Connect, Trino and RustFS. The Unity Catalog proof of concept is done: the recommendation is no-go as the default catalog, so the Hive Metastore stays the catalog and Unity Catalog remains an optional experimental profile, `uc` ([Unity Catalog](../services/unity-catalog.md), [ADR-012](../adr/0012-unity-catalog.md)).
 
 ## Components
 
 | Service | What it does | Image |
 |---|---|---|
-| `postgres` | The relational store; it holds the Hive Metastore database and, with `bi`, Superset's and, with `orchestration`, Airflow's. One database and one role per service | pulled, pinned by digest |
+| `postgres` | The relational store; it holds the Hive Metastore database, with `bi` Superset's, with `orchestration` Airflow's and, for the experimental `uc` profile, the `unitycatalog` database (created on every `just up`). One database and one role per service | pulled, pinned by digest |
 | `postgres-init` | One-shot: creates the missing roles and databases and sets the role passwords from `.env`, on every `just up` | the PostgreSQL image |
 | `rustfs` | S3-compatible object storage: Delta tables, Spark event logs and the buckets `lakehouse`, `storage`, `spark-events` and `bench` | pulled, pinned by digest |
 | `storage-init` | One-shot: creates the buckets and the least-privilege workload user that every other service uses instead of the RustFS root account | the RustFS image |
@@ -158,6 +158,7 @@ The colours are those of the diagram of today; the engine lab is no longer plann
 | `trino` | Profiles `sql` and `bi`: the SQL engine over the same Delta tables, through the metastore and RustFS; on both networks, published on `LOCAL_BIND_ADDRESS` ([Trino](../services/trino.md)) | pulled, pinned by digest |
 | `superset-init`, `superset` | Profile `bi`: the one-shot that prepares Superset's database and provisions the connection, and the BI server, which reads only through Trino's read-only catalogs; port on `BIND_ADDRESS` ([Superset](../services/superset.md)) | built locally |
 | `airflow-init`, `airflow` | Profile `orchestration`: the one-shot that migrates Airflow's database, creates the `admin` user and the pool `fd_writer`, and the orchestrator, one container with the api-server, scheduler, DAG processor and triggerer (LocalExecutor), which reaches Spark through Spark Connect; port on `BIND_ADDRESS` ([Airflow](../services/airflow.md)) | built locally |
+| `unity-catalog` | Profile `uc`, experimental and off by default: the Unity Catalog OSS REST server, with its metadata in PostgreSQL and its managed tables on RustFS. On the `cluster` network only, never published, not routed by the gateway, no authentication; only Spark uses it, and Trino and Superset cannot read it ([Unity Catalog](../services/unity-catalog.md), [ADR-012](../adr/0012-unity-catalog.md)) | built locally |
 | `docker-socket-proxy` | Profile `orchestration`: the only service that mounts the Docker socket (read-only); it lets Airflow start, inspect, stop and read the log of two containers, the benchmark runners `flumendata-bench-runner-1` and `flumendata-bench-runner-2-1`, and refuses everything else; on the `internal` network only, no published port ([Airflow](../services/airflow.md#docker-proxy)) | pulled, pinned by digest |
 | `bench-datagen` | One-shot, profile `bench`, run only by `just bench-data`: generates the TPC-H derived Parquet files, uploads them to the bucket `bench` of RustFS and registers them as external tables in the metastore (through Spark Connect). Client network only | built locally (the engine-lab image) |
 | `bench-runner`, `bench-runner-2` | Profile `bench`, never started by `just up`: the runner of the scenario `4x4` (4 CPUs, 4 GiB) and of `4x8` (4 CPUs, 8 GiB). It runs a round of nine engines under one budget, with a read-only S3 key and no other secret. `just bench-create` creates it and the benchmark DAG starts it; `just bench` runs it once with `docker compose run`. Idle, it does not exist as a running container ([Methodology](../benchmark/methodology.md)) | built locally (the engine-lab image) |
@@ -187,6 +188,7 @@ graph TB
         W2[spark-worker-2 - profile scale]
         HS[spark-history]
         HMS[hive-metastore :9083]
+        UC[unity-catalog :8080 - profile uc]
     end
 
     JL[jupyterlab :8888 - client network]
@@ -217,6 +219,9 @@ graph TB
     SM --> W1
     SM --> W2
     SC --> HMS
+    SC -->|REST, profile uc| UC
+    UC --> PG
+    UC --> S3
     HMS --> PG
     HMS --> S3
     W1 --> S3
@@ -230,12 +235,13 @@ graph TB
 | Network | Compose name | Who is on it | What travels on it |
 |---|---|---|---|
 | `default` | `flumendata_net` | `spark-connect`, `rustfs`, `postgres`, `trino`, the one-shots, and every client container (`jupyterlab`, `superset`, `airflow`, the benchmark containers `bench-runner`, `bench-runner-2`, `bench-load` and `bench-datagen` while they exist, and `tests` and `pipeline` when they run) | Spark Connect (15002), the S3 API (9000), SQL to Trino (8080) and PostgreSQL logins |
-| `cluster` | `flumendata_cluster` | `hive-metastore`, every Spark role, `trino`, `rustfs` and `postgres` | Hive Metastore Thrift (9083), Spark RPC (master 7077, workers, executors, the driver on 7078 and its block manager on 7079) and the Spark UIs |
+| `cluster` | `flumendata_cluster` | `hive-metastore`, every Spark role, `trino`, `rustfs`, `postgres` and `unity-catalog` (profile `uc`) | Hive Metastore Thrift (9083), the Unity Catalog REST API (8080, profile `uc`), Spark RPC (master 7077, workers, executors, the driver on 7078 and its block manager on 7079) and the Spark UIs |
 | `internal` | `flumendata_internal` | `airflow` and `docker-socket-proxy`, nothing else (profile `orchestration`) | The Docker API calls that the benchmark DAG sends through the proxy (port 2375, not published) |
 
 - `spark-connect` is the only Spark role on both networks. Clients reach it on `default`; the executors reach its driver on `cluster` through the alias `spark-driver`, to which the driver's RPC and block-manager ports are bound, so those ports are not reachable from the client side.
 - `rustfs` and `postgres` are on both networks because both sides use them (clients read S3 and log in to PostgreSQL; the metastore and Spark use them as backends).
 - `hive-metastore` is on `cluster` only and its port 9083 is never published. PostgreSQL's 5432 is never published either; use `just psql`.
+- `unity-catalog` (profile `uc`) is on `cluster` only, like `hive-metastore`, and its port 8080 is never published. Spark reaches it from there; a client container has no route to it.
 - The benchmark containers are on `default` only, publish nothing and have no route to the metastore or to Spark's internal RPC. Like every client container they reach Spark Connect and Trino, which have no authentication of their own, and that is a recorded condition ([Compatibility, H11](../reference/compatibility.md)).
 - `internal` is a Compose `internal: true` network: it has no route to the internet, and only `airflow` and `docker-socket-proxy` are on it, so JupyterLab, Superset and your notebooks cannot reach the proxy ([Airflow](../services/airflow.md#docker-proxy)).
 - Only the endpoints in [Remote Access](remote-access.md) are published to the host.
