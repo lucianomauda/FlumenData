@@ -243,7 +243,7 @@ To be removed: `flumen`, `Makefile`, `scripts/flumendata/`, `scripts/render_conf
 | ID | Task | Executor | Reviewers | Acceptance criteria |
 |---|---|---|---|---|
 | 5.1 | Caddy gateway (`gateway`): single entry point, routing by path or hostname, basic auth on the UIs without authentication, TLS (required for Trino password auth), gRPC (h2c) proxying of Spark Connect with token authentication; Superset behind the gateway: `ProxyFix` (`ENABLE_PROXY_FIX`: the client address for the login throttle, the scheme and the host) is switched on only when the gateway is the only way to reach Superset (port 8088 not published), and the `Host` the client sends must be `PUBLIC_HOST`, `localhost` or an IP address (the gateway does not rewrite it; the Host guard of `conf/superset/superset_config.py` answers 400 to any other name; see ADR-008). Airflow behind the gateway: the same rule applies to the `Host` (`conf/airflow/flumendata_auth.py`), `[api] base_url` is the public address while `[core] execution_api_server_url` stays on `localhost` (the tasks use it), and the api-server trusts proxy headers only when port 8085 is not published. | PE | SR, AR | Access from another computer on the LAN with everything authenticated |
-| 5.2 | Full security review (secrets, ports, images, permissions, Docker socket) | SR | — | No open blocking findings; the Spark image and the bench image (a third image on Ubuntu jammy) upgrade `libsqlite3-0` too (USN-9511-1), and the Hive, Spark and bench images have the Ubuntu fix for CVE-2026-150246 if it is out |
+| 5.2 | Full security review (secrets, ports, images, permissions, Docker socket) | SR | — | No open blocking findings; the four Ubuntu-based images (Spark and bench on jammy, Hive and Unity Catalog on noble) upgrade `libsqlite3-0` (USN-9511-1); the Hive and Unity Catalog images have the Ubuntu fix for CVE-2026-150246 (jammy, the base of Spark and bench, is not affected) |
 | 5.3 | Unity Catalog 0.8 proof of concept (`uc`): Spark with a 3-level catalog, managed tables, impact on Trino and Superset; go/no-go ADR | SE | AR, RR | ADR published in EN/PT with a recommendation |
 | 5.4 | Release 2.0.0: EN/PT CHANGELOG, tag, PR `v2` → `main` | orchestrator | all | Green CI; checklist complete; one architecture diagram is left, because the target is what runs (Unity Catalog stays in it only if the ADR of 5.3 recommends it); before the PR, `stale-cache-check.sh` and `repro-check.sh` take the jars from the Maven mirror as `build-cached.sh` does (the weekly jobs start to run when the workflow reaches `main`, and Maven Central refuses hosted runners) |
 
@@ -348,6 +348,6 @@ Agents **never** commit, push or change versions outside `versions.env`.
 - [x] 4.4 Analysis notebook and dashboard
 - [x] 4.5 Methodology
 - [x] 5.1 Caddy gateway
-- [ ] 5.2 Security review
+- [x] 5.2 Security review
 - [x] 5.3 Unity Catalog PoC
 - [ ] 5.4 Release 2.0.0

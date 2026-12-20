@@ -243,7 +243,7 @@ Será removido: `flumen`, `Makefile`, `scripts/flumendata/`, `scripts/render_con
 | ID | Tarefa | Executor | Revisores | Critério de aceite |
 |---|---|---|---|---|
 | 5.1 | Gateway Caddy (`gateway`): um ponto de entrada, roteamento por caminho ou hostname, *basic auth* nas UIs sem autenticação, TLS (exigido pela autenticação por senha do Trino), proxy gRPC (h2c) do Spark Connect com autenticação por token; Superset atrás do gateway: o `ProxyFix` (`ENABLE_PROXY_FIX`: o endereço do cliente para o limite de tentativas de login, o esquema e o host) só é ligado quando o gateway é o único caminho até o Superset (porta 8088 não publicada), e o `Host` que o cliente envia precisa ser `PUBLIC_HOST`, `localhost` ou um endereço IP (o gateway não o reescreve; a proteção de Host do `conf/superset/superset_config.py` responde 400 a qualquer outro nome; veja o ADR-008). Airflow atrás do gateway: a mesma regra vale para o `Host` (`conf/airflow/flumendata_auth.py`), o `[api] base_url` é o endereço público, enquanto o `[core] execution_api_server_url` continua em `localhost` (é o que as tarefas usam), e o api-server só confia nos cabeçalhos de proxy quando a porta 8085 não é publicada. | PE | SR, AR | Acesso de outro computador da LAN com tudo autenticado |
-| 5.2 | Revisão de segurança completa (segredos, portas, imagens, permissões, socket do Docker) | SR | — | Nenhum achado bloqueante aberto; a imagem do Spark e a imagem do bench (uma terceira imagem em Ubuntu jammy) também atualizam o `libsqlite3-0` (USN-9511-1), e as imagens do Hive, do Spark e do bench têm a correção do Ubuntu para o CVE-2026-150246, se ela já existir |
+| 5.2 | Revisão de segurança completa (segredos, portas, imagens, permissões, socket do Docker) | SR | — | Nenhum achado bloqueante aberto; as quatro imagens baseadas em Ubuntu (Spark e bench em jammy, Hive e Unity Catalog em noble) atualizam o `libsqlite3-0` (USN-9511-1); as imagens do Hive e do Unity Catalog têm a correção do Ubuntu para o CVE-2026-150246 (o jammy, base do Spark e do bench, não é afetado) |
 | 5.3 | Prova de conceito Unity Catalog 0.8 (`uc`): Spark com catálogo de 3 níveis, managed tables, impacto em Trino e Superset; ADR de go/no-go | SE | AR, RR | ADR publicado em EN/PT com recomendação |
 | 5.4 | Release 2.0.0: CHANGELOG EN/PT, tag, PR `v2` → `main` | orquestrador | todos | CI verde; checklist completo; sobra um só diagrama de arquitetura, porque a proposta passa a ser o que roda (o Unity Catalog só fica nele se o ADR da 5.3 o recomendar); antes do PR, o `stale-cache-check.sh` e o `repro-check.sh` pegam os jars do espelho do Maven como o `build-cached.sh` (os jobs semanais começam a rodar quando o workflow chega ao `main`, e o Maven Central recusa runners hospedados) |
 
@@ -348,6 +348,6 @@ Agentes **nunca** fazem commit, push ou alteram versões fora do `versions.env`.
 - [x] 4.4 Notebook e dashboard de análise
 - [x] 4.5 Metodologia
 - [x] 5.1 Gateway Caddy
-- [ ] 5.2 Revisão de segurança
+- [x] 5.2 Revisão de segurança
 - [x] 5.3 PoC Unity Catalog
 - [ ] 5.4 Release 2.0.0
