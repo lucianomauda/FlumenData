@@ -18,6 +18,6 @@ An ADR is not rewritten when the stack changes. A new decision that replaces an 
 | [ADR-006](0006-reproducibility.md) | Reproducibility: one version file, digests, checksums, lockfiles | Accepted |
 | [ADR-007](0007-spark-workers.md) | Two Spark workers of 4 GB, the second one behind the `scale` profile | Accepted |
 | [ADR-008](0008-remote-access.md) | Remote access: three address variables and an authenticated gateway | Accepted — bind addresses implemented in task 1.1; the gateway arrives with task 5.1 |
-| ADR-009 | Benchmark methodology: TPC-H, same limits for every engine | Proposed — written with phase 4 ([plan](../roadmap/v2-plan.md)) |
+| [ADR-009](0009-engine-benchmark.md) | Engine benchmark: queries derived from TPC-H, one CPU and memory budget for every engine, the same Parquet files from RustFS | Accepted, implemented in tasks 4.0 to 4.5 ([plan](../roadmap/v2-plan.md)) |
 | [ADR-010](0010-docs-mkdocs-i18n.md) | Documentation with MkDocs Material and static i18n | Accepted |
 | [ADR-011](0011-python-313.md) | Python 3.13 everywhere PySpark runs | Accepted |

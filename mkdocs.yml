@@ -80,7 +80,11 @@ plugins:
             ADR-006 Reproducibility: ADR-006 Reprodutibilidade
             ADR-007 Spark workers: ADR-007 Workers do Spark
             ADR-008 Remote access: ADR-008 Acesso remoto
+            ADR-009 Engine benchmark: ADR-009 Benchmark de engines
             ADR-010 Documentation: ADR-010 Documentação
+            Benchmark: Benchmark
+            Methodology: Metodologia
+            Add an engine: Adicionar uma engine
 
 # --strict turns these warnings into errors. Anchors that other pages (or the bootstrap
 # script) link to are set explicitly with attr_list ({#next-steps}) in both languages,
@@ -158,6 +162,9 @@ nav:
       - Example Notebooks: guides/example-notebooks.md
       - Using VS Code: guides/vscode.md
       - Cluster Size and Data Growth: guides/cluster-size.md
+  - Benchmark:
+      - Methodology: benchmark/methodology.md
+      - Add an engine: benchmark/add-an-engine.md
   - Development:
       - Testing and CI: development/testing.md
   - Reference:
@@ -173,6 +180,7 @@ nav:
       - ADR-006 Reproducibility: adr/0006-reproducibility.md
       - ADR-007 Spark workers: adr/0007-spark-workers.md
       - ADR-008 Remote access: adr/0008-remote-access.md
+      - ADR-009 Engine benchmark: adr/0009-engine-benchmark.md
       - ADR-010 Documentation: adr/0010-docs-mkdocs-i18n.md
       - ADR-011 Python 3.13: adr/0011-python-313.md
   - Roadmap:
