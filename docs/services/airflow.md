@@ -90,7 +90,7 @@ Four DAGs in `dags/` are ready to run. Each is created paused, has no schedule a
 | `example_pyspark_job` | Generates 70,000 rows through Spark Connect, writes one Delta table partitioned by day and checks the row count | `example_pyspark.daily_events` | 33 s |
 | `example_medallion_pipeline` | Runs the medallion pipeline of `pipelines/medallion`, the one `just pipeline-run` runs, then checks the tables | The databases `medallion_bronze`, `medallion_silver` and `medallion_gold` | 43 s |
 | `example_delta_maintenance` | `OPTIMIZE`, then `VACUUM` with the default retention of 7 days, on the tables of the two DAGs above; logs the files and bytes before and after | Compacts files and deletes old unused ones; no data changes. A table that does not exist is skipped, so run the other two first | 77 s |
-| `example_benchmark_trigger` | Starts the benchmark runner container and follows it to the end ([The benchmark trigger](#benchmark)) | Nothing yet: the runner is a placeholder until phase 4 | 47 s |
+| `example_benchmark_trigger` | Starts the engine-lab runner of the scenario you created, follows it to the end and then loads its results ([The benchmark trigger](#benchmark)) | The Delta table `bench.results`, one row per engine, query and repetition | 927 s for the full SF1 round at `4x4` (the reference round); a short `smoke` round takes minutes |
 
 To run one to the end and see the result in the terminal, with `just up orchestration` running:
 
@@ -114,27 +114,30 @@ Copy `dags/example_pyspark_job.py` to a new name in `dags/`, change the `dag_id`
 
 ## The benchmark trigger {#benchmark}
 
-`example_benchmark_trigger` starts the benchmark runner, watches it, copies its log into the task log and fails with its exit code. Phase 4 puts the real benchmark behind it; today the runner is a placeholder that prints a line a second for 20 seconds and exits 0, with no network, no credential and no mount. The DAG has no parameters: nothing in a trigger changes what a round does, because phase 4 will describe a round in a file of the repository.
+`example_benchmark_trigger` runs the engine lab ([methodology](../benchmark/methodology.md)) in three tasks, in this order: `run_benchmark` starts the runner of the scenario `4x4` (the container `flumendata-bench-runner-1`), watches it, copies its log into the task log and fails with its exit code; `run_benchmark_4x8` does the same for the runner of `4x8` (`flumendata-bench-runner-2-1`); and `load_results` loads what the runners wrote into the Delta table `bench.results` through Spark Connect. `just bench-create` creates the container of one scenario only, so a DAG run runs exactly that scenario: the task of the other one is skipped, not failed. The loader runs after the runners whatever they ended with, because the rows of a round that ended with an invalid answer are results too; it is skipped when no runner ran, and when a runner failed it loads first and then fails, so that the DAG run is not green for a round that failed.
 
-Airflow cannot create containers, so Compose creates the runner and the DAG only starts it:
+The DAG has no parameters: nothing in a trigger changes what a round does. A round is a file of the repository (`bench/rounds/<name>.yaml`), the command of the container, and the scenario is the container's own limits. Choosing another round or scenario means running `just bench-create` again, which is a command on the host and not a DAG parameter. The DAG never changes the cluster either: the runner reads the live Spark cluster and Trino and refuses a round whose servers are not at the budget of the scenario (exit code 2, the reason in the task log), so run `just bench-scenario` first.
+
+Airflow cannot create containers, so Compose creates the runner and the DAG only starts it. With the data in place (`just bench-data`):
 
 ```bash
-just up orchestration
-just bench-create
+just up sql orchestration
+just bench-scenario 4x4
+just bench-create full-sf1 4x4
 just dag-run example_benchmark_trigger
 ```
 
-Run `just bench-create` after `just up orchestration` and again after every `just down`, which removes the container. Without the container, the task is skipped, not failed, with a message that names the recipe (and `just dag-run` exits with 3). The time limit of a round is the `timeout_seconds` argument of the operator in the DAG file (6 hours); when it passes, the task stops the runner and fails.
+Run `just bench-create` after `just up orchestration` and again after every `just down`, which removes the container; apply the scenario after `just up`, which puts every default back. Without the container, the tasks are skipped, not failed, with a message that names the recipe (and `just dag-run` exits with 3). The time limit of a round is the `timeout_seconds` argument of the operator in the DAG file (6 hours); when it passes, the task stops the runner and fails. The exit codes of the runner are in [Commands](../configuration/commands.md#bench). To make the DAG run every week, replace `None` in its `schedule=None` by `"@weekly"` and turn it on; the runner container must exist when it fires. A weekly round has a cost: the scenario must stay applied all week, so Spark Connect runs at 1 CPU and 1280 MiB (heap 512 MiB) at `4x4` for every notebook and pipeline user and Trino stays resized, and the cold times of such a round have a different history from the reference rounds ([Methodology](../benchmark/methodology.md#cold-warm)).
 
 The runner is not a child of Airflow. If Airflow stops or crashes during a round, the runner goes on; the task runs again by itself and attaches to the running container, instead of starting a second round. Marking the task failed stops the runner; clearing it stops the runner and starts a new round. If the container is removed during a round (a `just down`), the task fails with "the round was lost"; it is not skipped.
 
 ## Docker through the socket proxy {#docker-proxy}
 
-Airflow has no Docker socket and no Docker provider. The one container that mounts the socket of the host is `docker-socket-proxy` (`wollomatic/socket-proxy`, profile `orchestration`), which answers `airflow` and nobody else, on the `internal` network that only the two share, and publishes no port. It allows exactly four calls, all on the one container `flumendata-bench-runner-1`:
+Airflow has no Docker socket and no Docker provider. The one container that mounts the socket of the host is `docker-socket-proxy` (`wollomatic/socket-proxy`, profile `orchestration`), which answers `airflow` and nobody else, on the `internal` network that only the two share, and publishes no port. It allows exactly four calls, each on one of the two exact container names `flumendata-bench-runner-1` (scenario `4x4`) and `flumendata-bench-runner-2-1` (scenario `4x8`), never a pattern:
 
 | Allowed | Call |
 |---|---|
-| Read | `GET /containers/flumendata-bench-runner-1/json` (inspect) and `GET .../logs` |
+| Read | `GET /containers/<runner>/json` (inspect) and `GET .../logs` |
 | Change | `POST .../start` and `POST .../stop` |
 
 Everything else is refused: creating, removing or exec in a container, `wait`, building, images, volumes, networks, any other container (an id or another name never matches) and any path with an API version prefix. So a DAG, even a hostile one, can start and stop the runner, read its log and see its environment, and cannot start a container of its own choice. Note that it is the allowlist, not the read-only mount of the socket, that limits the calls.
@@ -142,7 +145,7 @@ Everything else is refused: creating, removing or exec in a container, `wait`, b
 - **`DOCKER_SOCKET`** is the path of the socket on the host (default `/var/run/docker.sock`, where a rootful Docker has it). Set it in `.env` when yours is elsewhere; it must be an absolute path ending in `.sock`. A rootless Docker is not supported.
 - **What it costs.** The proxy runs as root with no capability, because the owner of the socket can open it without one and that needs no group id of the host, so it is the same on WSL2, bare metal and a LAN server. A bug in it would reach the Docker of the host, which is why it has the narrowest possible allowlist, a read-only root filesystem and one client. A user-namespace remap or an enforcing SELinux host is not supported: the proxy could not open the socket and would fail closed. The conditions are H11 in the [compatibility page](../reference/compatibility.md#security-notes-and-accepted-risks), and the decision is in [ADR-004](../adr/0004-airflow-orchestration.md).
 - **If the proxy does not answer,** Airflow and every other DAG go on working; only the benchmark DAG fails. At the start the task fails at once ("docker-socket-proxy did not answer"); in the middle of a round it tries for 5 minutes, then fails and warns that the runner may still be running.
-- **The proxy limits which container Airflow reaches, not what that container can do.** The runner of phase 4 must hold no credential that Airflow should not have, print no secret (its output becomes a task log), and never get the socket, `privileged`, root or a writable host mount.
+- **The proxy limits which container Airflow reaches, not what that container can do.** The engine-lab runner therefore holds no credential that Airflow should not have (only a read-only key for `s3://bench/tpch/`), prints no secret (its output becomes a task log), and never gets the socket, `privileged`, root or a writable host mount. It does reach Spark Connect and Trino, which have no authentication until phase 5 (H11).
 
 ## Logs and retention {#logs}
 
@@ -250,6 +253,7 @@ How a new Airflow version enters the repository (the lock, the constraints file,
 | A writing task waits about 30 seconds before it starts | The writing task before it failed or was cut off, and the next writer waits so that a write already in progress can finish | Expected ([why](#rerun)) |
 | `just dag-run example_benchmark_trigger` ends with exit code 3 and the task is skipped | The runner container does not exist: `just down` removed it | `just bench-create`, then run it again ([The benchmark trigger](#benchmark)) |
 | `just bench-create` says the runner is running | A round is still in progress | Wait for it to end, or stop the container, then run it again |
+| The benchmark task fails and its log says the round was refused (exit code 2) | The live Spark cluster or Trino is not at the budget of the scenario (for example after a `just up`, which puts every default back), or the data is not the reference | `just bench-scenario <scenario>`, then run the DAG again; the message names the command |
 | The log of a running task has an extra source line "Could not read served logs" | The scheduler and the triggerer start with `--skip-serve-logs`: the stack runs no log server, and the web server reads the logs from the volume | Cosmetic, seen in the tests of task 3.1; the log itself is there |
 | The page `/auth/docs` or `/execution/docs` answers 404 | The guard blocks the API documentation pages, which load scripts from public CDNs | By design |
 

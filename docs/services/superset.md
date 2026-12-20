@@ -8,7 +8,7 @@ Apache Superset is the BI tool of the stack: SQL Lab to explore, charts and dash
 just up bi
 ```
 
-`bi` starts Superset and, because Superset needs it, Trino too: you do not name `sql`. The first run builds the Superset image. Then `superset-init`, a one-shot that runs on every `just up bi` and exits when it is done, prepares Superset's own database (`superset db upgrade`, `superset init`), creates the `admin` user if it does not exist and provisions the connection and the sample datasets. `superset` starts only after it succeeded.
+`bi` starts Superset and, because Superset needs it, Trino too: you do not name `sql`. The first run builds the Superset image. Then `superset-init`, a one-shot that runs on every `just up bi` and exits when it is done, prepares Superset's own database (`superset db upgrade`, `superset init`), creates the `admin` user if it does not exist and provisions the connection, the sample datasets and the [Engine lab dashboard](#engine-lab). `superset` starts only after it succeeded.
 
 | Aspect | Value |
 |---|---|
@@ -45,10 +45,36 @@ Nothing is downloaded and `superset load-examples` is never run. Instead, `super
 | Dataset | `tpch_orders` | The orders of Trino's generated `tpch` catalog (schema `tiny`, 15000 rows), with `orderkey`, `custkey`, `orderstatus`, `totalprice`, `orderdate` and `orderpriority` |
 | Dataset | `tpch_revenue_by_nation` | Orders and revenue per nation and region, from the same data |
 | Dataset | `daily_sales` | The table `medallion_gold.daily_sales` of the example pipeline. It exists only after `just pipeline-run`, and appears at the next `just up bi` |
+| Datasets | `bench_runs`, `bench_query_engine` | Virtual, over the Delta table `bench.results` (read through `delta_ro`), for the engine lab: the scale factor 1 rounds (`full-sf1`), the latest complete round of each scenario. They are created even when the table does not exist yet |
+| Charts and dashboard | Seven charts and the dashboard "Engine lab" (`engine-lab`) | Described in [The engine-lab dashboard](#engine-lab) |
+| Colour schemes | "FlumenData categorical" and "FlumenData blue" | Three categorical colours and one blue ramp, the palette of the notebook `05_engine_lab`, defined in `conf/superset/superset_config.py` |
 
 The two `tpch` datasets are virtual: Superset stores the query and runs it on Trino for every chart. Superset itself holds only its metadata (users, connections, datasets, charts and dashboards), in the `superset` database of PostgreSQL. Back that database up if your dashboards matter ([PostgreSQL](postgres.md#backup)).
 
-The connection and the queries of the two `tpch` datasets go back to the provisioned values on every `just up bi`. To change one, make a copy. If you turn a switch on in the Superset settings (for example DML), the next start turns it off again. Datasets and charts you create yourself are never touched.
+The connection and the queries of the two `tpch` datasets go back to the provisioned values on every `just up bi`. To change one, make a copy. If you turn a switch on in the Superset settings (for example DML), the next start turns it off again. Datasets and charts you create yourself are never touched; the engine-lab objects are the exception, because they are rebuilt every time ([below](#engine-lab)).
+
+## The engine-lab dashboard {#engine-lab}
+
+The dashboard **Engine lab** shows the results of the [engine benchmark](../benchmark/methodology.md): nine engines on the same 22 queries, derived from TPC-H, under one CPU and memory budget per scenario. It reads the table `bench.results` that `just bench` and the benchmark DAG fill, and it shows the scale factor 1 rounds. Open it at `http://localhost:8088/superset/dashboard/engine-lab/` on the host that runs the stack; on a headless server on the LAN, through the SSH tunnel of [Use from the LAN](#lan).
+
+| Chart | What it shows |
+|---|---|
+| Warm time per query and engine | A grid of the warm time (the median of repetitions 2 and 3), one cell per query and engine |
+| Ratio to the fastest engine | The same grid as a ratio to the fastest engine on each query |
+| Total warm time by engine | The sum over the queries, both scenarios side by side |
+| Cold against warm | The cold time (repetition 1) against the warm time of each engine |
+| Memory: engines inside the runner | The peak resident memory of the process tree of the engines that run inside the runner container |
+| Memory: servers | A different figure for each server: the sampled JVM memory of Trino, the cumulative cgroup peak of the Spark workers (the driver is not counted) |
+| Failed, timed-out and invalid runs | Every run that is not a validated time, including `ok, scenario not confirmed` |
+
+Four things to know:
+
+- **The Scenario filter** is required and starts on the first scenario in name order (`4x4` before `4x8`) when nothing is picked. It applies to the two grids and to "Cold against warm"; the total and memory charts show both scenarios side by side, and the failures table lists both. An empty heatmap cell is a query with no validated warm time in a confirmed scenario; the failures table says why.
+- **It uses the same selection rule as the notebook**: the latest complete `full-sf1` round of each scenario, failures always shown, and a validated run whose scenario limits were not confirmed listed but never charted as a time. How to read the numbers, and where the comparison is not fair, is on the [methodology](../benchmark/methodology.md#read-results) page. The dashboard repeats the exact TPC fair-use sentence in its first panel.
+- **It is rebuilt on every `just up bi`.** Edits to its charts and datasets, calculated columns and charts you add to it are lost. To keep a change, use "Save as" on a chart, or duplicate the chart or the dashboard, and edit the copy. The charts use the colour schemes "FlumenData categorical" and "FlumenData blue". Chart data is cached for 5 minutes, so refresh the dashboard after a new round.
+- **Before the first round,** the charts show Trino's error that the table does not exist (the first panel says so). Produce a round (`just bench-data 1`, `just bench-scenario 4x4`, `just bench full-sf1 4x4`, see [Commands](../configuration/commands.md#bench)); the charts work as soon as the loader has created the table, with no second `just up bi`. On a 16 GB host, run the round without `bi` (see [Methodology](../benchmark/methodology.md#scenarios)).
+
+The notebook `05_engine_lab` shows the same data in more detail ([Example notebooks](../guides/example-notebooks.md#notebook-05)). The dashboard and the notebook are in English in every language of this documentation: the names above are the names you will see.
 
 ## Why writes are refused {#read-only}
 
@@ -126,6 +152,8 @@ Superset has no Redis and no Celery: caches live in the memory of each server pr
 | `just superset-password` says Superset is not running | `bi` is off | `just up bi` |
 | `just up bi` fails at `superset-init` | A wrong value in `.env` (for example `SUPERSET_ADMIN_PASSWORD` shorter than 12 characters) or Trino not healthy | `just logs superset-init` shows which step stopped; if it never started, `just logs trino` |
 | There is no `daily_sales` dataset | The pipeline has not run yet | `just pipeline-run`, then `just up bi` (`just logs superset-init` says "does not exist yet") |
+| The Engine lab charts say that the table does not exist | No benchmark round has been loaded yet, or `just bench-reset` deleted the results | `just bench-data 1`, `just bench-scenario 4x4`, `just bench full-sf1 4x4`; the charts work once the rows are loaded; on a 16 GB host, run the round without `bi` |
+| My edits to the Engine lab dashboard are gone | The dashboard is rebuilt on every `just up bi` | Edit a copy ("Save as", or duplicate the chart or the dashboard) |
 | A statement that writes fails | The connection is read-only on purpose | Write with Spark ([why](#read-only)) |
 | A query stops after 90 seconds, or a result stops at 20000 rows | The limits above | Filter or aggregate in the query, or run it in Spark |
 | Superset restarts, or the page stops answering after a heavy chart | The 1 GiB limit was reached | Narrow the query; `docker stats` shows the use |

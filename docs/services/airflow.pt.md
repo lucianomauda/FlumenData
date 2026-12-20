@@ -90,7 +90,7 @@ Quatro DAGs em `dags/` estão prontas para rodar. Cada uma é criada pausada, n�
 | `example_pyspark_job` | Gera 70.000 linhas pelo Spark Connect, escreve uma tabela Delta particionada por dia e confere a contagem de linhas | `example_pyspark.daily_events` | 33 s |
 | `example_medallion_pipeline` | Executa o pipeline medallion de `pipelines/medallion`, o mesmo que o `just pipeline-run` executa, e depois confere as tabelas | Os bancos `medallion_bronze`, `medallion_silver` e `medallion_gold` | 43 s |
 | `example_delta_maintenance` | `OPTIMIZE` e depois `VACUUM` com a retenção padrão de 7 dias, nas tabelas das duas DAGs acima; registra os arquivos e os bytes antes e depois | Compacta arquivos e apaga os antigos sem uso; nenhum dado muda. Uma tabela que não existe é ignorada, então rode as outras duas antes | 77 s |
-| `example_benchmark_trigger` | Inicia o container do runner de benchmark e o acompanha até o fim ([O gatilho do benchmark](#benchmark)) | Nada ainda: o runner é um placeholder até a fase 4 | 47 s |
+| `example_benchmark_trigger` | Inicia o runner do laboratório de engines do cenário que você criou, o acompanha até o fim e depois carrega os resultados dele ([O gatilho do benchmark](#benchmark)) | A tabela Delta `bench.results`, uma linha por engine, consulta e repetição | 927 s a rodada completa do SF1 no `4x4` (a rodada de referência); uma rodada curta `smoke` leva minutos |
 
 Para rodar uma até o fim e ver o resultado no terminal, com o `just up orchestration` no ar:
 
@@ -114,27 +114,30 @@ Copie `dags/example_pyspark_job.py` para um novo nome em `dags/` e mude o `dag_i
 
 ## O gatilho do benchmark {#benchmark}
 
-A `example_benchmark_trigger` inicia o runner de benchmark, o observa, copia o log dele para o log da tarefa e falha com o código de saída dele. A fase 4 coloca o benchmark de verdade atrás dela; hoje o runner é um placeholder que imprime uma linha por segundo durante 20 segundos e sai com 0, sem rede, sem credencial e sem mount. A DAG não tem parâmetros: nada num disparo muda o que uma rodada faz, porque a fase 4 descreverá uma rodada num arquivo do repositório.
+A `example_benchmark_trigger` roda o laboratório de engines ([metodologia](../benchmark/methodology.md)) em três tarefas, nesta ordem: a `run_benchmark` inicia o runner do cenário `4x4` (o container `flumendata-bench-runner-1`), o observa, copia o log dele para o log da tarefa e falha com o código de saída dele; a `run_benchmark_4x8` faz o mesmo com o runner do `4x8` (`flumendata-bench-runner-2-1`); e a `load_results` carrega o que os runners escreveram na tabela Delta `bench.results` pelo Spark Connect. O `just bench-create` cria o container de um só cenário, então uma execução da DAG roda exatamente esse cenário: a tarefa do outro é ignorada (skipped), não falha. O carregador roda depois dos runners seja qual for o fim deles, porque as linhas de uma rodada que terminou com uma resposta inválida também são resultados; ele é ignorado quando nenhum runner rodou, e quando um runner falhou ele carrega primeiro e depois falha, para que a execução da DAG não fique verde numa rodada que falhou.
 
-O Airflow não cria containers, então o Compose cria o runner e a DAG apenas o inicia:
+A DAG não tem parâmetros: nada num disparo muda o que uma rodada faz. Uma rodada é um arquivo do repositório (`bench/rounds/<nome>.yaml`), o comando do container, e o cenário são os limites do próprio container. Escolher outra rodada ou outro cenário significa rodar `just bench-create` de novo, que é um comando no host e não um parâmetro da DAG. A DAG também nunca altera o cluster: o runner lê o cluster Spark e o Trino que estão no ar e recusa uma rodada cujos servidores não estão no orçamento do cenário (código de saída 2, o motivo no log da tarefa), então rode antes o `just bench-scenario`.
+
+O Airflow não cria containers, então o Compose cria o runner e a DAG apenas o inicia. Com os dados prontos (`just bench-data`):
 
 ```bash
-just up orchestration
-just bench-create
+just up sql orchestration
+just bench-scenario 4x4
+just bench-create full-sf1 4x4
 just dag-run example_benchmark_trigger
 ```
 
-Rode `just bench-create` depois de `just up orchestration` e de novo depois de todo `just down`, que remove o container. Sem o container, a tarefa é ignorada (skipped), não falha, com uma mensagem que cita a receita (e o `just dag-run` sai com 3). O limite de tempo de uma rodada é o argumento `timeout_seconds` do operador no arquivo da DAG (6 horas); quando ele passa, a tarefa para o runner e falha.
+Rode `just bench-create` depois de `just up orchestration` e de novo depois de todo `just down`, que remove o container; aplique o cenário depois do `just up`, que traz todos os padrões de volta. Sem o container, as tarefas são ignoradas (skipped), não falham, com uma mensagem que cita a receita (e o `just dag-run` sai com 3). O limite de tempo de uma rodada é o argumento `timeout_seconds` do operador no arquivo da DAG (6 horas); quando ele passa, a tarefa para o runner e falha. Os códigos de saída do runner estão em [Comandos](../configuration/commands.md#bench). Para a DAG rodar toda semana, troque `None` por `"@weekly"` no `schedule=None` dela e ligue-a; o container do runner precisa existir quando ela disparar. Uma rodada semanal tem um custo: o cenário precisa ficar aplicado a semana toda, então o Spark Connect roda com 1 CPU e 1280 MiB (heap de 512 MiB) no `4x4` para todo usuário de notebook e de pipeline e o Trino fica redimensionado, e os tempos frios dessa rodada têm um histórico diferente do das rodadas de referência ([Metodologia](../benchmark/methodology.md#cold-warm)).
 
 O runner não é filho do Airflow. Se o Airflow para ou cai durante uma rodada, o runner continua; a tarefa roda de novo sozinha e se anexa ao container em execução, em vez de iniciar uma segunda rodada. Marcar a tarefa como falha faz com que ela pare o runner; limpá-la (clear) para o runner e inicia uma nova rodada. Se o container for removido durante uma rodada (um `just down`), a tarefa falha com "the round was lost"; ela não é ignorada.
 
 ## Docker pelo proxy do socket {#docker-proxy}
 
-O Airflow não tem socket do Docker nem provider do Docker. O único container que monta o socket do host é o `docker-socket-proxy` (`wollomatic/socket-proxy`, profile `orchestration`), que atende o `airflow` e mais ninguém, na rede `internal` que só os dois compartilham, e não publica porta. Ele permite exatamente quatro chamadas, todas sobre o único container `flumendata-bench-runner-1`:
+O Airflow não tem socket do Docker nem provider do Docker. O único container que monta o socket do host é o `docker-socket-proxy` (`wollomatic/socket-proxy`, profile `orchestration`), que atende o `airflow` e mais ninguém, na rede `internal` que só os dois compartilham, e não publica porta. Ele permite exatamente quatro chamadas, cada uma sobre um dos dois nomes exatos de container `flumendata-bench-runner-1` (cenário `4x4`) e `flumendata-bench-runner-2-1` (cenário `4x8`), nunca um padrão:
 
 | Permitido | Chamada |
 |---|---|
-| Ler | `GET /containers/flumendata-bench-runner-1/json` (inspect) e `GET .../logs` |
+| Ler | `GET /containers/<runner>/json` (inspect) e `GET .../logs` |
 | Alterar | `POST .../start` e `POST .../stop` |
 
 Todo o resto é recusado: criar, remover ou fazer exec num container, `wait`, build, imagens, volumes, redes, qualquer outro container (um id ou outro nome nunca casa) e qualquer caminho com prefixo de versão da API. Então uma DAG, mesmo uma hostil, pode iniciar e parar o runner, ler o log dele e ver o ambiente dele, e não pode iniciar um container à sua escolha. Note que quem limita as chamadas é a allowlist, não o mount somente leitura do socket.
@@ -142,7 +145,7 @@ Todo o resto é recusado: criar, remover ou fazer exec num container, `wait`, bu
 - **`DOCKER_SOCKET`** é o caminho do socket no host (padrão `/var/run/docker.sock`, onde um Docker rootful o tem). Defina-o no `.env` quando o seu estiver em outro lugar; precisa ser um caminho absoluto terminado em `.sock`. O Docker rootless não é suportado.
 - **O que isso custa.** O proxy roda como root sem nenhuma capability, porque o dono do socket consegue abri-lo sem uma e isso dispensa um group id do host, então é igual no WSL2, no bare metal e num servidor na rede local. Um bug nele alcançaria o Docker do host, e por isso ele tem a menor allowlist possível, um sistema de arquivos raiz somente leitura e um único cliente. Um remapeamento de user namespace ou um host com SELinux em modo enforcing não é suportado: o proxy não conseguiria abrir o socket e falharia fechado. As condições são a H11 da [página de compatibilidade](../reference/compatibility.md#notas-de-seguranca-e-riscos-aceitos), e a decisão está no [ADR-004](../adr/0004-airflow-orchestration.md).
 - **Se o proxy não responde,** o Airflow e as outras DAGs continuam funcionando; só a DAG de benchmark falha. Na partida a tarefa falha na hora ("docker-socket-proxy did not answer"); no meio de uma rodada ela tenta por 5 minutos, depois falha e avisa que o runner ainda pode estar rodando.
-- **O proxy limita qual container o Airflow alcança, não o que esse container pode fazer.** O runner da fase 4 não pode guardar nenhuma credencial que o Airflow não deva ter, não pode imprimir segredo (a saída dele vira log de tarefa) e nunca recebe o socket, `privileged`, root nem um mount gravável do host.
+- **O proxy limita qual container o Airflow alcança, não o que esse container pode fazer.** O runner do laboratório de engines, portanto, não guarda nenhuma credencial que o Airflow não deva ter (só uma chave somente leitura para `s3://bench/tpch/`), não imprime segredo (a saída dele vira log de tarefa) e nunca recebe o socket, `privileged`, root nem um mount gravável do host. Ele alcança o Spark Connect e o Trino, que não têm autenticação até a fase 5 (H11).
 
 ## Logs e retenção {#logs}
 
@@ -250,6 +253,7 @@ Como uma nova versão do Airflow entra no repositório (o lock, o arquivo de con
 | Uma tarefa que escreve espera cerca de 30 segundos antes de começar | A tarefa de escrita anterior falhou ou foi interrompida, e o próximo escritor espera para que uma escrita já em andamento termine | Esperado ([por quê](#rerun)) |
 | O `just dag-run example_benchmark_trigger` termina com código 3 e a tarefa é ignorada (skipped) | O container do runner não existe: o `just down` o removeu | `just bench-create` e rode de novo ([O gatilho do benchmark](#benchmark)) |
 | O `just bench-create` diz que o runner está rodando | Uma rodada ainda está em andamento | Espere ela terminar, ou pare o container, e rode de novo |
+| A tarefa de benchmark falha e o log dela diz que a rodada foi recusada (código de saída 2) | O cluster Spark ou o Trino que estão no ar não estão no orçamento do cenário (por exemplo depois de um `just up`, que traz todos os padrões de volta), ou os dados não são a referência | `just bench-scenario <cenário>` e rode a DAG de novo; a mensagem cita o comando |
 | O log de uma tarefa em execução tem uma linha de origem extra "Could not read served logs" | O scheduler e o triggerer iniciam com `--skip-serve-logs`: a stack não roda servidor de logs, e o servidor web lê os logs do volume | Cosmético, visto nos testes da tarefa 3.1; o log em si está lá |
 | A página `/auth/docs` ou `/execution/docs` responde 404 | A proteção bloqueia as páginas de documentação da API, que carregam scripts de CDNs públicas | De propósito |
 

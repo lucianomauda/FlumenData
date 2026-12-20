@@ -23,9 +23,12 @@ O `justfile` na raiz do repositório é a interface de linha de comando do Flume
 | `just superset-password` | Escolhe ou troca a senha do `admin` do Superset, no Superset e no `.env` |
 | `just airflow-password` | Escolhe ou troca a senha do `admin` do Airflow, no banco do Airflow e no `.env` |
 | `just dag-run <dag_id> [--timeout <s>]` | Roda uma DAG do Airflow até o fim e imprime o resultado |
-| `just bench-create` | Cria o container do runner de benchmark de uma rodada e cenário, para a DAG de benchmark iniciar |
-| `just bench-scenario` | Dá ao RustFS, ao cluster Spark e ao Trino o orçamento de um cenário de benchmark (`4x4` ou `4x8`) |
-| `just bench` | Roda uma rodada de benchmark sem o Airflow e carrega os resultados em `bench.results` |
+| `just bench-data [sf]` | Gera os dados do benchmark (derivados do TPC-H, em Parquet) no bucket `bench` do RustFS |
+| `just bench-create [rodada] [cenário]` | Cria o container do runner de benchmark de uma rodada e cenário, para a DAG de benchmark iniciar |
+| `just bench-scenario <cenário>` | Dá ao RustFS, ao cluster Spark e ao Trino o orçamento de um cenário de benchmark (`4x4` ou `4x8`) |
+| `just bench [rodada] [cenário]` | Roda uma rodada de benchmark sem o Airflow e carrega os resultados em `bench.results` |
+| `just bench-load` | Carrega as linhas de resultado do volume de resultados em `bench.results` (idempotente) |
+| `just bench-export` | Grava `bench.results` como CSV em `$DATA_DIR/bench/results/` |
 | `just bench-reset` | Apaga os resultados do benchmark (tabela e volume de resultados), após uma confirmação |
 | `just clean [--yes] [--data]` | Remove containers e redes e, com `--data`, também os dados |
 | `just lint [verificação...]` | Roda as verificações de lint e consistência do CI |
@@ -45,7 +48,7 @@ just init
 
 Preparação inicial, segura para repetir. Verifica se `conf/`, `tests/`, `notebooks/`, `pipelines/` e `dags/` são legíveis por todos (os containers rodam com outros uids; um checkout com umask 027 ou 077 falha aqui, com a correção `chmod -R a+rX conf tests notebooks pipelines dags`; pelo mesmo motivo, nunca ponha uma credencial em `conf/`, que é legível por todos por projeto: os segredos ficam no `.env`), roda o `scripts/gen-secrets.sh`, cria `$DATA_DIR/rustfs` e `$DATA_DIR/notebooks` com modo 700 e o marcador `$DATA_DIR/.flumendata-data`, mostra o diretório de dados resolvido e roda o `scripts/check-pins.sh`.
 
-O `scripts/gen-secrets.sh` cria o `.env` a partir do `.env.example` só quando o `.env` não existe, preenche cada segredo vazio com um valor aleatório, define `HOST_UID` e `HOST_GID` e nunca sobrescreve um valor já definido (então uma `JUPYTER_PASSWORD` que você escolheu permanece). O `scripts/gen-secrets.sh --set CHAVE` grava uma chave, lida da entrada padrão, no `.env`, de forma atômica e mantendo o `.env` como symlink se ele for um; o `just jupyter-password`, o `just superset-password` e o `just airflow-password` o usam. Rode de novo depois de uma atualização para acrescentar as chaves de que uma versão nova precisa: um `.env` mais antigo não tem chaves como `SPARK_AUTH_SECRET`, `JUPYTER_PASSWORD`, `TRINO_SHARED_SECRET` e as do Superset e do Airflow, e, como o Compose as lê mesmo para profiles desligados, toda receita para com uma mensagem pedindo o `just init` até que elas existam. Ele não roda como root.
+O `scripts/gen-secrets.sh` cria o `.env` a partir do `.env.example` só quando o `.env` não existe, preenche cada segredo vazio com um valor aleatório, define `HOST_UID` e `HOST_GID` e nunca sobrescreve um valor já definido (então uma `JUPYTER_PASSWORD` que você escolheu permanece). O `scripts/gen-secrets.sh --set CHAVE` grava uma chave, lida da entrada padrão, no `.env`, de forma atômica e mantendo o `.env` como symlink se ele for um; o `just jupyter-password`, o `just superset-password` e o `just airflow-password` o usam. Rode de novo depois de uma atualização para acrescentar as chaves de que uma versão nova precisa: um `.env` mais antigo não tem chaves como `SPARK_AUTH_SECRET`, `JUPYTER_PASSWORD`, `TRINO_SHARED_SECRET`, as do Superset e do Airflow e `BENCH_S3_ACCESS_KEY` e `BENCH_S3_SECRET_KEY` (a chave somente leitura do runner de benchmark), e, como o Compose as lê mesmo para profiles desligados, toda receita para com uma mensagem pedindo o `just init` até que elas existam. Ele não roda como root.
 
 ### up
 
@@ -172,16 +175,21 @@ Precisa do `just up orchestration` (senão termina com código 1 e diz isso). Ro
 | `2` | A receita não conseguiu fazer o seu trabalho: DAG desconhecida, erro de import no arquivo da DAG, erro de login ou da API (uma DAG desconhecida só dá esse código depois de dois minutos, porque a receita espera o arquivo ser lido), ou a execução não terminou em `--timeout` (a DAG então fica fora da pausa, porque a execução continua; a mensagem diz como pausá-la) |
 | `3` | Nada falhou, mas toda tarefa foi ignorada (skipped): a DAG não fez o seu trabalho (por exemplo a `example_benchmark_trigger` antes do `just bench-create`) |
 
-### bench-create, bench-scenario, bench e bench-reset
+### bench-data, bench-create, bench-scenario, bench, bench-load, bench-export e bench-reset {#bench}
 
 ```bash
+just bench-data [sf]                    # 1 (padrão) ou 10
 just bench-create [rodada] [cenário]    # padrão: full-sf1 4x4
 just bench-scenario <4x4|4x8>
 just bench [rodada] [cenário]
+just bench-load
+just bench-export
 just bench-reset [--dry-run] [--yes]
 ```
 
-Os cenários são orçamentos de CPUs e memória que todo engine recebe: `4x4` (4 CPUs, 4 GiB, pensado para hosts de 16 GB; medido num host de 24 GiB) e `4x8` (4 CPUs, 8 GiB, um host de cerca de 24 GB). Os números de cada um estão em `bench/scenarios/<cenário>.env`.
+Os cenários são orçamentos de CPUs e memória que toda engine recebe: `4x4` (4 CPUs, 4 GiB, pensado para hosts de 16 GB; medido num host de 24 GiB) e `4x8` (4 CPUs, 8 GiB, um host de cerca de 24 GB). Os números de cada um estão em `bench/scenarios/<cenário>.env`. As regras da comparação, a ordem dos comandos e como ler os resultados estão na [metodologia do benchmark](../benchmark/methodology.md); para rodar a sua própria engine ou os seus próprios dados, veja [Adicionar uma engine](../benchmark/add-an-engine.md).
+
+O `bench-data` gera os dados derivados do TPC-H no fator de escala 1 ou 10, em Parquet, no bucket `bench` do RustFS (precisa do `just up` antes) e leva cerca de 15 segundos na escala 1 num disco NVMe. O `bench-export` grava `bench.results` como `results-<hora UTC>.csv` em `$DATA_DIR/bench/results/` e imprime o caminho.
 
 O `bench-create` cria o container do runner de benchmark de um cenário (`bench-runner` para o 4x4, `bench-runner-2` para o 4x8; profile `bench`) sem iniciá-lo, porque o Airflow não cria containers: a DAG de benchmark o inicia pelo [proxy do socket](../services/airflow.md#docker-proxy). A rodada é o comando do container, então rode-o de novo para trocar a rodada. Uma rodada que não é de teste rápido (smoke) é recusada se o RustFS não tiver o limite de um cenário (2 GiB), que o `bench-scenario` define; no caminho da DAG o limite registrado nos resultados é o do momento desta chamada. Um container cuja imagem ou configuração mudou é substituído; um que está rodando nunca é tocado.
 
@@ -223,7 +231,7 @@ just test-notebooks
 just test-notebooks 01_quickstart.ipynb
 ```
 
-Roda os notebooks de exemplo de `notebooks/examples` de cima a baixo, sem interface (`jupyter nbconvert --execute`), dentro do container `jupyterlab` no ar, pelo Spark Connect. Sem argumento roda todos; os nomes escolhem alguns. As cópias executadas vão para um diretório temporário do container, não para `notebooks/`, e os notebooks removem as tabelas que criam. Rode `just up` antes. O `02_parallelism` se adapta a um ou dois workers. O `04_stress_test` é um benchmark que processa 50 milhões de linhas no tamanho padrão, então aqui ele roda como smoke test: na escala `0.02` (mude com `STRESS_SCALE=0.1 just test-notebooks 04_stress_test.ipynb`), no seu próprio banco `fd_stress_check` e com os resultados em `/tmp`, de modo que as tabelas e os resultados salvos de uma execução real ficam intactos. Não o rode durante uma execução real: as duas dividem os cores, e os tempos mudam. Cada célula pode levar no máximo 900 segundos, então use uma escala pequena aqui e o JupyterLab para uma medição de verdade.
+Roda os notebooks de exemplo de `notebooks/examples` de cima a baixo, sem interface (`jupyter nbconvert --execute`), dentro do container `jupyterlab` no ar, pelo Spark Connect. Sem argumento roda todos; os nomes escolhem alguns. As cópias executadas vão para um diretório temporário do container, não para `notebooks/`, e os notebooks removem as tabelas que criam. Rode `just up` antes. O `02_parallelism` se adapta a um ou dois workers. O `05_engine_lab` não precisa de resultados de benchmark: sem uma rodada de referência em `bench.results` ele diz como produzir uma e termina sem erro ([Notebooks de exemplo](../guides/example-notebooks.md#notebook-05)). O `04_stress_test` é um benchmark que processa 50 milhões de linhas no tamanho padrão, então aqui ele roda como smoke test: na escala `0.02` (mude com `STRESS_SCALE=0.1 just test-notebooks 04_stress_test.ipynb`), no seu próprio banco `fd_stress_check` e com os resultados em `/tmp`, de modo que as tabelas e os resultados salvos de uma execução real ficam intactos. Não o rode durante uma execução real: as duas dividem os cores, e os tempos mudam. Cada célula pode levar no máximo 900 segundos, então use uma escala pequena aqui e o JupyterLab para uma medição de verdade.
 
 ## Limpeza
 
@@ -292,7 +300,7 @@ just lint
 just lint mkdocs bilingual
 ```
 
-Roda o `scripts/ci/lint.sh` com as ferramentas travadas em containers. Sem argumento roda todas as verificações; com argumentos, só as citadas: `hadolint`, `shellcheck`, `yamllint`, `ruff`, `actionlint`, `dockerfile-epoch`, `dockerfile-apt` (todo `apt-get update` num Dockerfile tem `-o APT::Update::Error-Mode=any`, porque sem isso o apt sai com 0 quando o arquivo não pode ser alcançado), `versions`, `docs-versions`, `bilingual`, `trivyignore`, `renovate`, `pins`, `conf`, `relock`, `mkdocs`.
+Roda o `scripts/ci/lint.sh` com as ferramentas travadas em containers. Sem argumento roda todas as verificações; com argumentos, só as citadas: `hadolint`, `shellcheck`, `yamllint`, `ruff`, `actionlint`, `dockerfile-epoch`, `dockerfile-apt` (todo `apt-get update` num Dockerfile tem `-o APT::Update::Error-Mode=any`, porque sem isso o apt sai com 0 quando o arquivo não pode ser alcançado), `versions`, `bench-columns` (as colunas de `bench.results` que o notebook e o dashboard do laboratório de engines listam ou leem precisam bater, em nome e tipo, com o `COLUMNS` de `bench/flumendata_bench/load.py`), `docs-versions`, `bilingual`, `trivyignore`, `renovate`, `pins`, `conf`, `relock`, `mkdocs`.
 
 ### pins-remote
 
