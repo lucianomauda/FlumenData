@@ -304,6 +304,22 @@ vulnerabilities:
       - "**/flumendata.local_jupyter_*.tar (debian 13.*)"
     statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 26; conditions H10, H8): expat 2.9.0 (libexpat1) in the jupyter and airflow images"
     expired_at: 2027-03-11
+  - id: CVE-2026-154739
+    paths:
+      - "**/flumendata.local_airflow_*.tar (debian 13.*)"
+      - "**/flumendata.local_jupyter_*.tar (debian 13.*)"
+      - "**/flumendata.local_superset_*.tar (debian 12.*)"
+      - "**/flumendata.local_tests_*.tar (debian 13.*)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 20, 30; conditions H10, H7, H8, H9): SQLite 3.46.1 (libsqlite3-0) in the tests, jupyter and airflow images | SQLite 3.40.1 (libsqlite3-0) in the superset image, **one CRITICAL**"
+    expired_at: 2027-03-11
+  - id: CVE-2026-154740
+    paths:
+      - "**/flumendata.local_airflow_*.tar (debian 13.*)"
+      - "**/flumendata.local_jupyter_*.tar (debian 13.*)"
+      - "**/flumendata.local_superset_*.tar (debian 12.*)"
+      - "**/flumendata.local_tests_*.tar (debian 13.*)"
+    statement: "Accepted (docs/reference/compatibility.md, accepted findings, rows 20, 30; conditions H10, H7, H8, H9): SQLite 3.46.1 (libsqlite3-0) in the tests, jupyter and airflow images | SQLite 3.40.1 (libsqlite3-0) in the superset image, **one CRITICAL**"
+    expired_at: 2027-03-11
   - id: CVE-2026-16742
     paths:
       - "**/flumendata.local_airflow_*.tar (debian 13.*)"
