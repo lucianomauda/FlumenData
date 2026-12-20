@@ -143,9 +143,9 @@ loose=$(find /opt/spark /opt/python /opt/duckdb /usr/local/bin ! -type l -perm /
 [ -z "$loose" ] || fail "group- or world-writable files outside work-dir: $loose"
 setid=$(find / -xdev -perm /6000 -type f -print)
 [ -z "$setid" ] || fail "setuid/setgid files exist: $setid"
-writable=$(setpriv --reuid="$RUNTIME_UID" --regid="$RUNTIME_UID" --clear-groups find / \( -path /opt/bench -o -path /data -o -path /tmp -o -path /var/tmp -o -path /run -o -path /var/lock -o -path /dev -o -path /proc -o -path /sys \) -prune -o ! -type l -writable -print 2>/dev/null || true)
-[ -z "$writable" ] || fail "writable by uid $RUNTIME_UID outside /opt/bench, /data and the temporary directories: $writable"
-echo "ok: runtime user $user ($RUNTIME_UID) owns nothing but /opt/bench and /data, has no privileged group, nothing else is writable, no setuid files"
+writable=$(setpriv --reuid="$RUNTIME_UID" --regid="$RUNTIME_UID" --clear-groups find / \( -path /opt/bench -o -path /data -o -path /scratch -o -path /results -o -path /tmp -o -path /var/tmp -o -path /run -o -path /var/lock -o -path /dev -o -path /proc -o -path /sys \) -prune -o ! -type l -writable -print 2>/dev/null || true)
+[ -z "$writable" ] || fail "writable by uid $RUNTIME_UID outside /opt/bench, /data, /scratch, /results and the temporary directories: $writable"
+echo "ok: runtime user $user ($RUNTIME_UID) owns nothing but /opt/bench, /data, /scratch and /results, has no privileged group, nothing else is writable, no setuid files"
 
 # 8. Nothing is left in /tmp but the files this build step mounts (they vanish with it).
 extra=$(find /tmp -mindepth 1 -maxdepth 1 ! -name verify-build.sh ! -name uv.lock ! -name datagen.py \

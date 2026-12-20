@@ -1,0 +1,10 @@
+# A short round that includes the two servers, to check a scenario (`just bench-scenario 4x4`, then
+# `just bench smoke-servers 4x4`): the runner refuses it unless the live Spark cluster and Trino are at the scenario's
+# budget, and it runs one in-container engine, the Spark cluster and Trino on two queries, one repetition, SF1.
+description: smoke round with the Spark cluster and Trino, two queries, one repetition, SF1
+smoke: true
+scales: [1]
+engines: [duckdb, spark_connect, trino]
+queries: "1,6"
+reps: 1
+timeout_s: 600

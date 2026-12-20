@@ -73,7 +73,7 @@ include:
     project_directory: .
     env_file: *env-files
   # Airflow (profile orchestration): image images/airflow, configuration in conf/airflow, DAGs in dags/;
-  # also docker-socket-proxy and the placeholder benchmark runner (profile bench).
+  # also docker-socket-proxy, which lets the benchmark DAG start the runners of compose/bench.yaml.
   - path: compose/orchestration.yaml
     project_directory: .
     env_file: *env-files
@@ -81,8 +81,9 @@ include:
   - path: compose/tests.yaml
     project_directory: .
     env_file: *env-files
-  # Engine lab (profile bench): the TPC-H data generator `bench-datagen`, run by `just bench-data`
-  # (images/bench). The benchmark runner placeholder stays in orchestration.yaml until task 4.3.
+  # Engine lab (profile bench, images/bench): the TPC-H data generator `bench-datagen` (`just bench-data`), the two
+  # benchmark runners `bench-runner` and `bench-runner-2` (`just bench`, `just bench-create`, the benchmark DAG) and
+  # the loader `bench-load` of the results. The whole profile is in this one fragment.
   - path: compose/bench.yaml
     project_directory: .
     env_file: *env-files
@@ -128,3 +129,9 @@ networks:
   internal:
     name: flumendata_internal
     internal: true
+
+# Volumes shared by two included files (a fragment may only name a volume that its own file or this one defines):
+#   bench-results  the result files of the benchmark runners (compose/bench.yaml: written by the runners, read by
+#                  the loader) that the loader task of Airflow reads read-only (compose/orchestration.yaml).
+volumes:
+  bench-results:

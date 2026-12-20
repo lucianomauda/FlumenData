@@ -316,11 +316,15 @@ jobs:
   # and pull request, on its own runner and in parallel with `core` and `bi`. It runs the Airflow tests
   # (test_11: logins, the DAG processor, one DAG run that reaches Spark Connect) and the example DAGs of
   # task 3.2: it runs example_pyspark_job (twice), example_medallion_pipeline and example_delta_maintenance
-  # with `just dag-run`, and creates the benchmark runner with `just bench-create`, so that test_12_dags.py
-  # runs its table and benchmark tests (the other entries run no DAG: they skip those tests). Limits: core 12 GiB
+  # with `just dag-run`, so that test_12_dags.py runs its table tests (the other entries run no DAG: they skip
+  # those tests); it generates the SF1 benchmark data with `just bench-data` and, after the tests, runs the benchmark
+  # DAG with the `smoke` round on the real runner (task 4.3). Limits: core 12 GiB
   # (JupyterLab's 1 GiB included) + airflow 1.5 GiB (+ 0.75 GiB for the airflow-init one-shot, which has
   # exited by the time the tests run) + the tests container 2 GiB = 15.5 GiB against 16 GB of RAM, 2.5 GiB
-  # less than `bi`. Measured by QA (task 3.1) during the full `just test`, `large` included: airflow 796 MiB
+  # less than `bi`. The benchmark DAG step adds the runner (4 GiB, two engines) and the docker-socket-proxy
+  # while the tests container is gone: that is about 20 GiB of limits on that path, so it is a claim about
+  # measured use, not about limits: the step runs under measure-memory.sh and its peak is in the job summary
+  # (the development host measured 11.8 GiB used for the whole VM on this path, 2026-12-18). Measured by QA (task 3.1) during the full `just test`, `large` included: airflow 796 MiB
   # at rest, 953 MiB at its highest sampled use (1044 MiB by the kernel's high-water mark, start-up and page
   # cache included); airflow-init 183 MiB at most; the whole VM used at most 10.8 GiB, of which the 4.6 GiB
   # worker filled by the `large` module, which this entry skips. Like `bi` it skips `large` (the `core` entry
@@ -416,14 +420,15 @@ jobs:
       # The example DAGs of Airflow (task 3.2), orchestration entry only, after the pipeline so that the
       # four medallion tables already exist, and before `just test` so that the table tests of
       # tests/test_12_dags.py run instead of skipping. `just dag-run` exits 0 (success), 1 (a task failed),
-      # 3 (a task was SKIPPED: the DAG did not do its work, which here is a failure: in CI each of them has
+      # 3 (every task was SKIPPED: the DAG did not do its work, which here is a failure: in CI each of them has
       # something to do) or 2 (could not run, or --timeout): any non-zero code fails the step. The three
       # DAGs share the pool fd_writer (one slot) and run one after the other. The order matters:
       # example_pyspark_job creates example_pyspark.daily_events, so example_delta_maintenance (last of the
       # three) finds its five tables. example_pyspark_job runs twice: the second run shows it is safe to repeat.
       # Measured on the development machine (2026-12-17): 33 and 29 s for the job, 43 s for the pipeline, 77 s for
       # maintenance. --timeout (seconds, per run) is far above that, for a slower runner: the four limits add up to
-      # 37 minutes, which is the upper bound these steps can add to the job (timeout-minutes: 75).
+      # 37 minutes; with `just bench-data` (20) and the benchmark DAG step (15) below that is 72 of the 75 minutes
+      # of the job, the upper bound these steps can add to it.
       - name: just dag-run example_pyspark_job
         if: ${{ matrix.stack == 'orchestration' }}
         timeout-minutes: 10
@@ -440,11 +445,13 @@ jobs:
         if: ${{ matrix.stack == 'orchestration' }}
         timeout-minutes: 15
         run: just dag-run example_delta_maintenance --timeout 780
-      # The benchmark runner container (created, not started): example_benchmark_trigger starts it, and the
-      # benchmark test of test_12_dags.py then runs the DAG through the socket proxy instead of expecting a skip.
-      - name: just bench-create
+      # The TPC-H data of the engine lab at scale factor 1 (task 4.1): tests/test_13_bench_data.py checks the files,
+      # the manifest and the tables, and the `smoke` round below reads it. Without a runner container, the
+      # benchmark test of test_12_dags.py runs the DAG and expects every task to be skipped.
+      - name: just bench-data
         if: ${{ matrix.stack == 'orchestration' }}
-        run: just bench-create
+        timeout-minutes: 20
+        run: just bench-data
       # `just test` runs pytest in the tests container, then checks the Hive Metastore log for
       # ClassNotFoundException / NoClassDefFoundError since the container started.
       # annotate-tests.sh publishes the names of failed tests as an annotation (readable without a login).
@@ -452,6 +459,16 @@ jobs:
         run: scripts/ci/measure-memory.sh run -- scripts/ci/annotate-tests.sh just test ${{ contains(fromJSON('["sql", "bi", "orchestration"]'), matrix.stack) && '-m "not large"' || '' }}
         env:
           MEASURE_TITLE: just test (${{ matrix.stack }})
+      # Task 4.3: the benchmark DAG end to end with the REAL runner and the short `smoke` round (two engines, three
+      # queries, no Spark cluster or Trino to size, so no scenario is applied): the runner container is created by
+      # Compose, the DAG starts it through the socket proxy, and the loader task puts the rows into bench.results.
+      # The full rounds (`full-sf1`, `full-sf10`) need a host of the scenario's size and are not run here.
+      - name: just bench-create smoke, then the benchmark DAG
+        if: ${{ matrix.stack == 'orchestration' }}
+        timeout-minutes: 15
+        run: scripts/ci/measure-memory.sh run -- bash -c 'just bench-create smoke 4x4 && just dag-run example_benchmark_trigger --timeout 600'
+        env:
+          MEASURE_TITLE: benchmark DAG, smoke round (${{ matrix.stack }})
       # Plan task 2.1 acceptance: the example notebooks run from scratch. They execute top to
       # bottom in the jupyterlab container through Spark Connect and clean up the tables they
       # create. In the scale entry, 02_parallelism runs against two workers. The sql and bi

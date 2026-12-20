@@ -60,12 +60,13 @@
 #   capability, and this needs no group id of the host, so it is the same on WSL2, bare metal and a LAN
 #   server (a host with a rootless Docker has another socket path: not supported here).
 #   The allowlist (regular expressions of wollomatic/socket-proxy, matched on the whole path):
-#     GET   /containers/flumendata-bench-runner-1/{json,logs}   inspect, read the log
-#     POST  /containers/flumendata-bench-runner-1/{start,stop}  start, stop
+#     GET   /containers/(flumendata-bench-runner-1|flumendata-bench-runner-2-1)/{json,logs}   inspect, read the log
+#     POST  /containers/(flumendata-bench-runner-1|flumendata-bench-runner-2-1)/{start,stop}  start, stop
 #   `wait` is not allowed (it blocks for hours and can return the previous exit code: the DAG polls inspect).
-#   The name is the one Compose gives the service `bench-runner` in the project `flumendata`; a container id,
+#   The names are the ones Compose gives the services `bench-runner` (scenario 4x4) and `bench-runner-2` (scenario
+#   4x8) of compose/bench.yaml in the project `flumendata`: two exact names, never a pattern. A container id,
 #   another index or a path with an API version prefix never matches, so no other container can be reached, even
-#   by someone who knows its id. Task 4.3 adds the exact names it needs, never a pattern.
+#   by someone who knows its id.
 # - Port: Airflow has its own login, so it publishes on BIND_ADDRESS (host AIRFLOW_PORT, default 8085).
 #   airflow-init publishes nothing. Inside the container the api-server listens on 8080; the scheduler and the
 #   triggerer start with --skip-serve-logs, so they open no log server (8793 and 8794 of a default start).
@@ -161,6 +162,13 @@ services:
       - ./dags:/opt/airflow/dags:ro
       - ./pipelines:/opt/airflow/pipelines:ro
       - ./tests/airflow-dags:/opt/airflow/dags-smoke:ro
+      # The benchmark DAG's loader task (third task, pool fd_writer) puts the result rows of the runner into the
+      # Delta table bench.results through Spark Connect: it reads the runner's results volume READ-ONLY, with the
+      # harness code (./bench, read-only, only `flumendata_bench.load`). Airflow never writes the runner's results.
+      # /bench-results exists in the image, owned by uid 10004, so that the volume is writable by the runner
+      # whichever service creates it first.
+      - ./bench:/opt/airflow/bench:ro
+      - bench-results:/bench-results:ro
       - airflow-logs:/opt/airflow/logs
     entrypoint: ["/opt/flumendata/serve.sh"]
     healthcheck:
@@ -197,10 +205,10 @@ services:
       - -allowhealthcheck
       - -watchdoginterval=10
       - -loglevel=INFO
-      # The one container name, no API version prefix (the client sends none), no other index: 4.3 adds the exact
-      # names it needs. scripts/check-pins.sh requires exactly this command.
-      - -allowGET=^/containers/flumendata-bench-runner-1/(json|logs)$$
-      - -allowPOST=^/containers/flumendata-bench-runner-1/(start|stop)$$
+      # The two exact container names of the benchmark runners (one per scenario, compose/bench.yaml), no API
+      # version prefix (the client sends none), no other index. scripts/check-pins.sh requires exactly this command.
+      - -allowGET=^/containers/(flumendata-bench-runner-1|flumendata-bench-runner-2-1)/(json|logs)$$
+      - -allowPOST=^/containers/(flumendata-bench-runner-1|flumendata-bench-runner-2-1)/(start|stop)$$
     healthcheck:
       test: ["CMD", "/healthcheck"]
       interval: 10s
@@ -208,43 +216,6 @@ services:
       retries: 3
       start_period: 5s
       start_interval: 2s
-
-  # PLACEHOLDER of the benchmark runner (profile `bench`): task 4.3 replaces it with the real runner (its
-  # image, command, resources and mounts). It exists so that the path of the benchmark DAG can be proved end
-  # to end now: Compose creates this container (`just bench-create`), the DAG starts it through
-  # docker-socket-proxy, watches it, copies its log and fails with its exit code. It prints a line per second
-  # for BENCH_PLACEHOLDER_SECONDS (default 20) and exits with BENCH_PLACEHOLDER_EXIT (default 0); both are read
-  # when `just bench-create` creates the container. It has no network, no credential and no mount. The profile
-  # is never used with `up`: the container is started by the DAG, not by Compose. `just down` removes it:
-  # run `just bench-create` again afterwards.
-  bench-runner:
-    extends:
-      file: compose/_common.yaml
-      service: hardened
-    profiles: [bench]
-    image: flumendata.local/airflow:${AIRFLOW_VERSION:?AIRFLOW_VERSION is defined in versions.env}
-    pull_policy: never
-    restart: "no"
-    mem_limit: 64m
-    read_only: true
-    network_mode: none
-    environment:
-      BENCH_PLACEHOLDER_SECONDS: ${BENCH_PLACEHOLDER_SECONDS:-20}
-      BENCH_PLACEHOLDER_EXIT: ${BENCH_PLACEHOLDER_EXIT:-0}
-    entrypoint:
-      - python
-      - -u
-      - -c
-      - |
-        import os, sys, time
-        n = int(os.environ["BENCH_PLACEHOLDER_SECONDS"])
-        print("bench-runner (placeholder, task 4.3 replaces it): started", flush=True)
-        for i in range(1, n + 1):
-            time.sleep(1)
-            print(f"bench-runner: round step {i}/{n}", flush=True)
-        code = int(os.environ["BENCH_PLACEHOLDER_EXIT"])
-        print(f"bench-runner: finished, exit code {code}", flush=True)
-        sys.exit(code)
 
 volumes:
   airflow-logs:

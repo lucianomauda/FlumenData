@@ -148,6 +148,7 @@ dependencies = [
     { name = "pysail" },
     { name = "pyspark-client" },
     { name = "pytest" },
+    { name = "pyyaml" },
     { name = "tpchgen-cli" },
     { name = "trino" },
 ]
@@ -164,6 +165,7 @@ requires-dist = [
     { name = "pysail", specifier = "==0.8.0" },
     { name = "pyspark-client", specifier = "==4.3.0" },
     { name = "pytest", specifier = "==9.2.0" },
+    { name = "pyyaml", specifier = "==6.0.5" },
     { name = "tpchgen-cli", specifier = "==4.0.0" },
     { name = "trino", specifier = "==0.341.0" },
 ]

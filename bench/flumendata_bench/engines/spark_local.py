@@ -7,6 +7,7 @@ scenario's CPUs.
 
 from __future__ import annotations
 
+import contextlib
 import os
 from typing import Any
 
@@ -16,6 +17,30 @@ from flumendata_bench.source import TABLES, restore_environment
 CREDENTIALS_PROVIDER = "software.amazon.awssdk.auth.credentials.EnvironmentVariableCredentialsProvider"
 
 
+def _shutdown_gateway() -> None:
+    """Close the Py4J gateway of PySpark and wait for the JVM it launched (it exits when its stdin closes)."""
+    try:
+        from pyspark import SparkContext
+    except Exception:
+        return
+    gateway = getattr(SparkContext, "_gateway", None)
+    if gateway is None:
+        return
+    process = getattr(gateway, "proc", None)
+    with contextlib.suppress(Exception):
+        gateway.shutdown()
+    if process is not None:
+        with contextlib.suppress(Exception):
+            process.stdin.close()
+        try:
+            process.wait(timeout=10)
+        except Exception:
+            with contextlib.suppress(Exception):
+                process.kill()
+    SparkContext._gateway = None
+    SparkContext._jvm = None
+
+
 class SparkLocalEngine(PySparkSqlEngine):
     name = "spark_local"
 
@@ -23,7 +48,10 @@ class SparkLocalEngine(PySparkSqlEngine):
         quiet_pyspark()
         os.environ.setdefault("SPARK_HOME", "/opt/spark")
         # SPARK_REMOTE (the cluster's address, set for the other adapters) would make PySpark use Spark Connect.
+        # SPARK_CONNECT_MODE_ENABLED is set by every Spark Connect session of a process (the round driver opens one to
+        # check the cluster) and inherited by its children: PySpark then wants a URL and refuses local mode.
         os.environ.pop("SPARK_REMOTE", None)
+        os.environ.pop("SPARK_CONNECT_MODE_ENABLED", None)
         # Never resolve the container's own host name (it may not resolve): the driver is on loopback only (C7).
         os.environ["SPARK_LOCAL_IP"] = "127.0.0.1"
         os.environ["SPARK_LOCAL_HOSTNAME"] = "localhost"
@@ -34,6 +62,7 @@ class SparkLocalEngine(PySparkSqlEngine):
             SparkSession.builder.master(f"local[{self.scenario.cpus}]")
             .appName("flumendata-bench-spark-local")
             .config("spark.driver.memory", f"{self.scenario.engine_memory_mib}m")
+            .config("spark.api.mode", "classic")
             .config("spark.ui.enabled", "false")
             .config("spark.driver.bindAddress", "127.0.0.1")
             .config("spark.driver.host", "127.0.0.1")
@@ -67,6 +96,15 @@ class SparkLocalEngine(PySparkSqlEngine):
 
     def load(self) -> None:
         self.register_views({t: parquet_location(self.source, t, "s3a") for t in TABLES})
+
+    def teardown(self) -> None:
+        """Stop the session AND shut the Py4J gateway: PySpark's JVM inherits file descriptors 1 and 2 (the scrubbing
+        pipe of the CLI) and would live until the Python process exits, which holds the pipe open and makes the
+        process wait for its stderr reader (about 5 s per child process of `--isolate`)."""
+        try:
+            super().teardown()
+        finally:
+            _shutdown_gateway()
 
     def versions(self) -> dict[str, str]:
         import pyspark

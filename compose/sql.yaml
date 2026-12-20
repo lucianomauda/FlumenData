@@ -49,7 +49,17 @@ services:
     # `bi` too: Superset's only data source is Trino, so `just up bi` must bring it (compose/bi.yaml).
     profiles: [sql, bi]
     image: ${TRINO_IMAGE:?TRINO_IMAGE is defined in versions.env}
-    mem_limit: 3g
+    # The defaults below are the stack's own budget. `just bench-scenario <4x4|4x8>` (engine lab, task 4.3) gives Trino
+    # the budget of a benchmark scenario for the duration of a round: TRINO_MEM_LIMIT and TRINO_CPUS, and the two
+    # files of conf/trino-scenario/ in place of jvm.config and config.properties (a heap of 75% of the container, and
+    # query memory per node of 50% and headroom of 25% of that heap, fixed before any run). `just up` brings the
+    # defaults back.
+    mem_limit: ${TRINO_MEM_LIMIT:-3g}
+    cpus: ${TRINO_CPUS:-0}
+    # 0 = Docker's own swap default (the stack as it was); a scenario sets it equal to the memory limit: no swap.
+    memswap_limit: ${TRINO_MEMSWAP_LIMIT:-0}
+    labels:
+      flumendata.scenario: ${BENCH_SCENARIO:-none}
     read_only: true
     tmpfs:
       # `exec`: Docker mounts a tmpfs noexec, and the JVM loads native libraries (Brotli,
@@ -76,6 +86,8 @@ services:
       - "${LOCAL_BIND_ADDRESS:-127.0.0.1}:${TRINO_PORT:-8082}:8080"
     volumes:
       - ./conf/trino:/etc/trino:ro
+      - ${TRINO_JVM_CONFIG:-./conf/trino/jvm.config}:/etc/trino/jvm.config:ro
+      - ${TRINO_CONFIG_PROPERTIES:-./conf/trino/config.properties}:/etc/trino/config.properties:ro
     healthcheck:
       # The image's own check: GET /v1/info answers and "starting" is false, that is, the
       # server finished loading its catalogs and accepts queries.

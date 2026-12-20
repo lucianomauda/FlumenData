@@ -113,6 +113,20 @@
 #                          642 MiB sampled, 700 MiB cgroup peak of 768 MiB; task 2.6
 #                          (Spark 4.3, more logs stored): 681 and 686 MiB.
 #
+# Engine-lab scenarios (task 4.3): `just bench-scenario <4x4|4x8>` resizes spark-connect, the workers and Trino to the
+# budget of a benchmark scenario through the variables below, set in the environment of ONE docker compose call (never
+# in .env), and `just up` brings the defaults back. Defaults are the values written above:
+#   SPARK_CONNECT_MEM_LIMIT (2816m)  the driver container;    SPARK_DRIVER_MEMORY (1280m)  its heap
+#   SPARK_CONNECT_CPUS (0 = no limit) its CPU limit;          SPARK_CONNECT_MEMSWAP_LIMIT (0 = Docker's default)  its swap
+#   SPARK_WORKER_MEM_LIMIT (4608m)   a worker container;      SPARK_EXECUTOR_MEMORY (3g)   the executor heap inside it
+#   SPARK_WORKER_CORES (2)           cores a worker offers;   SPARK_WORKER_CPUS (0 = no limit)  its CPU limit
+#   SPARK_WORKER_MEMSWAP_LIMIT (0)   a worker's memory plus swap (a scenario sets it equal to the memory: no swap)
+# The numbers of every scenario are in ONE place, bench/scenarios/<name>.env (both: a driver of 1 CPU and ONE worker of 3 CPUs, 3 executor
+# cores, inside the scenario's CPUs and memory; no scenario uses spark-worker-2); `just bench-scenario` reads them and the runner
+# checks the live cluster against them. The label flumendata.scenario names the scenario a service was recreated for
+# (`none` = the defaults); `just up` recreates a service that carries one. "0" for a swap limit is "unset" to Docker, so
+# the defaults of the stack are the ones of v2.
+#
 # `just scale-on` runs: docker compose --profile scale up -d --wait spark-worker-2
 
 x-spark-service: &spark-service
@@ -157,6 +171,11 @@ x-spark-daemon: &spark-daemon
 x-spark-worker: &spark-worker
   <<: *spark-service
   mem_limit: ${SPARK_WORKER_MEM_LIMIT:-4608m}
+  # 0 = no CPU limit (the default stack). `just bench-scenario` sets the cores of a worker of the scenario.
+  cpus: ${SPARK_WORKER_CPUS:-0}
+  memswap_limit: ${SPARK_WORKER_MEMSWAP_LIMIT:-0}
+  labels:
+    flumendata.scenario: ${BENCH_SCENARIO:-none}
   tmpfs:
     - /tmp:exec,size=256m,mode=1777
   depends_on:
@@ -253,7 +272,13 @@ services:
   spark-connect:
     <<: *spark-service
     hostname: spark-connect
-    mem_limit: 2816m
+    mem_limit: ${SPARK_CONNECT_MEM_LIMIT:-2816m}
+    # 0 = no CPU limit and Docker's own swap default (the stack as it was). `just bench-scenario` sets the driver's CPUs
+    # of the scenario and no swap.
+    cpus: ${SPARK_CONNECT_CPUS:-0}
+    memswap_limit: ${SPARK_CONNECT_MEMSWAP_LIMIT:-0}
+    labels:
+      flumendata.scenario: ${BENCH_SCENARIO:-none}
     tmpfs:
       - /tmp:exec,size=128m,mode=1777
     networks:
@@ -283,7 +308,7 @@ services:
       - --master
       - spark://spark-master:7077
       - --driver-memory
-      - 1280m
+      - ${SPARK_DRIVER_MEMORY:-1280m}
       - --conf
       - spark.driver.host=spark-driver
       - --conf
@@ -296,6 +321,10 @@ services:
       - spark.executor.memory=${SPARK_EXECUTOR_MEMORY:-3g}
       - --conf
       - spark.executor.cores=${SPARK_WORKER_CORES:-2}
+      - --conf
+      # Not a Spark setting: the CPU limit of this container, so that the engine lab's runner can check it (a client
+      # cannot read a container limit). 0 = no limit.
+      - spark.flumendata.driver.cpus=${SPARK_CONNECT_CPUS:-0}
       - spark-internal
     ports:
       - "${LOCAL_BIND_ADDRESS:-127.0.0.1}:${SPARK_CONNECT_PORT:-15002}:15002"

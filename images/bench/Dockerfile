@@ -201,8 +201,9 @@ COPY --from=python-env --chown=0:0 /opt/python /opt/python
 #    every extension it loads (allow_unsigned_extensions is off and cannot be changed after
 #    start), so a file that is not the official build fails the build here.
 #  - The runtime user is dedicated: its own uid and group, no supplementary groups, no login
-#    shell. It owns nothing but its home /opt/bench and /data (the mount point of the volume
-#    that holds the generated files). The Spark distribution stays owned by the base image's
+#    shell. It owns nothing but its home /opt/bench, /data (the mount point of the volume
+#    that holds the generated files), /scratch (spill files of a benchmark round) and /results (the
+#    result files of a round); the two last ones are the mount points of the runner's volumes. The Spark distribution stays owned by the base image's
 #    "spark" user, read-only for everybody else.
 #  - No setuid/setgid binaries remain; verify-build.sh asserts all of it, as the runtime user too.
 RUN --mount=type=bind,source=images/bench/verify-build.sh,target=/tmp/verify-build.sh \
@@ -223,9 +224,11 @@ RUN --mount=type=bind,source=images/bench/verify-build.sh,target=/tmp/verify-bui
             --shell /usr/sbin/nologin benchrt; \
     chage -d "$((SOURCE_DATE_EPOCH / 86400))" benchrt; \
     rm -f /etc/passwd- /etc/group- /etc/shadow- /etc/gshadow-; \
-    mkdir -p /opt/bench /data; \
-    chown benchrt:benchrt /opt/bench /data; \
-    chmod 0750 /opt/bench /data; \
+    mkdir -p /opt/bench /data /scratch /results; \
+    chown benchrt:benchrt /opt/bench /data /scratch /results; \
+    chmod 0750 /opt/bench /data /scratch; \
+    # /results is readable by everybody: the loader task of Airflow (uid 50000) reads the result files. Only the runtime user writes. \
+    chmod 0755 /results; \
     find / -xdev -perm /6000 -type f -exec chmod a-s {} +; \
     # The base image ships a JVM performance-data directory of its own build in /tmp. \
     rm -rf /tmp/hsperfdata_root; \
