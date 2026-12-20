@@ -8,11 +8,13 @@ manager and UI listen on the engine-network address only.
 
 from __future__ import annotations
 
+import os
 import socket
 
 import pytest
 
 CONNECT_TIMEOUT = 3
+_running = {s for s in os.environ.get("RUNNING_SERVICES", "").split(",") if s}
 
 
 def can_connect(host: str, port: int) -> bool:
@@ -55,6 +57,15 @@ def test_engine_services_are_not_reachable_by_name(name, ports):
     assert not resolves(name), f"{name} resolves from the client network: the engine network leaks"
     for port in ports:
         assert not can_connect(name, port)
+
+
+@pytest.mark.skipif(
+    "unity-catalog" not in _running, reason="unity-catalog is not among the running services (profile `uc` is off)"
+)
+def test_unity_catalog_is_not_reachable_from_the_client_network():
+    """The UC API has no authentication; its only protection is the engine network (check-pins: cluster only)."""
+    assert not resolves("unity-catalog"), "unity-catalog resolves from the client network: the engine network leaks"
+    assert not can_connect("unity-catalog", 8080)
 
 
 @pytest.mark.parametrize("port", [7077, 7078, 7079, 4040, 4041, 8080, 8081, 9083, 18080, 6066])

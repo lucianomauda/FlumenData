@@ -135,8 +135,8 @@ services:
     command:
       - |
         set -f   # no glob expansion of bucket names
-        enc_user="$$(jq -rn --arg v "$$ROOT_USER" '$$v | @uri')"
-        enc_pass="$$(jq -rn --arg v "$$ROOT_PASSWORD" '$$v | @uri')"
+        enc_user="$$(jq -rn 'env.ROOT_USER | @uri')"
+        enc_pass="$$(jq -rn 'env.ROOT_PASSWORD | @uri')"
         export RC_HOST_fd="http://$$enc_user:$$enc_pass@rustfs:9000"
 
         # Neither client identity may alias the root account (a hand-edited .env).

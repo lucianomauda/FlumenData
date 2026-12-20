@@ -673,11 +673,13 @@ test *args: _env
     exit "$rc"
 
 # Remove containers and networks; data is kept. Asks first (skip with --yes).
-#   just clean --data   ALSO deletes the PostgreSQL volume and the FlumenData
-#                       directories under DATA_DIR (RustFS objects AND your own
-#                       JupyterLab notebooks in DATA_DIR/notebooks). Needs the
-#                       marker written by `just init`, and you must type the
-#                       full path of DATA_DIR to confirm. Not skippable.
+#   just clean --data   ALSO deletes EVERY named volume of the project (PostgreSQL,
+#                       benchmark results and data, Airflow logs, ...: the prompt
+#                       lists them) and the FlumenData directories under DATA_DIR
+#                       (RustFS objects AND your own JupyterLab notebooks in
+#                       DATA_DIR/notebooks). Needs the marker written by
+#                       `just init`, and you must type the full path of DATA_DIR
+#                       to confirm. Not skippable.
 clean *flags: _env
     #!/usr/bin/env bash
     set -euo pipefail
@@ -693,6 +695,14 @@ clean *flags: _env
     if [ "$data" -eq 1 ]; then
       # Validate everything before any destructive action.
       . scripts/env-setting.sh
+      # The prompt lists the volumes of the project named in compose.yaml, and `down -v` acts on the project Compose uses:
+      # a COMPOSE_PROJECT_NAME that renames it would make them differ (the same rule as scripts/check-pins.sh).
+      project="$(sed -n 's/^name:[[:space:]]*//p' compose.yaml | head -n 1)"; project="${project:-flumendata}"
+      cpn="$(setting COMPOSE_PROJECT_NAME)"
+      if [ -n "$cpn" ] && [ "$cpn" != "$project" ]; then
+        echo "Refusing: COMPOSE_PROJECT_NAME must be unset or equal to the name of compose.yaml ($project): the project name is fixed." >&2
+        exit 1
+      fi
       raw="$(setting DATA_DIR)"; raw="${raw:-./data}"
       d="$(realpath -m -- "$raw")"
       repo="$(pwd -P)"; home="$(realpath -m -- "${HOME:-/nonexistent}")"
@@ -704,8 +714,19 @@ clean *flags: _env
       [ -d "$d" ] || { echo "DATA_DIR '$d' does not exist; nothing to delete." >&2; exit 1; }
       [ -f "$d/{{ marker }}" ] || {
         echo "Refusing: '$d' has no {{ marker }} marker (created by 'just init')." >&2; exit 1; }
-      echo "This removes ALL FlumenData containers, networks, the PostgreSQL volume and:"
-      for sub in {{ owned_dirs }}; do echo "  $d/$sub"; done
+      # `down -v` deletes EVERY named volume of the project, not only PostgreSQL's: the prompt lists the ones that exist
+      # (benchmark results and data, Airflow logs, Spark work directories, ...), because some cannot be rebuilt.
+      project="$(sed -n 's/^name:[[:space:]]*//p' compose.yaml | head -n 1)"; project="${project:-flumendata}"
+      volumes="$(docker volume ls -q --filter "label=com.docker.compose.project=${project}" | sort)"
+      echo "This removes ALL FlumenData containers and networks, and deletes for good:"
+      if [ -n "$volumes" ]; then
+        echo "  the named Docker volumes of the project (the PostgreSQL databases, among them):"
+        while IFS= read -r volume; do echo "    volume $volume"; done <<<"$volumes"
+      else
+        echo "  (no named Docker volume of the project exists)"
+      fi
+      echo "  the directories under DATA_DIR (RustFS objects and your JupyterLab notebooks):"
+      for sub in {{ owned_dirs }}; do echo "    $d/$sub"; done
       read -r -p "Type the full DATA_DIR path to confirm: " answer
       [ "$answer" = "$d" ] || { echo "Aborted."; exit 1; }
     elif [ "$yes" -ne 1 ]; then
@@ -717,7 +738,7 @@ clean *flags: _env
     if [ "$data" -eq 1 ]; then
       docker compose --profile '*' down -v --remove-orphans
       for sub in {{ owned_dirs }}; do rm -rf -- "${d:?}/$sub"; done
-      echo "Deleted the PostgreSQL volume and the FlumenData directories under $d"
+      echo "Deleted the named volumes of the project and the FlumenData directories under $d"
     else
       docker compose --profile '*' down --remove-orphans
     fi

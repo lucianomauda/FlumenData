@@ -240,7 +240,7 @@ cd ~/FlumenData-1x
 make up
 ```
 
-`just down` removes the 2.0 containers and keeps its data. `make up` (or `python3 flumen up`) starts 1.x as before. 2.0 keeps its own data (`$DATA_DIR/rustfs` and the `postgres-data` volume), so you can try again later: `just clean --data` deletes it when you want a clean start, **including your notebooks** in `$DATA_DIR/notebooks`.
+`just down` removes the 2.0 containers and keeps its data. `make up` (or `python3 flumen up`) starts 1.x as before. 2.0 keeps its own data (`$DATA_DIR/rustfs` and the `postgres-data` volume), so you can try again later: `just clean --data` deletes it (and every other named volume of 2.0) when you want a clean start, **including your notebooks** in `$DATA_DIR/notebooks`.
 
 ## 10. Retire 1.x {#retire-1x}
 
