@@ -340,7 +340,7 @@ Agentes **nunca** fazem commit, push ou alteram versões fora do `versions.env`.
 - [x] 4.1 Dados TPC-H
 - [x] 4.2 Harness + adapters
 - [x] 4.3 Runner isolado + resultados
-- [ ] 4.4 Notebook e dashboard de análise
+- [x] 4.4 Notebook e dashboard de análise
 - [ ] 4.5 Metodologia
 - [ ] 5.1 Gateway Caddy
 - [ ] 5.2 Revisão de segurança
