@@ -1025,6 +1025,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../services/unity-catalog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Unity Catalog (experimental)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1789,6 +1817,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#unity-catalog" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Unity Catalog (experimental)
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -2195,6 +2234,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0012-unity-catalog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-012 Unity Catalog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2455,6 +2522,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#unity-catalog" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Unity Catalog (experimental)
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -2535,6 +2613,11 @@
 <td><a href="#airflow-image-findings">Findings in the Airflow image</a></td>
 <td>Vulnerability scan</td>
 <td>Accepted, with conditions; keep the login guard, the sealed container and the DAGs you trust</td>
+</tr>
+<tr>
+<td><a href="#unity-catalog">Unity Catalog (experimental)</a></td>
+<td>Profile <code>uc</code></td>
+<td>Off by default; Spark only, not seen by Trino or Superset, grants not enforced in storage</td>
 </tr>
 </tbody>
 </table>
@@ -2648,6 +2731,19 @@
 <li><strong>Do not configure Kerberos, LDAP or OAuth.</strong> The findings in the Kerberos libraries assume nobody negotiates them.</li>
 <li><strong>Keep the proxy-header setting off</strong> while port 8085 is published; only the gateway of phase 5 may be that proxy, after a review.</li>
 <li><strong>Read the security advisories of Airflow by hand.</strong> The scan sees Debian packages, not the Python libraries of Airflow and its providers, so a published vulnerability in them shows up only in the Apache Airflow security page (<a href="https://security.apache.org/projects/airflow/">https://security.apache.org/projects/airflow/</a>) and in the CVE records, before a new release moves the lock.</li>
+</ul>
+<h2 id="unity-catalog">Unity Catalog (experimental)<a class="headerlink" href="#unity-catalog" title="Permanent link">&para;</a></h2>
+<p>The <code>uc</code> profile is a proof of concept and the Hive Metastore stays the catalog (<a href="../../services/unity-catalog/">Unity Catalog</a>, <a href="../../adr/0012-unity-catalog/">ADR-012</a>). Within the profile:</p>
+<ul>
+<li><strong>Trino and Superset do not see it.</strong> <code>uc</code> is not a Trino catalog (<code>Catalog 'uc' not found</code>), and Superset reads only through Trino. Use Spark Connect.</li>
+<li><strong>Managed tables are read only through the catalog.</strong> They are catalog-managed Delta tables (reader version 3), and Delta blocks path access to them: registering one in the Hive Metastore from Spark fails with <code>DELTA_PATH_BASED_ACCESS_TO_CATALOG_MANAGED_TABLE_BLOCKED</code>, so it cannot be registered there for Trino. Trino's own <code>register_table</code> is switched off in this stack, so Trino was not tested on a managed path. To give Trino the data, copy it with <code>CREATE TABLE spark_catalog... AS SELECT</code>, or use an external table and register its location in the Hive Metastore. Read that registration through Trino's read-only <code>delta_ro</code> catalog and write the table only through <code>uc</code>: an external table also commits through <code>_delta_log/_staged_commits/</code>, and one writer per table is the rule.</li>
+<li><strong>Create managed tables without <code>LOCATION</code>.</strong> The server chooses the path under <code>s3://lakehouse/uc/</code>.</li>
+<li><strong>Create external tables only under <code>s3://lakehouse/uc-external/</code>.</strong> The server refuses a path outside any external location, but it wrongly accepts one under the managed root <code>s3://lakehouse/uc/</code>: do not use it.</li>
+<li><strong>A dropped managed table frees its files about three minutes later</strong>, when the server's cleanup worker runs. An external table's files are never touched.</li>
+<li><strong>The catalog has no <code>default</code> schema</strong>, and <code>DROP SCHEMA</code> needs <code>CASCADE</code> when the schema has tables.</li>
+<li><strong>Grants are not enforced in storage.</strong> The server sends only the endpoint (<code>static-key-vending=endpoint-only</code>) and Spark keeps its own workload S3 key, so anyone who holds that key reads every object whatever Unity Catalog says.</li>
+<li><strong>There is no authorization.</strong> The API has no login: only the <code>cluster</code> network protects it, it is never published and the gateway never routes it. Turning authorization on needs a stable signing key, tokens for the healthcheck, the bootstrap and Spark, and an external identity provider for per-user tokens; none of it is set up.</li>
+<li><strong>Findings in the image.</strong> The scan of the <code>unitycatalog</code> image reports 8 HIGH findings in jars of the server's own classpath (Jackson, guava, snappy-java), accepted under hard condition <strong>H13</strong>: internal network only, no published port, not routed by the gateway. The table is on the <a href="../compatibility/#accepted-trivy-findings-in-the-built-images">compatibility page</a>. Publishing the port or routing it through the gateway reopens them.</li>
 </ul>
 
 

@@ -1,0 +1,2931 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Open Source Lakehouse Platform with Spark, Hive Metastore, and Delta Lake">
+      
+      
+        <meta name="author" content="Luciano Mauda Junior">
+      
+      
+        <link rel="canonical" href="https://lucianomauda.github.io/FlumenData/adr/0012-unity-catalog/">
+      
+      
+        <link rel="prev" href="../0011-python-313/">
+      
+      
+        <link rel="next" href="../../roadmap/v2-plan/">
+      
+      
+        
+          <link rel="alternate" href="./" hreflang="en">
+        
+          <link rel="alternate" href="../../pt/adr/0012-unity-catalog/" hreflang="pt">
+        
+      
+      
+      <link rel="icon" href="../../assets/images/flumendata-favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>ADR-012 Unity Catalog - FlumenData</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/styles/brand.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#adr-012-unity-catalog-oss-08-proof-of-concept-and-the-gono-go" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="FlumenData" class="md-header__button md-logo" aria-label="FlumenData" data-md-component="logo">
+      
+  <img src="../../assets/images/flumendata-on-dark.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            FlumenData
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              ADR-012 Unity Catalog
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Select language">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m12.87 15.07-2.54-2.51.03-.03A17.5 17.5 0 0 0 14.07 6H17V4h-7V2H8v2H1v2h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2zm-2.62 7 1.62-4.33L19.12 17z"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="./" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="../../pt/adr/0012-unity-catalog/" hreflang="pt" class="md-select__link">
+              Português
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/lucianomauda/FlumenData" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    lucianomauda/FlumenData
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../getting-started/host-setup/" class="md-tabs__link">
+          
+  
+  
+  Getting Started
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../services/rustfs/" class="md-tabs__link">
+          
+  
+  
+  Services
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../configuration/environment/" class="md-tabs__link">
+          
+  
+  
+  Configuration
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../guides/example-notebooks/" class="md-tabs__link">
+          
+  
+  
+  Guides
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../benchmark/methodology/" class="md-tabs__link">
+          
+  
+  
+  Benchmark
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../development/testing/" class="md-tabs__link">
+          
+  
+  
+  Development
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../reference/compatibility/" class="md-tabs__link">
+          
+  
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../" class="md-tabs__link">
+          
+  
+  
+  Architecture Decisions
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../roadmap/v2-plan/" class="md-tabs__link">
+          
+  
+  
+  Roadmap
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="FlumenData" class="md-nav__button md-logo" aria-label="FlumenData" data-md-component="logo">
+      
+  <img src="../../assets/images/flumendata-on-dark.svg" alt="logo">
+
+    </a>
+    FlumenData
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/lucianomauda/FlumenData" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    lucianomauda/FlumenData
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting Started
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Getting Started
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/host-setup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Host Setup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/installation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quick Start
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/remote-access/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Remote Access
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/upgrade-from-1x/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrading from 1.x
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Services
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Services
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../services/rustfs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    RustFS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../services/postgres/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PostgreSQL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../services/hive/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hive Metastore
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../services/spark/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Apache Spark
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../services/jupyterlab/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    JupyterLab
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../services/trino/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Trino
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../services/superset/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Superset
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../services/airflow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Airflow
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../services/unity-catalog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Unity Catalog (experimental)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Configuration
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/environment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Environment Variables
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Commands
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guides
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/example-notebooks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Example Notebooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/vscode/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Using VS Code
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/cluster-size/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cluster Size and Data Growth
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Benchmark
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Benchmark
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../benchmark/methodology/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Methodology
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../benchmark/add-an-engine/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Add an engine
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Development
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Development
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/testing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Testing and CI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/compatibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compatibility
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/known-limitations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Known Limitations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture Decisions
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Architecture Decisions
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0001-rustfs-object-storage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-001 RustFS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0002-hive-metastore-catalog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-002 Hive Metastore
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0003-spark-delta-connect/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-003 Spark and Delta
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0004-airflow-orchestration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-004 Airflow orchestration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0005-compose-include-profiles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-005 Compose and just
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0006-reproducibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-006 Reproducibility
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0007-spark-workers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-007 Spark workers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0008-remote-access/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-008 Remote access
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0009-engine-benchmark/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-009 Engine benchmark
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0010-docs-mkdocs-i18n/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-010 Documentation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0011-python-313/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-011 Python 3.13
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-012 Unity Catalog
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-012 Unity Catalog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#context" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Context
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-was-tested" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What was tested
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="What was tested">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#credential-vending-and-least-privilege" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Credential vending and least privilege
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#variables" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Variables
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#deviation-from-adr-005-decision-4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Deviation from ADR-005 decision 4
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#authentication-and-authorization" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Authentication and authorization
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#memory" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Memory
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#operational-findings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Operational findings
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#decision" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Decision
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-would-change-the-answer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What would change the answer
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#migration-path-if-the-answer-becomes-go" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Migration path if the answer becomes go
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-stays-in-the-repository-if-the-answer-is-no-go-now" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What stays in the repository if the answer is no-go (now)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#alternatives-considered" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Alternatives considered
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#consequences" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Consequences
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#implementation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Implementation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#references" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        References
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_10" >
+        
+          
+          <label class="md-nav__link" for="__nav_10" id="__nav_10_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Roadmap
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Roadmap
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../roadmap/v2-plan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FlumenData 2.0 plan
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#context" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Context
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-was-tested" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What was tested
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="What was tested">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#credential-vending-and-least-privilege" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Credential vending and least privilege
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#variables" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Variables
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#deviation-from-adr-005-decision-4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Deviation from ADR-005 decision 4
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#authentication-and-authorization" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Authentication and authorization
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#memory" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Memory
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#operational-findings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Operational findings
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#decision" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Decision
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-would-change-the-answer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What would change the answer
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#migration-path-if-the-answer-becomes-go" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Migration path if the answer becomes go
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-stays-in-the-repository-if-the-answer-is-no-go-now" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What stays in the repository if the answer is no-go (now)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#alternatives-considered" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Alternatives considered
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#consequences" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Consequences
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#implementation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Implementation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#references" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        References
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="adr-012-unity-catalog-oss-08-proof-of-concept-and-the-gono-go">ADR-012: Unity Catalog OSS 0.8 proof of concept and the go/no-go<a class="headerlink" href="#adr-012-unity-catalog-oss-08-proof-of-concept-and-the-gono-go" title="Permanent link">&para;</a></h1>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Status</td>
+<td>Accepted (2026-12-20, owner confirmed the no-go): no-go as the default catalog of 2.0; the <code>uc</code> profile stays as an experiment</td>
+</tr>
+<tr>
+<td>Date</td>
+<td>2026-12-20</td>
+</tr>
+<tr>
+<td>Tasks</td>
+<td>5.3 (proof of concept); 2.6 (Spark 4.3, Delta 4.5, the connector jars)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="context">Context<a class="headerlink" href="#context" title="Permanent link">&para;</a></h2>
+<p><a href="../0002-hive-metastore-catalog/">ADR-002</a> chose the Hive Metastore for phases 1 to 4 and left Unity Catalog (UC) as a proof of concept in phase 5, because open-source Trino removed its UC integration in version 473 and UC has to be evaluated in isolation before it can become the default. Task 5.3 is that evaluation. The question it answers: should UC replace the Hive Metastore as the catalog of FlumenData, be offered next to it, or stay out?</p>
+<p>The versions that were tested: Unity Catalog OSS 0.8.0 (server and the Spark connector <code>unitycatalog-spark_4.3_2.13</code>), Spark 4.3.0, Delta Lake 4.5.0, Trino 484, PostgreSQL 18.7, RustFS as the object storage.</p>
+<h2 id="what-was-tested">What was tested<a class="headerlink" href="#what-was-tested" title="Permanent link">&para;</a></h2>
+<p>The <code>uc</code> profile runs the UC server (1 GB limit) next to the core stack. The server keeps its metadata in the stack's PostgreSQL (its own database and role, schema created by the server's own <code>--upgrade-schema</code> step), stores managed tables on RustFS, and is reachable only on the engine network: it publishes no port and the gateway does not route it. A Spark Connect session registers the catalog itself (<code>spark.sql.catalog.uc = io.unitycatalog.spark.UCSingleCatalog</code>); the cluster configuration does not mention UC, so <code>spark_catalog</code> (Hive Metastore and Delta) is untouched. The QA run (<code>just up uc sql</code>, <code>just test -m "not large"</code>, log <code>5.3-qa-2-20261220-125947.log</code>) gave 167 passed, 3 xfailed (the known explicit-<code>LOCATION</code> limitation) and 0 failed; the <code>large</code> module was not run with <code>uc</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Three-level names through Spark Connect, next to the Hive Metastore in one session</td>
+<td>Works. <code>SELECT ... FROM uc.schema.t JOIN spark_catalog.db.t</code>, <code>CREATE TABLE ... AS SELECT</code> in both directions and <code>USE uc</code> all work. <code>spark_catalog</code> stays the default catalog</td>
+</tr>
+<tr>
+<td>Managed Delta tables on RustFS</td>
+<td>Works, with no <code>LOCATION</code>: the table lives under <code>s3://lakehouse/uc/__unitystorage/catalogs/&lt;id&gt;/tables/&lt;id&gt;</code>. UC makes it a <em>catalog-managed</em> table (Delta reader version 3 with the features <code>catalogManaged</code>, <code>rowTracking</code>, <code>deletionVectors</code>, <code>columnMapping</code> by name, <code>v2Checkpoint</code>, <code>inCommitTimestamp</code>). Commits go through the catalog (<code>_delta_log/_staged_commits/</code>)</td>
+</tr>
+<tr>
+<td>DML and table operations</td>
+<td><code>INSERT</code>, <code>UPDATE</code> (deletion vectors), <code>DELETE</code>, <code>MERGE</code>, <code>DESCRIBE HISTORY</code>, <code>VERSION AS OF</code>, <code>OPTIMIZE</code>, <code>RESTORE</code>, <code>VACUUM</code>, <code>ALTER TABLE ADD COLUMNS</code> and <code>DataFrame.saveAsTable</code> work</td>
+</tr>
+<tr>
+<td>External tables</td>
+<td>Work under an external location (<code>s3://lakehouse/uc-external/</code>). UC accepted one created under the <em>managed</em> root, which its documentation says it refuses; one outside any external location is refused with <code>S3 bucket configuration not found</code></td>
+</tr>
+<tr>
+<td>Dropping tables</td>
+<td>A managed table's files are deleted by the server's cleanup worker about three minutes after the drop (<code>server.storage-cleanup.initial-delay</code> plus the worker interval); an external table's files are never touched. <code>DROP SCHEMA</code> without <code>CASCADE</code> refuses while tables exist</td>
+</tr>
+<tr>
+<td>State</td>
+<td>The credential, external locations and catalog survive <code>down</code> and <code>up</code> (they live in PostgreSQL)</td>
+</tr>
+<tr>
+<td>Trino 484</td>
+<td><strong>Does not see UC.</strong> No Trino catalog for UC exists (open-source Trino removed the integration in 473), so <code>SHOW CATALOGS</code> has no <code>uc</code> and <code>uc.schema.t</code> fails with <code>Catalog 'uc' not found</code>; this is true by construction, not a measured limit. What was tested: (1) <strong>Spark</strong> registering the path of a managed UC table in the Hive Metastore (<code>CREATE TABLE ... LOCATION</code>) fails with Delta's <code>DELTA_PATH_BASED_ACCESS_TO_CATALOG_MANAGED_TABLE_BLOCKED</code> (the error is Spark's Delta, not Trino's). (2) <strong>Trino's own Delta connector</strong> (<code>delta</code> catalog, schema <code>fdsmoke_uctrino</code>) pointed at the path of a managed UC table and at the path of an external UC table: <code>system.register_table</code> answers <code>register_table procedure is disabled</code> (the stack's Trino keeps it off), and <code>CREATE TABLE ... WITH (location = ...)</code> over each path answers <code>Using CREATE [OR REPLACE] TABLE with an existing table content is disallowed, instead use the system.register_table() procedure</code>. So neither path was read by Trino; what Trino would do with the procedure enabled was not tested. (3) The location of an external UC table registered in the Hive Metastore <strong>from Spark</strong> (<code>CREATE TABLE spark_catalog... USING DELTA LOCATION</code>) is read by Trino (a plain Delta table), and a copy made with <code>CREATE TABLE spark_catalog... AS SELECT</code> is readable too. The Iceberg REST route that UC exposes was not tried</td>
+</tr>
+<tr>
+<td>Superset</td>
+<td>Reads only through Trino, so it sees exactly what Trino sees: nothing of UC</td>
+</tr>
+<tr>
+<td>Credentials</td>
+<td>See below</td>
+</tr>
+<tr>
+<td>Memory</td>
+<td>See below</td>
+</tr>
+</tbody>
+</table>
+<h3 id="credential-vending-and-least-privilege">Credential vending and least privilege<a class="headerlink" href="#credential-vending-and-least-privilege" title="Permanent link">&para;</a></h3>
+<p>The server can hand temporary credentials to clients (<code>temporary-table-credentials</code>, <code>temporary-path-credentials</code>). With the default <code>server.s3-compatible-storage.static-key-vending=endpoint-only</code> it sends only the endpoint and the path-style flag: <code>aws_temp_credentials</code> is <code>null</code> and the client brings its own S3 key. FlumenData keeps that default, so Spark keeps using the workload key from its environment, and <strong>UC grants are not enforced in storage</strong>: any client that holds the S3 key reads every object, whatever UC says. The alternative <code>static-key</code> would hand out the same unscoped key pair to every caller.</p>
+<p>With an STS credential (<code>role_arn</code> and <code>sts_endpoint</code> pointing to RustFS) the server returned temporary credentials with an access key, a secret and a session token, valid for one hour. A <code>ucsts</code> catalog on that credential created, wrote and read a managed table through Spark. What was <strong>not</strong> verified: that RustFS applies a session policy to narrow those credentials to one table path, and that Spark used the vended token and not its own environment key. Without both, STS vending changes the lifetime of the credentials but not who can read what.</p>
+<p>The recipe of the STS probe (REST calls from inside the cluster network, with the workload key, then removed): <code>POST /credentials</code> with <code>purpose: STORAGE</code> and <code>s3_compatible_access_key</code> holding the key pair plus <code>role_arn: arn:aws:iam:::role/uc-tables</code> and <code>sts_endpoint: http://rustfs:9000</code>; <code>POST /external-locations</code> over <code>s3://lakehouse/uc-sts</code> with that credential, the endpoint and <code>path_style_access: true</code>; <code>POST /catalogs</code> with that <code>storage_root</code>; then <code>POST /temporary-path-credentials</code> for a path under it. The bootstrap does not offer this variant: it was not verified end to end.</p>
+<p>The server stores the S3 secret encrypted in PostgreSQL (the key is <code>UC_CREDENTIAL_ENCRYPTION_KEY</code>, generated by <code>scripts/gen-secrets.sh</code>). The bootstrap that creates the credential runs as a Compose <code>post_start</code> hook (see "Deviation from ADR-005" below) and receives the S3 key in the environment of that hook only: it is in neither the container's configured environment nor the server process's environment (checked on the running container).</p>
+<h3 id="variables">Variables<a class="headerlink" href="#variables" title="Permanent link">&para;</a></h3>
+<p>The server reads every environment variable <code>UC_&lt;KEY&gt;</code> as one of its settings. Two are meant for it and keep that form: <code>UC_DB_PASSWORD</code> and <code>UC_CREDENTIAL_ENCRYPTION_KEY</code> in <code>.env</code> (generated by <code>scripts/gen-secrets.sh</code>; Compose passes them as <code>UC_HIBERNATE_CONNECTION_PASSWORD</code> and <code>UC_SERVER_CREDENTIAL_ENCRYPTION_KEY</code>, which the server reads). FlumenData's own variables use the prefix <code>FD_UC_</code> so that a future server setting cannot pick them up: <code>FD_UC_CATALOG</code>, <code>FD_UC_STORAGE_ROOT</code>, <code>FD_UC_EXTERNAL_ROOT</code> (the catalog name and the managed and external storage roots), <code>FD_UC_HOST</code> and <code>FD_UC_PORT</code> (where the healthcheck and the bootstrap reach the API, default <code>127.0.0.1:8080</code>), <code>FD_UC_JAVA_OPTS</code> and <code>FD_UC_SKIP_SCHEMA_UPGRADE</code>. The entrypoint removes them from the environment before it starts the JVM.</p>
+<h3 id="deviation-from-adr-005-decision-4">Deviation from ADR-005 decision 4<a class="headerlink" href="#deviation-from-adr-005-decision-4" title="Permanent link">&para;</a></h3>
+<p><a href="../0005-compose-include-profiles/">ADR-005</a> decision 4 makes init work a one-shot service that a long-running service consumes with <code>depends_on: condition: service_completed_successfully</code>. The catalog bootstrap does not follow it, for this reason: it needs the server's API, so the one-shot has to run after the server, and no service of the profile can depend on it. As a separate service it ended in <code>container flumendata-unity-catalog-init-1 exited (0)</code> and <code>just up</code> failed with <code>error: recipe up failed with exit code 1</code> (logs <code>5.3-explore-a-20261220-110148.log</code> lines 30 and 31 and <code>5.3-explore-b-20261220-111058.log</code> lines 16 and 17, Compose 5.8.1): <code>up --wait</code> treats an exited container that nobody depends on as an error.</p>
+<p>The bootstrap is therefore a <code>post_start</code> hook of the <code>unity-catalog</code> container, which runs <code>uc-bootstrap</code> (idempotent) after every start by <code>up</code>. A first version ran it as a background process of the entrypoint; the hook replaced it because both conditions that were set for it hold in Compose 5.8.1, tested in a throw-away session (<code>5.3-fix-2</code>): <code>up --wait</code> fails when the hook exits non-zero (<code>unity-catalog hook exited with status 3</code>, exit code 1), and the hook's <code>environment</code> is separate from the container's, so the S3 key is not in the container's configuration. The alternative that was not taken is a <code>pre_start</code> init container, which would run before the API exists.</p>
+<p>The hook runs when <code>up</code> starts or recreates the container, not when <code>up</code> finds it running, so it is not a retry loop. Tested with a hook that fails (a storage root that the bootstrap rejects, in a throw-away override file; logs <code>5.3-fix-7</code> and <code>5.3-fix-8</code>): the first <code>up</code> recreated the container and returned 1 with the line <code>unity-catalog hook exited with status 1: uc-bootstrap: a value has a character that needs JSON escaping</code>; the same <code>up</code> again, with nothing changed, returned 0 within seconds and did not run the hook, because the container was running and healthy (the catalog <code>uc</code> persists in PostgreSQL after the first successful start). The retry after a failure is <code>docker compose --profile uc up -d --wait --force-recreate unity-catalog</code>, which runs the hook again even with an unchanged configuration (it also starts the idempotent <code>postgres-init</code> and <code>storage-init</code> again; <code>--no-deps</code> recreates only the server). A hook that succeeds prints nothing in the output of <code>up</code>. A change to the hook's <code>environment</code> (for example a rotated S3 key) changes the service's configuration hash (<code>docker compose config --hash</code> gives a different value), so the next <code>just up uc</code> recreates the container and the hook stores the new key. The hook inherits the container's environment, so <code>FD_UC_CATALOG</code> is defined once, in the service block (a hook that printed it showed its value, <code>5.3-fix-8</code>).</p>
+<p>The consequence: after the first successful start, a bootstrap that fails (for example after the S3 key or the encryption key changed) fails <code>just up</code> and shows in its output; it does not appear as an unhealthy container, because the healthcheck only requires that the catalog exists, and that persists in PostgreSQL. On the very first start there is no catalog yet, so the container is not healthy either. The hook does not run again when Docker restarts the container by itself; the catalog is then already there.</p>
+<h3 id="authentication-and-authorization">Authentication and authorization<a class="headerlink" href="#authentication-and-authorization" title="Permanent link">&para;</a></h3>
+<p>The profile runs with <code>server.authorization=disable</code>: the API has no login, and what protects it is the network (engine network only, no published port, not routed by the gateway). Anyone who can reach port 8080 from that network can read and change the catalog, including the stored credential definitions (the secret itself is never returned).</p>
+<p>Authorization was probed with <code>UC_SERVER_AUTHORIZATION=enable</code> and no identity provider. UC 0.8.0 starts, answers <code>401 UNAUTHENTICATED</code> to a request without a token and to a wrong token, and accepts the admin token that the server's <code>AdminTokenCommand</code> (the <code>bin/uc-admin-token</code> of the upstream tree) signs with its own key, so the mechanism is usable. It is not plumbed in FlumenData, for four reasons:</p>
+<ul>
+<li>The signing key is generated at start into the in-memory <code>etc/conf</code>, so the admin token dies with every restart. A stable key (<code>server.token-signing-private-key-file</code>, a generated secret) is needed first.</li>
+<li>The healthcheck, the bootstrap and the Spark catalog (<code>spark.sql.catalog.uc.token</code>) would each need a token, and the Spark Connect server has no place to keep one per user: the token is a session setting, so every client would put it in its own session.</li>
+<li>Per-user tokens come from an external OAuth identity provider; UC has no password login.</li>
+<li>Authorization on would protect the API and the grants inside it, not the files on RustFS (see the credential section above).</li>
+</ul>
+<p>This is why the gateway does not route UC and why the decision treats authorization as unfinished.</p>
+<h3 id="memory">Memory<a class="headerlink" href="#memory" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Measurement</th>
+<th>Idle</th>
+<th>After use</th>
+<th>Limit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Exploration runs (developer host, the tables and queries of this task)</td>
+<td>328 to 358 MiB</td>
+<td>357 to 408 MiB; 500 MiB cgroup peak (524189696 bytes, with page cache)</td>
+<td>1 GiB</td>
+</tr>
+<tr>
+<td>QA run (<code>just up uc sql</code>, <code>-m "not large"</code>)</td>
+<td>360 MiB</td>
+<td>364 MiB after the suite; cgroup peak 387100672 bytes (369 MiB)</td>
+<td>1 GiB</td>
+</tr>
+</tbody>
+</table>
+<p>The 1 GB row of the plan (section 4.1) holds: the JVM options bound the heap to 512 MB and the off-heap areas, and the working set stays under half of the limit.</p>
+<p>Which profiles can run beside <code>uc</code>, in the plan's own frame (sum of limits against 16 GiB): the core with <code>uc</code> is 13 GiB (15 GiB with the tests container) and fits; the core with <code>uc</code> and <code>sql</code> is 16 GiB, the same as the core with <code>bi</code>; the core with <code>uc</code> and <code>orchestration</code> is about 14.6 GiB (12 + 1 + 1.5 + 0.06 for the socket proxy; 16.6 GiB with the tests container); the core with <code>uc</code> and <code>bi</code> is 17 GiB (12 + 1 + 3 for Trino + 1 for Superset), over 16 GiB. QA ran the <code>sql</code> combination on a 24 GiB host and did not capture the whole-VM figure.</p>
+<h3 id="operational-findings">Operational findings<a class="headerlink" href="#operational-findings" title="Permanent link">&para;</a></h3>
+<ul>
+<li>The upstream image (Alpine 3.20, whose support ended in April 2026, Java 17, a 1.1 GB source tree with a Coursier cache) is not used. The FlumenData image takes the 281 jars of the server's classpath from it at build time (in a build stage with no network), flattened, onto the pinned Temurin 21 JRE of the Hive image. The server runs on Java 21 without problems. The image is 837 MB. <code>images/unitycatalog/classpath-amd64.txt</code> and <code>classpath-arm64.txt</code> list the sha256 and the name of every jar in the order of the upstream classpath, one list per architecture because the two manifests of the pinned index differ in one jar (the brotli4j native library of the platform; the other 280 are identical). The build picks the list by <code>TARGETARCH</code> and fails when the extracted jars differ from it (a bump of <code>UNITYCATALOG_IMAGE</code> shows which jars changed in the diff of these files, regenerated for both architectures by <code>scripts/uc-classpath.sh</code>, which creates containers without starting them and needs no emulation), and the server starts with that order (two class sets exist in two jars, <code>commons-logging</code> and <code>spring-jcl</code>, so the order is part of the behaviour). The arm64 list was checked against the arm64 manifest of the pinned index, but no arm64 build was run (the test host has no arm64 emulation): only <code>linux/amd64</code> is tested.</li>
+<li>The server cannot start on a read-only <code>etc/conf</code>: without a signing key file it writes a key pair there. The container mounts a small tmpfs for it, so the pair is regenerated at every start (it signs tokens, which authorization-off never issues).</li>
+<li>No new jar was needed for Spark: the connector (<code>unitycatalog-spark_4.3_2.13-0.8.0.jar</code>) needs only classes that Spark and the Delta jars already ship. Its declared Maven dependencies (<code>jackson-dataformat-xml</code>, the ANTLR tool, <code>woodstox</code>, <code>jackson-databind-nullable</code>) are not referenced by its classes, and its client and hadoop jars are the same files (same sha256) as the two UC jars Delta 4.5.0 already needs.</li>
+<li>The server logs a <code>403</code> when it asks RustFS for the bucket region (the workload key cannot call <code>GetBucketLocation</code>) and uses <code>us-east-1</code>; and a warning from the Iceberg <code>S3FileIO</code> classes it ships. Both are harmless.</li>
+<li>The healthcheck is a real API call and also requires the catalog <code>uc</code>, and the bootstrap is a hook that <code>up</code> waits for, so <code>up --wait</code> returns only once the bootstrap (credential, two external locations, catalog) has finished.</li>
+<li>Trivy on the image: no CRITICAL and no OS-package finding; 8 HIGH findings, all in jars of the server's own classpath (Jackson 2.18.10, guava 33.6.0-jre, snappy-java 1.1.10.4). They have the IDs that the accepted-findings table already holds for Spark and Hive, and are accepted under a new condition, H13 (internal network only, no published port, not routed by the gateway), in <a href="../../reference/compatibility/#accepted-trivy-findings-in-the-built-images">the compatibility page</a>. Replacing the jars would need new pins.</li>
+</ul>
+<h2 id="decision">Decision<a class="headerlink" href="#decision" title="Permanent link">&para;</a></h2>
+<ol>
+<li><strong>No-go as the default catalog of 2.0.</strong> The Hive Metastore stays the catalog of Spark, Trino, Superset, Airflow and the tests.</li>
+<li><strong>The <code>uc</code> profile stays in the repository as an experiment</strong>, off by default, documented as experimental, and tested by <code>tests/test_16_unity_catalog.py</code> when it runs.</li>
+<li><strong>Reasons:</strong></li>
+<li>Trino, and therefore Superset, cannot see UC. FlumenData's SQL and BI path is Trino; a catalog that only Spark reads would split the lakehouse in two.</li>
+<li>Catalog-managed tables are readable only through the catalog and only by engines that implement the UC commit protocol. In this stack that is Spark alone.</li>
+<li>UC grants are not enforced where the data is. With one S3 key for the whole workload the catalog is a naming and metadata layer, not an access control layer.</li>
+<li>Authorization needs plumbing that FlumenData does not have (see above), and the server is a young project: 0.8.0, with a server image that still ships on an end-of-life base.</li>
+</ol>
+<h2 id="what-would-change-the-answer">What would change the answer<a class="headerlink" href="#what-would-change-the-answer" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Trino (open source) reading UC, either through a UC connector or through the Iceberg REST endpoint that UC exposes, with Delta tables readable that way.</li>
+<li>UC vending credentials scoped to a table path on an S3-compatible store, with RustFS enforcing the scope (a session policy test that passes).</li>
+<li>A documented way to run the server with authorization on, a stable signing key and service credentials for the Spark, healthcheck and bootstrap roles, without an external identity provider.</li>
+<li>A UC release that the project calls stable, and an official server image on a supported base.</li>
+</ul>
+<h2 id="migration-path-if-the-answer-becomes-go">Migration path if the answer becomes go<a class="headerlink" href="#migration-path-if-the-answer-becomes-go" title="Permanent link">&para;</a></h2>
+<ol>
+<li>Keep the Hive Metastore running. Create the catalog with the <code>uc</code> profile and register the existing Delta tables in it as <em>external</em> tables at their current location (an external location over <code>s3://lakehouse/warehouse/</code>), so no data moves. Managed tables of UC are for new data: moving an existing table means <code>CREATE TABLE uc... AS SELECT</code>.</li>
+<li>Move the writers (notebooks, Declarative Pipelines, Airflow tasks) to three-level names, one schema at a time, and set <code>spark.sql.defaultCatalog</code> last.</li>
+<li>Point Trino at UC (see the first item above) and move the Superset datasets with it.</li>
+<li>Turn the server's authorization on and give each role its token (Spark Connect, the gateway, the healthcheck).</li>
+<li>Retire the Hive Metastore only when nothing reads it. Until then both catalogs describe the same files, and only one engine writes each table.</li>
+</ol>
+<h2 id="what-stays-in-the-repository-if-the-answer-is-no-go-now">What stays in the repository if the answer is no-go (now)<a class="headerlink" href="#what-stays-in-the-repository-if-the-answer-is-no-go-now" title="Permanent link">&para;</a></h2>
+<p><code>images/unitycatalog/</code>, <code>conf/unitycatalog/</code>, <code>compose/uc.yaml</code>, the UC connector jar in the Spark image (inert until a session declares a catalog), the <code>unitycatalog</code> bake target, the <code>unitycatalog</code> database and role in PostgreSQL's init, the two secrets in <code>scripts/gen-secrets.sh</code>, <code>scripts/uc-classpath.sh</code>, the <code>uc</code> entry of the scheduled CI, check 4b of the Spark <code>verify-build.sh</code>, and <code>tests/test_16_unity_catalog.py</code>. None of them is part of the default stack.</p>
+<h2 id="alternatives-considered">Alternatives considered<a class="headerlink" href="#alternatives-considered" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Alternative</th>
+<th>Why not</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Unity Catalog as the default now</td>
+<td>Trino and Superset cannot read it; grants are not enforced in storage; authorization is not plumbed</td>
+</tr>
+<tr>
+<td>Run the upstream server image</td>
+<td>Alpine 3.20 is out of support, a 1.1 GB source tree with a build cache, Java 17</td>
+</tr>
+<tr>
+<td><code>static-key</code> vending</td>
+<td>It would hand the unscoped workload key to every caller of the API</td>
+</tr>
+<tr>
+<td>Polaris or Lakekeeper (Iceberg REST)</td>
+<td>Out of scope: it would change the table format (Delta to Iceberg) and ADR-003</td>
+</tr>
+</tbody>
+</table>
+<h2 id="consequences">Consequences<a class="headerlink" href="#consequences" title="Permanent link">&para;</a></h2>
+<p>Positive:</p>
+<ul>
+<li>The lakehouse stays on one catalog that every engine reads, and the measured cost of UC is known (1 GB limit, about 0.4 GB in use).</li>
+<li>The experiment is reproducible: one profile, one test module, a pinned and scanned image.</li>
+<li>The connector needs no jar beyond what Spark and Delta already ship.</li>
+</ul>
+<p>Negative:</p>
+<ul>
+<li>The <code>uc</code> profile is a maintenance cost with no default user: the jar pins, the image and the test module have to be kept current.</li>
+<li>Spark registers the catalog in the session, not in the cluster configuration; any client has to declare it.</li>
+<li>Managed UC tables cannot be read by Trino, so enabling the profile does not make them part of the SQL path.</li>
+<li>The experiment gates core upgrades: check 4b of <code>images/spark/verify-build.sh</code> fails the build of the core Spark image when a Delta upgrade changes the version of its UC client jars and the connector pins (<code>UNITYCATALOG_*</code>) are not bumped in the same change. The connector jar is part of every Spark image, and the UC jars are scanned and accepted with it.</li>
+<li>The bootstrap departs from the one-shot convention of ADR-005 (see "Deviation from ADR-005 decision 4").</li>
+</ul>
+<p>Sunset trigger: if keeping <code>uc</code> current blocks a Spark or Delta upgrade, or needs a Trivy acceptance for which no fix exists, remove the profile with the list in "What stays in the repository if the answer is no-go (now)" instead of carrying it.</p>
+<h2 id="implementation">Implementation<a class="headerlink" href="#implementation" title="Permanent link">&para;</a></h2>
+<ul>
+<li><code>images/unitycatalog/</code> (Dockerfile, flatten, entrypoint, healthcheck, bootstrap, build check, <code>classpath-amd64.txt</code>, <code>classpath-arm64.txt</code>), <code>scripts/uc-classpath.sh</code> (a maintainer tool, no <code>just</code> recipe), <code>conf/unitycatalog/</code>, <code>compose/uc.yaml</code>.</li>
+<li><code>docker-bake.hcl</code> (target <code>unitycatalog</code>), <code>images/spark/</code> (connector jar, <code>verify-build.sh</code> check 4b), <code>conf/postgres/init-databases.sql</code>, <code>scripts/gen-secrets.sh</code>, <code>scripts/check-pins.sh</code>.</li>
+<li><code>tests/test_16_unity_catalog.py</code>.</li>
+<li><a href="../../reference/compatibility/">Compatibility matrix</a> for the versions and the accepted findings.</li>
+</ul>
+<h2 id="references">References<a class="headerlink" href="#references" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Unity Catalog 0.8.0: <a href="https://github.com/unitycatalog/unitycatalog/releases/tag/v0.8.0">https://github.com/unitycatalog/unitycatalog/releases/tag/v0.8.0</a> and its documentation (configuration, authentication, Delta tables)</li>
+<li>Delta Lake 4.5.0: <a href="https://github.com/delta-io/delta/releases/tag/v4.5.0">https://github.com/delta-io/delta/releases/tag/v4.5.0</a></li>
+<li><a href="../0002-hive-metastore-catalog/">ADR-002</a>, <a href="../0003-spark-delta-connect/">ADR-003</a>, <a href="../0008-remote-access/">ADR-008</a></li>
+<li><a href="../../roadmap/v2-plan/">Plan, section 3</a></li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+      
+      
+    
+    <a href="https://github.com/lucianomauda" target="_blank" rel="noopener" title="github.com" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+    </a>
+  
+    
+    
+    
+    
+      
+      
+    
+    <a href="https://www.linkedin.com/in/lucianomaudajunior/?locale=en_US" target="_blank" rel="noopener" title="www.linkedin.com" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M416 32H31.9C14.3 32 0 46.5 0 64.3v383.4C0 465.5 14.3 480 31.9 480H416c17.6 0 32-14.5 32-32.3V64.3c0-17.8-14.4-32.3-32-32.3M135.4 416H69V202.2h66.5V416zM102.2 96a38.5 38.5 0 1 1 0 77 38.5 38.5 0 1 1 0-77m282.1 320h-66.4V312c0-24.8-.5-56.7-34.5-56.7-34.6 0-39.9 27-39.9 54.9V416h-66.4V202.2h63.7v29.2h.9c8.9-16.8 30.6-34.5 62.9-34.5 67.2 0 79.7 44.3 79.7 101.9z"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tracking", "navigation.tabs", "navigation.sections", "navigation.expand", "navigation.top", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

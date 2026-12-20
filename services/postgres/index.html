@@ -1119,6 +1119,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../unity-catalog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Unity Catalog (experimental)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2101,6 +2129,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0012-unity-catalog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-012 Unity Catalog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2288,7 +2344,7 @@
 
 
 <h1 id="postgresql">PostgreSQL<a class="headerlink" href="#postgresql" title="Permanent link">&para;</a></h1>
-<p>PostgreSQL is the relational database of the platform. One server hosts one database and one role per service: the Hive Metastore, Superset (profile <code>bi</code>) and Airflow (profile <code>orchestration</code>). The image is pinned as <code>POSTGRES_IMAGE</code> in <code>versions.env</code> (version on the <a href="../../reference/compatibility/">compatibility page</a>).</p>
+<p>PostgreSQL is the relational database of the platform. One server hosts one database and one role per service: the Hive Metastore, Superset (profile <code>bi</code>), Airflow (profile <code>orchestration</code>) and Unity Catalog (profile <code>uc</code>, experimental). The image is pinned as <code>POSTGRES_IMAGE</code> in <code>versions.env</code> (version on the <a href="../../reference/compatibility/">compatibility page</a>).</p>
 <h2 id="access">Access<a class="headerlink" href="#access" title="Permanent link">&para;</a></h2>
 <p>PostgreSQL is <strong>never published</strong> to the host. Other containers reach it as <code>postgres:5432</code> on the stack networks, each logging in as its own role with a scram-sha-256 password. People use <code>just psql</code>:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>just<span class="w"> </span>psql
@@ -2325,9 +2381,15 @@
 <td><code>AIRFLOW_DB_PASSWORD</code></td>
 <td><a href="../airflow/">Airflow</a> (profile <code>orchestration</code>)</td>
 </tr>
+<tr>
+<td><code>unitycatalog</code></td>
+<td><code>unitycatalog</code></td>
+<td><code>UC_DB_PASSWORD</code></td>
+<td><a href="../unity-catalog/">Unity Catalog</a> (profile <code>uc</code>, experimental); created on every <code>just up</code>, empty while the profile is off</td>
+</tr>
 </tbody>
 </table>
-<p>The one-shot <code>postgres-init</code> creates them and keeps them in line with <code>.env</code>. It runs on <strong>every</strong> <code>just up</code>, as the superuser, with the script <code>conf/postgres/init-databases.sql</code>, and is idempotent. It creates missing roles and databases, resets each role's password to the value in <code>.env</code>, makes each role the owner of its own database and revokes access to it from everyone else. A password change in <code>.env</code> therefore needs only <code>just up</code> (<code>just up bi</code> for <code>SUPERSET_DB_PASSWORD</code> and <code>just up orchestration</code> for <code>AIRFLOW_DB_PASSWORD</code>, because a plain <code>just up</code> does not recreate Superset or Airflow; see <a href="../../configuration/environment/">Environment variables</a> for the superuser's password, which is different). The service passwords are visible only to <code>postgres-init</code>, never to the <code>postgres</code> container. The services that need a database wait for the one-shot with <code>condition: service_completed_successfully</code>.</p>
+<p>The one-shot <code>postgres-init</code> creates them and keeps them in line with <code>.env</code>. It runs on <strong>every</strong> <code>just up</code>, as the superuser, with the script <code>conf/postgres/init-databases.sql</code>, and is idempotent. It creates missing roles and databases, resets each role's password to the value in <code>.env</code>, makes each role the owner of its own database and revokes access to it from everyone else. A password change in <code>.env</code> therefore needs only <code>just up</code> (<code>just up bi</code> for <code>SUPERSET_DB_PASSWORD</code> and <code>just up orchestration</code> for <code>AIRFLOW_DB_PASSWORD</code> and <code>just up uc</code> for <code>UC_DB_PASSWORD</code>, because a plain <code>just up</code> does not recreate Superset, Airflow or the Unity Catalog server; see <a href="../../configuration/environment/">Environment variables</a> for the superuser's password, which is different). The service passwords are visible only to <code>postgres-init</code>, never to the <code>postgres</code> container. The services that need a database wait for the one-shot with <code>condition: service_completed_successfully</code>.</p>
 <h2 id="storage">Storage<a class="headerlink" href="#storage" title="Permanent link">&para;</a></h2>
 <p>The data lives in the named volume <code>postgres-data</code>, mounted at <code>/var/lib/postgresql</code>. It is a volume, not a folder under <code>DATA_DIR</code>, because the files belong to the image's <code>postgres</code> user and a bind mount would leave files in <code>DATA_DIR</code> that your user cannot delete. <code>just down</code> keeps it; <code>just clean --data</code> deletes it, together with the metastore.</p>
 <p>The container has a 512 MiB limit and the server is tuned to it (<code>shared_buffers=128MB</code>, <code>max_connections=100</code>). The root filesystem is read-only. The healthcheck connects over TCP on purpose: during its first-start initialization the entrypoint runs a temporary server that listens on the socket only, and that must not count as healthy.</p>

@@ -1180,6 +1180,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../services/unity-catalog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Unity Catalog (experimental)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2162,6 +2190,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0012-unity-catalog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-012 Unity Catalog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2508,7 +2564,7 @@
 </table>
 <p>Spark Connect has no authentication: whoever reaches it can run code with the workload's S3 key. That code runs in executors, which reach the Hive Metastore without authentication (full control of the catalog), receive the Spark RPC secret and have outbound internet access. The Spark UIs have no login either, and neither has Trino: whoever reaches it reads every table and writes the writable catalogs. That is why they never listen on <code>BIND_ADDRESS</code>; in phase 5 they become reachable on the network only through the Caddy gateway, which authenticates every request.</p>
 <p>Loopback protects against other computers, not against other users: <code>127.0.0.1</code> is per host, not per user, so any local account or process on the machine can reach these endpoints. Keep the stack on a host where you trust everyone who can log in.</p>
-<p>PostgreSQL (5432), the Hive Metastore (9083), the Spark master RPC (7077), the master's REST submission server (6066, switched off), the worker UI (8081), the driver RPC and block manager (7078, 7079) and the application UI (4040) are never published at all.</p>
+<p>PostgreSQL (5432), the Hive Metastore (9083), the Spark master RPC (7077), the master's REST submission server (6066, switched off), the worker UI (8081), the driver RPC and block manager (7078, 7079) and the application UI (4040) are never published at all. The same goes for the experimental Unity Catalog server (8080, profile <code>uc</code>): it has no login, so it is never published and the gateway never routes it (<a href="../../services/unity-catalog/">Unity Catalog</a>).</p>
 <p><code>scripts/check-pins.sh</code> runs in CI and in <code>just init</code>, <code>just up</code>, <code>just config</code>, <code>just scale-on</code> and <code>just test</code>; a plain <code>docker compose up</code> does not run it, so run it yourself after any <code>.env</code> change if you start the stack that way. It refuses to continue when any of these holds:</p>
 <ul>
 <li><code>LOCAL_BIND_ADDRESS</code> is not a loopback address (<code>127.0.0.0/8</code> or <code>::1</code>);</li>

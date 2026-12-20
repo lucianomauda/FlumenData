@@ -1213,6 +1213,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../services/unity-catalog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Unity Catalog (experimental)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2195,6 +2223,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0012-unity-catalog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-012 Unity Catalog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2522,7 +2578,7 @@
 <p>O <code>just up</code> executa, em ordem:</p>
 <ol>
 <li>as mesmas verificações de configuração e de permissões do <code>just init</code>;</li>
-<li><code>scripts/ci/build-plan.sh ensure &lt;imagens&gt;</code>, que constrói as imagens locais dos serviços que o Compose seleciona (<code>docker compose config --images</code>): <code>flumendata.local/hive</code>, <code>flumendata.local/spark</code> e <code>flumendata.local/jupyter</code> no core, <code>flumendata.local/superset</code> quando o profile <code>bi</code> está ativo e <code>flumendata.local/airflow</code> quando o <code>orchestration</code> está. Ele usa o <code>docker buildx bake</code>, mas só para as imagens cuja imagem local não está atual (para as demais ele imprime <code>build skipped</code>). Toda imagem base é travada por digest e todo JAR e binário tem o checksum verificado no build. O primeiro build baixa essas entradas e leva vários minutos; as seguintes pulam a imagem cujas entradas não mudaram e terminam em segundos;</li>
+<li><code>scripts/ci/build-plan.sh ensure &lt;imagens&gt;</code>, que constrói as imagens locais dos serviços que o Compose seleciona (<code>docker compose config --images</code>): <code>flumendata.local/hive</code>, <code>flumendata.local/spark</code> e <code>flumendata.local/jupyter</code> no core, <code>flumendata.local/superset</code> quando o profile <code>bi</code> está ativo, <code>flumendata.local/airflow</code> quando o <code>orchestration</code> está e <code>flumendata.local/unitycatalog</code> quando o <code>uc</code> está. Ele usa o <code>docker buildx bake</code>, mas só para as imagens cuja imagem local não está atual (para as demais ele imprime <code>build skipped</code>). Toda imagem base é travada por digest e todo JAR e binário tem o checksum verificado no build. O primeiro build baixa essas entradas e leva vários minutos; as seguintes pulam a imagem cujas entradas não mudaram e terminam em segundos;</li>
 <li><code>docker compose up -d --wait</code>, que sobe os serviços na ordem das dependências e só retorna quando todo serviço de longa duração está healthy e os serviços one-shot (<code>postgres-init</code>, <code>storage-init</code>) terminaram com status 0.</li>
 </ol>
 <p>A espera é limitada a 300 segundos por padrão. Em um host lento, aumente o limite só para esse comando (ele vale para a espera, não para o build das imagens):</p>
@@ -2621,7 +2677,7 @@
 <li><strong>A mesma arquitetura de CPU</strong> nas duas máquinas.</li>
 <li><strong>O mesmo commit</strong> nas duas máquinas, sem nada modificado. Nas duas, <code>git rev-parse HEAD</code> precisa imprimir o mesmo valor e <code>git status --porcelain</code> não pode imprimir nada. A máquina de origem reconstrói logo antes do <code>docker save</code>, então as imagens correspondem ao checkout dela, e os labels de revisão impressos lá (<code>org.opencontainers.image.revision</code>) não podem terminar em <code>-dirty</code> nem ser <code>unknown</code> (a verificação está abaixo). Cada label é o último commit que mudou as entradas daquela imagem, e não o <code>HEAD</code>: em geral ele é mais antigo que o <code>HEAD</code>, e os dois labels podem ser diferentes; quando um merge trouxe a mudança, esse commit é o commit do merge. A verificação de <code>-dirty</code> é diferente do <code>git status --porcelain</code>: ela olha só <code>images/&lt;imagem&gt;</code>, <code>conf/&lt;imagem&gt;</code>, <code>docker-bake.hcl</code> e os valores do <code>versions.env</code> que a imagem usa, e também conta arquivos não rastreados e ignorados; o <code>git status --porcelain --ignored --untracked-files=all -- images/&lt;imagem&gt; conf/&lt;imagem&gt; docker-bake.hcl</code> mostra o que deixa uma imagem suja.</li>
 </ul>
-<p>O servidor precisa de cinco imagens para o core: as três construídas localmente (hive, spark, jupyter) e as duas imagens de terceiros travadas, todas referenciadas no <code>versions.env</code>. Com o profile <code>sql</code> ou <code>bi</code> ele precisa também da imagem travada do Trino (<code>TRINO_IMAGE</code>, tratada como as imagens do PostgreSQL e do RustFS abaixo: <code>docker save</code> nela e, depois do <code>docker load</code>, devolva o nome com <code>docker tag "${ref##*@}" "${ref%@*}"</code>), com o <code>bi</code> da imagem construída localmente <code>flumendata.local/superset:&lt;SUPERSET_VERSION&gt;</code> (<code>just build superset</code>, depois salve-a e confira o label de revisão como as outras) e, com o <code>orchestration</code>, da imagem construída localmente <code>flumendata.local/airflow:&lt;AIRFLOW_VERSION&gt;</code>, tratada do mesmo modo (<code>just build airflow</code>), e da <code>DOCKER_SOCKET_PROXY_IMAGE</code> travada, tratada como a imagem do Trino. Na máquina que as tem, a partir da raiz do repositório:</p>
+<p>O servidor precisa de cinco imagens para o core: as três construídas localmente (hive, spark, jupyter) e as duas imagens de terceiros travadas, todas referenciadas no <code>versions.env</code>. Com o profile <code>sql</code> ou <code>bi</code> ele precisa também da imagem travada do Trino (<code>TRINO_IMAGE</code>, tratada como as imagens do PostgreSQL e do RustFS abaixo: <code>docker save</code> nela e, depois do <code>docker load</code>, devolva o nome com <code>docker tag "${ref##*@}" "${ref%@*}"</code>), com o <code>bi</code> da imagem construída localmente <code>flumendata.local/superset:&lt;SUPERSET_VERSION&gt;</code> (<code>just build superset</code>, depois salve-a e confira o label de revisão como as outras) e, com o <code>orchestration</code>, da imagem construída localmente <code>flumendata.local/airflow:&lt;AIRFLOW_VERSION&gt;</code>, tratada do mesmo modo (<code>just build airflow</code>), e da <code>DOCKER_SOCKET_PROXY_IMAGE</code> travada, tratada como a imagem do Trino, e, com o <code>uc</code>, da imagem construída localmente <code>flumendata.local/unitycatalog:&lt;UNITYCATALOG_VERSION&gt;</code>, tratada do mesmo modo (<code>just build unitycatalog</code>). Na máquina que as tem, a partir da raiz do repositório:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="nv">hive</span><span class="o">=</span><span class="s2">"flumendata.local/hive:</span><span class="k">$(</span>sed<span class="w"> </span>-n<span class="w"> </span><span class="s1">'s/^HIVE_VERSION=//p'</span><span class="w"> </span>versions.env<span class="k">)</span><span class="s2">"</span>
 <a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="nv">spark</span><span class="o">=</span><span class="s2">"flumendata.local/spark:</span><span class="k">$(</span>sed<span class="w"> </span>-n<span class="w"> </span><span class="s1">'s/^SPARK_VERSION=//p'</span><span class="w"> </span>versions.env<span class="k">)</span><span class="s2">"</span>
 <a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="nv">jupyter</span><span class="o">=</span><span class="s2">"flumendata.local/jupyter:</span><span class="k">$(</span>sed<span class="w"> </span>-n<span class="w"> </span><span class="s1">'s/^SPARK_VERSION=//p'</span><span class="w"> </span>versions.env<span class="k">)</span><span class="s2">"</span>
@@ -2656,6 +2712,7 @@
 <a id="__codelineno-11-10" name="__codelineno-11-10" href="#__codelineno-11-10"></a>docker<span class="w"> </span>compose<span class="w"> </span>--profile<span class="w"> </span>bi<span class="w"> </span>config<span class="w"> </span>--images<span class="w"> </span><span class="p">|</span><span class="w"> </span>xargs<span class="w"> </span>-r<span class="w"> </span>-n1<span class="w"> </span>docker<span class="w"> </span>image<span class="w"> </span>inspect<span class="w"> </span>--format<span class="w"> </span><span class="s1">'{{.Id}}'</span>
 </code></pre></div>
 <p>Para o profile <code>orchestration</code>, faça o mesmo com a imagem travada do proxy do socket e a imagem do Airflow: nos comandos acima use <code>DOCKER_SOCKET_PROXY_IMAGE</code> onde está <code>TRINO_IMAGE</code>, <code>airflow</code> onde está <code>superset</code>, <code>AIRFLOW_VERSION</code> onde está <code>SUPERSET_VERSION</code> e <code>--profile orchestration</code> onde está <code>--profile bi</code>.</p>
+<p>Para o profile experimental <code>uc</code>, copie só a imagem do servidor do Unity Catalog, que é construída localmente: nos comandos acima use <code>unitycatalog</code> onde está <code>superset</code>, <code>UNITYCATALOG_VERSION</code> onde está <code>SUPERSET_VERSION</code> e <code>--profile uc</code> onde está <code>--profile bi</code>, e deixe de fora o que é da imagem do Trino: a linha <code>trino=</code>, a linha <code>docker tag "${trino##*@}" ...</code> e o <code>"$trino"</code> do <code>docker save</code> (o <code>uc</code> não baixa nenhuma imagem própria).</p>
 <p>Depois, no servidor, crie a configuração. O <code>docker load</code> restaura as imagens que você construiu com os nomes delas, mas cada imagem baixada chega só com o ID, que é o digest do pin dela em <code>versions.env</code>; por isso o Compose não a encontraria e tentaria baixá-la. Devolva os nomes a elas, confira que esta máquina está no mesmo commit da origem e que toda imagem que o Compose vai usar chegou (o último comando imprime um erro para cada imagem que faltar e termina com status diferente de zero; ele prova o carregamento, não o commit):</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>just<span class="w"> </span>init
 <a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a><span class="nv">hive</span><span class="o">=</span><span class="s2">"flumendata.local/hive:</span><span class="k">$(</span>sed<span class="w"> </span>-n<span class="w"> </span><span class="s1">'s/^HIVE_VERSION=//p'</span><span class="w"> </span>versions.env<span class="k">)</span><span class="s2">"</span>
@@ -2697,7 +2754,7 @@
 </div>
 <div class="admonition warning">
 <p class="admonition-title">Atualizar um servidor offline exige rede quando as imagens mudam</p>
-<p>Um <code>git pull</code> seguido de <code>just up</code> reconstrói apenas as imagens cujas entradas diferem. As entradas de uma imagem são <code>images/&lt;imagem&gt;</code>, <code>conf/&lt;imagem&gt;</code> (<code>images/hive</code> e <code>conf/hive</code>, <code>images/spark</code> e <code>conf/spark</code>, <code>images/jupyter</code> e <code>conf/jupyter</code>, <code>images/superset</code> e <code>conf/superset</code>, <code>images/airflow</code> e <code>conf/airflow</code>), <code>docker-bake.hcl</code> e os valores das chaves do <code>versions.env</code> que essa imagem usa; arquivos não rastreados e ignorados nesses diretórios também contam. A mudança em uma imagem, ou em uma chave que só outra imagem usa, reconstrói apenas a imagem afetada; um comentário editado no <code>versions.env</code> não reconstrói nada; qualquer mudança no <code>docker-bake.hcl</code>, até um comentário, reconstrói todas as imagens. A reconstrução baixa as entradas, então precisa de acesso à internet. Um pull que só altera documentação, testes ou outros arquivos deixa as imagens intactas. Faça a atualização em uma máquina com rede, ou copie as imagens reconstruídas como na opção 2.</p>
+<p>Um <code>git pull</code> seguido de <code>just up</code> reconstrói apenas as imagens cujas entradas diferem. As entradas de uma imagem são <code>images/&lt;imagem&gt;</code>, <code>conf/&lt;imagem&gt;</code> (<code>images/hive</code> e <code>conf/hive</code>, <code>images/spark</code> e <code>conf/spark</code>, <code>images/jupyter</code> e <code>conf/jupyter</code>, <code>images/superset</code> e <code>conf/superset</code>, <code>images/airflow</code> e <code>conf/airflow</code>, <code>images/unitycatalog</code> e <code>conf/unitycatalog</code>), <code>docker-bake.hcl</code> e os valores das chaves do <code>versions.env</code> que essa imagem usa; arquivos não rastreados e ignorados nesses diretórios também contam. A mudança em uma imagem, ou em uma chave que só outra imagem usa, reconstrói apenas a imagem afetada; um comentário editado no <code>versions.env</code> não reconstrói nada; qualquer mudança no <code>docker-bake.hcl</code>, até um comentário, reconstrói todas as imagens. A reconstrução baixa as entradas, então precisa de acesso à internet. Um pull que só altera documentação, testes ou outros arquivos deixa as imagens intactas. Faça a atualização em uma máquina com rede, ou copie as imagens reconstruídas como na opção 2.</p>
 </div>
 <h2 id="next-steps">Próximos passos<a class="headerlink" href="#next-steps" title="Permanent link">&para;</a></h2>
 <ul>

@@ -92,6 +92,13 @@
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/adr/0011-python-313/"/>
     </url>
     <url>
+        <loc>https://lucianomauda.github.io/FlumenData/adr/0012-unity-catalog/</loc>
+        <lastmod>2026-12-20</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/adr/0012-unity-catalog/"/>
+        <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/adr/0012-unity-catalog/"/>
+    </url>
+    <url>
         <loc>https://lucianomauda.github.io/FlumenData/benchmark/add-an-engine/</loc>
         <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
@@ -267,6 +274,13 @@
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/services/trino/"/>
     </url>
     <url>
+        <loc>https://lucianomauda.github.io/FlumenData/services/unity-catalog/</loc>
+        <lastmod>2026-12-20</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/services/unity-catalog/"/>
+        <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/services/unity-catalog/"/>
+    </url>
+    <url>
         <loc>https://lucianomauda.github.io/FlumenData/pt/</loc>
         <lastmod>2026-12-20</lastmod>
         <changefreq>daily</changefreq>
@@ -356,6 +370,13 @@
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/adr/0011-python-313/"/>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/adr/0011-python-313/"/>
+    </url>
+    <url>
+        <loc>https://lucianomauda.github.io/FlumenData/pt/adr/0012-unity-catalog/</loc>
+        <lastmod>2026-12-20</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/adr/0012-unity-catalog/"/>
+        <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/adr/0012-unity-catalog/"/>
     </url>
     <url>
         <loc>https://lucianomauda.github.io/FlumenData/pt/benchmark/add-an-engine/</loc>
@@ -531,5 +552,12 @@
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/services/trino/"/>
         <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/services/trino/"/>
+    </url>
+    <url>
+        <loc>https://lucianomauda.github.io/FlumenData/pt/services/unity-catalog/</loc>
+        <lastmod>2026-12-20</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="pt" href="https://lucianomauda.github.io/FlumenData/pt/services/unity-catalog/"/>
+        <xhtml:link rel="alternate" hreflang="en" href="https://lucianomauda.github.io/FlumenData/services/unity-catalog/"/>
     </url>
 </urlset>

@@ -1136,6 +1136,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="services/unity-catalog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Unity Catalog (experimental)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2118,6 +2146,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="adr/0012-unity-catalog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-012 Unity Catalog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2543,7 +2599,7 @@
     class POSTGRES,RUSTFS store
     class GATEWAY,UNITY planned
     class tools,engines,foundation,USERS layer</code></pre>
-<p>The colours are those of the diagram of today. Purple boxes with a dashed border do not exist yet; each one shows the phase that brings it, and they will be optional too. The gateway will also front the Spark UIs, Spark Connect, Trino and RustFS. Unity Catalog is a proof of concept that ends in a decision: the Hive Metastore stays the catalog until then.</p>
+<p>The colours are those of the diagram of today. Purple boxes with a dashed border do not exist yet; each one shows the phase that brings it, and they will be optional too. The gateway will also front the Spark UIs, Spark Connect, Trino and RustFS. The Unity Catalog proof of concept is done: the recommendation is no-go as the default catalog, so the Hive Metastore stays the catalog and Unity Catalog remains an optional experimental profile, <code>uc</code> (<a href="services/unity-catalog/">Unity Catalog</a>, <a href="adr/0012-unity-catalog/">ADR-012</a>).</p>
 <p>The tasks, decisions and acceptance criteria of every phase are in the <a href="roadmap/v2-plan/">FlumenData 2.0 plan</a>.</p>
 <h2 id="where-to-start">Where to start<a class="headerlink" href="#where-to-start" title="Permanent link">&para;</a></h2>
 <ol>

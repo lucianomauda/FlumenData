@@ -1025,6 +1025,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../services/unity-catalog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Unity Catalog (experimental)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2456,6 +2484,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0012-unity-catalog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-012 Unity Catalog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -3152,7 +3208,7 @@
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>just<span class="w"> </span>up<span class="w"> </span>scale
 <a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="nv">WAIT_TIMEOUT</span><span class="o">=</span><span class="m">900</span><span class="w"> </span>just<span class="w"> </span>up<span class="w"> </span>scale
 </code></pre></div>
-<p>Starts the core plus the profiles you name, in this order: the permissions check, <code>scripts/check-pins.sh</code>, <code>scripts/ci/build-plan.sh ensure &lt;images&gt;</code> (the locally built images, <code>flumendata.local/&lt;name&gt;</code>, of the services that Compose selects with the profiles you name and <code>COMPOSE_PROFILES</code>, from <code>docker compose config --images</code>; it builds an image only when the local one is not current), then <code>docker compose up -d --wait --wait-timeout "${WAIT_TIMEOUT:-300}"</code>. <code>--wait</code> returns only when every long-running service is healthy and every one-shot (<code>postgres-init</code>, <code>storage-init</code>) has exited 0, so when <code>just up</code> finishes the stack is ready. The first run builds the images and takes a while. Later runs skip every image whose local copy carries the revision of its inputs (a clean commit; see <a href="#build">build</a>), so they need neither internet access nor the build cache, and print <code>build-plan: &lt;target&gt;: up to date (&lt;first 12 characters of the revision&gt;), build skipped</code>; an image whose inputs changed, or have uncommitted changes, is rebuilt first. Profiles can also be set permanently with <code>COMPOSE_PROFILES</code> in <code>.env</code>; <code>scale</code>, <code>sql</code>, <code>bi</code> and <code>orchestration</code> exist now (<code>just up bi</code> also starts Trino and builds the Superset image; <code>just up orchestration</code> starts Airflow and builds its image), the others arrive with their phases. <code>just up test</code> is refused: the <code>test</code> profile belongs to <code>just test</code>. So is <code>just up bench</code>: the runner container is created by <code>just bench-create</code> and started by the benchmark DAG. Raise the timeout with <code>WAIT_TIMEOUT=900 just up</code> (see <a href="../environment/">Environment variables</a>).</p>
+<p>Starts the core plus the profiles you name, in this order: the permissions check, <code>scripts/check-pins.sh</code>, <code>scripts/ci/build-plan.sh ensure &lt;images&gt;</code> (the locally built images, <code>flumendata.local/&lt;name&gt;</code>, of the services that Compose selects with the profiles you name and <code>COMPOSE_PROFILES</code>, from <code>docker compose config --images</code>; it builds an image only when the local one is not current), then <code>docker compose up -d --wait --wait-timeout "${WAIT_TIMEOUT:-300}"</code>. <code>--wait</code> returns only when every long-running service is healthy and every one-shot (<code>postgres-init</code>, <code>storage-init</code>) has exited 0, so when <code>just up</code> finishes the stack is ready. The first run builds the images and takes a while. Later runs skip every image whose local copy carries the revision of its inputs (a clean commit; see <a href="#build">build</a>), so they need neither internet access nor the build cache, and print <code>build-plan: &lt;target&gt;: up to date (&lt;first 12 characters of the revision&gt;), build skipped</code>; an image whose inputs changed, or have uncommitted changes, is rebuilt first. Profiles can also be set permanently with <code>COMPOSE_PROFILES</code> in <code>.env</code>; <code>scale</code>, <code>sql</code>, <code>bi</code> and <code>orchestration</code> exist now (<code>just up bi</code> also starts Trino and builds the Superset image; <code>just up orchestration</code> starts Airflow and builds its image), and so does the experimental <code>uc</code> (<code>just up uc</code> starts the Unity Catalog server and builds its image, about 1 GiB more of limit; see <a href="../../services/unity-catalog/">Unity Catalog</a>); the others arrive with their phases. <code>just up test</code> is refused: the <code>test</code> profile belongs to <code>just test</code>. So is <code>just up bench</code>: the runner container is created by <code>just bench-create</code> and started by the benchmark DAG. Raise the timeout with <code>WAIT_TIMEOUT=900 just up</code> (see <a href="../environment/">Environment variables</a>).</p>
 <h3 id="down">down<a class="headerlink" href="#down" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>just<span class="w"> </span>down
 </code></pre></div>
@@ -3287,7 +3343,7 @@
 <a id="__codelineno-19-3" name="__codelineno-19-3" href="#__codelineno-19-3"></a>just<span class="w"> </span>build<span class="w"> </span>spark
 <a id="__codelineno-19-4" name="__codelineno-19-4" href="#__codelineno-19-4"></a>just<span class="w"> </span>build<span class="w"> </span>--no-cache<span class="w"> </span>hive
 </code></pre></div>
-<p>Always builds: it runs <code>docker buildx bake -f docker-bake.hcl</code> with every pin of <code>versions.env</code> passed as a variable, through <code>scripts/ci/build-plan.sh bake</code>. Targets: <code>hive</code>, <code>spark</code>, <code>tests</code>, <code>jupyter</code>, <code>superset</code>, <code>airflow</code>; the groups are <code>stack</code> (<code>hive</code>, <code>spark</code> and <code>jupyter</code>, the images of the core) and <code>default</code> (all six, what CI builds and scans). <code>just up</code> builds the images of the services Compose selects, so <code>superset</code> is built only when the <code>bi</code> profile is active and <code>airflow</code> only when the <code>orchestration</code> profile is. Extra arguments go to bake. The targets still build in parallel in one bake run, but each gets its own build date (<code>SOURCE_DATE_EPOCH</code>) and <code>org.opencontainers.image.revision</code> label: the last commit that changed what that image consumes, which is <code>images/&lt;image&gt;</code>, <code>conf/&lt;image&gt;</code> (when it exists), <code>docker-bake.hcl</code> and the <code>versions.env</code> keys the image uses. The keys are read from the bake definition (a build arg has the name of its <code>versions.env</code> key), so a change under <code>images/hive</code> rebuilds Hive only, a bump of a key only Spark uses leaves Hive alone, and a docs-only commit or an edited comment in <code>versions.env</code> changes nothing; a change to <code>docker-bake.hcl</code> moves every image. History is followed along the first parent only, so the label identifies one set of inputs: a merge that brings a change to an image's inputs (a task branch, a dependency bump) is itself the commit that changed them, and after it the revision is the merge commit, not the commit on the branch; a merge that brings nothing for an image does not move that image. The label is therefore usually older than <code>HEAD</code>. It needs git 2.31 or newer (the script stops with a message on an older one) and ignores your git configuration (colours, <code>status.showUntrackedFiles</code>, signatures, external diff, <code>.gitattributes</code> and textconv filters). Uncommitted changes to those inputs (untracked and ignored files included) add <code>-dirty</code> to the revision, and so does an input marked with <code>git update-index --assume-unchanged</code> or <code>--skip-worktree</code>, because those flags hide edits from git. Without git history (a tarball) the date is fixed (2026-01-01) and the revision is <code>unknown</code>; a shallow clone gives <code>HEAD</code> for every path, so it builds images that differ from the ones of a full clone.</p>
+<p>Always builds: it runs <code>docker buildx bake -f docker-bake.hcl</code> with every pin of <code>versions.env</code> passed as a variable, through <code>scripts/ci/build-plan.sh bake</code>. Targets: <code>hive</code>, <code>spark</code>, <code>tests</code>, <code>jupyter</code>, <code>superset</code>, <code>airflow</code>, <code>bench</code>, <code>unitycatalog</code>; the groups are <code>stack</code> (<code>hive</code>, <code>spark</code> and <code>jupyter</code>, the images of the core) and <code>default</code> (all eight, what CI builds and scans). <code>just up</code> builds the images of the services Compose selects, so <code>superset</code> is built only when the <code>bi</code> profile is active, <code>airflow</code> only when the <code>orchestration</code> profile is and <code>unitycatalog</code> only when <code>uc</code> is (<code>just build unitycatalog</code> builds it alone). Extra arguments go to bake. The targets still build in parallel in one bake run, but each gets its own build date (<code>SOURCE_DATE_EPOCH</code>) and <code>org.opencontainers.image.revision</code> label: the last commit that changed what that image consumes, which is <code>images/&lt;image&gt;</code>, <code>conf/&lt;image&gt;</code> (when it exists), <code>docker-bake.hcl</code> and the <code>versions.env</code> keys the image uses. The keys are read from the bake definition (a build arg has the name of its <code>versions.env</code> key), so a change under <code>images/hive</code> rebuilds Hive only, a bump of a key only Spark uses leaves Hive alone, and a docs-only commit or an edited comment in <code>versions.env</code> changes nothing; a change to <code>docker-bake.hcl</code> moves every image. History is followed along the first parent only, so the label identifies one set of inputs: a merge that brings a change to an image's inputs (a task branch, a dependency bump) is itself the commit that changed them, and after it the revision is the merge commit, not the commit on the branch; a merge that brings nothing for an image does not move that image. The label is therefore usually older than <code>HEAD</code>. It needs git 2.31 or newer (the script stops with a message on an older one) and ignores your git configuration (colours, <code>status.showUntrackedFiles</code>, signatures, external diff, <code>.gitattributes</code> and textconv filters). Uncommitted changes to those inputs (untracked and ignored files included) add <code>-dirty</code> to the revision, and so does an input marked with <code>git update-index --assume-unchanged</code> or <code>--skip-worktree</code>, because those flags hide edits from git. Without git history (a tarball) the date is fixed (2026-01-01) and the revision is <code>unknown</code>; a shallow clone gives <code>HEAD</code> for every path, so it builds images that differ from the ones of a full clone.</p>
 <p><code>just up</code> and <code>just test</code> call <code>build-plan.sh ensure</code> instead: it skips an image whose local copy carries exactly the computed revision, provided that revision is a clean commit (a full commit hash, 40 hexadecimal characters or 64 in a SHA-256 repository: never <code>-dirty</code> or <code>unknown</code>), and builds the others. It refuses to run when <code>FD_SOURCE_DATE_EPOCH</code> or <code>FD_GIT_REVISION</code> is set (they force one value on every target and exist only for the stale-cache test).</p>
 <p>A raw <code>docker buildx bake</code> gives every target one epoch and one revision, so it is not the supported path and <code>just up</code> must never take its images for current: if you run one by hand, label it <code>GIT_REVISION=manual</code> (the header of <code>docker-bake.hcl</code> has the command). Use <code>just build</code>.</p>
 <p>To see what a build would use, without building anything:</p>

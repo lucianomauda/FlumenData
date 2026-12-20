@@ -15,7 +15,7 @@
         <link rel="canonical" href="https://lucianomauda.github.io/FlumenData/configuration/environment/">
       
       
-        <link rel="prev" href="../../services/airflow/">
+        <link rel="prev" href="../../services/unity-catalog/">
       
       
         <link rel="next" href="../commands/">
@@ -1012,6 +1012,34 @@
     
   
     Airflow
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../services/unity-catalog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Unity Catalog (experimental)
   
 
     
@@ -2195,6 +2223,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0012-unity-catalog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-012 Unity Catalog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2565,7 +2621,7 @@
 <tr>
 <td><code>COMPOSE_PROFILES</code></td>
 <td>empty</td>
-<td>Comma-separated profiles that a plain <code>just up</code> or <code>docker compose up</code> also starts: <code>scale</code>, <code>sql</code>, <code>bi</code>, <code>orchestration</code>, <code>gateway</code>, <code>uc</code>. Empty means the core only. <code>scale</code>, <code>sql</code>, <code>bi</code> and <code>orchestration</code> exist now (<code>bi</code> brings Trino by itself, and <code>just up</code> builds the Superset image when <code>bi</code> is active and the Airflow image when <code>orchestration</code> is); the others arrive with their phases (<a href="../../roadmap/v2-plan/">plan</a>). Do not put <code>test</code>, <code>pipeline</code> or <code>bench</code> here: <code>just test</code>, <code>just pipeline-run</code> and <code>just bench-create</code> handle them</td>
+<td>Comma-separated profiles that a plain <code>just up</code> or <code>docker compose up</code> also starts: <code>scale</code>, <code>sql</code>, <code>bi</code>, <code>orchestration</code>, <code>gateway</code>, <code>uc</code>. Empty means the core only. <code>scale</code>, <code>sql</code>, <code>bi</code> and <code>orchestration</code> exist now (<code>bi</code> brings Trino by itself, and <code>just up</code> builds the Superset image when <code>bi</code> is active and the Airflow image when <code>orchestration</code> is), and so does the experimental <code>uc</code> (the Unity Catalog server, <a href="../../services/unity-catalog/">details</a>); the others arrive with their phases (<a href="../../roadmap/v2-plan/">plan</a>). Do not put <code>test</code>, <code>pipeline</code> or <code>bench</code> here: <code>just test</code>, <code>just pipeline-run</code> and <code>just bench-create</code> handle them</td>
 </tr>
 </tbody>
 </table>
@@ -2881,7 +2937,7 @@
 </tr>
 <tr>
 <td><code>S3_ACCESS_KEY</code>, <code>S3_SECRET_KEY</code></td>
-<td>Spark, Hive Metastore, tests, JupyterLab, Trino</td>
+<td>Spark, Hive Metastore, tests, JupyterLab, Trino, Unity Catalog (profile <code>uc</code>, in the environment of its bootstrap hook only)</td>
 <td>Least-privilege workload key, limited to <code>S3_BUCKETS</code> by <code>storage-init</code>. The access key is 20 characters</td>
 </tr>
 <tr>
@@ -2933,6 +2989,16 @@
 <td><code>AIRFLOW_JWT_SECRET</code></td>
 <td>Airflow (profile <code>orchestration</code>)</td>
 <td>Signs the API tokens (the browser uses one too)</td>
+</tr>
+<tr>
+<td><code>UC_DB_PASSWORD</code></td>
+<td><code>postgres-init</code>, Unity Catalog (profile <code>uc</code>, experimental)</td>
+<td>Password of the <code>unitycatalog</code> role (its metadata database)</td>
+</tr>
+<tr>
+<td><code>UC_CREDENTIAL_ENCRYPTION_KEY</code></td>
+<td>Unity Catalog (profile <code>uc</code>)</td>
+<td>32 random bytes in base64; encrypts the S3 secret that the server stores in PostgreSQL (<a href="../../services/unity-catalog/#variables">Unity Catalog</a>)</td>
 </tr>
 </tbody>
 </table>
@@ -3006,12 +3072,12 @@
 <tr>
 <td><code>S3_SECRET_KEY</code></td>
 <td><code>storage-init</code> sets the new secret on the workload user, and every workload is recreated with it</td>
-<td>Name the profiles you run, for example <code>just up bi</code> or <code>just up sql scale</code>: a plain <code>just up</code> leaves Trino and worker 2 with the old key</td>
+<td>Name the profiles you run, for example <code>just up bi</code> or <code>just up sql scale</code>: a plain <code>just up</code> leaves Trino and worker 2 with the old key. With <code>uc</code>, run <code>just up uc</code> too: the key is in the environment of the Unity Catalog bootstrap hook, a change there changes the service's configuration hash (<code>docker compose config --hash</code>), so <code>up</code> recreates <code>unity-catalog</code> and the hook stores the new key in the catalog</td>
 </tr>
 <tr>
 <td><code>S3_ACCESS_KEY</code></td>
 <td><code>storage-init</code> creates a new user with the policy and the workloads switch to it; the old user stays in RustFS and keeps working with the workload policy</td>
-<td>Name the profiles you run, for example <code>just up bi</code> or <code>just up sql scale</code>: a plain <code>just up</code> leaves Trino and worker 2 with the old key. Delete the old user in the RustFS console. After a leak, rotate <code>S3_SECRET_KEY</code> first (the old secret stops working) or delete the old user before you change the key</td>
+<td>Name the profiles you run, for example <code>just up bi</code> or <code>just up sql scale</code>: a plain <code>just up</code> leaves Trino and worker 2 with the old key; with <code>uc</code>, run <code>just up uc</code> so the bootstrap hook stores the new key (the server recreation is explained in the <code>S3_SECRET_KEY</code> row). Delete the old user in the RustFS console. After a leak, rotate <code>S3_SECRET_KEY</code> first (the old secret stops working) or delete the old user before you change the key</td>
 </tr>
 <tr>
 <td><code>JUPYTER_PASSWORD</code></td>
@@ -3047,6 +3113,16 @@
 <td><code>AIRFLOW_ADMIN_PASSWORD</code></td>
 <td>Emptying it and running <code>just init</code> only generates a value for <code>.env</code>: an existing admin keeps its password, because <code>airflow-init</code> creates the user once, and the login test fails until the two agree</td>
 <td>Do not empty it: use <code>just airflow-password</code> to change the password in Airflow and in <code>.env</code> together</td>
+</tr>
+<tr>
+<td><code>UC_DB_PASSWORD</code></td>
+<td><code>postgres-init</code> runs on every <code>just up</code> (the core included) and sets the role's password to the new value, but a running <code>unity-catalog</code> keeps the old one in its environment and its new database connections fail to authenticate</td>
+<td>With the Unity Catalog server running, use <code>just up uc</code> (or have <code>uc</code> in <code>COMPOSE_PROFILES</code>): a plain <code>just up</code> does not touch the inactive profile, so the server would not be recreated</td>
+</tr>
+<tr>
+<td><code>UC_CREDENTIAL_ENCRYPTION_KEY</code></td>
+<td><code>unity-catalog</code> is recreated with the new key. The key encrypts the S3 secret that the server stores in its database, and what was stored with the old key can no longer be read. The bootstrap writes the <code>rustfs</code> credential again each time <code>up</code> starts or recreates the container, so that start stores it under the new key (the re-run of the bootstrap was tested; a key change end to end was not)</td>
+<td>With the server running, use <code>just up uc</code> (a plain <code>just up</code> does not touch the inactive profile). Credentials you created by hand in the catalog, for example an STS one, must be created again</td>
 </tr>
 </tbody>
 </table>

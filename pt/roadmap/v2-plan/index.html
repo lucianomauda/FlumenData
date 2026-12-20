@@ -15,7 +15,7 @@
         <link rel="canonical" href="https://lucianomauda.github.io/FlumenData/pt/roadmap/v2-plan/">
       
       
-        <link rel="prev" href="../../adr/0011-python-313/">
+        <link rel="prev" href="../../adr/0012-unity-catalog/">
       
       
       
@@ -1023,6 +1023,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../services/unity-catalog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Unity Catalog (experimental)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2005,6 +2033,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0012-unity-catalog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-012 Unity Catalog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2829,7 +2885,7 @@
 <td>512 MB</td>
 <td>≈ 118</td>
 <td>133</td>
-<td>bancos separados: <code>metastore</code>, <code>superset</code>, <code>airflow</code></td>
+<td>bancos separados: <code>metastore</code>, <code>superset</code>, <code>airflow</code>, <code>unitycatalog</code> (o último fica vazio se o profile <code>uc</code> não roda)</td>
 </tr>
 <tr>
 <td>rustfs</td>
@@ -3011,9 +3067,9 @@
 <td>unity-catalog</td>
 <td><code>uc</code></td>
 <td>1 GB</td>
-<td>—</td>
-<td>—</td>
-<td>só na prova de conceito</td>
+<td>≈ 328–360</td>
+<td>369</td>
+<td>experimental, desligado por padrão (tarefa 5.3, <a href="../../adr/0012-unity-catalog/">ADR-012</a>); heap de 512 MB e off-heap limitado (<code>images/unitycatalog/entrypoint.sh</code>). Execuções de exploração (as tabelas e consultas da tarefa, não o <code>just test</code>): 328–358 MiB ocioso, 357–408 MiB depois do uso, <code>memory.peak</code> do kernel de 500 MiB (com o cache de páginas, 49% do limite). Execução completa do QA (<code>just up uc sql</code>, <code>just test -m "not large"</code>): 360 MiB ocioso, 364 MiB depois da suíte, <code>memory.peak</code> de 387100672 bytes (369 MiB). <code>docker stats</code> e cgroup, WSL2 com 24 GiB, 2026-12-20. O profile soma 1 GiB de limite e cerca de 0,4 GiB de uso</td>
 </tr>
 </tbody>
 </table>
@@ -3022,6 +3078,7 @@
 <li><strong>16 GB (hoje):</strong> núcleo + <code>orchestration</code>, núcleo + <code>sql</code>, ou núcleo + <code>bi</code> (que inclui o Trino). Os limites são tetos, mas o núcleo mais <code>sql</code> e <code>bi</code> não deixa folga para outro profile num host de 16 GB: 12288 + 3072 + 1024 MiB = 16384 MiB = 16 GiB de limites (cerca de 16,1 GiB com o <code>caddy</code>). A base é o núcleo em 12 GiB, com o JupyterLab (2.1) incluído. O <code>just test</code> soma 2 GiB do container de testes (núcleo + <code>sql</code> + testes = 17 GiB de limites), mas os limites são tetos: o QA mediu núcleo + <code>sql</code> sob o <code>just test</code> completo, mais pesado que o <code>just test -m "not large"</code>, e a VM inteira usou no máximo cerca de 9,9 GiB, então núcleo + <code>sql</code> + <code>just test -m "not large"</code> cabe num host de 16 GB (veja "Uso medido" abaixo). Rodar o módulo <code>large</code> com o <code>sql</code> parado é uma margem de segurança, não uma necessidade medida (o JupyterLab, cerca de 0,5 GiB de uso e 0,9 GiB de pico do cgroup, não estava nessa execução); a CI faz o mesmo.</li>
 <li><strong><code>bi</code> em hosts de 16 GB:</strong> liberado desde 2026-12-16, quando a entrada <code>bi</code> da CI (núcleo + <code>bi</code>, a cada push, o pipeline de exemplo e <code>-m "not large"</code>) passou num runner de 16 GB com os limites padrão (job "Stack + smoke tests (core + bi)", pela primeira vez na execução 49791947131; na execução 49807000970, toda verde, o runner inteiro usou no máximo 9588 de 15983 MiB (amostrado), sem swap). Os limites de núcleo + <code>bi</code> somam 16 GiB (12 + 3 + 1), 18 GiB com o container de testes; o uso medido (o item "Núcleo + <code>bi</code>" abaixo) é bem menor. Nem <code>orchestration</code> nem <code>scale</code> junto com ele, e o módulo <code>large</code> com o <code>bi</code> parado.</li>
 <li><strong>Rodada de benchmark 4x4 em 16 GB (pelo uso medido, não pelos limites):</strong> núcleo + <code>sql</code>, sem <code>bi</code> nem <code>scale</code>; acrescente <code>orchestration</code> só para o caminho da DAG; sem sessões de notebook durante a rodada; no WSL suba a <code>memory</code> do <code>.wslconfig</code> para cerca de 13-14 GB. Os limites somam mais de 16 GiB (veja a linha <code>bench runner</code>), então isso se apoia nos picos medidos de um host de 24 GiB e não foi executado em 16 GB.</li>
+<li><strong><code>uc</code> (experimental, tarefa 5.3):</strong> núcleo + <code>uc</code> soma 13 GiB de limites (15 GiB com o container de testes) e cabe num host de 16 GB; núcleo + <code>uc</code> + <code>sql</code> soma 16 GiB (o QA o rodou com <code>just test -m "not large"</code> num host de 24 GiB); núcleo + <code>uc</code> + <code>orchestration</code> soma cerca de 14,6 GiB (16,6 GiB com o container de testes); núcleo + <code>uc</code> + <code>bi</code> soma 17 GiB, mais que 16 GiB.</li>
 <li><strong>24 GB ou mais:</strong> tudo, incluindo <code>bi</code> e <code>scale</code> (worker 2). Medido com os dois workers, a máquina usou cerca de 10,5 GiB durante o <code>just test</code> (isso inclui os 1,7–1,8 GiB que a VM usa sem nenhum container).</li>
 </ul>
 <p><strong>Uso medido (tarefa 1.7).</strong> Método: <code>just down</code>, <code>just up</code>, 60 s de repouso (ocioso), depois <code>scripts/ci/measure-memory.sh run -- just test</code> duas vezes seguidas, amostrando o <code>docker stats</code> a cada 2 s (a coluna Pico é o maior <em>working set</em> amostrado numa execução medida) e lendo o <code>memory.peak</code> do kernel de cada container. Host: WSL2, VM de 24 GiB, 32 CPUs, 7 GiB de swap, em 2026-12-13. Os valores são MiB de <em>working set</em> (memória do cgroup sem o cache de páginas inativo), exceto o container de testes (o <code>memory.peak</code> do kernel) e os valores da máquina (<code>free -m</code>, coluna <code>used</code>, maior amostra da execução). Valores finais, medidos depois da rodada de correções da revisão com <code>MALLOC_ARENA_MAX=2</code> em todo papel JVM e com os limites finais: uma stack nova (60 s de repouso), um <code>just test</code> de aquecimento e depois a execução medida; a coluna Ocioso é a maior leitura em repouso numa stack nova e a coluna Pico o maior valor amostrado em todas as medições com stack nova (dois métodos, mesmo host).</p>
@@ -3551,7 +3608,7 @@
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled checked/><span class="task-list-indicator"></span></label> 4.5 Metodologia</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> 5.1 Gateway Caddy</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> 5.2 Revisão de segurança</li>
-<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> 5.3 PoC Unity Catalog</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled checked/><span class="task-list-indicator"></span></label> 5.3 PoC Unity Catalog</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> 5.4 Release 2.0.0</li>
 </ul>
 

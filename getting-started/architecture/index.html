@@ -1191,6 +1191,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../services/unity-catalog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Unity Catalog (experimental)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2173,6 +2201,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0012-unity-catalog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-012 Unity Catalog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2432,7 +2488,7 @@
 
 
 <h1 id="architecture">Architecture<a class="headerlink" href="#architecture" title="Permanent link">&para;</a></h1>
-<p>FlumenData is one Docker Compose project, <code>flumendata</code>. <code>compose.yaml</code> includes the fragments in <code>compose/</code> (database, storage, catalog, Spark, JupyterLab, pipelines, Trino, Superset, Airflow, the engine lab and the smoke tests), shared settings live in <code>compose/_common.yaml</code>, and configuration files live in <code>conf/</code>. This page describes what runs today and how the parts connect. The full plan, including the services that arrive in later phases, is in the <a href="../../roadmap/v2-plan/">FlumenData 2.0 plan</a>.</p>
+<p>FlumenData is one Docker Compose project, <code>flumendata</code>. <code>compose.yaml</code> includes the fragments in <code>compose/</code> (database, storage, catalog, Spark, JupyterLab, pipelines, Trino, Superset, Airflow, the experimental Unity Catalog server, the engine lab and the smoke tests), shared settings live in <code>compose/_common.yaml</code>, and configuration files live in <code>conf/</code>. This page describes what runs today and how the parts connect. The full plan, including the services that arrive in later phases, is in the <a href="../../roadmap/v2-plan/">FlumenData 2.0 plan</a>.</p>
 <h2 id="overview">Overview<a class="headerlink" href="#overview" title="Permanent link">&para;</a></h2>
 <p>The first diagram is what runs today; the second is the plan.</p>
 <h3 id="today">Today<a class="headerlink" href="#today" title="Permanent link">&para;</a></h3>
@@ -2557,7 +2613,7 @@
     class POSTGRES,RUSTFS store
     class GATEWAY,UNITY planned
     class tools,engines,foundation,USERS layer</code></pre>
-<p>The colours are those of the diagram of today; the engine lab is no longer planned. Purple boxes with a dashed border do not exist yet; each one shows the phase that brings it, and they will be optional too. The gateway will also front the Spark UIs, Spark Connect, Trino and RustFS. Unity Catalog is a proof of concept that ends in a decision: the Hive Metastore stays the catalog until then.</p>
+<p>The colours are those of the diagram of today; the engine lab is no longer planned. Purple boxes with a dashed border do not exist yet; each one shows the phase that brings it, and they will be optional too. The gateway will also front the Spark UIs, Spark Connect, Trino and RustFS. The Unity Catalog proof of concept is done: the recommendation is no-go as the default catalog, so the Hive Metastore stays the catalog and Unity Catalog remains an optional experimental profile, <code>uc</code> (<a href="../../services/unity-catalog/">Unity Catalog</a>, <a href="../../adr/0012-unity-catalog/">ADR-012</a>).</p>
 <h2 id="components">Components<a class="headerlink" href="#components" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -2570,7 +2626,7 @@
 <tbody>
 <tr>
 <td><code>postgres</code></td>
-<td>The relational store; it holds the Hive Metastore database and, with <code>bi</code>, Superset's and, with <code>orchestration</code>, Airflow's. One database and one role per service</td>
+<td>The relational store; it holds the Hive Metastore database, with <code>bi</code> Superset's, with <code>orchestration</code> Airflow's and, for the experimental <code>uc</code> profile, the <code>unitycatalog</code> database (created on every <code>just up</code>). One database and one role per service</td>
 <td>pulled, pinned by digest</td>
 </tr>
 <tr>
@@ -2644,6 +2700,11 @@
 <td>built locally</td>
 </tr>
 <tr>
+<td><code>unity-catalog</code></td>
+<td>Profile <code>uc</code>, experimental and off by default: the Unity Catalog OSS REST server, with its metadata in PostgreSQL and its managed tables on RustFS. On the <code>cluster</code> network only, never published, not routed by the gateway, no authentication; only Spark uses it, and Trino and Superset cannot read it (<a href="../../services/unity-catalog/">Unity Catalog</a>, <a href="../../adr/0012-unity-catalog/">ADR-012</a>)</td>
+<td>built locally</td>
+</tr>
+<tr>
 <td><code>docker-socket-proxy</code></td>
 <td>Profile <code>orchestration</code>: the only service that mounts the Docker socket (read-only); it lets Airflow start, inspect, stop and read the log of two containers, the benchmark runners <code>flumendata-bench-runner-1</code> and <code>flumendata-bench-runner-2-1</code>, and refuses everything else; on the <code>internal</code> network only, no published port (<a href="../../services/airflow/#docker-proxy">Airflow</a>)</td>
 <td>pulled, pinned by digest</td>
@@ -2689,6 +2750,7 @@
         W2[spark-worker-2 - profile scale]
         HS[spark-history]
         HMS[hive-metastore :9083]
+        UC[unity-catalog :8080 - profile uc]
     end
 
     JL[jupyterlab :8888 - client network]
@@ -2719,6 +2781,9 @@
     SM --&gt; W1
     SM --&gt; W2
     SC --&gt; HMS
+    SC --&gt;|REST, profile uc| UC
+    UC --&gt; PG
+    UC --&gt; S3
     HMS --&gt; PG
     HMS --&gt; S3
     W1 --&gt; S3
@@ -2746,8 +2811,8 @@
 <tr>
 <td><code>cluster</code></td>
 <td><code>flumendata_cluster</code></td>
-<td><code>hive-metastore</code>, every Spark role, <code>trino</code>, <code>rustfs</code> and <code>postgres</code></td>
-<td>Hive Metastore Thrift (9083), Spark RPC (master 7077, workers, executors, the driver on 7078 and its block manager on 7079) and the Spark UIs</td>
+<td><code>hive-metastore</code>, every Spark role, <code>trino</code>, <code>rustfs</code>, <code>postgres</code> and <code>unity-catalog</code> (profile <code>uc</code>)</td>
+<td>Hive Metastore Thrift (9083), the Unity Catalog REST API (8080, profile <code>uc</code>), Spark RPC (master 7077, workers, executors, the driver on 7078 and its block manager on 7079) and the Spark UIs</td>
 </tr>
 <tr>
 <td><code>internal</code></td>
@@ -2761,6 +2826,7 @@
 <li><code>spark-connect</code> is the only Spark role on both networks. Clients reach it on <code>default</code>; the executors reach its driver on <code>cluster</code> through the alias <code>spark-driver</code>, to which the driver's RPC and block-manager ports are bound, so those ports are not reachable from the client side.</li>
 <li><code>rustfs</code> and <code>postgres</code> are on both networks because both sides use them (clients read S3 and log in to PostgreSQL; the metastore and Spark use them as backends).</li>
 <li><code>hive-metastore</code> is on <code>cluster</code> only and its port 9083 is never published. PostgreSQL's 5432 is never published either; use <code>just psql</code>.</li>
+<li><code>unity-catalog</code> (profile <code>uc</code>) is on <code>cluster</code> only, like <code>hive-metastore</code>, and its port 8080 is never published. Spark reaches it from there; a client container has no route to it.</li>
 <li>The benchmark containers are on <code>default</code> only, publish nothing and have no route to the metastore or to Spark's internal RPC. Like every client container they reach Spark Connect and Trino, which have no authentication of their own, and that is a recorded condition (<a href="../../reference/compatibility/">Compatibility, H11</a>).</li>
 <li><code>internal</code> is a Compose <code>internal: true</code> network: it has no route to the internet, and only <code>airflow</code> and <code>docker-socket-proxy</code> are on it, so JupyterLab, Superset and your notebooks cannot reach the proxy (<a href="../../services/airflow/#docker-proxy">Airflow</a>).</li>
 <li>Only the endpoints in <a href="../remote-access/">Remote Access</a> are published to the host.</li>

@@ -1136,6 +1136,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="services/unity-catalog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Unity Catalog (experimental)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2118,6 +2146,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="adr/0012-unity-catalog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-012 Unity Catalog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2543,7 +2599,7 @@
     class POSTGRES,RUSTFS store
     class GATEWAY,UNITY planned
     class tools,engines,foundation,USERS layer</code></pre>
-<p>As cores são as do diagrama da situação atual. As caixas roxas com borda tracejada ainda não existem; cada uma mostra a fase que a traz, e elas também serão opcionais. O gateway também ficará na frente das UIs do Spark, do Spark Connect, do Trino e do RustFS. O Unity Catalog é uma prova de conceito que termina numa decisão: até lá, o catálogo continua sendo o Hive Metastore.</p>
+<p>As cores são as do diagrama da situação atual. As caixas roxas com borda tracejada ainda não existem; cada uma mostra a fase que a traz, e elas também serão opcionais. O gateway também ficará na frente das UIs do Spark, do Spark Connect, do Trino e do RustFS. A prova de conceito do Unity Catalog está concluída: a recomendação é no-go como catálogo padrão, então o Hive Metastore continua sendo o catálogo e o Unity Catalog fica como um profile experimental opcional, o <code>uc</code> (<a href="services/unity-catalog/">Unity Catalog</a>, <a href="adr/0012-unity-catalog/">ADR-012</a>).</p>
 <p>As tarefas, as decisões e os critérios de aceite de cada fase estão no <a href="roadmap/v2-plan/">plano FlumenData 2.0</a>.</p>
 <h2 id="por-onde-comecar">Por onde começar<a class="headerlink" href="#por-onde-comecar" title="Permanent link">&para;</a></h2>
 <ol>

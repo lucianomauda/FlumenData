@@ -1025,6 +1025,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../services/unity-catalog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Unity Catalog (experimental)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2456,6 +2484,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0012-unity-catalog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-012 Unity Catalog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -3152,7 +3208,7 @@
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>just<span class="w"> </span>up<span class="w"> </span>scale
 <a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="nv">WAIT_TIMEOUT</span><span class="o">=</span><span class="m">900</span><span class="w"> </span>just<span class="w"> </span>up<span class="w"> </span>scale
 </code></pre></div>
-<p>Sobe o core mais os profiles que você citar, nesta ordem: a verificação de permissões, o <code>scripts/check-pins.sh</code>, o <code>scripts/ci/build-plan.sh ensure &lt;imagens&gt;</code> (as imagens construídas localmente, <code>flumendata.local/&lt;nome&gt;</code>, dos serviços que o Compose seleciona com os profiles que você citar e o <code>COMPOSE_PROFILES</code>, vindas de <code>docker compose config --images</code>; constrói uma imagem só quando a local não está atual) e então <code>docker compose up -d --wait --wait-timeout "${WAIT_TIMEOUT:-300}"</code>. O <code>--wait</code> só retorna quando todo serviço de longa duração está saudável e todo one-shot (<code>postgres-init</code>, <code>storage-init</code>) terminou com código 0; portanto, quando o <code>just up</code> acaba, a stack está pronta. A primeira execução constrói as imagens e demora. As seguintes pulam toda imagem cuja cópia local tem a revisão das suas entradas (um commit limpo; veja <a href="#build">build</a>), então não precisam de internet nem do cache de build, e imprimem <code>build-plan: &lt;alvo&gt;: up to date (&lt;primeiros 12 caracteres da revisão&gt;), build skipped</code>; uma imagem cujas entradas mudaram, ou têm alterações não commitadas, é reconstruída antes. Os profiles também podem ficar fixos com <code>COMPOSE_PROFILES</code> no <code>.env</code>; <code>scale</code>, <code>sql</code>, <code>bi</code> e <code>orchestration</code> existem hoje (o <code>just up bi</code> também sobe o Trino e constrói a imagem do Superset; o <code>just up orchestration</code> sobe o Airflow e constrói a imagem dele), os outros chegam com as suas fases. O <code>just up test</code> é recusado: o profile <code>test</code> pertence ao <code>just test</code>. O <code>just up bench</code> também: o container do runner é criado pelo <code>just bench-create</code> e iniciado pela DAG de benchmark. Aumente o timeout com <code>WAIT_TIMEOUT=900 just up</code> (veja <a href="../environment/">Variáveis de ambiente</a>).</p>
+<p>Sobe o core mais os profiles que você citar, nesta ordem: a verificação de permissões, o <code>scripts/check-pins.sh</code>, o <code>scripts/ci/build-plan.sh ensure &lt;imagens&gt;</code> (as imagens construídas localmente, <code>flumendata.local/&lt;nome&gt;</code>, dos serviços que o Compose seleciona com os profiles que você citar e o <code>COMPOSE_PROFILES</code>, vindas de <code>docker compose config --images</code>; constrói uma imagem só quando a local não está atual) e então <code>docker compose up -d --wait --wait-timeout "${WAIT_TIMEOUT:-300}"</code>. O <code>--wait</code> só retorna quando todo serviço de longa duração está saudável e todo one-shot (<code>postgres-init</code>, <code>storage-init</code>) terminou com código 0; portanto, quando o <code>just up</code> acaba, a stack está pronta. A primeira execução constrói as imagens e demora. As seguintes pulam toda imagem cuja cópia local tem a revisão das suas entradas (um commit limpo; veja <a href="#build">build</a>), então não precisam de internet nem do cache de build, e imprimem <code>build-plan: &lt;alvo&gt;: up to date (&lt;primeiros 12 caracteres da revisão&gt;), build skipped</code>; uma imagem cujas entradas mudaram, ou têm alterações não commitadas, é reconstruída antes. Os profiles também podem ficar fixos com <code>COMPOSE_PROFILES</code> no <code>.env</code>; <code>scale</code>, <code>sql</code>, <code>bi</code> e <code>orchestration</code> existem hoje (o <code>just up bi</code> também sobe o Trino e constrói a imagem do Superset; o <code>just up orchestration</code> sobe o Airflow e constrói a imagem dele), e o experimental <code>uc</code> também (o <code>just up uc</code> sobe o servidor do Unity Catalog e constrói a imagem dele, cerca de 1 GiB a mais de limite; veja <a href="../../services/unity-catalog/">Unity Catalog</a>); os outros chegam com as suas fases. O <code>just up test</code> é recusado: o profile <code>test</code> pertence ao <code>just test</code>. O <code>just up bench</code> também: o container do runner é criado pelo <code>just bench-create</code> e iniciado pela DAG de benchmark. Aumente o timeout com <code>WAIT_TIMEOUT=900 just up</code> (veja <a href="../environment/">Variáveis de ambiente</a>).</p>
 <h3 id="down">down<a class="headerlink" href="#down" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>just<span class="w"> </span>down
 </code></pre></div>
@@ -3287,7 +3343,7 @@
 <a id="__codelineno-19-3" name="__codelineno-19-3" href="#__codelineno-19-3"></a>just<span class="w"> </span>build<span class="w"> </span>spark
 <a id="__codelineno-19-4" name="__codelineno-19-4" href="#__codelineno-19-4"></a>just<span class="w"> </span>build<span class="w"> </span>--no-cache<span class="w"> </span>hive
 </code></pre></div>
-<p>Sempre constrói: roda <code>docker buildx bake -f docker-bake.hcl</code> com cada pin do <code>versions.env</code> passado como variável, por meio do <code>scripts/ci/build-plan.sh bake</code>. Alvos: <code>hive</code>, <code>spark</code>, <code>tests</code>, <code>jupyter</code>, <code>superset</code>, <code>airflow</code>; os grupos são <code>stack</code> (<code>hive</code>, <code>spark</code> e <code>jupyter</code>, as imagens do core) e <code>default</code> (as seis, o que o CI constrói e escaneia). O <code>just up</code> constrói as imagens dos serviços que o Compose seleciona, então o <code>superset</code> só é construído quando o profile <code>bi</code> está ativo e o <code>airflow</code> só quando o profile <code>orchestration</code> está. Argumentos extras vão para o bake. Os alvos continuam sendo construídos em paralelo em uma única execução do bake, mas cada um recebe a sua própria data de build (<code>SOURCE_DATE_EPOCH</code>) e o seu label <code>org.opencontainers.image.revision</code>: o último commit que mudou o que aquela imagem consome, ou seja, <code>images/&lt;imagem&gt;</code>, <code>conf/&lt;imagem&gt;</code> (quando existe), <code>docker-bake.hcl</code> e as chaves do <code>versions.env</code> que a imagem usa. As chaves são lidas da definição do bake (um build arg tem o nome da sua chave do <code>versions.env</code>); assim, uma mudança em <code>images/hive</code> reconstrói só o Hive, o aumento de versão de uma chave que só o Spark usa deixa o Hive em paz, e um commit só de docs ou um comentário editado no <code>versions.env</code> não muda nada; uma mudança no <code>docker-bake.hcl</code> move todas as imagens. O histórico é seguido só pelo primeiro pai, então o label identifica um único conjunto de entradas: um merge que traz uma mudança nas entradas de uma imagem (um branch de tarefa, uma atualização de dependência) é ele mesmo o commit que as mudou, e depois dele a revisão é o commit do merge, e não o commit do branch; um merge que não traz nada para uma imagem não a move. Por isso o label costuma ser mais antigo que o <code>HEAD</code>. Ele exige git 2.31 ou mais novo (o script para com uma mensagem num git mais antigo) e ignora a sua configuração do git (cores, <code>status.showUntrackedFiles</code>, assinaturas, diff externo, <code>.gitattributes</code> e filtros textconv). Alterações não commitadas nessas entradas (arquivos não rastreados e ignorados inclusive) acrescentam <code>-dirty</code> à revisão, assim como uma entrada marcada com <code>git update-index --assume-unchanged</code> ou <code>--skip-worktree</code>, porque essas marcas escondem as edições do git. Sem histórico do git (um tarball) a data é fixa (2026-01-01) e a revisão é <code>unknown</code>; um clone raso dá o <code>HEAD</code> para todos os caminhos, então constrói imagens diferentes das de um clone completo.</p>
+<p>Sempre constrói: roda <code>docker buildx bake -f docker-bake.hcl</code> com cada pin do <code>versions.env</code> passado como variável, por meio do <code>scripts/ci/build-plan.sh bake</code>. Alvos: <code>hive</code>, <code>spark</code>, <code>tests</code>, <code>jupyter</code>, <code>superset</code>, <code>airflow</code>, <code>bench</code>, <code>unitycatalog</code>; os grupos são <code>stack</code> (<code>hive</code>, <code>spark</code> e <code>jupyter</code>, as imagens do core) e <code>default</code> (as oito, o que o CI constrói e escaneia). O <code>just up</code> constrói as imagens dos serviços que o Compose seleciona, então o <code>superset</code> só é construído quando o profile <code>bi</code> está ativo, o <code>airflow</code> só quando o profile <code>orchestration</code> está e o <code>unitycatalog</code> só quando o <code>uc</code> está (o <code>just build unitycatalog</code> o constrói sozinho). Argumentos extras vão para o bake. Os alvos continuam sendo construídos em paralelo em uma única execução do bake, mas cada um recebe a sua própria data de build (<code>SOURCE_DATE_EPOCH</code>) e o seu label <code>org.opencontainers.image.revision</code>: o último commit que mudou o que aquela imagem consome, ou seja, <code>images/&lt;imagem&gt;</code>, <code>conf/&lt;imagem&gt;</code> (quando existe), <code>docker-bake.hcl</code> e as chaves do <code>versions.env</code> que a imagem usa. As chaves são lidas da definição do bake (um build arg tem o nome da sua chave do <code>versions.env</code>); assim, uma mudança em <code>images/hive</code> reconstrói só o Hive, o aumento de versão de uma chave que só o Spark usa deixa o Hive em paz, e um commit só de docs ou um comentário editado no <code>versions.env</code> não muda nada; uma mudança no <code>docker-bake.hcl</code> move todas as imagens. O histórico é seguido só pelo primeiro pai, então o label identifica um único conjunto de entradas: um merge que traz uma mudança nas entradas de uma imagem (um branch de tarefa, uma atualização de dependência) é ele mesmo o commit que as mudou, e depois dele a revisão é o commit do merge, e não o commit do branch; um merge que não traz nada para uma imagem não a move. Por isso o label costuma ser mais antigo que o <code>HEAD</code>. Ele exige git 2.31 ou mais novo (o script para com uma mensagem num git mais antigo) e ignora a sua configuração do git (cores, <code>status.showUntrackedFiles</code>, assinaturas, diff externo, <code>.gitattributes</code> e filtros textconv). Alterações não commitadas nessas entradas (arquivos não rastreados e ignorados inclusive) acrescentam <code>-dirty</code> à revisão, assim como uma entrada marcada com <code>git update-index --assume-unchanged</code> ou <code>--skip-worktree</code>, porque essas marcas escondem as edições do git. Sem histórico do git (um tarball) a data é fixa (2026-01-01) e a revisão é <code>unknown</code>; um clone raso dá o <code>HEAD</code> para todos os caminhos, então constrói imagens diferentes das de um clone completo.</p>
 <p>O <code>just up</code> e o <code>just test</code> chamam o <code>build-plan.sh ensure</code>: ele pula a imagem cuja cópia local tem exatamente a revisão calculada, desde que essa revisão seja um commit limpo (um hash de commit completo, 40 caracteres hexadecimais ou 64 em um repositório SHA-256: nunca <code>-dirty</code> nem <code>unknown</code>), e constrói as outras. Ele se recusa a rodar quando <code>FD_SOURCE_DATE_EPOCH</code> ou <code>FD_GIT_REVISION</code> está definida (elas forçam um único valor em todos os alvos e existem só para o teste de cache obsoleto).</p>
 <p>Um <code>docker buildx bake</code> direto dá a todos os alvos um mesmo epoch e uma mesma revisão, então não é o caminho suportado e o <code>just up</code> nunca deve tomar as imagens dele por atuais: se você rodar um à mão, marque-o com <code>GIT_REVISION=manual</code> (o cabeçalho do <code>docker-bake.hcl</code> tem o comando). Use o <code>just build</code>.</p>
 <p>Para ver o que um build usaria, sem construir nada:</p>

@@ -1025,6 +1025,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../services/unity-catalog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Unity Catalog (experimental)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2195,6 +2223,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/0012-unity-catalog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-012 Unity Catalog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2548,6 +2604,10 @@
 <td>The loader of the engine lab against Spark Connect and Delta, on a table of the run's own database and synthetic rounds: loading twice duplicates nothing, a round loaded before it finished is completed by the next load, a complete round is not read again unless asked, a column an older loader did not write stays null, a badly typed round or a failed merge is skipped and named while the next round loads; and the real <code>bench.results</code>, when it exists, has the expected columns and no duplicate key (it is only read)</td>
 </tr>
 <tr>
+<td><code>test_16_unity_catalog.py</code></td>
+<td>Unity Catalog (profile <code>uc</code>, experimental), skipped as a whole when <code>unity-catalog</code> is not running and failing when it is listed but unreachable: through Spark Connect, the catalog <code>uc</code> is listed, a managed Delta table is created, updated, read with time travel and dropped under <code>s3://lakehouse/uc/</code> in a schema <code>fdsmoke_&lt;run id&gt;</code>, and the default catalog is still <code>spark_catalog</code> (<a href="../../services/unity-catalog/">Unity Catalog</a>)</td>
+</tr>
+<tr>
 <td><code>test_90_large_data.py</code></td>
 <td>Large payloads through the shared Connect driver: a 56 MB upload works, an upload above the limit is rejected cleanly, a 256 MB <code>toPandas()</code> and a million-row <code>collect()</code>; and a serialized cache of about 2.9 GB, larger than the executor's storage memory, spills to disk without losing an executor (it fills that memory, so it is <code>large</code> too)</td>
 </tr>
@@ -2559,7 +2619,7 @@
 <li><code>scale</code> marks the test that needs the second worker; it is skipped unless <code>spark-worker-2</code> is running.</li>
 </ul>
 <p><code>tests/pytest.ini</code> also sets <code>--tb=short</code>: the default long traceback prints the arguments of every frame, which would show the Superset admin password (the login helpers of <code>test_10</code> receive it) in a failure log. A single run can ask for a longer one knowingly: <code>just test --tb=long</code>.</p>
-<p>A healthy run on the core stack, after <code>just pipeline-run</code> has run once, ends with everything passed except the skipped tests (<code>scale</code>; the whole Trino module when neither <code>sql</code> nor <code>bi</code> is up; the whole Superset module when <code>bi</code> is not up, even with <code>sql</code> up; the two Airflow modules (<code>test_11_airflow.py</code> and <code>test_12_dags.py</code>) when <code>orchestration</code> is not up; with <code>bi</code> and <code>orchestration</code> up, only the <code>scale</code> test skips, and the table test of <code>example_pyspark_job</code> too, until that DAG has run) and three <code>xfailed</code> tests. Without <code>just pipeline-run</code>, the five medallion tests of <code>test_08</code> are skipped too. The <code>xfail</code> markers are <strong>strict</strong>: if the stack ever fixes the limitation, the test starts passing and the run fails until the marker (and the <a href="../../reference/known-limitations/#explicit-location">known-limitations</a> entry) is removed. A single test may take up to 10 minutes before pytest gives up, because Spark waits for executors to start.</p>
+<p>A healthy run on the core stack, after <code>just pipeline-run</code> has run once, ends with everything passed except the skipped tests (<code>scale</code>; the whole Trino module when neither <code>sql</code> nor <code>bi</code> is up; the whole Superset module when <code>bi</code> is not up, even with <code>sql</code> up; the two Airflow modules (<code>test_11_airflow.py</code> and <code>test_12_dags.py</code>) when <code>orchestration</code> is not up; the whole Unity Catalog module (<code>test_16_unity_catalog.py</code>) when <code>uc</code> is not up; with <code>bi</code>, <code>orchestration</code> and <code>uc</code> up, only the <code>scale</code> test skips, and the table test of <code>example_pyspark_job</code> too, until that DAG has run) and three <code>xfailed</code> tests. Without <code>just pipeline-run</code>, the five medallion tests of <code>test_08</code> are skipped too. The <code>xfail</code> markers are <strong>strict</strong>: if the stack ever fixes the limitation, the test starts passing and the run fails until the marker (and the <a href="../../reference/known-limitations/#explicit-location">known-limitations</a> entry) is removed. A single test may take up to 10 minutes before pytest gives up, because Spark waits for executors to start.</p>
 <h3 id="safety-on-a-stack-with-your-data">Safety on a stack with your data<a class="headerlink" href="#safety-on-a-stack-with-your-data" title="Permanent link">&para;</a></h3>
 <p>Every object a test creates lives in a database named <code>fdsmoke_&lt;8 hex&gt;</code> (at <code>s3a://lakehouse/fdsmoke/&lt;run id&gt;/</code> or in the warehouse) or under the S3 prefix <code>fdsmoke/&lt;run id&gt;/</code>, and teardown removes only those. The Airflow module also creates temporary <code>fdsmoke_*</code> users and a DAG run in Airflow: it removes them, but nothing cleans them after a crashed run. <code>just test</code> also runs the probe DAG <code>fdsmoke_proxy</code> and <code>example_benchmark_trigger</code>, and leaves the latter paused even if it was on. Leftovers of a crashed earlier run are removed only when they match the strict name pattern, carry the marker database property <code>flumendata.smoke</code> and are over an hour old. Run it on an idle stack or with <code>-m "not large"</code> (<a href="../../reference/known-limitations/#busy-stack-tests">why</a>). <code>just pipeline-run</code>, which CI runs before the tests, is not a test: it writes the example's three <code>medallion_*</code> databases and keeps them, outside <code>fdsmoke_*</code>.</p>
 <h3 id="the-tests-container">The tests container<a class="headerlink" href="#the-tests-container" title="Permanent link">&para;</a></h3>
@@ -2583,7 +2643,7 @@
 <a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>just<span class="w"> </span><span class="nb">test</span><span class="w"> </span>-k<span class="w"> </span>delta
 <a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>just<span class="w"> </span><span class="nb">test</span><span class="w"> </span>test_03_delta.py
 </code></pre></div>
-<p>Arguments go to pytest. <code>just test</code> reads which Spark workers are running and tells the suite to expect tasks on each; with <code>just up scale</code> it expects two. It also passes the names of every running or restarting service as <code>TEST_RUNNING_SERVICES</code> (next to <code>TEST_EXPECTED_WORKERS</code>, in <code>compose/tests.yaml</code>): <code>just up bi</code> (which also starts Trino) makes it run the Trino and Superset modules (<code>just up sql</code> only the Trino one, <code>just up orchestration</code> only the Airflow one), and a service that is listed but does not answer fails the run instead of skipping. A plain <code>pytest</code> run, without the variable, expects nothing optional. After pytest it runs <code>scripts/ci/check-hms-log.sh</code> and, when <code>airflow</code> is listed, <code>scripts/ci/check-airflow-log.sh</code>, even when a test failed, because the log often explains the failure.</p>
+<p>Arguments go to pytest. <code>just test</code> reads which Spark workers are running and tells the suite to expect tasks on each; with <code>just up scale</code> it expects two. It also passes the names of every running or restarting service as <code>TEST_RUNNING_SERVICES</code> (next to <code>TEST_EXPECTED_WORKERS</code>, in <code>compose/tests.yaml</code>): <code>just up bi</code> (which also starts Trino) makes it run the Trino and Superset modules (<code>just up sql</code> only the Trino one, <code>just up orchestration</code> only the Airflow one, <code>just up uc</code> only the Unity Catalog one), and a service that is listed but does not answer fails the run instead of skipping. A plain <code>pytest</code> run, without the variable, expects nothing optional. After pytest it runs <code>scripts/ci/check-hms-log.sh</code> and, when <code>airflow</code> is listed, <code>scripts/ci/check-airflow-log.sh</code>, even when a test failed, because the log often explains the failure.</p>
 <h3 id="sizing-the-conditional-write-race">Sizing the conditional-write race<a class="headerlink" href="#sizing-the-conditional-write-race" title="Permanent link">&para;</a></h3>
 <p><code>test_01_storage.py</code> runs a race of 8 writers over 25 rounds. <code>TEST_RACE_WRITERS</code> and <code>TEST_RACE_ROUNDS</code> (passed through <code>compose/tests.yaml</code>, defaults 8 and 25) change its size from the shell, for a heavier run:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nv">TEST_RACE_WRITERS</span><span class="o">=</span><span class="m">32</span><span class="w"> </span><span class="nv">TEST_RACE_ROUNDS</span><span class="o">=</span><span class="m">400</span><span class="w"> </span>just<span class="w"> </span><span class="nb">test</span><span class="w"> </span>-k<span class="w"> </span>race
@@ -2816,7 +2876,7 @@
 </tr>
 <tr>
 <td><code>stack</code></td>
-<td><code>just init</code>, <code>just up</code>, <code>just pipeline-run</code> twice (the medallion example: the second run checks idempotency, and its tests then run instead of skipping), <code>just test</code> and <code>just test-notebooks</code> (the example notebooks run from scratch) on a runner, with memory measured around both, and <code>just down</code>. Matrix: <code>core</code>, <code>core + bi</code> (<code>just up bi</code> brings Trino and Superset, so that their tests run instead of being skipped; this entry runs <code>just test</code> without the <code>large</code> module and skips <code>just test-notebooks</code>, which the <code>core</code> entry runs) and <code>core + orchestration</code> (<code>just up orchestration</code> brings Airflow, so that <code>test_11_airflow.py</code> runs instead of being skipped; same two conditions as <code>bi</code>; after the two <code>just pipeline-run</code>, this entry also runs <code>just dag-run example_pyspark_job</code> twice, <code>example_medallion_pipeline</code> and <code>example_delta_maintenance</code>, and <code>just bench-data</code> before <code>just test</code>, so that the data tests of <code>test_13_bench_data.py</code> run instead of being skipped; after <code>just test</code> it runs <code>just bench-create smoke 4x4</code> and <code>just dag-run example_benchmark_trigger</code>, the real runner with the short <code>smoke</code> round, loaded into <code>bench.results</code> (the full rounds need a host of the scenario's size and are not run in CI): any DAG run that does not end with exit code 0 fails the job) on every run, each on its own runner in parallel; <code>core + sql</code> (Trino alone, where the Superset module skips) and <code>core + scale</code> (two workers, executors shrunk to fit a hosted runner) on the weekly and manual runs only</td>
+<td><code>just init</code>, <code>just up</code>, <code>just pipeline-run</code> twice (the medallion example: the second run checks idempotency, and its tests then run instead of skipping), <code>just test</code> and <code>just test-notebooks</code> (the example notebooks run from scratch) on a runner, with memory measured around both, and <code>just down</code>. Matrix: <code>core</code>, <code>core + bi</code> (<code>just up bi</code> brings Trino and Superset, so that their tests run instead of being skipped; this entry runs <code>just test</code> without the <code>large</code> module and skips <code>just test-notebooks</code>, which the <code>core</code> entry runs) and <code>core + orchestration</code> (<code>just up orchestration</code> brings Airflow, so that <code>test_11_airflow.py</code> runs instead of being skipped; same two conditions as <code>bi</code>; after the two <code>just pipeline-run</code>, this entry also runs <code>just dag-run example_pyspark_job</code> twice, <code>example_medallion_pipeline</code> and <code>example_delta_maintenance</code>, and <code>just bench-data</code> before <code>just test</code>, so that the data tests of <code>test_13_bench_data.py</code> run instead of being skipped; after <code>just test</code> it runs <code>just bench-create smoke 4x4</code> and <code>just dag-run example_benchmark_trigger</code>, the real runner with the short <code>smoke</code> round, loaded into <code>bench.results</code> (the full rounds need a host of the scenario's size and are not run in CI): any DAG run that does not end with exit code 0 fails the job) on every run, each on its own runner in parallel; <code>core + sql</code> (Trino alone, where the Superset module skips), <code>core + uc</code> (the experimental Unity Catalog server next to the core: <code>just up uc</code> waits for the healthcheck, which requires the catalog <code>uc</code> that a <code>post_start</code> hook creates, and <code>just test -m "not large"</code> then runs <code>test_16_unity_catalog.py</code>; the notebooks are skipped, as for <code>bi</code>) and <code>core + scale</code> (two workers, executors shrunk to fit a hosted runner) on the weekly and manual runs only. <code>uc</code> does not run on pushes and pull requests, because the default lakehouse path does not use it; its image is still built and scanned on every push by the <code>bake</code> and <code>scan</code> jobs</td>
 </tr>
 </tbody>
 </table>
@@ -2861,11 +2921,11 @@
 </tr>
 <tr>
 <td><code>stack</code></td>
-<td><code>just init</code>, <code>just up</code>, <code>just pipeline-run</code> (twice), <code>just test</code>, <code>just test-notebooks</code>, <code>just down</code>; for the <code>bi</code> entry, <code>just up bi</code> and <code>just test -m "not large"</code>; for the <code>orchestration</code> entry, <code>just up orchestration</code> and <code>just test -m "not large"</code></td>
+<td><code>just init</code>, <code>just up</code>, <code>just pipeline-run</code> (twice), <code>just test</code>, <code>just test-notebooks</code>, <code>just down</code>; for the <code>bi</code> entry, <code>just up bi</code> and <code>just test -m "not large"</code>; for the <code>orchestration</code> entry, <code>just up orchestration</code> and <code>just test -m "not large"</code>; for the <code>uc</code> entry, <code>just up uc</code> and <code>just test -m "not large"</code></td>
 </tr>
 </tbody>
 </table>
-<p>To run the <code>bi</code> entry as CI does, no shrinking is needed: <code>just up bi</code>, then <code>just test -m "not large"</code> (the <code>large</code> module runs in the <code>core</code> entry, with <code>sql</code> and <code>bi</code> stopped). The <code>sql</code> entry is the same with <code>just up sql</code>, and the <code>orchestration</code> entry with <code>just up orchestration</code>.</p>
+<p>To run the <code>bi</code> entry as CI does, no shrinking is needed: <code>just up bi</code>, then <code>just test -m "not large"</code> (the <code>large</code> module runs in the <code>core</code> entry, with <code>sql</code> and <code>bi</code> stopped). The <code>sql</code> entry is the same with <code>just up sql</code>, the <code>orchestration</code> entry with <code>just up orchestration</code> and the <code>uc</code> entry with <code>just up uc</code>.</p>
 <p>To run the <code>scale</code> entry as CI does, shrink the executors first. The script edits <code>.env</code> in place, so use a throw-away checkout or revert the two lines afterwards:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="nv">CI_ENV_OVERRIDES</span><span class="o">=</span><span class="s2">"SPARK_EXECUTOR_MEMORY=2g SPARK_WORKER_MEM_LIMIT=3584m"</span><span class="w"> </span>scripts/ci/size-for-ci.sh
 <a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>just<span class="w"> </span>up<span class="w"> </span>scale
