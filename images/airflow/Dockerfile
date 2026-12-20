@@ -123,6 +123,11 @@ RUN --mount=type=bind,source=images/airflow/purge-packages.txt,target=/run/fd/pu
     rm -rf /usr/python/bin/pip /usr/python/bin/pip3 /usr/python/bin/pip3.* /usr/python/lib/python3.*/ensurepip \
            /usr/local/bin/pip /usr/local/bin/pip3 /usr/lib/python3/dist-packages/pip /usr/lib/python3/dist-packages/pip-*.dist-info \
            /usr/share/python-wheels/pip-*.whl /root/bin; \
+    # The mount point of the benchmark results (named volume `bench-results`, read-only here; compose/bench.yaml): a \
+    # volume that Airflow's container creates first takes the owner of this directory, and the runner (uid 10004) \
+    # must be able to write it whichever service created the volume. \
+    install -d -o 10004 -g 10004 -m 0755 /bench-results; \
+    touch -h -d "@${SOURCE_DATE_EPOCH}" /bench-results; \
     rm -rf /var/lib/dpkg/status.d; \
     rm -rf /var/lib/apt/lists/* /var/cache/apt /var/log/apt /var/log/dpkg.log /var/log/alternatives.log \
            /var/cache/ldconfig/aux-cache /var/cache/debconf/*-old /var/lib/dpkg/*-old \

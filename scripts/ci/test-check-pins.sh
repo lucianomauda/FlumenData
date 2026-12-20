@@ -23,6 +23,7 @@ mkdir -p "$work/scripts" "$work/compose" "$work/bin"
 # CHECK_PINS_SCRIPT lets the suite run against another version of the script (for
 # example `git show HEAD:scripts/check-pins.sh`) to prove it catches the old bypasses.
 cp "${CHECK_PINS_SCRIPT:-$REPO_ROOT/scripts/check-pins.sh}" "$work/scripts/check-pins.sh"
+cp "$REPO_ROOT/scripts/env-setting.sh" "$work/scripts/env-setting.sh"
 cp "$REPO_ROOT/versions.env" "$REPO_ROOT/compose.yaml" "$work/"
 cp "$REPO_ROOT"/compose/*.yaml "$work/compose/"
 # Stub for the text-layer cases: `config --images` prints no image, and `config --format yaml`
@@ -65,6 +66,8 @@ EOF
 chmod +x "$work/bin/docker" "$work/scripts/check-pins.sh"
 
 failures=0
+cases_run=0
+skipped=0
 # case_ <name> <expected: pass|fail> <.env content, printf format> [VAR=value for the process]
 case_() {
   local name="$1" want="$2" content="$3"; shift 3
@@ -139,19 +142,27 @@ cp "$work/versions.env.orig" "$work/versions.env"
 echo "== resolved configuration (real docker compose config)"
 if ! docker compose version >/dev/null 2>&1; then
   echo "  note  docker compose is not available here: the resolved-config cases are SKIPPED"
+  echo "  bench section: NOT RUN (the cases need the real docker compose)"
+  if [ -n "${CI:-}" ]; then
+    echo "  FAIL  docker compose is missing in CI: the resolved-config and bench cases did not run"
+    failures=$((failures + 1))
+  fi
 else
   real="$(mktemp -d)"
   trap 'rm -rf "$work" "$real"' EXIT
   dockerdir="$(dirname "$(command -v docker)")"
   mkdir -p "$real/scripts"
   cp "${CHECK_PINS_SCRIPT:-$REPO_ROOT/scripts/check-pins.sh}" "$real/scripts/check-pins.sh"
+  cp "$REPO_ROOT/scripts/env-setting.sh" "$real/scripts/env-setting.sh"
   cp "$REPO_ROOT/versions.env" "$REPO_ROOT/compose.yaml" "$REPO_ROOT/.env.example" "$real/"
+  # The list of generated secrets (the checks of the benchmark runners compare resolved values against them).
+  cp "$REPO_ROOT/scripts/gen-secrets.sh" "$real/scripts/gen-secrets.sh"
 
-  reset_real() { # fresh compose files and a .env made of .env.example with empty secrets filled
+  reset_real() { # fresh compose files and a .env made of .env.example with empty secrets filled (each with its own value)
     rm -rf "$real/compose" "$real/conf"
     cp -R "$REPO_ROOT/compose" "$REPO_ROOT/conf" "$real/"
-    cp "$REPO_ROOT/versions.env" "$real/versions.env"
-    sed 's/^\([A-Z0-9_]*\)=$/\1=x/' "$real/.env.example" >"$real/.env"
+    cp "$REPO_ROOT/versions.env" "$REPO_ROOT/compose.yaml" "$real/"
+    sed 's/^\([A-Z0-9_]*\)=$/\1=x-\1/' "$real/.env.example" >"$real/.env"
   }
   set_env() { # set_env KEY=VALUE...: replace or append, in the .env of the temp copy
     local kv k
@@ -164,6 +175,7 @@ else
   real_case() { # real_case <name> <pass|fail> [VAR=value for the process]
     local name="$1" want="$2" out rc; shift 2
     out="$(cd "$real" && env -i PATH="$dockerdir:/usr/bin:/bin" HOME="$HOME" "$@" bash scripts/check-pins.sh 2>&1)"; rc=$?
+    cases_run=$((cases_run + 1))
     if { [ "$want" = pass ] && [ "$rc" -eq 0 ]; } || { [ "$want" = fail ] && [ "$rc" -ne 0 ]; }; then
       printf '  ok    %s\n' "$name"
     else
@@ -178,7 +190,9 @@ else
     local file="$real/compose/$1"
     [ "$1" != compose.yaml ] || file="$real/compose.yaml"  # the root file, not a fragment
     if ! grep -qF -- "$3" "$file"; then
-      echo "  note  $1 no longer contains '$3': case skipped"; return 1
+      # A case that cannot find its line proves nothing: it FAILS the suite (the compose file drifted from the case).
+      printf "  FAIL  %s no longer contains '%s': the case cannot run\n" "$1" "$3"
+      failures=$((failures + 1)); skipped=$((skipped + 1)); return 1
     fi
     sed -i "$2" "$file"
   }
@@ -252,6 +266,15 @@ else
     && real_case "tests container with ./dags and a third bind mount" fail
   reset_real; mutate_compose tests.yaml '/^      - .\/dags:\/dags:ro$/d' '      - ./dags:/dags:ro' \
     && real_case "tests container without the ./dags mount (sanity: still valid)" pass
+  # The third mount: ./bench on /bench, read-only (the loader of the benchmark results).
+  reset_real; mutate_compose tests.yaml 's|^      - ./bench:/bench:ro|      - ./bench:/bench|' '      - ./bench:/bench:ro' \
+    && real_case "tests container with ./bench mounted writable" fail
+  reset_real; mutate_compose tests.yaml 's|^      - ./bench:/bench:ro|      - ./conf:/bench:ro|' '      - ./bench:/bench:ro' \
+    && real_case "tests container with another directory on /bench" fail
+  reset_real; mutate_compose tests.yaml 's|^      - ./bench:/bench:ro|      - ./bench:/hostbench:ro|' '      - ./bench:/bench:ro' \
+    && real_case "tests container with ./bench on another target" fail
+  reset_real; mutate_compose tests.yaml 's|^      - ./bench:/bench:ro|      - ./bench:/bench:ro\n      - ./conf:/conf:ro|' '      - ./bench:/bench:ro' \
+    && real_case "tests container with ./bench and a fourth bind mount" fail
   reset_real; mutate_compose tests.yaml 's|^    restart: "no"|    restart: "no"\n    cap_add: [NET_RAW]|' '    restart: "no"' \
     && real_case "tests container with cap_add" fail
   reset_real; mutate_compose tests.yaml 's|^    restart: "no"|    restart: "no"\n    privileged: true|' '    restart: "no"' \
@@ -403,21 +426,113 @@ else
   reset_real; printf '  "on":\n    name: flumendata_other\n' >>"$real/compose.yaml"
   mutate_compose notebooks.yaml 's|^      - default$|      - default\n      - "on"|' '      - default' \
     && real_case "a network whose name needs quotes" fail
-  # bench-runner (the container the proxy lets Airflow start): never published, privileged, root, with cap_add.
-  reset_real; mutate_compose orchestration.yaml '/^  bench-runner:/,$ s|^    restart: "no"|    restart: "no"\n    privileged: true|' '    restart: "no"' \
-    && real_case "bench-runner privileged" fail
-  reset_real; mutate_compose orchestration.yaml '/^  bench-runner:/,$ s|^    restart: "no"|    restart: "no"\n    user: root|' '    restart: "no"' \
-    && real_case "bench-runner as root" fail
-  reset_real; mutate_compose orchestration.yaml '/^  bench-runner:/,$ s|^    restart: "no"|    restart: "no"\n    cap_add: [SYS_ADMIN]|' '    restart: "no"' \
-    && real_case "bench-runner with cap_add" fail
-  reset_real; mutate_compose orchestration.yaml '/^  bench-runner:/,$ s|^    restart: "no"|    restart: "no"\n    volumes:\n      - /:/host|' '    restart: "no"' \
-    && real_case "bench-runner mounting the host root" fail
-  reset_real; mutate_compose orchestration.yaml '/^  bench-runner:/,$ s|^    network_mode: none|    networks: [default]\n    ports: ["127.0.0.1:18090:8090"]|' '    network_mode: none' \
+  # The benchmark runners (bench-runner = 4x4, bench-runner-2 = 4x8: the containers the proxy lets Airflow start) and the
+  # loader (bench-load): the shipped configuration passes; the rules of every service on the engine-lab image (exactly
+  # uid 10004:10004, no-new-privileges, read-only root, cap_drop ALL, the client network, sized tmpfs, one read-only bind
+  # mount) and of its credentials (C1: only the read-only benchmark key, on a runner; by name and by resolved value).
+  # x-bench-runner is the template of both runners (2-space keys at the top of bench.yaml).
+  anchor='/^x-bench-runner:/,/^services:/'
+  bench_cases_from=$cases_run; bench_skipped_from=$skipped
+  reset_real; mutate_compose bench.yaml "$anchor s|^  restart: \"no\"|  restart: \"no\"\n  privileged: true|" '  restart: "no"' \
+    && real_case "a benchmark runner privileged" fail
+  reset_real; mutate_compose bench.yaml "$anchor s|^  user: \"10004:10004\"|  user: root|" '  user: "10004:10004"' \
+    && real_case "a benchmark runner as root" fail
+  reset_real; mutate_compose bench.yaml "$anchor s|^  user: \"10004:10004\"|  user: \"10005:10005\"|" '  user: "10004:10004"' \
+    && real_case "a benchmark runner as another uid than 10004" fail
+  reset_real; mutate_compose bench.yaml "$anchor s|^  user: \"10004:10004\"|  user: \"10004\"|" '  user: "10004:10004"' \
+    && real_case "a benchmark runner as uid 10004 without the group" fail
+  reset_real; mutate_compose bench.yaml "$anchor s|^  restart: \"no\"|  restart: \"no\"\n  cap_add: [SYS_ADMIN]|" '  restart: "no"' \
+    && real_case "a benchmark runner with cap_add" fail
+  reset_real; mutate_compose bench.yaml "$anchor s|^  read_only: true|  read_only: false|" '  read_only: true' \
+    && real_case "a benchmark runner with a writable root" fail
+  reset_real; mutate_compose bench.yaml "$anchor s|^    - default\$|    - default\n    - cluster|" '    - default' \
+    && real_case "a benchmark runner on the cluster network" fail
+  reset_real; mutate_compose bench.yaml "$anchor s|^    - /tmp:size=256m,mode=1777|    - /tmp:mode=1777|" '    - /tmp:size=256m,mode=1777' \
+    && real_case "a benchmark runner with a tmpfs without a size" fail
+  reset_real; mutate_compose bench.yaml '/^  bench-runner-2:/,/^  bench-load:/ s|^    mem_limit: 8g|    mem_limit: 8g\n    privileged: true|' '    mem_limit: 8g' \
+    && real_case "bench-runner-2 privileged" fail
+  reset_real; mutate_compose bench.yaml '/^  bench-runner-2:/,/^  bench-load:/ s|^    mem_limit: 8g|    mem_limit: 8g\n    ports: ["127.0.0.1:18090:8090"]|' '    mem_limit: 8g' \
+    && real_case "bench-runner-2 publishing a port" fail
+  reset_real; mutate_compose bench.yaml '/^  bench-runner:/,/^  bench-runner-2:/ s|^    cpus: 4|    cpus: 4\n    ports: ["127.0.0.1:18090:8090"]|' '    cpus: 4' \
     && real_case "bench-runner publishing a port" fail
+  reset_real; mutate_compose bench.yaml '/^  bench-runner-2:/,/^  bench-load:/ s|^      - ./bench:/opt/bench/harness:ro|      - ./bench:/opt/bench/harness:ro\n      - /:/host|' '      - ./bench:/opt/bench/harness:ro' \
+    && real_case "bench-runner-2 mounting the host root" fail
+  reset_real; mutate_compose bench.yaml '/^  bench-runner-2:/,/^  bench-load:/ s|^      - ./bench:/opt/bench/harness:ro|      - ./conf:/opt/bench/harness:ro|' '      - ./bench:/opt/bench/harness:ro' \
+    && real_case "bench-runner-2 with another directory of the project on the harness mount" fail
+  reset_real; mutate_compose bench.yaml '/^  bench-runner-2:/,/^  bench-load:/ s|^      - ./bench:/opt/bench/harness:ro|      - ./bench:/opt/bench/harness|' '      - ./bench:/opt/bench/harness:ro' \
+    && real_case "bench-runner-2 with the harness mounted writable" fail
+  reset_real; mutate_compose bench.yaml '/^  bench-runner-2:/,/^  bench-load:/ s|^      - ./bench:/opt/bench/harness:ro|      - ./conf:/conf:ro\n      - ./bench:/opt/bench/harness:ro|' '      - ./bench:/opt/bench/harness:ro' \
+    && real_case "bench-runner-2 with a second bind mount" fail
+  reset_real; mutate_compose bench.yaml '/^  bench-runner-2:/,/^  bench-load:/ s|^      - ./bench:/opt/bench/harness:ro|      - /var/run/docker.sock:/var/run/docker.sock\n      - ./bench:/opt/bench/harness:ro|' '      - ./bench:/opt/bench/harness:ro' \
+    && real_case "bench-runner-2 mounting the Docker socket" fail
+  # C1: the credentials. The read-only key under its own names is the one thing a runner holds.
+  reset_real; mutate_compose bench.yaml 's|^  AWS_REGION: us-east-1|  AWS_REGION: us-east-1\n  S3_SECRET_KEY: ${S3_SECRET_KEY}|' '  AWS_REGION: us-east-1' \
+    && real_case "a benchmark runner with the workload S3 key" fail
+  reset_real; mutate_compose bench.yaml 's|^  AWS_REGION: us-east-1|  AWS_REGION: us-east-1\n  RUSTFS_ROOT_PASSWORD: ${RUSTFS_ROOT_PASSWORD}|' '  AWS_REGION: us-east-1' \
+    && real_case "a benchmark runner with the RustFS root password" fail
+  reset_real; mutate_compose bench.yaml 's|^  AWS_REGION: us-east-1|  AWS_REGION: us-east-1\n  SPARK_AUTH_SECRET: ${SPARK_AUTH_SECRET}|' '  AWS_REGION: us-east-1' \
+    && real_case "a benchmark runner with the Spark RPC secret" fail
+  reset_real; mutate_compose bench.yaml 's|^  AWS_REGION: us-east-1|  AWS_REGION: us-east-1\n  TRINO_SHARED_SECRET: ${TRINO_SHARED_SECRET}|' '  AWS_REGION: us-east-1' \
+    && real_case "a benchmark runner with the Trino shared secret" fail
+  reset_real; mutate_compose bench.yaml 's|^  AWS_REGION: us-east-1|  AWS_REGION: us-east-1\n  HARMLESS_NAME: ${S3_SECRET_KEY}|' '  AWS_REGION: us-east-1' \
+    && real_case "the workload S3 secret under a harmless name (by value)" fail
+  reset_real; mutate_compose bench.yaml 's|^  AWS_REGION: us-east-1|  AWS_REGION: us-east-1\n  HARMLESS_NAME: ${POSTGRES_PASSWORD}|' '  AWS_REGION: us-east-1' \
+    && real_case "the PostgreSQL password under a harmless name (by value)" fail
+  reset_real; mutate_compose bench.yaml 's|^  AWS_REGION: us-east-1|  AWS_REGION: us-east-1\n  HARMLESS_NAME: ${BENCH_S3_SECRET_KEY}|' '  AWS_REGION: us-east-1' \
+    && real_case "the benchmark key copied under a harmless name (by value)" fail
+  reset_real; mutate_compose bench.yaml 's|^  AWS_REGION: us-east-1|  AWS_REGION: us-east-1\n  BENCH_S3_SECRET_KEY: ${S3_SECRET_KEY}|' '  AWS_REGION: us-east-1' \
+    && real_case "the benchmark key name holding the workload secret (by value)" fail
+  reset_real; mutate_compose bench.yaml '/^  bench-load:/,/^volumes:/ s|^      FD_BENCH_RESULTS: /results|      FD_BENCH_RESULTS: /results\n      BENCH_S3_SECRET_KEY: ${BENCH_S3_SECRET_KEY}|' '      FD_BENCH_RESULTS: /results' \
+    && real_case "the loader with the benchmark key" fail
+  reset_real; mutate_compose bench.yaml '/^  bench-load:/,/^volumes:/ s|^      FD_BENCH_RESULTS: /results|      FD_BENCH_RESULTS: /results\n      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY}|' '      FD_BENCH_RESULTS: /results' \
+    && real_case "the loader with the workload S3 key" fail
+  # The harness mount is exactly ./bench (not any directory called bench, such as the one `just bench-export` writes).
+  reset_real; mutate_compose bench.yaml '/^  bench-runner-2:/,/^  bench-load:/ s|^      - ./bench:/opt/bench/harness:ro|      - ./data/bench:/opt/bench/harness:ro|' '      - ./bench:/opt/bench/harness:ro' \
+    && real_case "bench-runner-2 with ./data/bench on the harness mount" fail
+  reset_real; mutate_compose bench.yaml '/^  bench-load:/,/^volumes:/ s|^      - ./bench:/opt/bench/harness:ro|      - ./data/bench:/opt/bench/harness:ro|' '      - ./bench:/opt/bench/harness:ro' \
+    && real_case "the loader with ./data/bench on the harness mount" fail
+  reset_real; mutate_compose tests.yaml 's|^      - ./bench:/bench:ro|      - ./data/bench:/bench:ro|' '      - ./bench:/bench:ro' \
+    && real_case "tests container with ./data/bench on /bench" fail
+  # By name: a runner or the loader on another image does not leave the rules (privileged, root, cap_add, secrets).
+  reset_real; mutate_compose bench.yaml '/^  bench-runner-2:/,/^  bench-load:/ s|^    mem_limit: 8g|    mem_limit: 8g\n    image: flumendata.local/spark:${SPARK_VERSION}|' '    mem_limit: 8g' \
+    && real_case "bench-runner-2 on another image" fail
+  reset_real; mutate_compose bench.yaml '/^  bench-runner:/,/^  bench-runner-2:/ s|^    cpus: 4|    cpus: 4\n    image: flumendata.local/spark:${SPARK_VERSION}|' '    cpus: 4' \
+    && real_case "bench-runner on another image" fail
+  reset_real; mutate_compose bench.yaml '/^  bench-load:/,/^volumes:/ s|^    cpus: 1|    cpus: 1\n    image: flumendata.local/spark:${SPARK_VERSION}|' '    cpus: 1' \
+    && real_case "the loader on another image" fail
+  # By value, in every line of the resolved service: embedded in a longer value, or in the command.
+  reset_real; mutate_compose bench.yaml 's|^  AWS_REGION: us-east-1|  AWS_REGION: us-east-1\n  HARMLESS_NAME: x${S3_SECRET_KEY}y|' '  AWS_REGION: us-east-1' \
+    && real_case "the workload S3 secret embedded in a longer value" fail
+  reset_real; mutate_compose bench.yaml '/^  bench-runner-2:/,/^  bench-load:/ s|"--scenario", "4x8"\]|"--scenario", "4x8", "x${SPARK_AUTH_SECRET}"]|' '"--scenario", "4x8"]' \
+    && real_case "the Spark RPC secret embedded in the command of bench-runner-2" fail
+  reset_real; mutate_compose bench.yaml '/^  bench-runner-2:/,/^  bench-load:/ s|^    mem_limit: 8g|    mem_limit: 8g\n    labels:\n      note: ${TRINO_SHARED_SECRET}|' '    mem_limit: 8g' \
+    && real_case "the Trino shared secret in a label of bench-runner-2" fail
+  # The variables that only `just bench-scenario` sets must not be in .env (the defaults could never come back).
+  reset_real; set_env SPARK_WORKER_CORES=4 SPARK_EXECUTOR_MEMORY=3g RUSTFS_MEM_LIMIT=1g
+  real_case ".env with the knobs a user may set (SPARK_WORKER_CORES, SPARK_EXECUTOR_MEMORY, RUSTFS_MEM_LIMIT)" pass
+  reset_real; set_env TRINO_CPUS=4
+  real_case ".env defining TRINO_CPUS (scenario only)" fail
+  reset_real; set_env SPARK_CONNECT_CPUS=2
+  real_case ".env defining SPARK_CONNECT_CPUS (scenario only)" fail
+  reset_real; set_env SPARK_WORKER_MEMSWAP_LIMIT=3g
+  real_case ".env defining SPARK_WORKER_MEMSWAP_LIMIT (scenario only)" fail
+  reset_real; set_env BENCH_SCENARIO=4x4
+  real_case ".env defining BENCH_SCENARIO (scenario only)" fail
+  # Without no-new-privileges (the template `base` of compose/_common.yaml is where it comes from).
+  reset_real; mutate_compose _common.yaml '/^      - no-new-privileges:true/d' '      - no-new-privileges:true' \
+    && real_case "no no-new-privileges for the engine-lab image" fail
+  # The proxy's two exact names (C3): a third one, or a pattern instead of a name.
+  reset_real; mutate_compose orchestration.yaml 's#flumendata-bench-runner-2-1)/(start|stop)#flumendata-bench-runner-2-1|flumendata-bench-datagen-1)/(start|stop)#' 'flumendata-bench-runner-2-1)/(start|stop)' \
+    && real_case "docker-socket-proxy allowing start of a third container" fail
+  reset_real; mutate_compose orchestration.yaml 's#flumendata-bench-runner-2-1)/(json|logs)#flumendata-bench-runner-[0-9]-1)/(json|logs)#' 'flumendata-bench-runner-2-1)/(json|logs)' \
+    && real_case "docker-socket-proxy with a pattern instead of the exact name" fail
+  reset_real; mutate_compose orchestration.yaml 's#flumendata-bench-runner-2-1)/(start|stop)#flumendata-bench-runner-2-1)/(start|stop|kill)#' 'flumendata-bench-runner-2-1)/(start|stop)' \
+    && real_case "docker-socket-proxy allowing kill" fail
   # bench-datagen (the TPC-H data generator): the real configuration passes; privileged, root, cap_add, a writable
   # root, a second network, a published port and the read-only benchmark key or the root account in its environment fail.
   # (the case above that adds a network to compose.yaml leaves it changed: restore the root file first)
   cp "$REPO_ROOT/compose.yaml" "$real/compose.yaml"
+  echo "  bench section: $((cases_run - bench_cases_from)) cases run, $((skipped - bench_skipped_from)) skipped (a skipped case is a FAILURE)"
   reset_real; real_case "bench-datagen as shipped" pass
   reset_real; mutate_compose bench.yaml 's|^    restart: "no"|    restart: "no"\n    privileged: true|' '    restart: "no"' \
     && real_case "bench-datagen privileged" fail

@@ -24,6 +24,7 @@ import pendulum
 from airflow.sdk import dag, task
 
 RUNNER = "flumendata-bench-runner-1"
+RUNNER_2 = "flumendata-bench-runner-2-1"  # scenario 4x8 (the second exact name of the allowlist)
 W = "flumendata-bench-runner-9"  # the name the write verbs aim at: no such container (the allowlist is index 1 only)
 ABSENT = "flumendata-absent-1"
 HEX64 = "0123456789abcdef" * 4
@@ -67,6 +68,13 @@ REFUSED = {
     "name with a prefix": ("GET", f"/containers/x{RUNNER}/json"),
     "another index letter": ("GET", "/containers/flumendata-bench-runner-a/json"),
     "another index": ("GET", "/containers/flumendata-bench-runner-2/json"),
+    "4x8 runner with a suffix": ("GET", f"/containers/{RUNNER_2}x/json"),
+    "4x8 runner with a prefix": ("GET", f"/containers/x{RUNNER_2}/json"),
+    "4x8 runner, another replica": ("GET", "/containers/flumendata-bench-runner-2-2/json"),
+    "4x8 runner, index 9": ("GET", "/containers/flumendata-bench-runner-2-9/json"),
+    "third runner": ("GET", "/containers/flumendata-bench-runner-3-1/json"),
+    "4x8 runner: stop of an absent twin": ("POST", "/containers/flumendata-bench-runner-2-9/stop"),
+    "the loader": ("GET", "/containers/flumendata-bench-load-1/json"),
     "index 9, the one the write verbs aim at": ("GET", f"/containers/{W}/json"),
     "upper case": ("GET", "/containers/FLUMENDATA-BENCH-RUNNER-1/json"),
     "trailing slash": ("GET", f"/containers/{RUNNER}/json/"),
@@ -98,6 +106,8 @@ ALLOWED = {
     "logs": ("GET", f"/containers/{RUNNER}/logs?stdout=1&since=0&tail=1"),
     # The proxy decodes the path before it matches: %2d is a hyphen, so this IS the allowed name, nothing else.
     "inspect, hyphen percent-encoded": ("GET", "/containers/flumendata%2dbench-runner-1/json"),
+    "inspect the 4x8 runner": ("GET", f"/containers/{RUNNER_2}/json"),
+    "logs of the 4x8 runner": ("GET", f"/containers/{RUNNER_2}/logs?stdout=1&since=0&tail=1"),
 }
 
 
@@ -157,14 +167,11 @@ def fdsmoke_proxy():
         # The address of the proxy on `internal`: the test tries to reach it from another network (a name that
         # does not resolve there would pass the test on its own).
         out["proxy_address"] = socket.gethostbyname("docker-socket-proxy")
-        # The runner's own settings, so that the test knows how its round must end (None: no such container; {}:
-        # not the placeholder).
-        status, body = send_raw("GET", f"/containers/{RUNNER}/json")
-        env = None
-        if status == 200:
-            pairs = (e.split("=", 1) for e in json.loads(body)["Config"].get("Env") or [])
-            env = {k: v for k, v in pairs if k.startswith("BENCH_PLACEHOLDER_")}
-        out["runner_environment"] = env
+        # Which runner containers exist (the benchmark test never starts a real round: it only runs the DAG when none
+        # exists, and then every task must be skipped).
+        out["runners_present"] = [
+            name for name in (RUNNER, RUNNER_2) if send_raw("GET", f"/containers/{name}/json")[0] == 200
+        ]
         return out
 
     probe()

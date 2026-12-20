@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import os
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -37,6 +38,18 @@ def scratch_directory(name: str) -> str:
     path = Path(root) / f"fd-bench-{name}-{os.getpid()}"
     path.mkdir(parents=True, exist_ok=True)
     return str(path)
+
+
+def without_process_ids(value: Any) -> Any:
+    """`value` with the process id of the scratch directories (`.../fd-bench-<name>-<pid>`) cut out, in every string
+    of a dict or list: the settings of two rounds can then be compared across containers and paths."""
+    if isinstance(value, str):
+        return re.sub(r"(fd-bench-[A-Za-z0-9_]+)-\d+", r"\1", value)
+    if isinstance(value, dict):
+        return {key: without_process_ids(item) for key, item in value.items()}
+    if isinstance(value, list | tuple):
+        return [without_process_ids(item) for item in value]
+    return value
 
 
 def remove_directory(path: str) -> None:

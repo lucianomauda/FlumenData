@@ -33,6 +33,9 @@ dependencies = [
     "daft==0.7.26",
     "trino==0.341.0",
     "psutil==7.2.2",
+    # The round files of the harness (bench/rounds/*.yaml). It was only a dependency of pyspark-client; the harness
+    # imports it directly, so it is declared here (the version the lock already held).
+    "pyyaml==6.0.5",
     "tpchgen-cli==4.0.0",
     # The unit tests of the harness (bench/tests) run in this image, as the plan says.
     "pytest==9.2.0",

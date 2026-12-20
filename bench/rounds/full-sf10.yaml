@@ -1,0 +1,10 @@
+# The full comparison at scale factor 10 (about 10 GB of Parquet in RustFS). pandas and Daft hold the tables in
+# memory and run at SF1 only (they do not fit the budget at SF10), so this round does not list them. Needs
+# `just bench-data 10`. Not run in v2 (owner decision of 2026-12-18): on demand only. Read the estimate in the
+# methodology first; it takes hours, not minutes.
+description: seven engines, 22 queries, SF10, three repetitions (pandas and Daft stay at SF1)
+scales: [10]
+engines: [duckdb, datafusion, polars, sail, spark_local, spark_connect, trino]
+queries: 1-22
+reps: 3
+timeout_s: 3600

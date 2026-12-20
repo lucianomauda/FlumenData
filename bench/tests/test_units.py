@@ -20,7 +20,7 @@ BENCH_DIR = Path(__file__).resolve().parents[1]
 
 def test_scenarios():
     assert Scenario.parse("4x4").cpus == 4
-    assert Scenario.parse("8x8").memory_bytes == 8 * 2**30
+    assert Scenario.parse("4x8").memory_bytes == 8 * 2**30
     assert Scenario.parse("4x4").engine_memory_mib == 3072
     for bad in ("4", "x4", "0x4", "4x0", "4x4x4", "four"):
         with pytest.raises(ValueError):
@@ -350,7 +350,7 @@ def test_scenario_is_measured_from_the_cgroup(tmp_path):
     (tmp_path / "cpu.max").write_text("400000 100000\n")
     (tmp_path / "memory.max").write_text(f"{4 * 2**30}\n")
     assert four.matches_cgroup(tmp_path) is True
-    assert Scenario.parse("8x8").matches_cgroup(tmp_path) is False
+    assert Scenario.parse("4x8").matches_cgroup(tmp_path) is False
     (tmp_path / "memory.max").write_text("max\n")  # no limit
     assert four.matches_cgroup(tmp_path) is False
     (tmp_path / "memory.max").write_text(f"{4 * 2**30}\n")

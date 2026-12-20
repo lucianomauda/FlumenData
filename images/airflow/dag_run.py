@@ -9,10 +9,11 @@ each task state change and the result, and puts the pause back the way it found 
 Ctrl-C). Nothing else of the DAG or of Airflow is changed.
 
 Exit status:
-  0  the run succeeded: every task succeeded
+  0  the run succeeded: every task succeeded (tasks that the DAG itself skipped next to tasks that succeeded do not
+     change that: the benchmark DAG skips the runner of the scenario that has no container)
   1  the run failed: a task failed (its log tail is printed)
-  3  the run ended without a failure, but a task was SKIPPED (for example the benchmark trigger, when
-     `just bench-create` has not created the runner): the DAG did not do its work
+  3  the run ended without a failure, but EVERY task was skipped (for example the benchmark trigger, when
+     `just bench-create` has not created a runner): the DAG did not do its work
   2  the recipe could not do its job: unknown DAG, import error, login or API error, or the run did not end in
      --timeout (then the DAG is left unpaused, because the run goes on; the message says how to pause it)
 """
@@ -152,12 +153,21 @@ def main() -> int:
                         print("  | " + line)
             print(f"dag-run: FAILED: {args.dag_id} run {run_id}: failed tasks {failed or 'none (the run failed)'}")
             return 1
-        if skipped:
+        # A DAG whose tasks all ended skipped did not do its work. Some tasks skipped next to others that succeeded is a
+        # DAG that chose what to run: the benchmark DAG skips the runner of the scenario that has no container.
+        if skipped and not any(s == "success" for s, _ in states.values()):
             print(
                 f"dag-run: SKIPPED: {args.dag_id} run {run_id} did not do its work: skipped tasks {skipped} "
                 "(read the task log: the reason is there)"
             )
             return 3
+        if skipped:
+            done = sorted(t for t in states if t not in skipped)
+            print(
+                f"dag-run: SUCCESS: {args.dag_id} run {run_id}: {', '.join(done)} succeeded; skipped by the DAG "
+                f"itself: {', '.join(sorted(skipped))}"
+            )
+            return 0
         print(f"dag-run: SUCCESS: {args.dag_id} run {run_id}: every task succeeded ({', '.join(sorted(states))})")
         return 0
     except ApiError as err:

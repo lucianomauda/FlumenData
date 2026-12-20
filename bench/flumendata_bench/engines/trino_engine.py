@@ -74,12 +74,28 @@ class TrinoEngine(SqlEngine):
         server = str(status.get("nodeVersion", {}).get("version", "unknown"))
         return {"trino_server": server, "trino_client": trino.__version__}
 
+    def _session_property(self, name: str) -> str | None:
+        """The effective value of a session property (`SHOW SESSION`): what the server applies to a query, which is
+        the memory rule of the scenario once it is applied."""
+        try:
+            cursor = self.connection.cursor()
+            cursor.execute("SHOW SESSION")
+            for row in cursor.fetchall():
+                if row[0] == name:
+                    return str(row[1])
+        except Exception:  # a record, not a requirement
+            pass
+        return None
+
     def settings(self) -> dict[str, Any]:
         status = self._status()
+        pool = (status.get("memoryInfo") or {}).get("pool") or {}
         return {
             "catalog": "hive",
             "schema": self.source.metastore_database,
             "processors": status.get("processors"),
             "heap_available_bytes": status.get("heapAvailable"),
+            "memory_pool_max_bytes": pool.get("maxBytes"),
+            "query_max_memory_per_node": self._session_property("query_max_memory_per_node"),
             "reads": "lazy: every query reads the external Parquet tables",
         }

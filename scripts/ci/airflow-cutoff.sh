@@ -2,7 +2,11 @@
 # Cut-off scenarios of the example DAGs on a RUNNING stack. Run it by hand (about 35 minutes); it is not part of
 # `just test`, because it stops and kills the Airflow container, the proxy and the benchmark runner.
 #
-#   just up orchestration && just bench-create && scripts/ci/airflow-cutoff.sh [pipeline|benchmark|all]
+#   just up orchestration sql && just bench-create smoke 4x4 && scripts/ci/airflow-cutoff.sh [pipeline|benchmark|all]
+#
+# (The stack must NOT be in a benchmark scenario: the "refused" case runs the smoke-servers round and expects the
+# runner to refuse it. `just up` puts the defaults back. The runner that was there is recreated with its own round and
+# scenario when the script ends.)
 #
 # PIPELINE (example_medallion_pipeline): the task is cut while the pipeline writes, three ways: `docker kill` and
 # `docker compose stop` of airflow (the scheduler runs the task again by itself, as a new try), and "a person
@@ -16,12 +20,15 @@
 # `stop` is the exception: the scheduler gives a running task 18 s (images/airflow/serve.sh), and on a warm cluster
 # the pipeline ends inside them. Then the case shows that a stop cuts nothing short, and says so.
 #
-# BENCHMARK (example_benchmark_trigger and fdsmoke_bench_limit, the placeholder runner): the runner is not a child
-# of Airflow. airflow stopped or killed in the middle of a round (the new try attaches, one round only); the round
-# ends while airflow is down (its exit code is read); the task marked failed (the runner is stopped); cleared (the
-# runner is stopped, a NEW round starts, and the task log holds only the lines of that round); the time limit
-# (the runner is stopped, the task fails); exit code 3; the container removed in the middle ("the round was
-# lost"); the proxy stopped for a minute and back (the task goes on).
+# BENCHMARK (example_benchmark_trigger and fdsmoke_bench_limit, the REAL runner with the `smoke` round: two engines,
+# three queries, and BENCH_HOLD_SECONDS keeps the container up after the round so that it lasts long enough to be
+# cut): the runner is not a child of Airflow. airflow stopped or killed in the middle of a round (the new try
+# attaches, one round only); the round ends while airflow is down (its exit code is read); the task marked failed (the
+# runner is stopped); cleared (the runner is stopped, a NEW round starts, and the task log holds only the lines of that
+# round); the time limit (the runner is stopped, the task fails); a round the runner REFUSES (exit code 2: the stack is
+# not in a scenario); the container removed in the middle ("the round was lost"); the proxy stopped for a minute and
+# back (the task goes on). A DAG run that succeeds also runs the loader, so the smoke rows land in bench.results (with
+# round_name = smoke; a round that was cut has round_complete = false).
 #
 # It leaves the stack as it found it: DAGs paused or not as they were, its runs deleted, the marker of the round
 # deleted, the runner container as it was (created or not), airflow running and healthy. The Variable of the writer
@@ -63,7 +70,8 @@ healthy() { for _ in $(seq 1 60); do [ "$(docker inspect -f '{{.State.Health.Sta
 start_airflow() { docker compose --profile orchestration start airflow >/dev/null 2>&1; healthy || echo "  airflow did NOT become healthy"; }
 rstate() { docker inspect -f '{{.State.Status}} exit={{.State.ExitCode}}' "$RUNNER" 2>&1; }
 ROUND0=""  # when the scenario began: `just bench-create` keeps a container (and its log) whose settings did not change
-rounds() { docker logs --since "$ROUND0" "$RUNNER" 2>&1 | grep -c 'placeholder, task 4.3 replaces it): started'; }
+# One line "round <id>: preflight ..." per round the runner started (the log of a stopped container survives a start).
+rounds() { docker logs --since "$ROUND0" "$RUNNER" 2>&1 | grep -c ': preflight '; }
 # shellcheck disable=SC2329
 var_gone() { [ "$(api var-get "$1")" = "(none)" ]; }
 
@@ -114,8 +122,16 @@ service_running airflow \
 healthy || { echo "airflow is not healthy" >&2; exit 2; }
 for d in $PIPE $BENCH $LIMIT; do was_paused[$d]="$(api paused "$d")"; done
 runner_before=no
-docker inspect "$RUNNER" >/dev/null 2>&1 && runner_before=yes
-if [ "$WHAT" != pipeline ] && [ "$runner_before" = no ]; then just bench-create >/dev/null 2>&1; fi
+runner_round="" runner_scenario=""
+# The runner as it was found: its round and scenario are its command (`round <name> --scenario <s>`), read from the
+# container's Config.Cmd only (never its environment, which holds the S3 key of the runner).
+for found in "$RUNNER" flumendata-bench-runner-2-1; do
+  cmd="$(docker inspect -f '{{json .Config.Cmd}}' "$found" 2>/dev/null)" || continue
+  runner_round="$(sed -n 's/^\["round","\([^"]*\)","--scenario","\([^"]*\)"\]$/\1/p' <<<"$cmd")"
+  runner_scenario="$(sed -n 's/^\["round","\([^"]*\)","--scenario","\([^"]*\)"\]$/\2/p' <<<"$cmd")"
+  [ -n "$runner_round" ] && [ -n "$runner_scenario" ] && { runner_before=yes; break; }
+done
+if [ "$WHAT" != pipeline ] && [ "$runner_before" = no ]; then just bench-create smoke 4x4 >/dev/null 2>&1; fi
 
 # shellcheck disable=SC2329  # called by the trap
 restore() {
@@ -133,7 +149,13 @@ restore() {
   done
   api var-del fd_bench_round >/dev/null
   docker stop -t 1 "$RUNNER" >/dev/null 2>&1
-  if [ "$runner_before" = yes ]; then just bench-create >/dev/null 2>&1; else docker compose --profile bench rm -sf bench-runner >/dev/null 2>&1; fi
+  # The runner as it was found: the same round and scenario (a stack that had none gets none).
+  if [ "$runner_before" = yes ]; then
+    just bench-create "$runner_round" "$runner_scenario" >/dev/null 2>&1 \
+      || echo "could not recreate the runner of round $runner_round, scenario $runner_scenario" >&2
+  else
+    docker compose --profile bench rm -sf bench-runner bench-runner-2 >/dev/null 2>&1
+  fi
 }
 trap restore EXIT
 
@@ -199,18 +221,18 @@ pipe_case() { # pipe_case <kill|stop|failnew|failwait> <seconds after the pipeli
 }
 
 # ---- the benchmark ---------------------------------------------------------------------------------------------
-begin() { # begin <dag> <label> <runner seconds> <runner exit code>: creates the runner, triggers a run; sets RUN
+begin() { # begin <dag> <label> <hold seconds> <round>: creates the runner, triggers a run; sets RUN
   step "benchmark: $2"
   docker stop -t 1 "$RUNNER" >/dev/null 2>&1
   ROUND0="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-  BENCH_PLACEHOLDER_SECONDS=$3 BENCH_PLACEHOLDER_EXIT=$4 just bench-create >/dev/null 2>&1
+  BENCH_HOLD_SECONDS=$3 just bench-create "$4" 4x4 >/dev/null 2>&1
   api var-del fd_bench_round >/dev/null
   new_run "$1" "bench_$2"
   wait_ti "$1" "$RUN" run_benchmark '^running' 120
 }
 bench_attach() { # bench_attach <stop|kill>
   local how=$1 during state log
-  begin $BENCH "$how" 100 0
+  begin $BENCH "$how" 100 smoke
   sleep 20
   if [ "$how" = kill ]; then docker kill "$(cid)" >/dev/null; else docker compose --profile orchestration stop airflow >/dev/null 2>&1; fi
   during="$(rstate)"
@@ -226,7 +248,7 @@ bench_attach() { # bench_attach <stop|kill>
 }
 bench_ended_while_down() {
   local state log
-  begin $BENCH ended-while-down 30 0
+  begin $BENCH ended-while-down 30 smoke
   sleep 6
   docker compose --profile orchestration stop airflow >/dev/null 2>&1
   for _ in $(seq 1 30); do [[ "$(rstate)" == exited* ]] && break; sleep 3; done
@@ -239,7 +261,7 @@ bench_ended_while_down() {
   check "ended while down: the log says it read the result of a round already run" has "already ran a round" "$log"
 }
 bench_failed() {
-  begin $BENCH marked-failed 150 0
+  begin $BENCH marked-failed 150 smoke
   sleep 15
   api fail $BENCH "$RUN" run_benchmark >/dev/null
   sleep 30
@@ -248,39 +270,43 @@ bench_failed() {
   check "marked failed: the round marker is gone" var_gone fd_bench_round
 }
 bench_cleared() {
-  local state log steps
-  begin $BENCH cleared 40 0
+  local state log starts
+  begin $BENCH cleared 60 smoke
   sleep 15
   api clear $BENCH "$RUN" run_benchmark >/dev/null
   sleep 25
-  state="$(wait_run $BENCH "$RUN" 300)"
+  state="$(wait_run $BENCH "$RUN" 400)"
   log="$(tlog $BENCH "$RUN" run_benchmark)"
-  steps="$(grep -c 'round step [0-9]*/40' <<<"$log")"
-  echo "  run: $state; rounds: $(rounds); lines 'round step' in the log of the last try: $steps"
+  starts="$(grep -c ': preflight ' <<<"$log")"
+  echo "  run: $state; rounds: $(rounds); round start lines in the log of the last try: $starts"
   check "cleared: the runner was stopped and a NEW round started (2 rounds)" test "$(rounds)" = 2
   check "cleared: the new round succeeded" test "$state" = success
-  check "cleared: the log holds the 40 steps of the second round, none of the first" test "$steps" = 40
-  check "cleared: the log holds one start line" test "$(grep -c 'placeholder, task 4.3 replaces it): started' <<<"$log")" = 1
+  check "cleared: the log holds the second round only (one start line)" test "$starts" = 1
 }
 bench_limit() {
   local state
-  begin $LIMIT time-limit 100 0
+  begin $LIMIT time-limit 100 smoke
   state="$(wait_run $LIMIT "$RUN" 200)"
   echo "  run: $state; runner: $(rstate)"
   check "time limit: the task failed" test "$state" = failed
   check "time limit: the runner was stopped" bash -c '! [[ "$1" == running* ]]' _ "$(rstate)"
   check "time limit: the round marker is gone" var_gone fd_bench_round
 }
-bench_exit3() {
-  local state
-  begin $BENCH exit-code-3 4 3
-  state="$(wait_run $BENCH "$RUN" 120)"
-  check "exit code 3: the task failed" test "$state" = failed
-  check "exit code 3: the log says so" has "exited with code 3" "$(tlog $BENCH "$RUN" run_benchmark)"
+bench_refused() { # a round with servers on a stack that is not in a scenario: the runner refuses it (exit code 2)
+  local state log
+  # smoke-servers is a smoke round, so `just bench-create` accepts it on the default stack (RustFS at its default
+  # limit); the runner then refuses it at its preflight because Spark and Trino are not at the scenario's budget.
+  begin $BENCH refused 0 smoke-servers
+  state="$(wait_run $BENCH "$RUN" 180)"
+  log="$(tlog $BENCH "$RUN" run_benchmark)"
+  check "refused round: the task failed" test "$state" = failed
+  check "refused round: the log says the exit code" has "exited with code 2" "$log"
+  check "refused round: the log names the reason and the recipe" has "round refused" "$log"
+  check "refused round: nothing was loaded (the loader was skipped)" test "$(api ti $BENCH "$RUN" load_results | cut -d' ' -f1)" != success
 }
 bench_removed() {
   local state
-  begin $BENCH container-removed 100 0
+  begin $BENCH container-removed 100 smoke
   sleep 15
   docker rm -f "$RUNNER" >/dev/null 2>&1
   state="$(wait_run $BENCH "$RUN" 120)"
@@ -290,7 +316,7 @@ bench_removed() {
 }
 bench_proxy_down() {
   local state log
-  begin $BENCH proxy-down 120 0
+  begin $BENCH proxy-down 120 smoke
   sleep 10
   docker compose --profile orchestration stop docker-socket-proxy >/dev/null 2>&1
   sleep 60
@@ -320,7 +346,7 @@ if [ "$WHAT" = all ] || [ "$WHAT" = benchmark ]; then
   bench_failed
   bench_cleared
   bench_limit
-  bench_exit3
+  bench_refused
   bench_removed
   bench_proxy_down
 fi

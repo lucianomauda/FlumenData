@@ -10,15 +10,17 @@ not skips, when airflow is listed and unreachable).
 * The tables the DAGs write are checked when they exist, like test_08: the partitioned table of example_pyspark_job,
   and the medallion tables after Delta maintenance (the counts of test_08 still hold).
 * docker-socket-proxy: from the airflow container (a task of tests/airflow-dags/fdsmoke_proxy.py) every request that
-  is not "inspect, logs, start or stop of flumendata-bench-runner-1" is refused (create, exec, build, wait, kill,
+  is not "inspect, logs, start or stop of flumendata-bench-runner-1 or -runner-2-1" is refused (create, exec, build,
+  wait, kill,
   remove, images, volumes, networks, other containers, ids, other indexes, API versions, dot-dot and encoded paths,
   other methods), nothing was created by a refused create, and from this container (the client network) the proxy
   cannot be reached at all, by name or by the IP address the probe saw. Every probe aims at something that cannot
   exist, so it is harmless even if the proxy were permissive.
-* The benchmark DAG goes through the proxy end to end: with the runner container created (`just bench-create`) the
-  task ends as the runner's own environment says it must (exit code and duration of the placeholder) and copies the
-  container's log into the task log; without the container the task is SKIPPED with a message that names the
-  recipe. With a runner that is not the placeholder (task 4.3) this test is skipped: it cannot know the outcome.
+* The benchmark DAG without a runner container: its two runner tasks and the loader are SKIPPED (the run is a
+  success) with a message that names the recipe. With a runner container the test is skipped: it never starts a
+  benchmark round (task 4.3: a real round is `just dag-run example_benchmark_trigger`, and the cut-off tests of
+  scripts/ci/airflow-cutoff.sh run the `smoke` round). The proxy allows exactly two container names (the runners of
+  scenarios 4x4 and 4x8).
 * Not here (they need Compose, which a test container cannot run): the cut-off tests (`docker compose stop`,
   `docker kill`, "marked failed" in the middle of a pipeline write and of a benchmark round) are
   `scripts/ci/airflow-cutoff.sh`, run by hand on a running stack; the pool reset by airflow-init; `just dag-run`.
@@ -51,9 +53,10 @@ EXAMPLES = {
     "example_medallion_pipeline": ["run_pipeline", "check_gold"],
     "example_pyspark_job": ["write_events", "check_count"],
     "example_delta_maintenance": ["maintain"],
-    "example_benchmark_trigger": ["run_benchmark"],
+    "example_benchmark_trigger": ["run_benchmark", "run_benchmark_4x8", "load_results"],
 }
-WRITERS = {"run_pipeline", "write_events", "maintain", "run_benchmark"}  # the tasks that must run in the pool
+# the tasks that must run in the pool
+WRITERS = {"run_pipeline", "write_events", "maintain", "run_benchmark", "run_benchmark_4x8", "load_results"}
 POOL = "fd_writer"
 PROXY_DAG = "fdsmoke_proxy"
 MODULE_START = time.time()
@@ -264,21 +267,19 @@ def test_the_proxy_cannot_be_reached_from_the_client_network(proxy_answers):
 # ---- the benchmark DAG through the proxy ---------------------------------------------------------------------
 
 
-def test_the_benchmark_dag_runs_through_the_proxy_or_is_skipped_with_the_recipe_named(token, parsed, proxy_answers):
-    env = proxy_answers["runner_environment"]  # None: no runner container; else its BENCH_PLACEHOLDER_* variables
-    if env is not None and not {"BENCH_PLACEHOLDER_SECONDS", "BENCH_PLACEHOLDER_EXIT"} <= set(env):
-        pytest.skip("the runner container is not the placeholder (task 4.3): this test cannot know how it ends")
-    seconds, code = (int(env["BENCH_PLACEHOLDER_SECONDS"]), int(env["BENCH_PLACEHOLDER_EXIT"])) if env else (0, 0)
-    result = run_dag(token, "example_benchmark_trigger", timeout=seconds + 240)
-    log = result["logs"]["run_benchmark"]
-    if env is None:
-        assert result["tasks"] == {"run_benchmark": "skipped"}, result["tasks"]
-        assert result["state"] == "success"
-        assert "just bench-create" in log and "just down" in log, log[-500:]
-    elif code == 0:
-        assert result["tasks"] == {"run_benchmark": "success"}, (result["tasks"], log[-1500:])
-        assert result["xcom"]["run_benchmark"]["exit_code"] == 0
-        assert "bench-runner (placeholder" in log and "finished, exit code 0" in log, log[-1500:]
-    else:
-        assert result["tasks"] == {"run_benchmark": "failed"}, (result["tasks"], log[-1500:])
-        assert f"exited with code {code}" in log and f"finished, exit code {code}" in log, log[-1500:]
+def test_the_benchmark_dag_skips_every_task_when_no_runner_exists_and_names_the_recipe(token, parsed, proxy_answers):
+    """The tests never start a real round (it takes minutes at SF1 and hours at SF10, and a runner is created by
+    Compose, not by a test): the DAG runs end to end only when no runner container exists, and then the two runner tasks
+    and the loader are all skipped. A real round through the DAG is `just dag-run example_benchmark_trigger` after
+    `just bench-create`, and the cut-off tests of scripts/ci/airflow-cutoff.sh (they run the `smoke` round)."""
+    present = proxy_answers["runners_present"]
+    if present:
+        pytest.skip(f"a runner container exists ({present}): no round is started here; `just down` removes it")
+    result = run_dag(token, "example_benchmark_trigger", timeout=240)
+    assert result["tasks"] == {"run_benchmark": "skipped", "run_benchmark_4x8": "skipped", "load_results": "skipped"}, (
+        result["tasks"]
+    )
+    assert result["state"] == "success"
+    for task in ("run_benchmark", "run_benchmark_4x8"):
+        log = result["logs"][task]
+        assert "just bench-create" in log and "just down" in log, (task, log[-500:])

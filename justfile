@@ -29,11 +29,11 @@ default:
 _conf_perms:
     #!/usr/bin/env bash
     set -euo pipefail
-    bad="$(find conf tests notebooks pipelines dags \( -type f ! -perm -o=r \) -o \( -type d ! -perm -o=rx \))"
+    bad="$(find conf tests notebooks pipelines dags bench \( -type f ! -perm -o=r \) -o \( -type d ! -perm -o=rx \))"
     if [ -n "$bad" ]; then
       echo "These files are not world-readable, so the containers cannot read them:" >&2
       echo "$bad" >&2
-      echo "Fix with: chmod -R a+rX conf tests notebooks pipelines dags" >&2
+      echo "Fix with: chmod -R a+rX conf tests notebooks pipelines dags bench" >&2
       exit 1
     fi
 
@@ -48,7 +48,8 @@ init:
     set -euo pipefail
     just _conf_perms
     scripts/gen-secrets.sh
-    d="$(sed -n 's/^DATA_DIR=//p' .env | head -n 1)"; d="${d:-./data}"
+    . scripts/env-setting.sh
+    d="$(setting DATA_DIR)"; d="${d:-./data}"
     for sub in {{ owned_dirs }}; do mkdir -p "$d/$sub"; done
     chmod 700 "$d/rustfs" "$d/notebooks"
     touch "$d/{{ marker }}"
@@ -101,13 +102,35 @@ lock image *args:
 up *profiles: _env
     #!/usr/bin/env bash
     set -euo pipefail
-    for p in "$@"; do
-      [ "$p" != test ] || { echo "the test profile is run by 'just test'" >&2; exit 1; }
-      [ "$p" != pipeline ] || { echo "the pipeline profile is run by 'just pipeline-run'" >&2; exit 1; }
-      [ "$p" != bench ] || { echo "the bench profile is created by 'just bench-create' and started by the benchmark DAG" >&2; exit 1; }
+    . scripts/env-setting.sh
+    # The profiles of the arguments and of COMPOSE_PROFILES (process environment or .env, the way Compose reads it).
+    IFS=, read -r -a from_env <<<"$(setting COMPOSE_PROFILES)"
+    selected=" "
+    for p in "$@" ${from_env[@]+"${from_env[@]}"}; do
+      [ "$p" != '*' ] || { echo "the profile '*' would start the bench and test profiles: name the profiles you want" >&2; exit 1; }
+      [ "$p" != test ] || { echo "the test profile is run by 'just test' (not an argument, not COMPOSE_PROFILES)" >&2; exit 1; }
+      [ "$p" != pipeline ] || { echo "the pipeline profile is run by 'just pipeline-run' (not an argument, not COMPOSE_PROFILES)" >&2; exit 1; }
+      [ "$p" != bench ] || { echo "the bench profile is created by 'just bench-create' and started by the benchmark DAG (not an argument, not COMPOSE_PROFILES)" >&2; exit 1; }
+      selected="$selected$p "
     done
     just _conf_perms
     scripts/check-pins.sh
+    # `just bench-scenario` resizes services (Trino of the `sql` profile, spark-worker-2 of `scale` and the core ones) and
+    # labels them. `up` never touches a service of a profile that is not selected, so such a service is removed here when
+    # it carries a scenario label (the defaults cannot come back otherwise); one whose profile IS selected is recreated
+    # by the `up` below with the defaults (its settings and label changed).
+    for entry in "spark-worker-2:scale" "trino:sql bi"; do
+      service="${entry%%:*}"; wanted=no
+      for p in ${entry#*:}; do case "$selected" in *" $p "*) wanted=yes ;; esac; done
+      [ "$wanted" = no ] || continue
+      id="$(docker compose --profile '*' ps -aq "$service" 2>/dev/null | head -n 1)"
+      [ -n "$id" ] || continue
+      label="$(docker inspect -f '{{ "{{index .Config.Labels \"flumendata.scenario\"}}" }}' "$id" 2>/dev/null || true)"
+      if [ -n "$label" ] && [ "$label" != none ]; then
+        echo "$service was started for the benchmark scenario $label and its profile is not selected: removing it"
+        docker compose --profile '*' rm -sf "$service" >/dev/null
+      fi
+    done
     flags=(); for p in "$@"; do flags+=(--profile "$p"); done
     # Only the images this `up` runs: the locally built ones (flumendata.local/<target>) of the
     # services Compose selects with these profiles and COMPOSE_PROFILES of .env. The tests image
@@ -258,9 +281,10 @@ pipeline-dry-run name="medallion":
 # waits, prints each task state and the result, and pauses it again. One process (images/airflow/dag_run.py,
 # in a one-off container of the airflow-init service, which has the admin password of .env): the `airflow` CLI
 # would cost about 146 MiB per call inside the 1.5 GiB of the service. Options go to the script: --timeout <seconds>
-# (default 3600). Exit status: 0 the run succeeded; 1 a task failed (the tail of its log is printed); 3 nothing
-# failed but a task was SKIPPED (the DAG did not do its work: for example example_benchmark_trigger before
-# `just bench-create`); 2 the recipe could not do its job (unknown DAG, import error, login error, timeout).
+# (default 3600). Exit status: 0 the run succeeded (a task that the DAG itself skipped next to tasks that
+# succeeded is not a failure: the benchmark DAG skips the runner of the scenario that has no container); 1 a task
+# failed (the tail of its log is printed); 3 nothing failed but EVERY task was SKIPPED (the DAG did not do its work:
+# for example example_benchmark_trigger before `just bench-create`); 2 the recipe could not do its job (unknown DAG, import error, login error, timeout).
 #   just dag-run example_pyspark_job
 dag-run dag_id *args: _env
     #!/usr/bin/env bash
@@ -271,25 +295,184 @@ dag-run dag_id *args: _env
     scripts/ci/build-plan.sh ensure airflow
     docker compose --profile orchestration run --rm --no-deps -T --entrypoint python airflow-init -u /opt/flumendata/dag_run.py "$@"
 
-# Creates the benchmark runner container (service bench-runner of the profile bench; today a placeholder that
-# task 4.3 replaces) WITHOUT starting it: the benchmark DAG starts it, because Airflow does not create
-# containers. Run it after `just up orchestration`, and again after every `just down` (which removes the
-# container). If the container exists and its image or configuration changed, it is replaced; one that is
-# up to date is left alone; one that is running is never touched (stop it first). The placeholder reads
-# BENCH_PLACEHOLDER_SECONDS (default 20) and BENCH_PLACEHOLDER_EXIT (default 0) from the environment of this recipe.
-bench-create: _env
+# Creates the benchmark runner container of a scenario WITHOUT starting it: the benchmark DAG starts it, because
+# Airflow does not create containers. Arguments: the round (a file of bench/rounds, default full-sf1) and the
+# scenario (4x4: service bench-runner, 4 CPUs and 4 GiB; 4x8: service bench-runner-2, 4 CPUs and 8 GiB). The round
+# is the container's command, so a different round or scenario replaces the container. Run it after `just up
+# orchestration`, and again after every `just down` (which removes it). If the container exists and its image,
+# round or configuration changed, it is replaced; one that is up to date is left alone; one that is running is
+# never touched (stop it first). The runner of the OTHER scenario is removed, so the DAG runs exactly one. The
+# DAG's round only works when the live Spark cluster and Trino are at the scenario's budget (`just bench-scenario`).
+#   just bench-create smoke 4x4
+bench-create round="full-sf1" scenario="4x4": _env
+    #!/usr/bin/env bash
+    set -euo pipefail
+    round="$1"; scenario="${2:-4x4}"
+    . scripts/bench-env.sh
+    svc="$(bench_service "$scenario")"; other="$(bench_other_service "$scenario")"
+    bench_round_exists "$round"
+    bench_require_rustfs "$round"
+    scripts/check-pins.sh
+    scripts/ci/build-plan.sh ensure bench
+    if [ -n "$(docker compose --profile bench ps -q --status running bench-runner bench-runner-2)" ]; then
+      echo "A benchmark runner is running: wait for the round to end, or stop it, then run this again." >&2
+      exit 1
+    fi
+    bench_build_info
+    export BENCH_ROUND="$round"
+    docker compose --profile bench rm -sf "$other" >/dev/null 2>&1 || true
+    before="$(docker compose --profile bench ps -a -q "$svc")"
+    docker compose --profile bench create "$svc"
+    after="$(docker compose --profile bench ps -a -q "$svc")"
+    if [ "$before" = "$after" ]; then echo "$svc: already up to date (round $round, scenario $scenario)"; else echo "$svc: created (round $round, scenario $scenario)"; fi
+
+# Applies a benchmark scenario to the running stack: Spark driver + workers, Trino and RustFS get the budget of
+# the scenario (4x4 or 4x8, a TOTAL given to every engine; scripts/bench-scenario.sh has the numbers). Needs the core
+# and the sql profile (`just up sql`). The services are recreated with the scenario's settings through shell
+# variables of this call only, never .env; `just up` puts every default back. 4x8 needs a host with 24 GB of memory.
+bench-scenario scenario: _env
+    scripts/bench-scenario.sh "$1"
+
+# Runs a benchmark round WITHOUT Airflow: the same code and the same round file as the DAG (same rows apart from
+# times), in a container with the scenario's limits (`docker compose run`), then loads the rows into the Delta table
+# bench.results (the loader that the DAG runs as its third task). Arguments: the round (default full-sf1) and the
+# scenario (default 4x4). Needs `just up sql`, the data (`just bench-data 1`) and, for a round with Spark or Trino
+# in it, `just bench-scenario <scenario>`: the runner REFUSES a round whose servers do not match. Exit status:
+#   0  the round ran and its rows are in the table
+#   1  an answer was invalid or an engine had no good result (the rows ARE in the table)
+#   2  refused (by the runner or by this recipe: a runner is running, Spark Connect is not healthy, RustFS is not at
+#      2 GiB, the pin check or the image build failed)
+#   3  the round file is wrong
+#   4  the round ran, but its rows were not all loaded (see the 'load:' lines; run `just bench-load` again)
+# Outside this contract (exit 1): a missing .env (the `_env` dependency) and just's own argument errors.
+#   just bench smoke 4x4
+bench round="full-sf1" scenario="4x4": _env
+    #!/usr/bin/env bash
+    set -euo pipefail
+    round="$1"; scenario="${2:-4x4}"
+    . scripts/bench-env.sh
+    svc="$(bench_service "$scenario")"
+    bench_round_exists "$round"
+    bench_require_rustfs "$round"
+    scripts/check-pins.sh || exit 2
+    scripts/ci/build-plan.sh ensure bench || exit 2
+    if [ -n "$(docker compose --profile bench ps -q --status running bench-runner bench-runner-2)" ]; then
+      echo "A benchmark runner is running (a round of the DAG): wait for it to end." >&2
+      exit 2
+    fi
+    [ "$(docker compose --profile '*' ps --status running --format '{{ "{{.Health}}" }}' spark-connect)" = healthy ] \
+      || { echo "Spark Connect is not running and healthy: run 'just up' first." >&2; exit 2; }
+    bench_build_info
+    rc=0
+    docker compose --profile bench run --rm --no-deps -T "$svc" round "$round" --scenario "$scenario" || rc=$?
+    # Whatever the round wrote is loaded (a round that was refused wrote nothing; the loader is idempotent). The
+    # loader's own exit codes (1 a round skipped, 2 it failed) would collide with the runner's: this recipe says 4.
+    if [ "$rc" -le 1 ]; then
+      docker compose --profile bench run --rm --no-deps -T bench-load \
+        || { echo "bench: the round ended with exit $rc but its results were not all loaded (see the 'load:' lines above); run 'just bench-load' again" >&2; exit 4; }
+    fi
+    exit "$rc"
+
+# Loads the result rows of the results volume into the Delta table bench.results (idempotent: running it again
+# changes nothing). `just bench` does it after its round; the DAG does it as its third task. Exit status: 0 loaded,
+# 1 a round was skipped (named in the log), 2 the loader, the pin check or the image build failed. Exit 1 outside
+# this contract: a missing .env and just's own argument errors.
+bench-load: _env
+    #!/usr/bin/env bash
+    set -euo pipefail
+    scripts/check-pins.sh || exit 2
+    scripts/ci/build-plan.sh ensure bench || exit 2
+    docker compose --profile bench run --rm --no-deps -T bench-load
+
+# Writes the Delta table bench.results as CSV to $DATA_DIR/bench/results/results-<UTC time>.csv (under DATA_DIR,
+# default ./data, which git ignores) and prints the path. The file is written by this recipe from the stdout of the
+# loader container: no container has a writable host directory. DATA_DIR is read the way Compose reads it.
+bench-export: _env
     #!/usr/bin/env bash
     set -euo pipefail
     scripts/check-pins.sh
-    scripts/ci/build-plan.sh ensure airflow
-    if [ -n "$(docker compose --profile bench ps -q --status running bench-runner)" ]; then
-      echo "The benchmark runner is running: wait for the round to end, or stop it, then run this again." >&2
+    scripts/ci/build-plan.sh ensure bench
+    . scripts/env-setting.sh
+    d="$(setting DATA_DIR)"; d="${d:-./data}"
+    mkdir -p "$d/bench/results"
+    out="$d/bench/results/results-$(date -u +%Y%m%dT%H%M%SZ).csv"
+    docker compose --profile bench run --rm --no-deps -T bench-load export > "$out.tmp"
+    mv "$out.tmp" "$out"
+    echo "$out ($(($(wc -l < "$out") - 1)) rows)"
+
+# Deletes every benchmark result: removes the bench-results volume (the round files the loader reads; the loader reads
+# every round of the volume, so dropping only the table would bring the rows back) and drops the Delta table
+# bench.results (through Spark Connect). The volume goes FIRST: if it cannot be removed, the table is still there and
+# nothing is half-deleted. Every container that references the volume (the runners, the airflow service that mounts it
+# read-only, stopped ones, one-off `compose run` containers) is listed before the question, and removed after it when it
+# belongs to this compose project (`just up ...` brings the services back); one that does not belong to it stops the
+# recipe. The data (bench-data, RustFS), the TPC-H tables and the CSV exports under $DATA_DIR/bench/results/ are kept.
+# Asks you to type `bench-reset` to confirm. Flags: --yes skips the question (for scripts), --dry-run says what would
+# happen and changes nothing.
+bench-reset *flags: _env
+    #!/usr/bin/env bash
+    set -euo pipefail
+    yes=0; dry=0
+    for f in "$@"; do
+      case "$f" in
+        --yes) yes=1 ;;
+        --dry-run) dry=1 ;;
+        *) echo "unknown flag: $f (use --yes, --dry-run)" >&2; exit 2 ;;
+      esac
+    done
+    project="$(sed -n 's/^name:[[:space:]]*//p' compose.yaml | head -n 1)"
+    project="${project:-flumendata}"
+    volumes="$(docker volume ls -q --filter "label=com.docker.compose.project=${project}" --filter label=com.docker.compose.volume=bench-results)"
+    # id, name, project and service of every container (running or not) that references one of the volumes
+    containers=""
+    list=""
+    foreign=0
+    while IFS= read -r volume; do
+      [ -n "$volume" ] || continue
+      while IFS=$'\t' read -r id name owner service; do
+        [ -n "$id" ] || continue
+        case "$containers" in *"$id"*) continue ;; esac
+        containers="${containers}${id} ${name}"$'\n'
+        if [ "$owner" = "$project" ]; then
+          list="${list}  container: ${name} (service ${service:-none}, project ${owner})"$'\n'
+        else
+          list="${list}  container: ${name} (NOT of project ${project}: ${owner:-no project})"$'\n'
+          foreign=1
+        fi
+      done < <(docker ps -a --filter "volume=${volume}" --format '{{ "{{.ID}}\t{{.Names}}\t{{.Label \"com.docker.compose.project\"}}\t{{.Label \"com.docker.compose.service\"}}" }}')
+    done <<<"$volumes"
+    echo "This deletes ALL benchmark results:"
+    echo "  the volume(s): ${volumes:-none}"
+    echo "  the Delta table bench.results (through Spark Connect), dropped after the volume"
+    echo "  the containers that reference the volume (removed first; \`just up ...\` brings the services back):"
+    if [ -n "$list" ]; then printf '%s' "$list"; else echo "  none"; fi
+    echo "  kept: the data, the TPC-H tables and the CSV exports under \$DATA_DIR/bench/results/"
+    if [ "$foreign" -eq 1 ]; then
+      echo "bench-reset: a container outside the ${project} project uses the volume; remove it yourself first." >&2
       exit 1
     fi
-    before="$(docker compose --profile bench ps -a -q bench-runner)"
-    docker compose --profile bench create bench-runner
-    after="$(docker compose --profile bench ps -a -q bench-runner)"
-    if [ "$before" = "$after" ]; then echo "bench-runner: already up to date"; else echo "bench-runner: created"; fi
+    if [ "$dry" -eq 1 ]; then echo "--dry-run: nothing was changed."; exit 0; fi
+    if [ "$yes" -ne 1 ]; then
+      read -r -p "Type bench-reset to confirm: " answer
+      [ "$answer" = bench-reset ] || { echo "Aborted."; exit 1; }
+    fi
+    [ "$(docker compose --profile '*' ps --status running --format '{{ "{{.Health}}" }}' spark-connect)" = healthy ] \
+      || { echo "Spark Connect is not running and healthy: run 'just up' first." >&2; exit 1; }
+    scripts/check-pins.sh
+    scripts/ci/build-plan.sh ensure bench
+    while IFS=' ' read -r id name; do
+      [ -z "$id" ] || docker rm -f "$id" >/dev/null
+    done <<<"$containers"
+    # The volume first: when it cannot be removed the table is still in place.
+    while IFS= read -r volume; do
+      [ -z "$volume" ] || docker volume rm "$volume" >/dev/null
+    done <<<"$volumes"
+    docker compose --profile bench run --rm --no-deps -T bench-load reset
+    # `compose run` declared the (empty) volume again; the next round or load creates what it needs.
+    while IFS= read -r volume; do
+      [ -z "$volume" ] || docker volume rm "$volume" >/dev/null 2>&1 || true
+    done <<<"$volumes"
+    echo "bench-reset: done. The next round creates the table and the volume again."
 
 # Generates the TPC-H data of the engine lab at scale factor 1 (the default) or 10 (about 10 GB of files
 # in all: the staging volume and the copy in RustFS; minutes on an NVMe disk) and makes it the one input of every engine: the Parquet files in the volume
@@ -432,7 +615,8 @@ clean *flags: _env
 
     if [ "$data" -eq 1 ]; then
       # Validate everything before any destructive action.
-      raw="$(sed -n 's/^DATA_DIR=//p' .env | head -n 1)"; raw="${raw:-./data}"
+      . scripts/env-setting.sh
+      raw="$(setting DATA_DIR)"; raw="${raw:-./data}"
       d="$(realpath -m -- "$raw")"
       repo="$(pwd -P)"; home="$(realpath -m -- "${HOME:-/nonexistent}")"
       if [ -z "$d" ] || [ "$d" = "/" ] || [ "$d" = "$home" ] || [ "$d" = "$repo" ] \

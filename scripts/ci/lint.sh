@@ -16,7 +16,8 @@
 #                      (without it apt exits 0 when the archive cannot be reached)
 #   versions = versions.env format, pairs, Renovate; its deny-list of environment-changing
 #              keys has a built-in self-test
-#   conf     = no runtime-download settings in conf/spark and conf/hive
+#   conf     = no runtime-download settings in conf/spark and conf/hive; the Trino configs carry the shared
+#              secret and the scenario files differ from the defaults only in the memory keys
 #   pins     = the check-pins.sh security-guard tests; relock = uv lock reproducibility
 #   (the network checks of versions.env live in scripts/ci/check-pins-remote.sh)
 set -euo pipefail
@@ -150,7 +151,48 @@ check_conf() {
     echo "conf: forbidden runtime-download setting (CLAUDE.md rule 2)" >&2
     return 1
   fi
-  echo "conf: ok (no spark.jars.packages/repositories/ivy*, no metastore.jars=maven in conf/spark, conf/hive, pipelines, dags)"
+  check_trino_conf
+  check_bench_reset_order
+  echo "conf: ok (no spark.jars.packages/repositories/ivy*, no metastore.jars=maven in conf/spark, conf/hive, pipelines, dags; Trino configs: shared secret, scenario files differ only in the memory keys)"
+}
+
+# `just bench-reset` removes the volume BEFORE it drops the table: a volume that cannot be removed then leaves the rows in
+# place instead of a half-deleted state. Checked on the order of the two commands in the recipe.
+check_bench_reset_order() {
+  local volume table
+  volume="$(awk '/^bench-reset/ {on = 1} on && /docker volume rm/ {print NR; exit}' justfile)"
+  table="$(awk '/^bench-reset/ {on = 1} on && /bench-load reset/ {print NR; exit}' justfile)"
+  if [ -z "$volume" ] || [ -z "$table" ] || [ "$volume" -ge "$table" ]; then
+    echo "conf: justfile bench-reset must remove the volume before it drops the table (lines ${volume:-?} and ${table:-?})" >&2
+    return 1
+  fi
+}
+
+# The Trino files of an engine-lab scenario (conf/trino-scenario, mounted over /etc/trino in place of the defaults by
+# `just bench-scenario`): every config.properties that is mounted carries the internal-communication shared secret
+# (without it the internal endpoints of Trino accept any caller of the client network), and the scenario files differ
+# from conf/trino only in the memory keys (a copied line that drifted would run the benchmark on another Trino).
+check_trino_conf() {
+  local f failed=0 secret='^internal-communication\.shared-secret=\$\{ENV:TRINO_SHARED_SECRET\}[[:space:]]*$'
+  for f in conf/trino/config.properties conf/trino-scenario/config.properties; do
+    if ! grep -Eq "$secret" "$f"; then
+      echo "conf: $f lacks internal-communication.shared-secret=\${ENV:TRINO_SHARED_SECRET}" >&2
+      failed=1
+    fi
+  done
+  # Comments and blank lines aside, the lines that are not memory settings must be the same.
+  trino_lines() { grep -vE '^[[:space:]]*(#|$)' "$1" | grep -vE "$2" || true; }
+  if ! diff <(trino_lines conf/trino/config.properties '^(query\.max-memory|query\.max-memory-per-node|memory\.heap-headroom-per-node)=') \
+    <(trino_lines conf/trino-scenario/config.properties '^(query\.max-memory|query\.max-memory-per-node|memory\.heap-headroom-per-node)=') >&2; then
+    echo "conf: conf/trino-scenario/config.properties differs from conf/trino/config.properties outside the memory keys" >&2
+    failed=1
+  fi
+  if ! diff <(trino_lines conf/trino/jvm.config '^-(Xms|Xmx|XX:InitialRAMPercentage|XX:MaxRAMPercentage)') \
+    <(trino_lines conf/trino-scenario/jvm.config '^-(Xms|Xmx|XX:InitialRAMPercentage|XX:MaxRAMPercentage)') >&2; then
+    echo "conf: conf/trino-scenario/jvm.config differs from conf/trino/jvm.config outside the heap size" >&2
+    failed=1
+  fi
+  return "$failed"
 }
 
 # Re-lock every uv project with the pinned uv in the pinned Python and fail on any

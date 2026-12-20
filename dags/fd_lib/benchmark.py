@@ -21,9 +21,12 @@ THE RUNNER IS NOT A CHILD OF AIRFLOW. It is a container of its own, so:
 * A started round claims the writers' slot of the Spark sessions too (`fd_lib.spark.claim_writer_session`): a
   new round cancels the last writer's work first, so nothing writes while the benchmark is measured.
 
-THIS IS A PLACEHOLDER PATH: the benchmark runner of task 4.3 replaces the placeholder container; the operator
-stays. A START CARRIES NO PARAMETERS: a round is described by a file of the repository (phase 4), never by the DAG
-run's `conf`, so nobody who can trigger the DAG can change what the container runs.
+THE RUNNER IS THE ENGINE LAB'S (compose/bench.yaml, task 4.3): one container per scenario, `flumendata-bench-runner-1`
+(4x4) and `flumendata-bench-runner-2-1` (4x8), whose command is a round of bench/rounds. A START CARRIES NO PARAMETERS:
+a round is described by a file of the repository, never by the DAG run's `conf`, so nobody who can trigger the DAG can
+change what the container runs. The runner's exit code is the result: 0 the round ran, 1 an answer was invalid or an
+engine had no good result, 2 the round was refused (the live Spark cluster or Trino is not at the scenario's budget,
+the data is not the reference, or another round is running), 3 the round file is wrong.
 """
 
 from __future__ import annotations
@@ -127,8 +130,16 @@ class BenchmarkRunnerOperator(BaseOperator):
         self._copy_log(started_at)
         self._forget_round()
         result = {"exit_code": code, "started_at": started_at, "finished_at": state.get("FinishedAt")}
-        if state.get("OOMKilled"):
+        if state.get("OOMKilled") and code != 0:
             raise AirflowFailException(f"the runner was killed for lack of memory (exit code {code})")
+        if state.get("OOMKilled"):
+            # Docker marks the container when the kernel killed ANY process in it: a query child that used more than
+            # the scenario's memory is a RESULT (an error row of that engine and query), not a failed round. The round
+            # itself ended with exit code 0.
+            self.log.warning(
+                "runner: a process of the container was killed for lack of memory (a query that did not fit the "
+                "scenario's memory: its row says so); the round itself ended with exit code 0"
+            )
         if code != 0:
             raise AirflowFailException(f"the runner exited with code {code}")
         self.log.info("runner: exit code 0")

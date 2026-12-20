@@ -38,12 +38,21 @@ class SparkConnectEngine(PySparkSqlEngine):
         return super().execute_sql(sql)
 
     def scenario_applied(self) -> bool:
-        """True when the cluster's total cores (`spark.cores.max`) are the scenario's CPUs (4: one worker, 8: two).
+        """True when the CPU limit of the driver container (`spark.flumendata.driver.cpus`, which the server carries in
+        its SparkConf) and the cores of an executor are the scenario's (`bench/scenarios/<name>.env`).
 
-        A value that cannot be read is not a confirmation. Cores only: the runner's REST check of task 4.3 (Spark
-        master: workers, cores, memory) is authoritative and overrides this field."""
-        cores = self.conf_values(("spark.cores.max",))["spark.cores.max"]
-        return cores is not None and cores.isdigit() and int(cores) == self.scenario.cpus
+        A value that cannot be read is not a confirmation. The runner's check of task 4.3 (`cluster.check_spark`:
+        workers, cores, memory and swap of every worker, driver) is authoritative and overrides this field."""
+        from flumendata_bench.cluster import DRIVER_CPUS_KEY
+
+        try:
+            layout = self.scenario.spark_layout()
+        except ValueError:
+            return False
+        values = self.conf_values((DRIVER_CPUS_KEY, "spark.executor.cores"))
+        return values[DRIVER_CPUS_KEY] == str(layout.driver_cpus) and values["spark.executor.cores"] == str(
+            layout.cores_per_worker
+        )
 
     def versions(self) -> dict[str, str]:
         import pyspark
@@ -60,8 +69,9 @@ class SparkConnectEngine(PySparkSqlEngine):
                     "spark.sql.adaptive.enabled",
                     "spark.executor.memory",
                     "spark.executor.cores",
-                    "spark.cores.max",
+                    "spark.flumendata.driver.cpus",
                     "spark.driver.memory",
+                    "spark.dynamicAllocation.minExecutors",
                 )
             ),
             "reads": "lazy: every query reads the external Parquet tables",

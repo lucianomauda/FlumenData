@@ -42,12 +42,26 @@
 #       only `none`; no `use_api_socket`, no `volumes_from`; exactly one network
 #       is named flumendata_internal, it is `internal: true`, and only airflow
 #       and docker-socket-proxy join it (the proxy joins nothing else); the proxy
-#       has exactly the expected command and its one mount; bench-runner
-#       publishes nothing and is not privileged, not root, with no cap_add;
+#       has exactly the expected command (the two exact runner names) and its
+#       one mount; bench-runner, bench-runner-2 and bench-load run the engine-lab
+#       image (by name, so a change of image cannot switch the rules off), publish
+#       nothing and are not privileged, not root, with no cap_add;
 #       bench-datagen (the TPC-H data generator) publishes nothing, is not
 #       privileged, not root, has no cap_add, cap_drop ALL, a read-only root,
 #       only the default network, and neither the RustFS root account nor the
-#       read-only benchmark key in its environment.
+#       read-only benchmark key in its environment;
+#       every service on the engine-lab image (the generator, bench-runner,
+#       bench-runner-2, bench-load) runs as exactly 10004:10004 with
+#       no-new-privileges, a read-only root, cap_drop ALL, only the default
+#       network, sized tmpfs, and at most the one bind mount ./bench read-only
+#       (its source exactly <project>/bench, also for the tests container);
+#       and, except the generator, holds no secret but the read-only benchmark
+#       key (the loader none), by name and by resolved value against every
+#       value that scripts/gen-secrets.sh generates, searched in EVERY line of
+#       the resolved service (embedded values, command, entrypoint, labels,
+#       healthcheck; names printed, never values);
+#   (e) .env defines a variable that only `just bench-scenario` sets (SCENARIO_ONLY
+#       below: the budget of a benchmark scenario must never be permanent).
 #       Only keys and verdicts are printed, never resolved values (secrets).
 #
 # Usage: scripts/check-pins.sh        (needs .env for parts (b) and (c) of .env)
@@ -104,30 +118,12 @@ for g in "${guarded[@]}"; do
   fi
 done
 
-# Lines of .env that define a key, in every form Compose accepts: "KEY=", "KEY:",
-# "export KEY=" and leading whitespace (the same pattern as part (a) above).
-env_defs() {
-  [ -f .env ] || return 0
-  grep -E "^[[:space:]]*(export[[:space:]]+)?${1}[[:space:]]*[=:]" .env || true
-}
-
-# Effective value of a setting, as Compose reads it: the process environment wins
-# over .env, and within .env the LAST definition wins. The value is trimmed, a
-# trailing " # comment" of an unquoted value is dropped and one pair of quotes removed.
-setting() {
-  if [ -n "${!1+x}" ]; then printf '%s' "${!1}"; return; fi
-  local line v
-  line="$(env_defs "$1" | tail -n 1)"
-  [ -n "$line" ] || return 0
-  v="${line#*[=:]}"
-  v="$(sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' <<<"$v")"
-  case "$v" in
-    \"*\") v="${v#\"}"; v="${v%\"}" ;;
-    \'*\') v="${v#\'}"; v="${v%\'}" ;;
-    *) v="$(sed -e 's/[[:space:]]\{1,\}#.*$//' -e 's/[[:space:]]*$//' <<<"$v")" ;;
-  esac
-  printf '%s' "$v"
-}
+# env_defs (the lines of .env that define a key, in every form Compose accepts: "KEY=", "KEY:", "export KEY=" and
+# leading whitespace, the same pattern as part (a) above) and setting (the effective value as Compose reads it: the
+# process environment wins over .env, the LAST definition within .env wins) live in scripts/env-setting.sh, which the
+# recipes that read DATA_DIR use as well.
+# shellcheck source=scripts/env-setting.sh
+. scripts/env-setting.sh
 
 # A guarded setting must be defined at most once: with two definitions the one the
 # guard reads and the one Compose uses could differ.
@@ -135,6 +131,23 @@ for g in "${guarded[@]}"; do
   n="$(env_defs "$g" | wc -l)"
   if [ "$n" -gt 1 ]; then
     echo "check-pins: $g is defined $n times in .env; define it once" >&2
+    bad=1
+  fi
+done
+
+# Variables that only `just bench-scenario` (and the bench recipes) set, in the environment of ONE command: in .env they
+# would be permanent, `just up` could never restore the defaults, and a round would run on a stack nobody sized. The
+# knobs a user may set (SPARK_WORKER_CORES, SPARK_WORKER_MEM_LIMIT, SPARK_EXECUTOR_MEMORY, RUSTFS_MEM_LIMIT, ...) are
+# not in this list.
+SCENARIO_ONLY=(
+  BENCH_SCENARIO BENCH_RUSTFS_MEM_LIMIT BENCH_GIT_COMMIT BENCH_GIT_DIRTY BENCH_PACKAGE_SHA256 BENCH_IMAGE
+  BENCH_IMAGE_REVISION SPARK_CONNECT_MEM_LIMIT SPARK_CONNECT_MEMSWAP_LIMIT SPARK_CONNECT_CPUS SPARK_DRIVER_MEMORY
+  SPARK_WORKER_MEMSWAP_LIMIT SPARK_WORKER_CPUS TRINO_MEM_LIMIT TRINO_MEMSWAP_LIMIT TRINO_CPUS TRINO_JVM_CONFIG
+  TRINO_CONFIG_PROPERTIES
+)
+for s in "${SCENARIO_ONLY[@]}"; do
+  if [ -n "$(env_defs "$s")" ]; then
+    echo "check-pins: .env defines $s, which only 'just bench-scenario' sets (in the environment of one command); remove it" >&2
     bad=1
   fi
 done
@@ -166,7 +179,7 @@ AUTH_SERVICES="rustfs,jupyterlab,superset,airflow,caddy,gateway"
 # Never published, whatever the host_ip: services (regex) and ports.
 # docker-socket-proxy (no authentication, a Docker API behind it) and its ports 2375/2376 are never published;
 # bench-runner is started through that proxy and never published either.
-NEVER_SERVICES='^(postgres|postgres-init|hive-metastore|storage-init|superset-init|airflow-init|tests|pipeline|docker-socket-proxy|bench-runner|bench-datagen|spark-worker-[0-9]+)$'
+NEVER_SERVICES='^(postgres|postgres-init|hive-metastore|storage-init|superset-init|airflow-init|tests|pipeline|docker-socket-proxy|bench-runner|bench-runner-2|bench-load|bench-datagen|spark-worker-[0-9]+)$'
 NEVER_PORTS="5432 9083 7077 6066 8081 7078 7079 4040 2375 2376"
 # The command of docker-socket-proxy, one flag per line (compose/orchestration.yaml). The allowlist is the two
 # patterns: an exact container name, an anchored path. Any other flag (a wider -allowPOST, -allowfrom=0.0.0.0/0,
@@ -177,8 +190,18 @@ PROXY_COMMAND='-listenip=0.0.0.0
 -allowhealthcheck
 -watchdoginterval=10
 -loglevel=INFO
--allowGET=^/containers/flumendata-bench-runner-1/(json|logs)$$
--allowPOST=^/containers/flumendata-bench-runner-1/(start|stop)$$'
+-allowGET=^/containers/(flumendata-bench-runner-1|flumendata-bench-runner-2-1)/(json|logs)$$
+-allowPOST=^/containers/(flumendata-bench-runner-1|flumendata-bench-runner-2-1)/(start|stop)$$'
+# Every secret that scripts/gen-secrets.sh generates, with its value from the process environment or .env (the way Compose
+# reads it): the service of the engine lab that is not the data generator may hold the read-only benchmark key and nothing else.
+# The values go to awk through its environment and are never printed (the verdicts name the variable and the secret).
+SECRET_PAIRS=""
+if [ -f scripts/gen-secrets.sh ]; then
+  while IFS= read -r secret_name; do
+    secret_value="$(setting "$secret_name")"
+    if [ "${#secret_value}" -ge 8 ]; then SECRET_PAIRS+="${secret_name}=${secret_value}"$'\n'; fi
+  done < <(sed -n 's/^  "\([A-Z][A-Z0-9_]*\):[a-z0-9]*"$/\1/p' scripts/gen-secrets.sh)
+fi
 # Where a bind mount, a device or a file may come from: the project directory (this script runs in it) and DATA_DIR.
 # DATA_DIR is made absolute the way Compose reads it (relative to the project directory).
 data_dir="$(setting DATA_DIR)"
@@ -187,7 +210,7 @@ DATA_ROOT="$(sed -e 's|/\./|/|g' -e 's|/\.$||' -e 's|/*$||' <<<"$DATA_ROOT")"
 
 # Verdicts on the resolved configuration; prints "service: problem" lines, never values.
 resolved_verdicts() {
-  PROXY_COMMAND="$PROXY_COMMAND" awk -v proj="$PWD" -v data="$DATA_ROOT" -v auth="$AUTH_SERVICES" -v never_svc="$NEVER_SERVICES" -v never_ports="$NEVER_PORTS" '
+  PROXY_COMMAND="$PROXY_COMMAND" SECRET_PAIRS="$SECRET_PAIRS" awk -v proj="$PWD" -v data="$DATA_ROOT" -v auth="$AUTH_SERVICES" -v never_svc="$NEVER_SERVICES" -v never_ports="$NEVER_PORTS" '
     # A host path is allowed when it is written plainly (absolute, no `..` or `.` component, no `//`) and lies
     # inside the project directory or DATA_DIR (never the directory itself).
     function path_ok(p) {
@@ -204,6 +227,10 @@ resolved_verdicts() {
             if (v_target != "/var/run/docker.sock" || !v_ro || v_src !~ /^\/[^ ]*\.sock$/ || v_src ~ /\/\.\.?(\/|$)|\/\//)
               print svc ": its one mount must be the Docker socket on /var/run/docker.sock, read-only"
           } else if (!path_ok(v_src)) print svc ": the bind mount on " v_target " does not come from inside the project directory or DATA_DIR (or is written with .., // or a . component)"
+          # A service of the engine lab image (the data generator and the benchmark runners): named volumes only, the one
+          # bind mount the harness code (./bench on /opt/bench/harness, read-only).
+          else if (bi_img && !(v_target == "/opt/bench/harness" && v_ro && v_src == proj "/bench"))
+            print svc ": a service of the engine-lab image may bind-mount only ./bench on /opt/bench/harness read-only (found " v_target ")"
         }
       }
       v_open = 0; v_type = ""; v_src = ""; v_target = ""; v_ro = 0
@@ -226,7 +253,8 @@ resolved_verdicts() {
     # test code with the workload key: read-only root, no capabilities (cap_drop ALL, no cap_add),
     # not privileged, not root, only the default (client) network, no Docker socket and exactly one
     # bind mount, ./tests (the tests directory of the repository) on /tests, read-only (plus ./dags on /dags,
-    # read-only, for the tests of the DAG helpers, and nothing else).
+    # read-only, for the tests of the DAG helpers, and ./bench on /bench, read-only, for the test of the results loader,
+    # and nothing else).
     # The Declarative Pipelines client (`pipeline`, a Spark Connect client run by
     # `just pipeline-run`) gets the same guard, with ./pipelines on /pipelines as its one mount.
     function guarded(s) { return s == "tests" || s == "pipeline" }
@@ -238,6 +266,8 @@ resolved_verdicts() {
         if (b_target == "/" d && b_ro && b_src ~ ("/" d "$")) { t_goodbinds++; t_main++ }
         # The unit tests of the DAG helpers (tests/test_12_retry_helper.py) import dags/fd_lib: read-only, nothing else.
         else if (svc == "tests" && b_target == "/dags" && b_ro && b_src ~ /\/dags$/) t_goodbinds++
+        # The loader of the benchmark results (tests/test_14_bench_results.py imports bench/flumendata_bench/load.py): read-only.
+        else if (svc == "tests" && b_target == "/bench" && b_ro && b_src == proj "/bench") t_goodbinds++
       }
       b_open = 0; b_type = ""; b_target = ""; b_src = ""; b_ro = 0
     }
@@ -248,13 +278,57 @@ resolved_verdicts() {
       if (t_priv) print svc ": must not be privileged"
       if (t_root) print svc ": must not run as root (user " t_user ")"
       if (t_net != "") print svc ": joins the network(s)" t_net " (only default, the client network, is allowed)"
-      if (t_binds != t_goodbinds || t_main != 1) print svc ": must have ./" want_dir() " on /" want_dir() " read-only as its bind mount" (svc == "tests" ? ", and only ./dags on /dags read-only besides" : "") " (found " t_binds ", valid " t_goodbinds ", main " t_main ")"
+      if (t_binds != t_goodbinds || t_main != 1) print svc ": must have ./" want_dir() " on /" want_dir() " read-only as its bind mount" (svc == "tests" ? ", and only ./dags on /dags and ./bench on /bench read-only besides" : "") " (found " t_binds ", valid " t_goodbinds ", main " t_main ")"
       if (!t_ro) print svc ": the root filesystem must be read_only"
       if (!t_capall) print svc ": cap_drop must contain ALL"
       if (t_sock) print svc ": mounts the Docker socket"
     }
+    # Every service on the engine-lab image (flumendata.local/bench: the data generator `bench-datagen`, the runners
+    # `bench-runner` and `bench-runner-2`, the loader `bench-load`; conditions C1, C3 and C4 of the 4.1 review and H11):
+    # exactly uid 10004:10004, no-new-privileges, read-only root, cap_drop ALL, no cap_add, not privileged, the client
+    # network only, every tmpfs sized. Except the data generator (which writes with the workload key), a service of the
+    # image holds the read-only benchmark key at most (the loader not even that) and no other secret: by NAME (the
+    # S3_*, RUSTFS_*, AWS_* credentials, database passwords, shared secrets) and by VALUE (no variable may hold the value of
+    # a secret of scripts/gen-secrets.sh under another name). Verdicts name the variable and the secret, never a value.
+    function check_bench(   i, kv, name, val, sn, own) {
+      # The services the proxy lets Airflow start (the runners), the loader and the generator are on the engine-lab
+      # image, whatever else changes: the rules below (and the by-name rules at the end of this file) are about it.
+      if (svc ~ /^bench-(runner(-2)?|load|datagen)$/ && !bi_img) print svc ": must run the engine-lab image flumendata.local/bench:<SPARK_VERSION> (the rules of its credentials and mounts are written for it)"
+      if (!bi_img || svc == "") return
+      if (bi_user != "10004:10004") print svc ": must run as exactly 10004:10004 (found \"" bi_user "\")"
+      if (!bi_nnp) print svc ": security_opt must contain no-new-privileges:true"
+      if (!bi_ro) print svc ": the root filesystem must be read_only"
+      if (!bi_capall) print svc ": cap_drop must contain ALL"
+      if (bi_capadd) print svc ": cap_add is not allowed"
+      if (bi_priv) print svc ": must not be privileged"
+      if (bi_net != "") print svc ": joins the network(s)" bi_net " (only default, the client network, is allowed)"
+      if (bi_tmpfs_bad) print svc ": every tmpfs must have a size"
+      if (svc == "bench-datagen") return
+      for (i = 0; i < bi_nenv; i++) {
+        split(bi_env[i], kv, "\t"); name = kv[1]; val = kv[2]
+        own = (svc != "bench-load" && (name == "BENCH_S3_ACCESS_KEY" || name == "BENCH_S3_SECRET_KEY"))
+        if (!own && name ~ /^(S3_|RUSTFS_|AWS_ACCESS|AWS_SECRET|AWS_SESSION|SPARK_AUTH|TRINO_SHARED|POSTGRES|METASTORE|SUPERSET|AIRFLOW|JUPYTER|BENCH_S3_ACCESS|BENCH_S3_SECRET)/)
+          print svc ": must not receive " name " (a runner holds only the read-only benchmark key; the loader no key)"
+      }
+      # By VALUE, in every line of the resolved service (environment, command, entrypoint, labels, healthcheck: the
+      # proxy returns all of them to a DAG): no secret of gen-secrets.sh may appear, embedded in a longer text too, but
+      # the benchmark key on its own environment line of a runner.
+      for (i = 0; i < blk_n; i++) for (sn in sval) {
+        if (index(blk[i], sval[sn]) == 0) continue
+        if (svc != "bench-load" && (sn == "BENCH_S3_ACCESS_KEY" || sn == "BENCH_S3_SECRET_KEY") && blk[i] ~ ("^      " sn ":")) continue
+        print svc ": a line of its resolved configuration holds the value of the secret " sn " (only BENCH_S3_ACCESS_KEY and BENCH_S3_SECRET_KEY may carry the benchmark key, on a runner, as their own environment entries)"
+      }
+    }
+    BEGIN {
+      n_sp = split(ENVIRON["SECRET_PAIRS"], sp_lines, "\n")
+      for (i = 1; i <= n_sp; i++) if (index(sp_lines[i], "=") > 1) {
+        k = substr(sp_lines[i], 1, index(sp_lines[i], "=") - 1); sval[k] = substr(sp_lines[i], index(sp_lines[i], "=") + 1)
+      }
+    }
     /^services:/ { ins = 1; top = "services"; next }
-    /^[A-Za-z]/ { flush(); check_tests(); svc = ""; ins = 0; top = $1; sub(/:.*/, "", top) }
+    /^[A-Za-z]/ { flush(); check_tests(); check_bench(); svc = ""; ins = 0; top = $1; sub(/:.*/, "", top) }
+    # Every line of the resolved service, for the by-value secret check of check_bench() (the lines are never printed).
+    ins && svc != "" { blk[blk_n++] = $0 }
     # The Docker socket is named nowhere in the resolved configuration but in the one mount of the proxy.
     /docker\.sock/ && !(svc == "docker-socket-proxy" && sect == "volumes") { print (svc == "" ? "(top level)" : svc) ": names docker.sock (only the one mount of docker-socket-proxy may)" }
     # Top level: host paths of volumes (driver_opts device) and of configs and secrets (file) follow the
@@ -269,7 +343,7 @@ resolved_verdicts() {
     top == "networks" && /^  [A-Za-z0-9_.-]+:/ { nkey = $1; sub(/:$/, "", nkey) }
     top == "networks" && /^    name:/ { nname[nkey] = unquote($2) }
     top == "networks" && /^    internal:[ ]*true/ { ninternal[nkey] = 1 }
-    ins && /^  [A-Za-z0-9_.-]+:[ ]*$/ { flush(); check_tests(); svc = $1; sub(/:$/, "", svc); seen[svc] = 1; sect = ""; n_svc++; t_ro = 0; t_capall = 0; t_sock = 0; t_binds = 0; t_goodbinds = 0; t_main = 0; t_capadd = 0; t_priv = 0; t_root = 0; t_user = ""; t_net = ""; b_open = 0; b_type = ""; b_target = ""; b_src = ""; b_ro = 0; next }
+    ins && /^  [A-Za-z0-9_.-]+:[ ]*$/ { flush(); check_tests(); check_bench(); bi_img = 0; bi_user = ""; bi_nnp = 0; bi_ro = 0; bi_capall = 0; bi_capadd = 0; bi_priv = 0; bi_net = ""; bi_tmpfs_bad = 0; bi_nenv = 0; blk_n = 0; svc = $1; sub(/:$/, "", svc); seen[svc] = 1; sect = ""; n_svc++; t_ro = 0; t_capall = 0; t_sock = 0; t_binds = 0; t_goodbinds = 0; t_main = 0; t_capadd = 0; t_priv = 0; t_root = 0; t_user = ""; t_net = ""; b_open = 0; b_type = ""; b_target = ""; b_src = ""; b_ro = 0; next }
     ins && guarded(svc) &&/^    read_only:[ ]*true/ { t_ro = 1 }
     ins && guarded(svc) &&sect == "cap_drop" && /^      - ["\047]?ALL["\047]?[ ]*$/ { t_capall = 1 }
     ins && guarded(svc) &&sect == "volumes" && /docker\.sock/ { t_sock = 1 }
@@ -297,10 +371,11 @@ resolved_verdicts() {
     ins && svc == "docker-socket-proxy" && /^    privileged:[ ]*true/ { print svc ": must not be privileged" }
     ins && svc == "docker-socket-proxy" && /^    read_only:[ ]*true/ { px_ro = 1 }
     ins && svc == "docker-socket-proxy" && sect == "cap_drop" && /^      - ["\047]?ALL["\047]?[ ]*$/ { px_capall = 1 }
-    # bench-runner: the container the proxy lets Airflow start. Its mounts follow the general rule above.
-    ins && svc == "bench-runner" && /^    privileged:[ ]*true/ { print svc ": must not be privileged" }
-    ins && svc == "bench-runner" && /^    user:/ { split(unquote($2), bu, ":"); if (bu[1] == "" || bu[1] == "0" || bu[1] == "root") print svc ": must not run as root" }
-    ins && svc == "bench-runner" && sect == "cap_add" && /^      - / { print svc ": cap_add is not allowed" }
+    # bench-runner and bench-runner-2 (the containers the proxy lets Airflow start) and bench-load: by NAME, so that a
+    # change of image cannot switch the rules of check_bench() off. Their mounts follow the general rule above.
+    ins && svc ~ /^bench-(runner(-2)?|load)$/ && /^    privileged:[ ]*true/ { print svc ": must not be privileged" }
+    ins && svc ~ /^bench-(runner(-2)?|load)$/ && /^    user:/ { split(unquote($2), bu, ":"); if (bu[1] == "" || bu[1] == "0" || bu[1] == "root") print svc ": must not run as root" }
+    ins && svc ~ /^bench-(runner(-2)?|load)$/ && sect == "cap_add" && /^      - / { print svc ": cap_add is not allowed" }
     # bench-datagen (the TPC-H data generator of `just bench-data`, task 4.1): a client of RustFS and Spark Connect with
     # the workload key. Not privileged, not root, no cap_add, cap_drop ALL, read-only root, the client network only,
     # and neither the RustFS root account nor the read-only benchmark key in its environment. Its volume is a named
@@ -330,6 +405,21 @@ resolved_verdicts() {
     ins && guarded(svc) &&sect == "volumes" && /^        target:/ { b_target = $2 }
     ins && guarded(svc) &&sect == "volumes" && /^        source:/ { b_src = $2 }
     ins && guarded(svc) &&sect == "volumes" && /^        read_only:[ ]*true/ { b_ro = 1 }
+    # The facts check_bench() judges at the end of each service (the keys come in alphabetical order, so `image:` is
+    # known before `networks:`... but not before `environment:`: the verdicts are given when the service ends).
+    ins && /^    image:/ { if (unquote($2) ~ /^flumendata\.local\/bench:/) bi_img = 1 }
+    ins && /^    user:/ { bi_user = unquote($2) }
+    ins && /^    read_only:[ ]*true/ { bi_ro = 1 }
+    ins && /^    privileged:[ ]*true/ { bi_priv = 1 }
+    ins && sect == "cap_drop" && /^      - ["\047]?ALL["\047]?[ ]*$/ { bi_capall = 1 }
+    ins && sect == "cap_add" && /^      - / { bi_capadd = 1 }
+    ins && sect == "security_opt" && /^      - ["\047]?no-new-privileges:true["\047]?[ ]*$/ { bi_nnp = 1 }
+    ins && sect == "networks" && /^      [A-Za-z0-9_.-]+:/ { bn = $1; sub(/:$/, "", bn); if (bn != "default") bi_net = bi_net " " bn }
+    ins && sect == "tmpfs" && /^      - / && !/size=/ { bi_tmpfs_bad = 1 }
+    ins && sect == "environment" && /^      [A-Za-z0-9_]+:/ {
+      bk = $1; sub(/:$/, "", bk); bv = $0; sub(/^      [A-Za-z0-9_]+:[ ]*/, "", bv)
+      bi_env[bi_nenv++] = bk "\t" unquote(bv)
+    }
     # network_mode: only none (host exposes every listener, service:/container: joins the network of another service).
     ins && /^    network_mode:/ { mode = unquote($2); if (mode != "none") print svc ": network_mode " mode " is not allowed (only none)" }
     ins && /^    [A-Za-z_]+:/ { flush(); sect = $1; sub(/:.*/, "", sect); next }
@@ -348,7 +438,7 @@ resolved_verdicts() {
       next
     }
     END {
-      flush(); check_tests()
+      flush(); check_tests(); check_bench()
       if (n_svc == 0) print "the resolved configuration has no services"
       # Networks by resolved name: exactly one is flumendata_internal, it is internal, airflow and the proxy only.
       for (n in nname) if (nname[n] == "flumendata_internal") { n_int++; ikey = n }

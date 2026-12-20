@@ -17,6 +17,8 @@ as an error.
 `run_kind` of a line:
     cold            the first execution of the process (caches of the OS, of the engine and of the JIT are empty);
                     with `--isolate` the first execution of EVERY query, because every query has a process of its own;
+                    for the servers (Spark Connect, Trino) the first run of the query in a new client session, on a
+                    server that has already run SQL (the untimed warm-up of the round driver before the engine's turn);
     first_of_query  in one process, the first execution of a query after the first query (the engine is warmed up by
                     the earlier queries, this query's own data and plan are not);
     warm            the second and later repetitions of a query.
@@ -39,9 +41,10 @@ import traceback
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
+from pathlib import Path
 from typing import Any, TextIO
 
-from flumendata_bench import __version__, catalogue, redact, validate
+from flumendata_bench import __version__, catalogue, redact, util, validate
 from flumendata_bench.engines import ENGINES, EXPERIMENTAL, engine_class
 from flumendata_bench.measure import Meter, cgroup_memory_peak_mib
 from flumendata_bench.provenance import provenance
@@ -109,8 +112,16 @@ def _install_scrubbing_excepthooks() -> None:
     def thread_hook(args: Any) -> None:
         hook(args.exc_type, args.exc_value, args.exc_traceback)
 
+    def unraisable(args: Any) -> None:
+        # A destructor or a callback that fails after the `with` of the scrubbing pipe has ended: fd 2 is the real
+        # stderr again, so the text is scrubbed here.
+        head = f"Exception ignored in: {args.object!r}\n" if args.object is not None else ""
+        text = head + "".join(traceback.format_exception(args.exc_type, args.exc_value, args.exc_traceback))
+        sys.stderr.write(redact.scrub(text))
+
     sys.excepthook = hook
     threading.excepthook = thread_hook
+    sys.unraisablehook = unraisable
 
 
 def _claim_stdout() -> TextIO:
@@ -134,7 +145,7 @@ def _source(args: argparse.Namespace) -> DataSource:
 def _common(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--scale", type=float, default=1, help="TPC-H scale factor (1 or 10; 0.01 for tests)")
     parser.add_argument("--queries", default="1-22", help="for example 1-22, 1,3,5-7 or all")
-    parser.add_argument("--scenario", default="4x4", help="<CPUs>x<GiB>: 4x4 or 8x8")
+    parser.add_argument("--scenario", default="4x4", help="<CPUs>x<GiB>: 4x4 or 4x8")
     parser.add_argument("--data-dir", help="read local files <dir>/<table>/<table>.parquet instead of RustFS (tests)")
     parser.add_argument("--no-validate", action="store_true", help="skip the comparison with the official answers")
     parser.add_argument("--run-id", default=os.environ.get("FD_BENCH_RUN_ID") or uuid.uuid4().hex[:12])
@@ -153,6 +164,32 @@ def _build_parser() -> argparse.ArgumentParser:
     agree.add_argument("--engines", default="duckdb,spark_connect", help="two engine names")
     _common(agree)
     sub.add_parser("engines", help="list the engines")
+    rnd = sub.add_parser("round", help="run a round (bench/rounds/<name>.yaml): what the runner containers run")
+    rnd.add_argument("round", help="the name of a file of bench/rounds, without .yaml")
+    rnd.add_argument("--scenario", default="4x4", help="<CPUs>x<GiB>: the budget of THIS container")
+    rnd.add_argument(
+        "--round-id", default=os.environ.get("FD_BENCH_ROUND_ID"), help="default: <UTC time>-<round>-<scenario>"
+    )
+    rnd.add_argument(
+        "--skip-preflight",
+        action="store_true",
+        help="tests only: do not check the container, the data and the servers",
+    )
+    rnd.add_argument(
+        "--data-dir",
+        help="tests only: read local files <dir>/<table>/<table>.parquet instead of RustFS (implies --skip-preflight)",
+    )
+    load = sub.add_parser("load", help="MERGE the result rows of the results volume into the Delta table bench.results")
+    load.add_argument("--results-dir", default=os.environ.get("FD_BENCH_RESULTS", "/results"))
+    load.add_argument(
+        "--reload",
+        action="store_true",
+        help="read every round of the volume, also the ones the table already holds complete (default: only new or "
+        "incomplete rounds)",
+    )
+    export = sub.add_parser("export", help="print bench.results as CSV on stdout")
+    export.add_argument("--table", default="bench.results")
+    sub.add_parser("reset", help="DROP the Delta table bench.results (`just bench-reset`)")
     return parser
 
 
@@ -180,6 +217,9 @@ def _base_record(args: argparse.Namespace, scenario: Scenario, engine: Any) -> d
         "money_type": engine.money_type,
         "source": engine.source.label,
         "scenario_applied": None,
+        # memory.peak of the container cannot be reset from inside: the figure of a line is the peak since the
+        # container started (the round driver reads it at the start and end of every engine, too).
+        "cgroup_memory_peak_scope": "container_cumulative",
     }
 
 
@@ -208,9 +248,18 @@ def _run_kind(executions: int, rep: int) -> str:
     return "first_of_query" if rep == 1 else "warm"
 
 
+def prefer_to_be_killed() -> None:
+    """Ask the kernel's OOM killer to take THIS process first (`oom_score_adj` 1000, allowed without privileges). The
+    process that runs a query is the one that should die when the budget is exceeded: its parent (the engine-level
+    process, then the round driver) holds the results and must survive to record the kill as a result."""
+    with contextlib.suppress(OSError):
+        Path("/proc/self/oom_score_adj").write_text("1000")
+
+
 def _run_in_process(args: argparse.Namespace, out: TextIO) -> int:
     scenario = Scenario.parse(args.scenario)
     scenario.apply_thread_environment()
+    prefer_to_be_killed()
     queries = catalogue.parse_query_list(args.queries)
     failed = False
     executions = 0
@@ -256,7 +305,7 @@ def _run_in_process(args: argparse.Namespace, out: TextIO) -> int:
 
     try:
         versions = engine.versions()
-        settings = engine.settings()
+        settings = util.without_process_ids(engine.settings())
     except Exception as exc:
         versions, settings = {}, {"error": redact.describe_error(exc)}
     try:
@@ -325,6 +374,18 @@ def _child_lines(text: str | bytes | None) -> list[dict[str, Any]]:
     return records
 
 
+def killed_row_applied(engine: Any) -> bool | None:
+    """`scenario_applied` of a row whose child process was killed: for an engine that runs in THIS container the
+    budget is this container's cgroup, so the row of the query that did not fit says that it ran under the scenario.
+    For a server (Spark cluster, Trino) the round driver's checks decide, so None here."""
+    if getattr(engine, "needs_stack", False):
+        return None
+    try:
+        return engine.scenario_applied()
+    except Exception:
+        return None
+
+
 def _run_isolated(args: argparse.Namespace, out: TextIO) -> int:
     scenario = Scenario.parse(args.scenario)
     queries = catalogue.parse_query_list(args.queries)
@@ -363,9 +424,16 @@ def _run_isolated(args: argparse.Namespace, out: TextIO) -> int:
         missing = [rep for rep in range(1, args.reps + 1) if rep not in seen]
         if missing:
             failed = True
-            _emit(out, {**base, "query": query, "query_variant": engine.query_variant(query), "rep": missing[0],
-                        "run_kind": "cold" if missing[0] == 1 else "warm", "status": "error", "stage": "process",
-                        "error": note or f"the child process produced no result for repetition {missing[0]}"})
+            # Every repetition that has no result is a row (a repetition after the one that killed the child never
+            # ran: it says so), so a killed query is as visible in the table as a slow one.
+            for rep in missing:
+                if rep == missing[0]:
+                    error = note or f"the child process produced no result for repetition {rep}"
+                else:
+                    error = f"not run: repetition {missing[0]} ended the child process ({note or 'no result'})"
+                _emit(out, {**base, "query": query, "query_variant": engine.query_variant(query), "rep": rep,
+                            "run_kind": "cold" if rep == 1 else "warm", "status": "error", "stage": "process",
+                            "scenario_applied": killed_row_applied(engine), "error": error})
         elif note:
             failed = True
     return 1 if failed else 0
@@ -441,6 +509,15 @@ def main(argv: list[str] | None = None) -> int:
     with _scrubbed_stderr():
         out = _claim_stdout()
         try:
+            if args.command == "round":
+                from flumendata_bench.runner import run_round
+
+                return run_round(args, out)
+            if args.command in ("load", "export", "reset"):
+                from flumendata_bench import load
+
+                handler = {"load": load.load_command, "export": load.export_command, "reset": load.reset_command}
+                return handler[args.command](args, out)
             if args.command == "agree":
                 return _agree(args, out)
             if args.isolate:

@@ -97,4 +97,7 @@ services:
       # is run (the DAG processor of Airflow reads dags/, so no test file lives there). scripts/check-pins.sh allows
       # exactly this second mount.
       - ./dags:/dags:ro
+      # The loader of the benchmark results (bench/flumendata_bench/load.py: standard library at import, Spark Connect
+      # at use) is imported by tests/test_14_bench_results.py: read-only, and nothing else of bench/ is run here.
+      - ./bench:/bench:ro
     command: ["pytest"]

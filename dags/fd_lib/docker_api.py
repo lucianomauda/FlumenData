@@ -1,7 +1,8 @@
 """The four calls the benchmark DAG makes to the Docker Engine API, through docker-socket-proxy.
 
 Airflow has no Docker client and no Docker socket. docker-socket-proxy (compose/orchestration.yaml) is the only
-way to the API, and it answers only these, on the one container `flumendata-bench-runner-1`:
+way to the API, and it answers only these, on the two containers `flumendata-bench-runner-1` (scenario 4x4) and
+`flumendata-bench-runner-2-1` (scenario 4x8):
 
     GET  /containers/<name>/json                 inspect
     GET  /containers/<name>/logs                 the log
@@ -22,8 +23,10 @@ import os
 import re
 import urllib.parse
 
-#: Compose names the container of the service `bench-runner` of the project `flumendata` like this.
+#: Compose names the container of the service `bench-runner` (scenario 4x4) of the project `flumendata` like this.
 RUNNER = "flumendata-bench-runner-1"
+#: ... and the service `bench-runner-2` (scenario 4x8) like this. The proxy allows exactly these two names.
+RUNNER_2 = "flumendata-bench-runner-2-1"
 PROXY_URL = os.environ.get("DOCKER_PROXY_URL", "http://docker-socket-proxy:2375")
 TIMEOUT = 15.0
 

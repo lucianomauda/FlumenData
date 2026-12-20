@@ -17,12 +17,14 @@ PACKAGE_DIR = Path(__file__).resolve().parent
 
 
 def tree_digest(root: Path, suffixes: tuple[str, ...] = (".py", ".sql")) -> str:
-    """sha256 over the relative paths and contents of the files of `root` with one of `suffixes`."""
+    """sha256 over the relative paths and contents of the files of `root` with one of `suffixes`: for every file, in the
+    byte order of its relative POSIX path, the path and a NUL, then the bytes and a NUL. `just bench-create` and
+    `just bench` compute the same digest in the shell (scripts/bench-env.sh `bench_package_digest`) at creation."""
     digest = hashlib.sha256()
     files = (p for p in root.rglob("*") if p.is_file() and p.suffix in suffixes and "__pycache__" not in p.parts)
-    for path in sorted(files):
-        digest.update(path.relative_to(root).as_posix().encode() + b"\0")
-        digest.update(path.read_bytes() + b"\0")
+    for relative in sorted(p.relative_to(root).as_posix() for p in files):
+        digest.update(relative.encode() + b"\0")
+        digest.update((root / relative).read_bytes() + b"\0")
     return digest.hexdigest()
 
 
