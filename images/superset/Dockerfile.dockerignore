@@ -8,4 +8,5 @@
 !images/superset/init.sh
 !images/superset/serve.sh
 !images/superset/provision.py
+!images/superset/provision_bench.py
 !images/superset/set-password.py

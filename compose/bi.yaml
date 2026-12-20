@@ -13,7 +13,9 @@
 #   (roles and permissions), then provision.py: the admin user (created ONLY if it does not exist; an
 #   existing admin's password is never touched, so a password you changed in the UI or with
 #   `just superset-password` survives every `just up`), the Trino database connection with DML off, and
-#   the sample datasets. Nothing is downloaded: `superset load-examples` is never run.
+#   the sample datasets, and the engine-lab dashboard (datasets, seven charts, a scenario filter; it needs no
+#   `bench.results` to exist, see images/superset/provision_bench.py). Nothing is downloaded:
+#   `superset load-examples` is never run.
 # - Passwords: SUPERSET_ADMIN_PASSWORD (.env) is the INITIAL admin password, used only when the admin
 #   user is created. Choose your own before the first `just up bi`, or change it later with
 #   `just superset-password` (hidden prompt; it also updates .env, which the smoke tests read).

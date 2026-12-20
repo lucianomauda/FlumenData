@@ -100,6 +100,30 @@ PUBLIC_ROLE_LIKE = None
 # Users cannot register themselves; the admin creates them.
 AUTH_USER_REGISTRATION = False
 
+# ---- colours of the engine-lab dashboard -----------------------------------------------------------
+# The palette of notebooks/examples/05_engine_lab.ipynb, so that the dashboard and the notebook agree: three categorical
+# slots (never cycled: a chart has at most three series; the engine itself is always on an axis, never a colour) and
+# one sequential blue ramp for the heatmaps. images/superset/provision_bench.py names these two schemes.
+EXTRA_CATEGORICAL_COLOR_SCHEMES = [
+    {
+        "id": "flumendata_categorical",
+        "description": "FlumenData: blue, orange, aqua (4x4 and cold are blue, 4x8 and warm orange)",
+        "label": "FlumenData categorical",
+        "isDefault": False,
+        "colors": ["#257de0", "#f47230", "#00b894"],
+    }
+]
+EXTRA_SEQUENTIAL_COLOR_SCHEMES = [
+    {
+        "id": "flumendata_blue",
+        "description": "FlumenData: one blue hue, light (low) to dark (high)",
+        "label": "FlumenData blue",
+        "isDiverging": False,
+        "colors": ["#cce3fd", "#b6d5f8", "#9dc8f7", "#84b9f3", "#6aabf1", "#519ced", "#338ced", "#257de0", "#2370cd",
+                   "#1b64be", "#1757ac", "#0f4a96", "#0e3d7e"],
+    }
+]
+
 # ---- footprint (1 GiB container) -----------------------------------------------------------------
 
 # Query results and chart data are cached in the memory of each gunicorn worker (no Redis, no
