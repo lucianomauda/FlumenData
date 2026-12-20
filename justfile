@@ -738,9 +738,13 @@ trivyignore:
 lock-ci:
     scripts/ci/lock-tools.sh
 
-# Scan the built images with the pinned Trivy (needs `just build`); default: the bake default group.
+# Scan the built images with the pinned Trivy (needs `just build`); default: the bake default group and the Caddy image.
 scan *images:
     scripts/ci/scan.sh "$@"
+
+# Report (never fail) the HIGH and CRITICAL findings of PostgreSQL, RustFS, Trino and the socket proxy; pulls them by digest.
+scan-upstream:
+    scripts/ci/scan-upstream.sh
 
 # bootstrap-host.sh function tests in clean distro containers.
 test-bootstrap *images:

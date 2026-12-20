@@ -12,8 +12,9 @@ name: CI
 # download checks of versions.env (checksums of both architectures, image digests and
 # platforms), a --no-cache rebuild whose digests must equal the cached build's, the
 # stale-cache test (a cached build at a new epoch equals a clean one), and the
-# `sql` and `scale` entries of the `stack` job (see its comment). Manual runs
-# (workflow_dispatch) do the same.
+# `sql` and `scale` entries of the `stack` job (see its comment) and the non-blocking Trivy
+# report of the upstream runtime images (`upstream-report`, which also runs when versions.env
+# changed). Manual runs (workflow_dispatch) do the same.
 
 on:
   push:
@@ -211,7 +212,7 @@ jobs:
       - run: scripts/ci/stale-cache-check.sh
 
   scan:
-    name: Trivy scan of the built images
+    name: Trivy scan of the built images and of the Caddy gateway image
     needs: bake
     runs-on: ubuntu-24.04
     # The Spark image needs about an hour (--timeout 60m); the database download comes on top.
@@ -263,6 +264,9 @@ jobs:
           path: ~/.cache/trivy
           key: trivy-${{ steps.key.outputs.day }}
           restore-keys: trivy-
+      # The built images and the Caddy gateway image (CADDY_IMAGE, pulled by its digest: the one
+      # upstream image that faces the LAN). Its findings that have no fixed release are accepted
+      # with an expiry in the accepted-findings table of the compatibility page (.trivyignore.yaml).
       - name: Verify Trivy (cosign) and scan
         run: scripts/ci/scan.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -270,6 +274,50 @@ jobs:
         with:
           name: trivy-reports-${{ github.event.pull_request.head.sha || github.sha }}
           path: scan-reports/
+          if-no-files-found: ignore
+
+  # The other upstream runtime images (PostgreSQL, RustFS, Trino, the Docker socket proxy) are
+  # run as published, not built here. They are only REPORTED, never gated: pulled by their digest
+  # from versions.env, scanned with the same pinned Trivy and ignore file with --exit-code 0, one
+  # table in the job summary and the JSON as an artifact. Runs weekly, on manual runs and when
+  # versions.env, the report scripts, scan.sh or the ignore file changed. A Trivy error shows on
+  # the job but does not fail the workflow. It only RESTORES the Trivy cache (never saves it),
+  # so it cannot change what the blocking `scan` job reads.
+  upstream-report:
+    name: Trivy report of the upstream runtime images (not blocking)
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: changed
+        run: scripts/ci/changed.sh versions.env scripts/ci/scan-upstream.sh scripts/ci/upstream-summary.py scripts/ci/scan.sh .trivyignore.yaml
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Build cache key
+        id: key
+        if: steps.changed.outputs.run == 'true'
+        run: echo "day=$(date -u +%F)" >>"$GITHUB_OUTPUT"
+      # Restore only, with the key and restore-keys of the `scan` job: no save step.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.changed.outputs.run == 'true'
+        with:
+          path: ~/.cache/trivy
+          key: trivy-${{ steps.key.outputs.day }}
+          restore-keys: trivy-
+      - name: Verify Trivy (cosign) and report
+        if: steps.changed.outputs.run == 'true'
+        run: scripts/ci/scan-upstream.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && steps.changed.outputs.run == 'true'
+        with:
+          name: trivy-upstream-reports-${{ github.event.pull_request.head.sha || github.sha }}
+          path: scan-reports/upstream/
           if-no-files-found: ignore
 
   # The core stack and the smoke tests (`just init`, `just up`, `just pipeline-run`, `just test`,

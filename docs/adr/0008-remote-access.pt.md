@@ -95,7 +95,7 @@ Negativas, e riscos residuais do gateway:
 - As UIs do Spark acessadas diretamente (porta 8080, um túnel SSH) ficam quebradas no modo gateway; use o gateway para elas.
 - O Superset e o Airflow rodam em duas formas: em `/` normalmente, e sob um caminho no modo gateway (o JupyterLab tem uma só, em `/` na porta própria). As duas formas rodam na CI a cada push (as entradas `core`, `bi` e `orchestration` e a entrada `gateway`), e uma atualização do Superset, do Airflow, do JupyterLab ou do Caddy precisa passar pela entrada `gateway`.
 - No WSL2, alcançar as portas de loopback a partir do Windows depende do encaminhamento de localhost do WSL ou da rede mirrored. Isso é uma nota de documentação, não código da stack.
-- A imagem do Caddy tem achados de vulnerabilidade aceitos que ainda não estão escritos; eles pertencem à revisão de segurança da fase 5 (tarefa 5.2) e ao release (tarefa 5.4).
+- A imagem do Caddy tem achados de vulnerabilidade sem versão corrigida. Eles estão aceitos até a data de expiração da tabela, cada um com a sua nota de alcance, sob a condição H14 dos [achados aceitos](../reference/compatibility.md#achados-do-trivy-aceitos-nas-imagens-construidas). O CI escaneia a imagem em toda execução, e a tarefa 5.4 verifica de novo se há uma versão corrigida.
 
 ## Implementação
 

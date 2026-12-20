@@ -38,7 +38,8 @@ The `justfile` in the repository root is the command-line interface of FlumenDat
 | `just pins-remote [checksums] [images] [constraints]` | Checks `versions.env` against the internet |
 | `just trivyignore` | Regenerates `.trivyignore.yaml` |
 | `just lock-ci` | Regenerates the lock of the CI tools |
-| `just scan [image...]` | Scans the built images with Trivy |
+| `just scan [image...]` | Scans the built images and the Caddy gateway image with Trivy |
+| `just scan-upstream` | Reports (never fails on) the HIGH and CRITICAL findings of PostgreSQL, RustFS, Trino and the Docker socket proxy |
 | `just test-bootstrap [image key...]` | Tests `scripts/bootstrap-host.sh` in clean distro containers |
 
 ## Everyday use
@@ -366,7 +367,15 @@ Regenerates `tools/ci/uv.lock`, the lock of the Python tools that CI uses (mkdoc
 just scan
 ```
 
-Verifies the pinned Trivy with cosign, then scans the built images: the default bake group, or the image names you pass (`scripts/ci/image-list.sh` prints them). HIGH and CRITICAL findings fail the run unless they are accepted in `.trivyignore.yaml`. Needs `just build` first; the Spark image takes long.
+Verifies the pinned Trivy with cosign, then scans the built images: the default bake group plus the Caddy gateway image (`CADDY_IMAGE`), or the image names you pass (`scripts/ci/image-list.sh` prints the bake group). With no arguments the Caddy image is pulled by its digest when it is not on the host, so the command may need the network. HIGH and CRITICAL findings fail the run unless they are accepted in `.trivyignore.yaml`. Needs `just build` first; the Spark image takes long.
+
+### scan-upstream
+
+```bash
+just scan-upstream
+```
+
+Reports the HIGH and CRITICAL findings of the upstream runtime images the stack runs but does not build: PostgreSQL, RustFS, Trino and the Docker socket proxy (`POSTGRES_IMAGE`, `RUSTFS_IMAGE`, `TRINO_IMAGE`, `DOCKER_SOCKET_PROXY_IMAGE`). It pulls each one by its digest, verifies the pinned Trivy with cosign and scans with the same Trivy and the same `.trivyignore.yaml` as `just scan`, in report mode: findings never fail the command, but an error of Trivy, of cosign or of a pull does. It prints a table per image (HIGH, CRITICAL, how many have a fix and how many have none) and writes the JSON reports to `scan-reports/upstream/`. Needs the network (the images and the vulnerability database) and no `just build`. In CI it runs weekly, on manual runs, and when `versions.env`, the scan scripts or the ignore file change, and does not block anything.
 
 ### test-bootstrap
 

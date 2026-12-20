@@ -139,6 +139,11 @@ def main() -> int:
             f"only EN {sorted(set(en) - set(pt))}, only PT {sorted(set(pt) - set(en))}"
         )
 
+    exp_en, exp_pt = gen_trivyignore.expiries_of(DOCS[0]), gen_trivyignore.expiries_of(DOCS[1])
+    if exp_en != exp_pt:
+        diff = sorted(i for i in set(exp_en) | set(exp_pt) if exp_en.get(i) != exp_pt.get(i))
+        errors.append(f"accepted-findings expiry dates differ between English and Portuguese for {diff}")
+
     for e in errors:
         print(f"check-docs-versions: {e}", file=sys.stderr)
     if errors:
