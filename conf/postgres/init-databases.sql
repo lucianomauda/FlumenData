@@ -11,18 +11,22 @@ SET log_min_error_statement = 'panic';
 \getenv metastore_pw METASTORE_DB_PASSWORD
 \getenv superset_pw SUPERSET_DB_PASSWORD
 \getenv airflow_pw AIRFLOW_DB_PASSWORD
+\getenv uc_pw UC_DB_PASSWORD
 
 -- Fail (division by zero, ON_ERROR_STOP) if any password is empty. An unset
 -- variable is a syntax error here, which also aborts.
 SELECT 1 / (CASE WHEN length(:'metastore_pw') > 0
                   AND length(:'superset_pw') > 0
-                  AND length(:'airflow_pw') > 0 THEN 1 ELSE 0 END) AS passwords_present;
+                  AND length(:'airflow_pw') > 0
+                  AND length(:'uc_pw') > 0 THEN 1 ELSE 0 END) AS passwords_present;
 
--- The three services: role name = database name.
+-- The services: role name = database name. `unitycatalog` belongs to the proof of
+-- concept of the `uc` profile (an empty database when it is not used).
 CREATE TEMP TABLE svc (name text PRIMARY KEY, pw text NOT NULL);
-INSERT INTO svc VALUES ('metastore', :'metastore_pw'),
-                       ('superset',  :'superset_pw'),
-                       ('airflow',   :'airflow_pw');
+INSERT INTO svc VALUES ('metastore',    :'metastore_pw'),
+                       ('superset',     :'superset_pw'),
+                       ('airflow',      :'airflow_pw'),
+                       ('unitycatalog', :'uc_pw');
 
 -- Create missing roles, then set every password (converges with .env).
 SELECT format('CREATE ROLE %I LOGIN', name) FROM svc

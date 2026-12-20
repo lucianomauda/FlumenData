@@ -1,0 +1,87 @@
+# Unity Catalog OSS 0.8 (profile `uc`): a PROOF OF CONCEPT, not part of the default stack. The Hive
+# Metastore stays the catalog of Spark, Trino, Superset and the tests; see docs/adr/0012-unity-catalog.md
+# for what was tested and the recommendation. Image flumendata.local/unitycatalog:${UNITYCATALOG_VERSION}
+# (images/unitycatalog, built by `just build unitycatalog` or by `just up uc`, hence `pull_policy: never`).
+#
+# Turn it on:   just up uc         (core + the server; `just up uc sql` adds Trino, see the memory table)
+# Use it:       a Spark Connect session declares the catalog itself, see tests/test_16_unity_catalog.py
+#               (spark.sql.catalog.uc = io.unitycatalog.spark.UCSingleCatalog) and docs/adr/0012-unity-catalog.md.
+#               Nothing in the default configuration of Spark mentions it.
+#
+# - unity-catalog      the REST server (port 8080). Its metadata is in the stack's PostgreSQL: its own database
+#                      and role `unitycatalog` (created by postgres-init). The schema is created and upgraded
+#                      only by the server's own `--upgrade-schema` step, which the image entrypoint runs before the
+#                      server (idempotent, like schematool for the Hive Metastore). Healthy = the API lists the
+#                      catalogs (a real request, not a port).
+#                      The idempotent bootstrap is a `post_start` hook of this container (uc-bootstrap): through
+#                      the REST API it creates the storage credential (the S3 workload key, stored encrypted), the
+#                      external locations on RustFS and the catalog `uc` whose managed tables live under
+#                      s3://lakehouse/uc. It is not a one-shot service (ADR-005 decision 4) because nothing could
+#                      consume it: it needs the server's API, and an exited one-shot that nobody depends on
+#                      makes `up --wait` fail (see ADR-012, "Deviation from ADR-005").
+# - The server is on the `cluster` network ONLY and is never published: the Spark roles (driver and executors,
+#   which renew credentials against it) reach it as unity-catalog:8080; a client container on the default network
+#   (JupyterLab, the tests, Airflow) has no route to it and goes through Spark Connect. Authorization is off
+#   (conf/unitycatalog/server.properties): the network is the protection, and the API is not routed by the gateway.
+# - S3: the WORKLOAD key (S3_ACCESS_KEY / S3_SECRET_KEY), never the RustFS root account. The server uses it for its own
+#   access (managed directories, cleanup of dropped tables); Spark keeps using its own copy (the server vends the
+#   endpoint, not keys: server.s3-compatible-storage.static-key-vending=endpoint-only).
+# - Hardening as the other JVM roles: no-new-privileges and cap_drop ALL (from `jvm`), read-only root filesystem,
+#   a size-capped /tmp tmpfs (exec: netty extracts a native library there), the image's own user `uc` (10005).
+#
+# Memory (plan section 4.1): 1g. The JVM options in images/unitycatalog/entrypoint.sh bound heap (512m) and the
+# off-heap parts (metaspace 192m, code cache 64m, direct 128m); the measured working set is in the ADR.
+services:
+  unity-catalog:
+    extends:
+      file: compose/_common.yaml
+      service: jvm
+    profiles: [uc]
+    image: flumendata.local/unitycatalog:${UNITYCATALOG_VERSION:?UNITYCATALOG_VERSION is defined in versions.env}
+    pull_policy: never
+    hostname: unity-catalog
+    mem_limit: 1g
+    read_only: true
+    tmpfs:
+      - /tmp:exec,size=64m,mode=1777
+      # etc/conf: the entrypoint copies the configuration here, and the server writes its signing key pair here.
+      - /opt/unitycatalog/etc/conf:size=1m,mode=0700,uid=10005,gid=10005
+    networks:
+      - cluster
+    depends_on:
+      postgres-init:
+        condition: service_completed_successfully
+      storage-init:
+        condition: service_completed_successfully
+    environment:
+      UC_HIBERNATE_CONNECTION_PASSWORD: ${UC_DB_PASSWORD:?run "just init" to generate secrets in .env}
+      UC_SERVER_CREDENTIAL_ENCRYPTION_KEY: ${UC_CREDENTIAL_ENCRYPTION_KEY:?run "just init" to generate secrets in .env}
+      # FlumenData's own variable (prefix FD_UC_, not UC_: the server reads every UC_<KEY> as a setting). The
+      # healthcheck requires this catalog and the hook inherits it (a hook runs like `docker exec`, with the
+      # container's environment plus its own); the entrypoint removes it from the JVM's environment.
+      FD_UC_CATALOG: uc
+    post_start:
+      # The bootstrap (credential, external locations, catalog), idempotent, runs each time `up` starts or
+      # recreates the container (not when `up` finds it already running), and `up --wait` fails when it exits
+      # non-zero. The S3 workload key is in the environment of the HOOK only, not of the container. A change of
+      # this block changes the service's configuration hash, so the next `up` recreates the container and runs it.
+      - command: ["uc-bootstrap"]
+        environment:
+          FD_UC_STORAGE_ROOT: s3://lakehouse/uc
+          FD_UC_EXTERNAL_ROOT: s3://lakehouse/uc-external
+          S3_ENDPOINT: http://rustfs:9000
+          AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:?run "just init" to generate secrets in .env}
+          AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?run "just init" to generate secrets in .env}
+    volumes:
+      - ./conf/unitycatalog:/opt/unitycatalog/conf:ro
+    healthcheck:
+      # The API answers 200 to a list of catalogs that contains `uc` (what the bootstrap creates): healthy means
+      # usable, and `up --wait` returns only then. After the first successful start the catalog persists in
+      # PostgreSQL, so a later failed bootstrap shows as a failed `up` (the hook), not as an unhealthy container,
+      # and a second `up` finds the container healthy and does not run the hook again (retry: ADR-012).
+      test: ["CMD", "uc-healthcheck"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 90s
+      start_interval: 3s

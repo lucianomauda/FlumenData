@@ -59,6 +59,24 @@ spark_minor=${SPARK_VERSION%.*}
     fail "${DELTA_SPARK_ARTIFACT}-${DELTA_VERSION}.jar is missing"
 echo "ok: Spark ${SPARK_VERSION} (Scala ${SCALA_BINARY_VERSION}) with ${DELTA_SPARK_ARTIFACT} ${DELTA_VERSION}"
 
+# 4b. Unity Catalog connector (inert unless a session declares a catalog with it): the artifact
+#     suffix is this Spark's minor and Scala version, and the UC client and hadoop jars that
+#     Delta needs ARE the ones the connector needs (same version, same sha256: one set of files).
+: "${UNITYCATALOG_VERSION:?}" "${UNITYCATALOG_SPARK_ARTIFACT:?}" "${DELTA_UNITYCATALOG_VERSION:?}"
+: "${UNITYCATALOG_CLIENT_SHA256:?}" "${UNITYCATALOG_HADOOP_SHA256:?}"
+: "${DELTA_UNITYCATALOG_CLIENT_SHA256:?}" "${DELTA_UNITYCATALOG_HADOOP_SHA256:?}"
+[ "$UNITYCATALOG_SPARK_ARTIFACT" = "unitycatalog-spark_${spark_minor}_${SCALA_BINARY_VERSION}" ] ||
+    fail "UNITYCATALOG_SPARK_ARTIFACT is $UNITYCATALOG_SPARK_ARTIFACT, expected unitycatalog-spark_${spark_minor}_${SCALA_BINARY_VERSION}"
+[ "$DELTA_UNITYCATALOG_VERSION" = "$UNITYCATALOG_VERSION" ] ||
+    fail "Delta needs Unity Catalog $DELTA_UNITYCATALOG_VERSION but the connector is $UNITYCATALOG_VERSION"
+[ "$DELTA_UNITYCATALOG_CLIENT_SHA256" = "$UNITYCATALOG_CLIENT_SHA256" ] &&
+[ "$DELTA_UNITYCATALOG_HADOOP_SHA256" = "$UNITYCATALOG_HADOOP_SHA256" ] ||
+    fail "the Unity Catalog client/hadoop jars of Delta and of the connector are not the same files"
+for j in unitycatalog-client unitycatalog-hadoop "$UNITYCATALOG_SPARK_ARTIFACT"; do
+    [ -f "/opt/spark/jars/${j}-${UNITYCATALOG_VERSION}.jar" ] || fail "${j}-${UNITYCATALOG_VERSION}.jar is missing"
+done
+echo "ok: Unity Catalog connector ${UNITYCATALOG_SPARK_ARTIFACT} ${UNITYCATALOG_VERSION}"
+
 # 5. Hive Metastore client: jars of HIVE_VERSION, shim supported by this Spark,
 #    shim configured in spark-defaults.conf, and the shim major equals the Hive major.
 [ "${HIVE_VERSION%%.*}" = "${SPARK_HIVE_METASTORE_SHIM%%.*}" ] ||
