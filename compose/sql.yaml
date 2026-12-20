@@ -19,11 +19,12 @@
 #   networks, after spark-connect. A client reaches the metastore only through SQL that
 #   Trino runs, never directly, and Trino itself opens only the metastore (9083) and RustFS
 #   (9000). Reviewers (SR, AR): this is the one new path into `cluster`.
-# - Port: Trino has NO authentication here (any user name is accepted), so the HTTP port
+# - Port: Trino itself has NO authentication (any user name is accepted), so the HTTP port
 #   (host TRINO_PORT, default 8082) is published on LOCAL_BIND_ADDRESS only, never on
-#   BIND_ADDRESS. For LAN use, tunnel over SSH
-#   (ssh -L 8082:127.0.0.1:8082 <server>) or wait for the gateway (phase 5, with TLS: Trino
-#   password authentication requires it).
+#   BIND_ADDRESS. For LAN use, go through the gateway (profile gateway: TLS and basic auth
+#   on its Trino port, and the gateway sets the Trino identity), or tunnel over SSH
+#   (ssh -L 8082:127.0.0.1:8082 <server>). Inside the stack the trust model is unchanged:
+#   every client on the `default` network can use Trino as any user.
 # - Writes (ADR-003): Spark Connect is the main writer of shared Delta tables. Trino may write
 #   a table that Spark also writes: it commits with S3 conditional writes too
 #   (delta.s3.transaction-log-conditional-writes.enabled, set explicitly; never turn it
@@ -60,6 +61,9 @@ services:
     memswap_limit: ${TRINO_MEMSWAP_LIMIT:-0}
     labels:
       flumendata.scenario: ${BENCH_SCENARIO:-none}
+    # The image's own user (USER trino:trino, uid and gid 1000: the session 5.2-hard-2 checks them with `id` in the image),
+    # written out because scripts/check-pins.sh requires an explicit non-root user on every upstream image.
+    user: "1000:1000"
     read_only: true
     tmpfs:
       # `exec`: Docker mounts a tmpfs noexec, and the JVM loads native libraries (Brotli,

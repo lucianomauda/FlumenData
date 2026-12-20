@@ -4,7 +4,10 @@
 # never touched, so running it again changes nothing.
 #
 # Refuses to run as root (the generated HOST_UID/HOST_GID would be 0 and RustFS
-# would write root-owned files); set FLUMEN_ALLOW_ROOT=1 to override.
+# would write root-owned files); set FLUMEN_ALLOW_ROOT=1 to override. The stack itself
+# refuses HOST_UID=0 (scripts/check-pins.sh: RustFS, JupyterLab and the gateway must not
+# run as root), so after the override set HOST_UID and HOST_GID in .env to a regular user and chown
+# the DATA_DIR directories that `just init` created as root (rustfs, notebooks, gateway) to that user.
 #
 # Usage: scripts/gen-secrets.sh                (from anywhere)
 #        scripts/gen-secrets.sh --set KEY      (the value is read from stdin)
@@ -13,6 +16,12 @@ set -euo pipefail
 if [ "$(id -u)" -eq 0 ] && [ "${FLUMEN_ALLOW_ROOT:-}" != "1" ]; then
   echo "error: do not run this as root (HOST_UID would be 0). Run it as your own user, or set FLUMEN_ALLOW_ROOT=1." >&2
   exit 1
+fi
+if [ "$(id -u)" -eq 0 ]; then
+  echo "warning: running as root: HOST_UID/HOST_GID will be 0, which scripts/check-pins.sh refuses. Better: run 'just init' as a regular user." >&2
+  echo "         If it already ran as root: set HOST_UID and HOST_GID in .env to a regular user, then" >&2
+  echo "         chown -R <uid>:<gid> the DATA_DIR directories 'just init' created (rustfs, notebooks, gateway)," >&2
+  echo "         and .env too if 'just' will run as that user." >&2
 fi
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

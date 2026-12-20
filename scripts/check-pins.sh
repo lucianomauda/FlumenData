@@ -74,6 +74,15 @@
 #       caddy has a CPU limit; the address of caddy lies inside GATEWAY_SUBNET and outside GATEWAY_IP_RANGE (the pool
 #       Docker hands out). With the mode on and a BIND_ADDRESS that is not loopback it WARNS (plain HTTP next to the gateway).
 #       Only keys and verdicts are printed, never resolved values (secrets).
+#   (g) task 5.2 hardening. Mount sources are judged by their REAL path (`realpath -m`, symlinks followed). DATA_DIR is
+#       never `/`, a system directory (/etc, /usr, /var, /bin, /sbin, /lib*, /boot, /dev, /proc, /sys, /run, /root, /opt,
+#       /srv, /tmp), the home directory, the project directory or a parent of it (a subdirectory of any of them, except
+#       the pseudo and program directories, is fine). A natively authenticated service publishes only on loopback or
+#       BIND_ADDRESS. EVERY service is not privileged, has no-new-privileges and cap_drop ALL, has no cap_add and no root
+#       `user:`, except the two commented exceptions (ROOT_OK, CAPADD_OK below); HOST_UID=0 is therefore refused.
+#       `unity-catalog` joins the cluster network and no other. The gateway's inputs are validated (PUBLIC_HOST a host
+#       name or IP, GATEWAY_USER [A-Za-z0-9._-]+, and with the gateway on a token of 32+ letters and digits and a
+#       password of 24+ characters; names only, never values).
 #
 # Usage: scripts/check-pins.sh        (needs .env for parts (b) and (c) of .env)
 set -euo pipefail
@@ -207,14 +216,66 @@ esac
 case "$(setting PUBLIC_HOST)" in
   *\**) echo "check-pins: PUBLIC_HOST must not contain '*' (it builds the default CORS origin)" >&2; bad=1 ;;
 esac
+# The gateway's inputs (task 5.2). The Caddyfile reads PUBLIC_HOST and GATEWAY_USER by text substitution BEFORE it is parsed
+# (a space, a brace or a newline would change Caddy's configuration), and the Spark Connect token is the value of a header
+# matcher, where `*` is a wildcard (a token that is, or ends in, `*` would accept any bearer token). conf/caddy/start.sh
+# applies the same rules when the container starts. Only the NAME of the variable is printed, never its value.
+re_ok() { LC_ALL=C grep -Eq -- "$2" <<<"$1"; }
+# The project name is the `name:` of compose.yaml: COMPOSE_PROJECT_NAME (environment or .env) would rename the project, so
+# `just clean --data` (which lists the volumes of THAT name) and `down -v` could mean different things, and the allowlist of
+# docker-socket-proxy names its containers flumendata-bench-runner-1 and -2-1.
+project_name="$(sed -n 's/^name:[[:space:]]*//p' compose.yaml | head -n 1)"
+v="$(setting COMPOSE_PROJECT_NAME)"
+if [ -n "$v" ] && [ "$v" != "${project_name:-flumendata}" ]; then
+  echo "check-pins: COMPOSE_PROJECT_NAME must be unset or equal to the name of compose.yaml (${project_name:-flumendata}): the project name is fixed" >&2; bad=1
+fi
+v="$(setting PUBLIC_HOST)"
+if [ -n "$v" ] && ! re_ok "$v" '^([A-Za-z0-9]([A-Za-z0-9._-]{0,251}[A-Za-z0-9])?|\[[0-9A-Fa-f:.]{2,45}\])$'; then
+  echo "check-pins: PUBLIC_HOST is not a host name or an IP address (letters, digits, '.', '-', '_'; an IPv6 address in [brackets])" >&2; bad=1
+fi
+v="$(setting GATEWAY_USER)"
+if [ -n "$v" ] && ! re_ok "$v" '^[A-Za-z0-9._-]+$'; then
+  echo "check-pins: GATEWAY_USER may contain only letters, digits, '.', '_' and '-'" >&2; bad=1
+fi
+if [ "$gw_profile" -eq 1 ] || [ "$gw_mode" -eq 1 ]; then
+  # What scripts/gen-secrets.sh generates is 48 hexadecimal characters: a hand-written value may use any letter or digit.
+  v="$(setting SPARK_CONNECT_GATEWAY_TOKEN)"
+  if [ -n "$v" ] && ! re_ok "$v" '^[A-Za-z0-9]{32,}$'; then
+    echo "check-pins: SPARK_CONNECT_GATEWAY_TOKEN must be at least 32 letters or digits (no '*' or any other character): run 'just init' on a new .env, or write a random value" >&2; bad=1
+  fi
+  v="$(setting GATEWAY_PASSWORD)"
+  if [ -n "$v" ] && [ "${#v}" -lt 24 ]; then
+    echo "check-pins: GATEWAY_PASSWORD must be at least 24 characters (it is the only thing between the LAN and Spark, Trino and the UIs)" >&2; bad=1
+  fi
+  unset v
+fi
 
 # Natively authenticated services: the only ones that may publish on BIND_ADDRESS (LAN).
 # Everything else is a no-authentication endpoint and may only publish on loopback.
 # Extend this list when a service with its own login joins the stack (jupyterlab, superset,
-# airflow, the Caddy gateway). Superset (`superset`) and Airflow (`airflow`: one container with the
+# airflow, caddy). Superset (`superset`) and Airflow (`airflow`: one container with the
 # api-server, scheduler, dag-processor and triggerer) may publish on BIND_ADDRESS; their one-shots
-# `superset-init` and `airflow-init` publish nothing (NEVER_SERVICES below).
-AUTH_SERVICES="rustfs,jupyterlab,superset,airflow,caddy,gateway"
+# `superset-init` and `airflow-init` publish nothing (NEVER_SERVICES below). `caddy` is the gateway service (its
+# own address, GATEWAY_BIND_ADDRESS, is checked on its own); "gateway" is a profile and a network, not a service.
+# A service of this list publishes on loopback or on BIND_ADDRESS and on no other address.
+AUTH_SERVICES="rustfs,jupyterlab,superset,airflow,caddy"
+# The global hardening rule (every service of the resolved configuration, all profiles): not privileged,
+# `no-new-privileges:true`, `cap_drop: ALL`, no cap_add, no host/shared namespace (pid, ipc, uts, userns_mode, cgroup),
+# no devices, no sysctls, no security_opt but no-new-privileges, and a `user:` whose uid and gid are not root (`0`, `00`,
+# `+0` and `root` all are). The images this repository builds may set no `user:` (their USER is checked by their
+# verify-build scripts); every service on an image of another publisher MUST set an explicit non-root `user:`.
+# No exception is needed for namespaces, devices, sysctls and security_opt. The exceptions below are explicit and each one
+# has its reason:
+#   ROOT_OK    postgres: the official entrypoint starts as root, chowns PGDATA and drops to the postgres user with gosu;
+#              docker-socket-proxy: runs as 0:0 because the Docker socket of the host is root-owned (it publishes nothing,
+#              joins only the internal network, has a read-only root, cap_drop ALL and an allowlist of two container
+#              names: the other rules of this file).
+#   CAPADD_OK  postgres only, and only these five capabilities: the same entrypoint (chown/chmod of the data
+#              directory, then setuid/setgid to drop privileges). Every other service has no cap_add at all.
+# HOST_UID=0 (FLUMEN_ALLOW_ROOT=1 at `just init`) turns the `user:` of rustfs, jupyterlab and caddy into root: refused here.
+ROOT_OK="postgres,docker-socket-proxy"
+CAPADD_OK="postgres"
+CAPADD_ALLOWED="CHOWN DAC_OVERRIDE FOWNER SETGID SETUID"
 # Never published, whatever the host_ip: services (regex) and ports.
 # docker-socket-proxy (no authentication, a Docker API behind it) and its ports 2375/2376 are never published;
 # bench-runner is started through that proxy and never published either.
@@ -246,17 +307,62 @@ fi
 data_dir="$(setting DATA_DIR)"
 case "${data_dir:-./data}" in /*) DATA_ROOT="${data_dir:-./data}" ;; *) DATA_ROOT="$PWD/${data_dir:-./data}" ;; esac
 DATA_ROOT="$(sed -e 's|/\./|/|g' -e 's|/\.$||' -e 's|/*$||' <<<"$DATA_ROOT")"
+# DATA_DIR=/ strips to the empty string above, which every path would then "lie inside": it is a refusal of its own.
+[ -n "$DATA_ROOT" ] || DATA_ROOT="/"
+# The mounts are judged by their real path (symlinks followed; the path need not exist): the project directory and
+# DATA_DIR are resolved the same way, so a DATA_DIR that is itself a symlink (a data disk, a worktree) keeps working.
+PROJ_REAL="$(realpath -m -- "$PWD")"
+DATA_REAL="$(realpath -m -- "$DATA_ROOT")"
+# DATA_DIR is where RustFS and the notebooks write, and the root of what the stack may mount from the host: never the
+# root of the filesystem, a system directory, the home directory itself (a subdirectory of it is fine), nor the
+# project directory or one of its parents.
+data_bad=""
+case "$DATA_REAL" in
+  /|/home|/etc|/usr|/var|/bin|/sbin|/lib|/lib32|/lib64|/libx32|/boot|/dev|/proc|/sys|/run|/root|/opt|/srv|/tmp) data_bad=1 ;;
+  /etc/*|/usr/*|/bin/*|/sbin/*|/lib/*|/lib32/*|/lib64/*|/libx32/*|/boot/*|/dev/*|/proc/*|/sys/*) data_bad=1 ;;
+esac
+if [ -n "${HOME:-}" ] && [ "$DATA_REAL" = "$(realpath -m -- "$HOME")" ]; then data_bad=1; fi
+if [ "$DATA_REAL" = "$PROJ_REAL" ] || [ "${PROJ_REAL#"${DATA_REAL%/}/"}" != "$PROJ_REAL" ]; then data_bad=1; fi
+if [ -n "$data_bad" ]; then
+  echo "check-pins: DATA_DIR resolves to $DATA_REAL, which is the filesystem root, a system directory, the home directory or the project directory (or a parent of it); use a dedicated directory (a subdirectory of your home is fine)" >&2
+  bad=1
+  # Nothing is allowed "inside" a refused DATA_DIR: the mounts under it are judged against the project directory only.
+  DATA_ROOT=""; DATA_REAL=""
+fi
 
 # Verdicts on the resolved configuration; prints "service: problem" lines, never values.
 resolved_verdicts() {
-  PROXY_COMMAND="$PROXY_COMMAND" SECRET_PAIRS="$SECRET_PAIRS" awk -v proj="$PWD" -v data="$DATA_ROOT" -v auth="$AUTH_SERVICES" -v never_svc="$NEVER_SERVICES" -v never_ports="$NEVER_PORTS" -v gba="$gba" -v ba="$ba" -v gwmode="$gw_mode" '
-    # A host path is allowed when it is written plainly (absolute, no `..` or `.` component, no `//`) and lies
-    # inside the project directory or DATA_DIR (never the directory itself).
-    function path_ok(p) {
-      if (p !~ /^\// || p ~ /\/\// || p ~ /\/\.\.?(\/|$)/) return 0
-      return index(p, proj "/") == 1 || index(p, data "/") == 1
+  PROXY_COMMAND="$PROXY_COMMAND" SECRET_PAIRS="$SECRET_PAIRS" awk -v proj="$PWD" -v data="$DATA_ROOT" -v rproj="$PROJ_REAL" -v rdata="$DATA_REAL" -v auth="$AUTH_SERVICES" -v never_svc="$NEVER_SERVICES" -v never_ports="$NEVER_PORTS" -v gba="$gba" -v ba="$ba" -v gwmode="$gw_mode" -v root_ok="$ROOT_OK" -v capadd_ok="$CAPADD_OK" -v capadd_allowed="$CAPADD_ALLOWED" '
+    # The real path of a host path (symlinks followed, the path need not exist), cached. Callers have refused whitespace,
+    # quotes and backslashes already (badpath); the quote test here only keeps the command below safe.
+    function realp(p,   cmd, r) {
+      if (p in rcache) return rcache[p]
+      r = ""
+      if (p !~ /\047/) {
+        cmd = "realpath -m -- \047" p "\047"
+        if ((cmd | getline r) <= 0) r = ""
+        close(cmd)
+      }
+      rcache[p] = r
+      return r
+    }
+    function inside(p, dir) { return dir != "" && index(p, dir "/") == 1 }
+    # A host path is allowed when it is written plainly (absolute, no `..` or `.` component, no `//`), lies inside
+    # the project directory or DATA_DIR (never the directory itself) AND still does once symlinks are resolved.
+    function path_ok(p,   r) {
+      if (p !~ /^\// || p ~ /\/\// || p ~ /\/\.\.?(\/|$)/ || badpath(p)) return 0
+      if (!(inside(p, proj) || inside(p, data))) return 0
+      r = realp(p)
+      return r != "" && (inside(r, rproj) || inside(r, rdata))
     }
     function unquote(v) { gsub(/["\047]/, "", v); return v }
+    # The WHOLE value of a `key: value` line (not awk field 2, which stops at the first blank), and whether a host path is
+    # written in a way the rules below cannot judge: whitespace, a quote or a backslash in it (Compose prints such a name
+    # unquoted, or folded over two lines; the engine mounts the whole of it). Such a path is refused before it is judged.
+    function wholeval(line,   v) { v = line; sub(/^[ ]*[A-Za-z_]+:[ ]*/, "", v); sub(/[ \t]+$/, "", v); return v }
+    function badpath(v) { return v ~ /[ \t"\047\\]/ }
+    # Root as the runtime reads it: an empty name, `root`, or a number that is zero (`0`, `00`, `+0`: Atoi parses them all).
+    function is_root(u) { return u == "" || u == "root" || u ~ /^[+-]?0+$/ }
     # An IPv4 address as a number, and whether one lies inside a CIDR block (-1 when either is not IPv4).
     function ip2n(a,   o) { if (split(a, o, ".") != 4) return -1; return ((o[1] * 256 + o[2]) * 256 + o[3]) * 256 + o[4] }
     function in_cidr(ip, cidr,   c, bits, size, base, n) {
@@ -302,6 +408,8 @@ resolved_verdicts() {
           print svc ": publishes " target " on all interfaces (empty or wildcard host_ip)"
         else if (hostip !~ /^127(\.[0-9]+){3}$/ && hostip != "::1" && hostip != "[::1]" && index("," auth ",", "," svc ",") == 0)
           print svc ": has no native authentication, so port " target " may only be published on loopback"
+        else if (svc != "caddy" && hostip !~ /^127(\.[0-9]+){3}$/ && hostip != "::1" && hostip != "[::1]" && hostip != ba)
+          print svc ": publishes port " target " on an address that is neither loopback nor BIND_ADDRESS (" ba ")"
       }
       inport = 0; hostip = ""; target = ""; published = ""
     }
@@ -350,7 +458,36 @@ resolved_verdicts() {
     # image holds the read-only benchmark key at most (the loader not even that) and no other secret: by NAME (the
     # S3_*, RUSTFS_*, AWS_* credentials, database passwords, shared secrets) and by VALUE (no variable may hold the value of
     # a secret of scripts/gen-secrets.sh under another name). Verdicts name the variable and the secret, never a value.
+    function inlist(list, item) { return index("," list ",", "," item ",") > 0 }
+    # The global hardening rule (see ROOT_OK / CAPADD_OK at the top of this file), for EVERY service of the resolved
+    # configuration. The service-specific rules above and below stay as they are (they are stricter for their service).
+    function check_hard(   u, first, n, caps, i) {
+      if (svc == "") return
+      if (bi_priv) print svc ": must not be privileged"
+      if (!bi_nnp) print svc ": security_opt must contain no-new-privileges:true"
+      if (!bi_capall) print svc ": cap_drop must contain ALL"
+      if (bi_capadd) {
+        if (!inlist(capadd_ok, svc)) print svc ": cap_add is not allowed"
+        else {
+          n = split(bi_capadd_list, caps, " ")
+          for (i = 1; i <= n; i++) if (index(" " capadd_allowed " ", " " caps[i] " ") == 0) print svc ": cap_add " caps[i] " is not one of the capabilities its exception allows"
+        }
+      }
+      n = split(bi_user, u, ":"); first = u[1]
+      if (bi_user_set && (is_root(first) || (n > 1 && is_root(u[2]))) && !inlist(root_ok, svc))
+        print svc ": must not run as root (user " bi_user "; HOST_UID or HOST_GID is root, in any spelling, and the services that run as the host user get it. Run just init as a regular user. If it already ran as root: set HOST_UID and HOST_GID in .env to a regular user, chown -R that uid:gid on the DATA_DIR directories rustfs, notebooks and gateway, and on .env if just will run as that user)"
+      # An image of another publisher decides its own USER: the configuration must name a non-root one (root_ok aside).
+      if (bi_upstream && !bi_user_set && !inlist(root_ok, svc)) print svc ": runs an upstream image and must set an explicit non-root user:"
+      # Host namespaces, devices, system calls and security profiles: nothing in this stack needs any of them.
+      if (bi_ns != "") print svc ": must not use a host or shared namespace (" bi_ns ")"
+      if (bi_dev) print svc ": devices are not allowed"
+      if (bi_gpu) print svc ": gpus and deploy device reservations are not allowed"
+      if (bi_grp) print svc ": group_add must not add the root group (0 or root, in any spelling)"
+      if (bi_sysctl) print svc ": sysctls are not allowed"
+      if (bi_secopt != "") print svc ": security_opt entry" bi_secopt " is not allowed (only no-new-privileges:true)"
+    }
     function check_bench(   i, kv, name, val, sn, own) {
+      check_hard()
       # The services the proxy lets Airflow start (the runners), the loader and the generator are on the engine-lab
       # image, whatever else changes: the rules below (and the by-name rules at the end of this file) are about it.
       if (svc ~ /^bench-(runner(-2)?|load|datagen)$/ && !bi_img) print svc ": must run the engine-lab image flumendata.local/bench:<SPARK_VERSION> (the rules of its credentials and mounts are written for it)"
@@ -380,11 +517,15 @@ resolved_verdicts() {
       }
     }
     BEGIN {
+      cont = -1
       n_sp = split(ENVIRON["SECRET_PAIRS"], sp_lines, "\n")
       for (i = 1; i <= n_sp; i++) if (index(sp_lines[i], "=") > 1) {
         k = substr(sp_lines[i], 1, index(sp_lines[i], "=") - 1); sval[k] = substr(sp_lines[i], index(sp_lines[i], "=") + 1)
       }
     }
+    # A `source:` or `file:` value that Compose folded over a second line holds whitespace: the line after it is indented
+    # deeper than the key (cont = the indentation of the key, set by the rules for those keys below).
+    cont >= 0 { match($0, /^ */); if (RLENGTH > cont) print (svc == "" ? top : svc) ": a bind mount source or a file path continues on a second line (whitespace in it): refused"; cont = -1 }
     /^services:/ { ins = 1; top = "services"; next }
     /^[A-Za-z]/ { flush(); check_tests(); check_bench(); svc = ""; ins = 0; top = $1; sub(/:.*/, "", top) }
     # Every line of the resolved service, for the by-value secret check of check_bench() (the lines are never printed).
@@ -399,13 +540,17 @@ resolved_verdicts() {
     # not see it, so it is refused.
     (ins || top == "networks") && /^  ["\047]/ { print top ": the name " unquote($1) " needs quotes in YAML: use a plain name" }
     ins && sect == "networks" && /^      ["\047]/ { print svc ": joins a network whose name needs quotes in YAML: use a plain name" }
-    (top == "configs" || top == "secrets") && /^    file:/ { if (!path_ok(unquote($2))) print top ": a file is not inside the project directory or DATA_DIR" }
+    (top == "configs" || top == "secrets") && /^    file:/ {
+      fv = wholeval($0); cont = 4
+      if (badpath(fv)) print top ": a file path contains whitespace, a quote or a backslash"
+      else if (!path_ok(fv)) print top ": a file is not inside the project directory or DATA_DIR"
+    }
     top == "networks" && /^  [A-Za-z0-9_.-]+:/ { nkey = $1; sub(/:$/, "", nkey) }
     top == "networks" && /^    name:/ { nname[nkey] = unquote($2) }
     top == "networks" && /^    internal:[ ]*true/ { ninternal[nkey] = 1 }
     top == "networks" && /^        - subnet:/ { nsubnet[nkey] = unquote($3) }
     top == "networks" && /^          ip_range:/ { nrange[nkey] = unquote($2) }
-    ins && /^  [A-Za-z0-9_.-]+:[ ]*$/ { flush(); check_tests(); check_bench(); bi_img = 0; bi_user = ""; bi_nnp = 0; bi_ro = 0; bi_capall = 0; bi_capadd = 0; bi_priv = 0; bi_net = ""; bi_tmpfs_bad = 0; bi_nenv = 0; blk_n = 0; svc = $1; sub(/:$/, "", svc); seen[svc] = 1; sect = ""; n_svc++; t_netok = 0; t_ro = 0; t_capall = 0; t_sock = 0; t_binds = 0; t_goodbinds = 0; t_main = 0; t_capadd = 0; t_priv = 0; t_root = 0; t_user = ""; t_net = ""; b_open = 0; b_type = ""; b_target = ""; b_src = ""; b_ro = 0; next }
+    ins && /^  [A-Za-z0-9_.-]+:[ ]*$/ { flush(); check_tests(); check_bench(); bi_img = 0; bi_upstream = 0; bi_ns = ""; bi_dev = 0; bi_gpu = 0; bi_grp = 0; bi_sysctl = 0; bi_secopt = ""; bi_user = ""; bi_user_set = 0; bi_capadd_list = ""; bi_nnp = 0; bi_ro = 0; bi_capall = 0; bi_capadd = 0; bi_priv = 0; bi_net = ""; bi_tmpfs_bad = 0; bi_nenv = 0; blk_n = 0; svc = $1; sub(/:$/, "", svc); seen[svc] = 1; sect = ""; n_svc++; t_netok = 0; t_ro = 0; t_capall = 0; t_sock = 0; t_binds = 0; t_goodbinds = 0; t_main = 0; t_capadd = 0; t_priv = 0; t_root = 0; t_user = ""; t_net = ""; b_open = 0; b_type = ""; b_target = ""; b_src = ""; b_ro = 0; next }
     ins && guarded(svc) &&/^    read_only:[ ]*true/ { t_ro = 1 }
     ins && guarded(svc) &&sect == "cap_drop" && /^      - ["\047]?ALL["\047]?[ ]*$/ { t_capall = 1 }
     ins && guarded(svc) &&sect == "volumes" && /docker\.sock/ { t_sock = 1 }
@@ -415,7 +560,10 @@ resolved_verdicts() {
     ins && sect == "volumes" && /^      - type:/ { v_type = $3 }
     ins && sect == "volumes" && /^        type:/ { v_type = $2 }
     ins && sect == "volumes" && /^        target:/ { v_target = unquote($2) }
-    ins && sect == "volumes" && /^        source:/ { v_src = unquote($2) }
+    ins && sect == "volumes" && /^        source:/ {
+      v_src = wholeval($0); cont = 8
+      if (badpath(v_src)) { print svc ": a bind mount source contains whitespace, a quote or a backslash"; v_src = "" }
+    }
     ins && sect == "volumes" && /^        read_only:[ ]*true/ { v_ro = 1 }
     # Networks are compared by their resolved name at the end: the network named flumendata_internal is joined
     # by airflow and docker-socket-proxy ONLY, and the proxy joins nothing else (no route from JupyterLab,
@@ -436,7 +584,7 @@ resolved_verdicts() {
     # bench-runner and bench-runner-2 (the containers the proxy lets Airflow start) and bench-load: by NAME, so that a
     # change of image cannot switch the rules of check_bench() off. Their mounts follow the general rule above.
     ins && svc ~ /^bench-(runner(-2)?|load)$/ && /^    privileged:[ ]*true/ { print svc ": must not be privileged" }
-    ins && svc ~ /^bench-(runner(-2)?|load)$/ && /^    user:/ { split(unquote($2), bu, ":"); if (bu[1] == "" || bu[1] == "0" || bu[1] == "root") print svc ": must not run as root" }
+    ins && svc ~ /^bench-(runner(-2)?|load)$/ && /^    user:/ { split(unquote($2), bu, ":"); if (is_root(bu[1])) print svc ": must not run as root" }
     ins && svc ~ /^bench-(runner(-2)?|load)$/ && sect == "cap_add" && /^      - / { print svc ": cap_add is not allowed" }
     # bench-datagen (the TPC-H data generator of `just bench-data`, task 4.1): a client of RustFS and Spark Connect with
     # the workload key. Not privileged, not root, no cap_add, cap_drop ALL, read-only root, the client network only,
@@ -455,7 +603,7 @@ resolved_verdicts() {
     ins && svc == "airflow" && sect == "environment" && /^      AIRFLOW_PROXY_HEADERS:/ { af_proxy = unquote($2) }
     ins && svc == "airflow" && sect == "environment" && /^      FORWARDED_ALLOW_IPS:/ { af_allow = unquote($2) }
     ins && svc == "bench-datagen" && /^    privileged:[ ]*true/ { print svc ": must not be privileged" }
-    ins && svc == "bench-datagen" && /^    user:/ { split(unquote($2), du, ":"); if (du[1] == "" || du[1] == "0" || du[1] == "root") print svc ": must not run as root" }
+    ins && svc == "bench-datagen" && /^    user:/ { split(unquote($2), du, ":"); if (is_root(du[1])) print svc ": must not run as root" }
     ins && svc == "bench-datagen" && sect == "cap_add" && /^      - / { print svc ": cap_add is not allowed" }
     ins && svc == "bench-datagen" && /^    read_only:[ ]*true/ { dg_ro = 1 }
     ins && svc == "bench-datagen" && sect == "cap_drop" && /^      - ["\047]?ALL["\047]?[ ]*$/ { dg_capall = 1 }
@@ -467,7 +615,7 @@ resolved_verdicts() {
     ins && guarded(svc) &&/^    privileged:[ ]*true/ { t_priv = 1 }
     ins && guarded(svc) &&/^    user:/ {
       t_user = $2; gsub(/["\047]/, "", t_user); split(t_user, u, ":")
-      if (u[1] == "0" || u[1] == "root") t_root = 1
+      if (is_root(u[1])) t_root = 1
     }
     ins && guarded(svc) &&sect == "cap_add" && /^      - / { t_capadd = 1 }
     ins && guarded(svc) &&sect == "networks" && /^      [A-Za-z0-9_.-]+:/ {
@@ -477,16 +625,23 @@ resolved_verdicts() {
     ins && guarded(svc) &&sect == "volumes" && /^      - type:/ { b_type = $3 }
     ins && guarded(svc) &&sect == "volumes" && /^        type:/ { b_type = $2 }
     ins && guarded(svc) &&sect == "volumes" && /^        target:/ { b_target = $2 }
-    ins && guarded(svc) &&sect == "volumes" && /^        source:/ { b_src = $2 }
+    ins && guarded(svc) &&sect == "volumes" && /^        source:/ { b_src = wholeval($0); if (badpath(b_src)) b_src = "" }
     ins && guarded(svc) &&sect == "volumes" && /^        read_only:[ ]*true/ { b_ro = 1 }
     # The facts check_bench() judges at the end of each service (the keys come in alphabetical order, so `image:` is
     # known before `networks:`... but not before `environment:`: the verdicts are given when the service ends).
-    ins && /^    image:/ { if (unquote($2) ~ /^flumendata\.local\/bench:/) bi_img = 1 }
-    ins && /^    user:/ { bi_user = unquote($2) }
+    ins && /^    image:/ { if (unquote($2) ~ /^flumendata\.local\/bench:/) bi_img = 1; if (unquote($2) !~ /^flumendata\.local\//) bi_upstream = 1 }
+    ins && /^    (pid|ipc|uts|userns_mode|cgroup):/ { nsv = unquote($2); if (nsv == "host" || nsv ~ /^(service|container):/) { nsk = $1; sub(/:$/, "", nsk); bi_ns = bi_ns " " nsk "=" nsv } }
+    ins && /^    (devices|device_cgroup_rules):/ { if ($2 != "null" && $2 != "[]") bi_dev = 1 }
+    ins && /^    gpus:/ { if ($2 != "null" && $2 != "[]") bi_gpu = 1 }
+    ins && sect == "deploy" && /^ +devices:/ { bi_gpu = 1 }
+    ins && sect == "group_add" && /^      - / { gv = unquote($2); if (is_root(gv)) bi_grp = 1 }
+    ins && /^    sysctls:/ { if ($2 != "null" && $2 != "{}" && $2 != "[]") bi_sysctl = 1 }
+    ins && sect == "security_opt" && /^      - / { so = $0; sub(/^      - /, "", so); sub(/[ \t]+$/, "", so); so = unquote(so); if (so !~ /^no-new-privileges[:=]true$/) bi_secopt = bi_secopt " " so }
+    ins && /^    user:/ { bi_user = unquote($2); bi_user_set = 1 }
     ins && /^    read_only:[ ]*true/ { bi_ro = 1 }
     ins && /^    privileged:[ ]*true/ { bi_priv = 1 }
     ins && sect == "cap_drop" && /^      - ["\047]?ALL["\047]?[ ]*$/ { bi_capall = 1 }
-    ins && sect == "cap_add" && /^      - / { bi_capadd = 1 }
+    ins && sect == "cap_add" && /^      - / { bi_capadd = 1; bi_capadd_list = bi_capadd_list " " unquote($2) }
     ins && sect == "security_opt" && /^      - ["\047]?no-new-privileges:true["\047]?[ ]*$/ { bi_nnp = 1 }
     ins && sect == "networks" && /^      [A-Za-z0-9_.-]+:/ { bn = $1; sub(/:$/, "", bn); if (bn != "default") bi_net = bi_net " " bn }
     ins && sect == "tmpfs" && /^      - / && !/size=/ { bi_tmpfs_bad = 1 }
@@ -527,13 +682,17 @@ resolved_verdicts() {
         # network is the LAN-like side: each has its members and nobody else.
         if (nname[jp[2]] == "flumendata_gateway" && jp[1] !~ /^(caddy|superset|airflow)$/) print jp[1] ": joins the gateway network (only caddy, superset and airflow may)"
         if (nname[jp[2]] == "flumendata_edge" && jp[1] !~ /^(caddy|gateway-probe)$/) print jp[1] ": joins the edge network (only caddy and gateway-probe may)"
+        # The Unity Catalog API has no authentication: its only protection is the engine network (task 5.3, H13). A client
+        # on `default` (JupyterLab, a notebook, Superset, Airflow, the probes) must have no route to it.
+        if (jp[1] == "unity-catalog") { if (nname[jp[2]] == "flumendata_cluster") uc_cluster = 1; else print jp[1] ": joins the network " nname[jp[2]] " (only the cluster network is allowed: its API has no authentication)" }
       }
+      if ("unity-catalog" in seen && !uc_cluster) print "unity-catalog: must join the cluster network (flumendata_cluster)"
       if ("caddy" in seen) {
         if (!cd_ro) print "caddy: the root filesystem must be read_only"
         if (!cd_capall) print "caddy: cap_drop must contain ALL"
         if (cd_capadd) print "caddy: cap_add is not allowed"
         if (cd_priv) print "caddy: must not be privileged"
-        if (cd_user == "" || cd_user == "0" || cd_user == "root") print "caddy: must not run as root"
+        if (is_root(cd_user)) print "caddy: must not run as root"
         if (cd_ip == "") print "caddy: must have a fixed address on the gateway network (ipv4_address)"
         for (n in nname) if (nname[n] == "flumendata_gateway" && cd_ip != "" && !in_cidr(cd_ip, nsubnet[n])) print "caddy: its fixed address " cd_ip " (GATEWAY_PROXY_IP) is not inside the subnet of the gateway network (GATEWAY_SUBNET)"
         # A wrong password costs one bcrypt check and nothing throttles it: the CPU quota bounds what a LAN client can take.

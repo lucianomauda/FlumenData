@@ -12,6 +12,20 @@ set -eu
 : "${GATEWAY_USER:?GATEWAY_USER is empty}"
 : "${SPARK_CONNECT_GATEWAY_TOKEN:?SPARK_CONNECT_GATEWAY_TOKEN is empty: run 'just init'}"
 
+# The Caddyfile reads PUBLIC_HOST and GATEWAY_USER by text substitution before it is parsed, and the token is the value of a
+# header matcher (where `*` is a wildcard): refuse values that would change the configuration. The same rules as
+# scripts/check-pins.sh, which runs on the host before `up`; only the NAME of the variable is printed, never its value.
+invalid() { echo "gateway: $1 is not valid: $2" >&2; exit 1; }
+case "${PUBLIC_HOST:-localhost}" in
+  \[*\]) inner="${PUBLIC_HOST#\[}"; inner="${inner%\]}"
+         case "$inner" in ''|*[!0-9A-Fa-f:.]*) invalid PUBLIC_HOST "not a host name or an IP address" ;; esac ;;
+  *[!A-Za-z0-9._-]*|[!A-Za-z0-9]*|*[!A-Za-z0-9]) invalid PUBLIC_HOST "not a host name or an IP address" ;;
+esac
+case "$GATEWAY_USER" in *[!A-Za-z0-9._-]*) invalid GATEWAY_USER "only letters, digits, '.', '_' and '-' are allowed" ;; esac
+case "$SPARK_CONNECT_GATEWAY_TOKEN" in *[!A-Za-z0-9]*) invalid SPARK_CONNECT_GATEWAY_TOKEN "only letters and digits are allowed" ;; esac
+[ "${#SPARK_CONNECT_GATEWAY_TOKEN}" -ge 32 ] || invalid SPARK_CONNECT_GATEWAY_TOKEN "shorter than 32 characters"
+[ "${#GATEWAY_PASSWORD}" -ge 24 ] || invalid GATEWAY_PASSWORD "shorter than 24 characters"
+
 # Cost 10 (Caddy's default is 14, about 16 times slower): the password is 192 random bits, so a slow hash adds no security,
 # and every WRONG password a LAN client sends costs one check (the CPU quota of the container bounds the damage).
 GATEWAY_PASSWORD_HASH="$(printf '%s\n' "$GATEWAY_PASSWORD" | caddy hash-password --bcrypt-cost 10)"

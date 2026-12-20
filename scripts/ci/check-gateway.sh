@@ -77,5 +77,14 @@ start() { # start <expected failure text> <docker -e options...>: start.sh must 
 }
 start "GATEWAY_PASSWORD is empty" -e GATEWAY_USER=flumen -e SPARK_CONNECT_GATEWAY_TOKEN=x
 start "SPARK_CONNECT_GATEWAY_TOKEN is empty" -e GATEWAY_USER=flumen -e GATEWAY_PASSWORD=x
-start "GATEWAY_OWN_CERT=1 but" -e GATEWAY_USER=flumen -e GATEWAY_PASSWORD=x -e SPARK_CONNECT_GATEWAY_TOKEN=x -e GATEWAY_OWN_CERT=1 -v "$tmp/empty:/data/own-tls"
+# Values of the right shape (the same rules as scripts/check-pins.sh): the rest of start.sh is reached only with them.
+ok_password=0123456789abcdef0123456789abcdef; ok_token=fedcba9876543210fedcba9876543210fedcba98
+start "GATEWAY_OWN_CERT=1 but" -e GATEWAY_USER=flumen -e "GATEWAY_PASSWORD=$ok_password" -e "SPARK_CONNECT_GATEWAY_TOKEN=$ok_token" -e GATEWAY_OWN_CERT=1 -v "$tmp/empty:/data/own-tls"
 echo "gateway: start.sh refuses an empty password, an empty token and a missing own certificate"
+# Inputs that would change the Caddyfile or the token matcher are refused, and the message names the variable only.
+start "PUBLIC_HOST is not valid" -e PUBLIC_HOST="a b" -e GATEWAY_USER=flumen -e "GATEWAY_PASSWORD=$ok_password" -e "SPARK_CONNECT_GATEWAY_TOKEN=$ok_token"
+start "GATEWAY_USER is not valid" -e "GATEWAY_USER=ad{min" -e "GATEWAY_PASSWORD=$ok_password" -e "SPARK_CONNECT_GATEWAY_TOKEN=$ok_token"
+start "SPARK_CONNECT_GATEWAY_TOKEN is not valid" -e GATEWAY_USER=flumen -e "GATEWAY_PASSWORD=$ok_password" -e "SPARK_CONNECT_GATEWAY_TOKEN=${ok_token}*"
+start "SPARK_CONNECT_GATEWAY_TOKEN is not valid" -e GATEWAY_USER=flumen -e "GATEWAY_PASSWORD=$ok_password" -e SPARK_CONNECT_GATEWAY_TOKEN=abc
+start "GATEWAY_PASSWORD is not valid" -e GATEWAY_USER=flumen -e GATEWAY_PASSWORD=short -e "SPARK_CONNECT_GATEWAY_TOKEN=$ok_token"
+echo "gateway: start.sh refuses a PUBLIC_HOST, GATEWAY_USER, token or password of the wrong shape"

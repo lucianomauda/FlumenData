@@ -33,8 +33,9 @@
 #     credential, the READ-ONLY benchmark key (BENCH_S3_*, limited to s3://bench/tpch/); no write key, no Docker
 #     socket, no other secret. Uid 10004, read-only root, cap_drop ALL, no-new-privileges, not privileged, nothing
 #     published, no host mount but the read-only harness code. What this does NOT cover: the runner is on the client
-#     network, like every client, so it reaches Spark Connect and Trino, which have no authentication in this stack
-#     (never published to the LAN); through them a process in the runner can read and write every table and run code
+#     network, like every client, so it reaches Spark Connect and Trino, which have no authentication INSIDE the stack
+#     (they reach the LAN only through the gateway, with a token or basic auth, and the internal trust model is
+#     unchanged); through them a process in the runner can read and write every table and run code
 #     on the Spark workers, which hold the workload key. The isolation is about what a DAG can read from the runner
 #     (the read-only key only), the socket, host mounts and published ports. The runner writes to two named volumes:
 #     `bench-results` (JSON lines and a round description per round: what the loader reads) and a scratch volume for

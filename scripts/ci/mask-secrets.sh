@@ -31,13 +31,31 @@ case "${1:-}" in
     ;;
   redact)
     dir="${2:?directory}"
-    n=0
-    for v in "${values[@]}"; do
-      esc="$(printf '%s' "$v" | sed -e 's/[][\/.*^$]/\\&/g')"
-      while IFS= read -r f; do
-        sed -i "s/${esc}/***/g" "$f"; n=$((n + 1))
-      done < <(grep -rlF -- "$v" "$dir" || true)
-    done
+    # One process that gets the values through its environment (newline-separated), never on a command line:
+    # /proc/<pid>/cmdline of grep or sed would show them to every local user on a shared host. The directory is
+    # an argument (not a secret). Files are rewritten in place only when they hold a value; symlinks are not followed.
+    n="$(FD_REDACT_VALUES="$(printf '%s\n' ${values[@]+"${values[@]}"})" python3 -I -c '
+import os, sys
+vals = [v.encode() for v in os.environ.get("FD_REDACT_VALUES", "").split("\n") if v]
+count = 0
+for root, _dirs, files in os.walk(sys.argv[1]):
+    for name in files:
+        path = os.path.join(root, name)
+        if os.path.islink(path) or not os.path.isfile(path):
+            continue
+        with open(path, "rb") as fh:
+            data = fh.read()
+        new = data
+        for v in vals:
+            if v in new:
+                new = new.replace(v, b"***")
+                count += 1
+        if new != data:
+            with open(path, "r+b") as fh:
+                fh.write(new)
+                fh.truncate()
+print(count)
+' "$dir")"
     echo "mask-secrets: redacted ${#values[@]} secret value(s) in $n file occurrence(s) under $dir"
     ;;
   *) echo "usage: $0 mask | redact DIR" >&2; exit 2 ;;

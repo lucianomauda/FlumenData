@@ -31,8 +31,14 @@ cp "$REPO_ROOT"/compose/*.yaml "$work/compose/"
 cat >"$work/fixture.yaml" <<'EOF'
 services:
   postgres:
+    cap_drop:
+      - ALL
     image: x
+    security_opt:
+      - no-new-privileges:true
   rustfs:
+    cap_drop:
+      - ALL
     environment:
       RUSTFS_CONSOLE_CORS_ALLOWED_ORIGINS: http://localhost:9001
       RUSTFS_CORS_ALLOWED_ORIGINS: http://localhost:9001
@@ -42,15 +48,25 @@ services:
         target: 9000
         published: "9000"
         protocol: tcp
+    security_opt:
+      - no-new-privileges:true
   spark-connect:
+    cap_drop:
+      - ALL
     ports:
       - mode: ingress
         host_ip: 127.0.0.1
         target: 15002
         published: "15002"
         protocol: tcp
+    security_opt:
+      - no-new-privileges:true
   spark-worker-1:
-    image: x
+    cap_drop:
+      - ALL
+    image: flumendata.local/spark:x
+    security_opt:
+      - no-new-privileges:true
 networks:
   default:
     name: x
@@ -163,6 +179,11 @@ else
     cp -R "$REPO_ROOT/compose" "$REPO_ROOT/conf" "$real/"
     cp "$REPO_ROOT/versions.env" "$REPO_ROOT/compose.yaml" "$real/"
     sed 's/^\([A-Z0-9_]*\)=$/\1=x-\1/' "$real/.env.example" >"$real/.env"
+    # The two secrets of the gateway have a shape that check-pins validates (token: 32+ letters and digits; password: 24+
+    # characters), unlike the placeholder x-<NAME> of the others.
+    printf '%s\n' 'GATEWAY_PASSWORD=0123456789abcdef0123456789abcdef' 'SPARK_CONNECT_GATEWAY_TOKEN=fedcba9876543210fedcba9876543210fedcba98' \
+      | cat <(grep -v -e '^GATEWAY_PASSWORD=' -e '^SPARK_CONNECT_GATEWAY_TOKEN=' "$real/.env") - >"$real/.env.tmp"
+    mv "$real/.env.tmp" "$real/.env"
   }
   set_env() { # set_env KEY=VALUE...: replace or append, in the .env of the temp copy
     local kv k
@@ -180,6 +201,20 @@ else
       printf '  ok    %s\n' "$name"
     else
       printf '  FAIL  %s (expected %s, exit %s)\n' "$name" "$want" "$rc"
+      printf '%s\n' "$out" | sed 's/^/        /'
+      failures=$((failures + 1))
+    fi
+  }
+  # real_refusal <name> <regex> [VAR=value for the process]: check-pins must FAIL and its output must match the regex, so a case
+  # cannot pass because something else broke (the output holds names and verdicts only, never values).
+  real_refusal() {
+    local name="$1" pat="$2" out rc; shift 2
+    out="$(cd "$real" && env -i PATH="$dockerdir:/usr/bin:/bin" HOME="$HOME" "$@" bash scripts/check-pins.sh 2>&1)"; rc=$?
+    cases_run=$((cases_run + 1))
+    if [ "$rc" -ne 0 ] && grep -Eq -- "$pat" <<<"$out"; then
+      printf '  ok    %s\n' "$name"
+    else
+      printf '  FAIL  %s (expected a refusal matching /%s/, exit %s)\n' "$name" "$pat" "$rc"
       printf '%s\n' "$out" | sed 's/^/        /'
       failures=$((failures + 1))
     fi
@@ -701,6 +736,191 @@ else
     && real_case "gateway-probe with a writable root filesystem" fail
   reset_real; mutate_compose tests.yaml '/^  gateway-probe:/,$ s|^    restart: "no"|    restart: "no"\n    user: root|' '    restart: "no"' \
     && real_case "gateway-probe as root" fail
+
+  # ---- task 5.2: hardening of the guard itself ----------------------------------------------------------------------
+  # Mount sources are judged by their real path: a symlink inside the project that points outside it is refused.
+  reset_real; ln -s /etc "$real/hostetc"
+  mutate_compose orchestration.yaml "s|^$airflow_dags|$airflow_dags\n      - ./hostetc:/c:ro|" "$airflow_dags" \
+    && real_refusal "airflow bind-mounting a symlink of the project that points to /etc" 'airflow: the bind mount on /c does not come from inside'
+  reset_real; ln -s conf "$real/conflink"
+  mutate_compose orchestration.yaml "s|^$airflow_dags|$airflow_dags\n      - ./conflink:/c:ro|" "$airflow_dags" \
+    && real_case "airflow bind-mounting a symlink of the project that stays inside it (sanity: valid)" pass
+  rm -f "$real/hostetc" "$real/conflink"
+  # DATA_DIR: never the root, the home directory, a system directory or the project; a subdirectory of the home is fine.
+  for dd in / /home /etc /etc/flumen /usr /var /bin /lib /boot /dev /proc /sys /run /root /opt /srv /tmp . "$HOME"; do
+    reset_real; set_env "DATA_DIR=$dd"
+    real_refusal "DATA_DIR=$dd" 'DATA_DIR resolves to'
+  done
+  # DATA_DIR=/ must not turn the allowlist into "every absolute path": a mount of /etc is still refused.
+  reset_real; set_env DATA_DIR=/
+  mutate_compose orchestration.yaml "s|^$airflow_dags|$airflow_dags\n      - /etc:/c:ro|" "$airflow_dags" \
+    && real_refusal "DATA_DIR=/ and a bind mount of /etc" 'airflow: the bind mount on /c does not come from inside'
+  reset_real; set_env "DATA_DIR=$HOME/fd-lake";            real_case "DATA_DIR as a subdirectory of the home directory (valid)" pass
+  reset_real; set_env DATA_DIR=/srv/flumendata;            real_case "DATA_DIR under /srv (valid)" pass
+  reset_real; set_env DATA_DIR=/var/lib/flumendata;        real_case "DATA_DIR under /var/lib (valid)" pass
+  reset_real; mkdir -p "$real/realdata"; ln -s "$real/realdata" "$real/datalink"; set_env "DATA_DIR=$real/datalink"
+  real_case "DATA_DIR that is a symlink to a directory (a data disk: valid)" pass
+  rm -rf "$real/datalink" "$real/realdata"
+  # A natively authenticated service publishes on loopback or BIND_ADDRESS, not on any other address.
+  rustfs_line='\${BIND_ADDRESS:-127.0.0.1}:\${RUSTFS_API_PORT:-9000}:9000'
+  # shellcheck disable=SC2016  # literal ${...} text of the compose file
+  rustfs_text='${BIND_ADDRESS:-127.0.0.1}:${RUSTFS_API_PORT:-9000}:9000'
+  reset_real; set_env BIND_ADDRESS=192.168.1.10
+  mutate_compose storage.yaml "s|$rustfs_line|192.168.1.77:9000:9000|" "$rustfs_text" \
+    && real_refusal "RustFS published on a LAN address that is not BIND_ADDRESS" 'rustfs: publishes port 9000 on an address that is neither loopback nor BIND_ADDRESS'
+  reset_real; set_env BIND_ADDRESS=192.168.1.10
+  mutate_compose storage.yaml "s|$rustfs_line|192.168.1.10:9000:9000|" "$rustfs_text" \
+    && real_case "RustFS published on the address that BIND_ADDRESS holds (valid)" pass
+  reset_real; mutate_compose storage.yaml "s|$rustfs_line|192.168.1.77:9000:9000|" "$rustfs_text" \
+    && real_refusal "RustFS published on a LAN address while BIND_ADDRESS is loopback" 'rustfs: publishes port 9000 on an address that is neither'
+  # The global hardening rule: every service not privileged, no-new-privileges, cap_drop ALL, no cap_add, not root.
+  reset_real; mutate_compose catalog.yaml 's|^      service: jvm|&\n    privileged: true|' '      service: jvm' \
+    && real_refusal "a service (hive-metastore) privileged" 'hive-metastore: must not be privileged'
+  reset_real; mutate_compose catalog.yaml 's|^      service: jvm|      service: base|' '      service: jvm' \
+    && real_refusal "a service (hive-metastore) without cap_drop ALL" 'hive-metastore: cap_drop must contain ALL'
+  reset_real; mutate_compose catalog.yaml 's|^      service: jvm|&\n    security_opt: !reset []|' '      service: jvm' \
+    && real_refusal "a service (hive-metastore) without no-new-privileges" 'hive-metastore: security_opt must contain no-new-privileges'
+  reset_real; mutate_compose catalog.yaml 's|^      service: jvm|&\n    cap_add: [NET_ADMIN]|' '      service: jvm' \
+    && real_refusal "a service (hive-metastore) with cap_add" 'hive-metastore: cap_add is not allowed'
+  reset_real; mutate_compose catalog.yaml 's|^      service: jvm|&\n    user: "0:0"|' '      service: jvm' \
+    && real_refusal "a service (hive-metastore) as user 0:0" 'hive-metastore: must not run as root'
+  reset_real; mutate_compose catalog.yaml 's|^      service: jvm|&\n    user: root|' '      service: jvm' \
+    && real_refusal "a service (hive-metastore) as user root" 'hive-metastore: must not run as root'
+  reset_real; mutate_compose catalog.yaml 's|^      service: jvm|&\n    user: "10001:10001"|' '      service: jvm' \
+    && real_case "a service (hive-metastore) as its own non-root uid (valid)" pass
+  reset_real; set_env HOST_UID=0 HOST_GID=0
+  real_refusal "HOST_UID=0 (FLUMEN_ALLOW_ROOT): rustfs, jupyterlab and caddy would run as root" 'rustfs: must not run as root'
+  reset_real; set_env HOST_UID=1000 HOST_GID=1000;         real_case "HOST_UID=1000 (valid)" pass
+  # The two exceptions: postgres keeps its five capabilities and no more; docker-socket-proxy runs as root (the socket).
+  reset_real; mutate_compose database.yaml 's|^      - SETUID|&\n      - SYS_ADMIN|' '      - SETUID' \
+    && real_refusal "postgres with a sixth capability" 'postgres: cap_add SYS_ADMIN is not one of the capabilities'
+  reset_real; mutate_compose database.yaml 's|^    cap_add:|    privileged: true\n    cap_add:|' '    cap_add:' \
+    && real_refusal "postgres privileged (the exception covers capabilities, not privileged)" 'postgres: must not be privileged'
+  reset_real; mutate_compose orchestration.yaml 's|^    user: "0:0"|    user: "0:0"\n    cap_add: [DAC_OVERRIDE]|' '    user: "0:0"' \
+    && real_refusal "docker-socket-proxy with a capability (its exception is the root user only)" 'docker-socket-proxy: cap_add is not allowed'
+  # Unity Catalog joins the engine network and no other (its API has no authentication).
+  reset_real; mutate_compose uc.yaml 's|^      - cluster$|      - cluster\n      - default|' '      - cluster' \
+    && real_refusal "Unity Catalog also on the client (default) network" 'unity-catalog: joins the network flumendata_net'
+  reset_real; mutate_compose uc.yaml 's|^      - cluster$|      - default|' '      - cluster' \
+    && real_refusal "Unity Catalog on the client network instead of the engine network" 'unity-catalog: joins the network flumendata_net'
+  reset_real; mutate_compose uc.yaml 's|^      - cluster$|      - cluster\n      - gateway|' '      - cluster' \
+    && real_refusal "Unity Catalog also on the gateway network" 'unity-catalog: joins the network flumendata_gateway'
+  # ---- round 2 of the security review ---------------------------------------------------------------------------
+  # A source or file path is judged as a WHOLE: whitespace, a quote or a backslash in it (or a second line) is refused
+  # before the real-path check, whatever the symlink behind it points to.
+  reset_real; ln -s /etc "$real/link with space"
+  mutate_compose orchestration.yaml "s|^$airflow_dags|$airflow_dags\n      - ./link with space:/c:ro|" "$airflow_dags" \
+    && real_refusal "a symlink with a space in its name that points to /etc (short syntax, folded by Compose)" 'airflow: a bind mount source (contains whitespace|or a file path continues)'
+  rm -f "$real/link with space"
+  reset_real; mutate_compose orchestration.yaml "s|^$airflow_dags|$airflow_dags\n      - {type: bind, source: \"$real/a b/../../../../etc\", target: /c, read_only: true}|" "$airflow_dags" \
+    && real_refusal "a long-syntax absolute source with a space and .. components that reaches /etc" 'airflow: a bind mount source (contains whitespace|or a file path continues)'
+  reset_real; ln -s /etc "$real/q'uote"
+  mutate_compose orchestration.yaml "s|^$airflow_dags|$airflow_dags\n      - \"./q'uote:/c:ro\"|" "$airflow_dags" \
+    && real_refusal "a symlink with a quote in its name that points to /etc" 'airflow: a bind mount source contains whitespace, a quote'
+  rm -f "$real/q'uote"
+  reset_real; mutate_compose orchestration.yaml "s|^$airflow_dags|$airflow_dags\n      - ./conf/a\\\\\\\\b:/c:ro|" "$airflow_dags" \
+    && real_refusal "a source with a backslash" 'airflow: a bind mount source'
+  reset_real; ln -s conf "$real/conf link"
+  mutate_compose orchestration.yaml "s|^$airflow_dags|$airflow_dags\n      - ./conf link:/c:ro|" "$airflow_dags" \
+    && real_refusal "a symlink with a space that stays inside the project is refused too (the name cannot be judged)" 'airflow: a bind mount source'
+  rm -f "$real/conf link"
+  for kind in configs secrets; do
+    for fname in './link with space' "./q'uote"; do
+      reset_real
+      printf '%s:\n  odd:\n    file: "%s"\n' "$kind" "$fname" >>"$real/compose/notebooks.yaml"
+      mutate_compose notebooks.yaml "s|^      - default\$|      - default\n    $kind:\n      - odd|" '      - default' \
+        && real_refusal "$kind with file $fname" "$kind: a (file path|bind mount source or a file path)"
+    done
+  done
+  # Root in every spelling the runtime reads as uid 0 or gid 0.
+  for u in '"00"' '"+0"' '"000:0"' '"1000:00"' '"1000:+0"'; do
+    reset_real; mutate_compose catalog.yaml "s|^      service: jvm|&\n    user: $u|" '      service: jvm' \
+      && real_refusal "a service (hive-metastore) as user $u" 'hive-metastore: must not run as root'
+  done
+  for hu in 00 +0 000; do
+    reset_real; set_env "HOST_UID=$hu" HOST_GID=1000
+    real_refusal "HOST_UID=$hu" 'rustfs: must not run as root'
+  done
+  reset_real; set_env HOST_UID=1000 HOST_GID=00
+  real_refusal "HOST_GID=00" 'rustfs: must not run as root'
+  reset_real; mutate_compose bench.yaml 's|^    user: "10004:10004"|    user: "00"|' '    user: "10004:10004"' \
+    && real_refusal "bench-datagen as user 00" 'bench-datagen: must not run as root'
+  reset_real; mutate_compose gateway.yaml 's|^    user: .*|    user: "00:00"|' '    user: ' \
+    && real_refusal "caddy as user 00:00" 'caddy: must not run as root'
+  # Every service on an image of another publisher sets an explicit non-root user (postgres and the proxy are the exceptions).
+  reset_real; real_case "trino with its explicit user 1000:1000, as shipped" pass
+  reset_real; mutate_compose sql.yaml '/^    user: "1000:1000"/d' '    user: "1000:1000"' \
+    && real_refusal "trino without an explicit user (an upstream image decides its own USER)" 'trino: runs an upstream image and must set an explicit non-root user'
+  reset_real; mutate_compose sql.yaml 's|^    user: "1000:1000"|    user: root|' '    user: "1000:1000"' \
+    && real_refusal "trino as root" 'trino: must not run as root'
+  reset_real; mutate_compose storage.yaml '/^    user: "\${HOST_UID/d' '    user: "${HOST_UID' \
+    && real_refusal "rustfs without an explicit user" 'rustfs: runs an upstream image and must set an explicit non-root user'
+  # Host namespaces, devices, sysctls and security profiles: refused on every service.
+  for kv in 'pid: host' 'ipc: host' 'uts: host' 'userns_mode: host' 'cgroup: host' 'pid: "service:postgres"'; do
+    reset_real; mutate_compose catalog.yaml "s|^      service: jvm|&\n    $kv|" '      service: jvm' \
+      && real_refusal "hive-metastore with $kv" 'hive-metastore: must not use a host or shared namespace'
+  done
+  reset_real; mutate_compose catalog.yaml 's|^      service: jvm|&\n    devices: ["/dev/null:/dev/fdnull"]|' '      service: jvm' \
+    && real_refusal "hive-metastore with a device" 'hive-metastore: devices are not allowed'
+  reset_real; mutate_compose catalog.yaml 's|^      service: jvm|&\n    sysctls:\n      net.ipv4.ip_forward: "1"|' '      service: jvm' \
+    && real_refusal "hive-metastore with a sysctl" 'hive-metastore: sysctls are not allowed'
+  for so in seccomp=unconfined apparmor=unconfined label=disable systempaths=unconfined; do
+    reset_real; mutate_compose catalog.yaml "s|^      service: jvm|&\n    security_opt: [\"$so\"]|" '      service: jvm' \
+      && real_refusal "hive-metastore with security_opt $so" "hive-metastore: security_opt entry $so is not allowed"
+  done
+  # Round 3: a minus sign is read as zero too; the root group and GPUs.
+  for u in '"-0"' '"10001:-0"' '"-00:5"'; do
+    reset_real; mutate_compose catalog.yaml "s|^      service: jvm|&\n    user: $u|" '      service: jvm' \
+      && real_refusal "a service (hive-metastore) as user $u" 'hive-metastore: must not run as root'
+  done
+  reset_real; set_env HOST_UID=-0 HOST_GID=-0
+  real_refusal "HOST_UID=-0 HOST_GID=-0" 'rustfs: must not run as root'
+  for g in '"0"' '"root"' '"-0"' '"00"'; do
+    reset_real; mutate_compose catalog.yaml "s|^      service: jvm|&\n    group_add: [$g]|" '      service: jvm' \
+      && real_refusal "hive-metastore with group_add $g" 'hive-metastore: group_add must not add the root group'
+  done
+  reset_real; mutate_compose catalog.yaml 's|^      service: jvm|&\n    group_add: ["1234"]|' '      service: jvm' \
+    && real_case "hive-metastore with a non-root group_add (valid)" pass
+  reset_real; mutate_compose catalog.yaml 's|^      service: jvm|&\n    gpus: all|' '      service: jvm' \
+    && real_refusal "hive-metastore with gpus" 'hive-metastore: gpus and deploy device reservations are not allowed'
+  reset_real; mutate_compose catalog.yaml 's|^      service: jvm|&\n    deploy:\n      resources:\n        reservations:\n          devices:\n            - driver: nvidia\n              count: 1\n              capabilities: [gpu]|' '      service: jvm' \
+    && real_refusal "hive-metastore with deploy.resources.reservations.devices" 'hive-metastore: gpus and deploy device reservations are not allowed'
+  # The project name is fixed.
+  reset_real; set_env COMPOSE_PROJECT_NAME=other
+  real_refusal "COMPOSE_PROJECT_NAME=other in .env" 'COMPOSE_PROJECT_NAME must be unset or equal'
+  reset_real; real_refusal "COMPOSE_PROJECT_NAME=other in the process environment" 'COMPOSE_PROJECT_NAME must be unset or equal' COMPOSE_PROJECT_NAME=other
+  reset_real; set_env COMPOSE_PROJECT_NAME=flumendata;     real_case "COMPOSE_PROJECT_NAME equal to the name of compose.yaml (valid)" pass
+  # The inputs of the gateway: a host name or IP in PUBLIC_HOST, a plain GATEWAY_USER, a token of letters and digits (no `*`)
+  # of 32 or more characters and a password of 24 or more, the last two when the gateway is on.
+  for ph in 'a b' 'a}b' 'a:8443' 'x.lan,y' '-bad' 'bad-'; do
+    reset_real; set_env "PUBLIC_HOST=$ph"
+    real_refusal "PUBLIC_HOST=$ph" 'PUBLIC_HOST is not a host name'
+  done
+  for ph in server.lan 192.168.1.10 my_host '[::1]' localhost; do
+    reset_real; set_env "PUBLIC_HOST=$ph";                 real_case "PUBLIC_HOST=$ph (valid)" pass
+  done
+  for gu in 'a b' 'ad{min' 'ad*min' 'a:b'; do
+    reset_real; set_env "GATEWAY_USER=$gu"
+    real_refusal "GATEWAY_USER=$gu" 'GATEWAY_USER may contain only'
+  done
+  reset_real; set_env GATEWAY_USER=flumen.admin_1-b;       real_case "GATEWAY_USER with dots, underscores and dashes (valid)" pass
+  for tk in '*' 'abcdef0123456789abcdef0123456789abcdef*' '*abcdef0123456789abcdef0123456789abcdef' 'abcdef0123456789abcdef0123456789abcdef-x' 'abcdef012345' 'abc def0123456789abcdef0123456789abcdef'; do
+    reset_real; set_env "${gw_mode_env[@]}" "SPARK_CONNECT_GATEWAY_TOKEN=$tk"
+    real_refusal "gateway token '$tk'" 'SPARK_CONNECT_GATEWAY_TOKEN must be at least 32 letters or digits'
+  done
+  reset_real; set_env "${gw_mode_env[@]}" SPARK_CONNECT_GATEWAY_TOKEN=AbCdEf0123456789aBcDeF0123456789ZZ
+  real_case "gateway token of 34 mixed-case letters and digits (valid)" pass
+  reset_real; set_env "${gw_mode_env[@]}" GATEWAY_PASSWORD=0123456789abcdef0123456
+  real_refusal "gateway password of 23 characters" 'GATEWAY_PASSWORD must be at least 24 characters'
+  reset_real; set_env "${gw_mode_env[@]}" GATEWAY_PASSWORD=0123456789abcdef01234567
+  real_case "gateway password of 24 characters (valid)" pass
+  reset_real; set_env SPARK_CONNECT_GATEWAY_TOKEN='*' GATEWAY_PASSWORD=short
+  real_case "a weak token and password are not judged while the gateway is off" pass
+  # The refusals name the variable and never print its value.
+  reset_real; set_env "${gw_mode_env[@]}" GATEWAY_PASSWORD=sEcr3tvalueXYZ
+  leak="$(cd "$real" && env -i PATH="$dockerdir:/usr/bin:/bin" HOME="$HOME" bash scripts/check-pins.sh 2>&1)"; cases_run=$((cases_run + 1))
+  if grep -q 'sEcr3tvalueXYZ' <<<"$leak"; then failures=$((failures + 1)); echo "  FAIL  a refusal printed the value of GATEWAY_PASSWORD"
+  else echo "  ok    a refusal does not print the value of GATEWAY_PASSWORD"; fi
 fi
 
 if [ "$failures" -gt 0 ]; then echo "test-check-pins: $failures case(s) FAILED" >&2; exit 1; fi
