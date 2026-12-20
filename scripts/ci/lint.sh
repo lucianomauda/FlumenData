@@ -5,7 +5,7 @@
 #
 # Usage: scripts/ci/lint.sh [check...]
 #   checks: hadolint shellcheck yamllint ruff actionlint dockerfile-epoch dockerfile-apt versions
-#           docs-versions bilingual trivyignore renovate pins conf relock mkdocs   (default: all of them)
+#           bench-columns docs-versions bilingual trivyignore renovate pins conf relock mkdocs   (default: all of them)
 #   dockerfile-epoch = the Dockerfile cache rules (reproducible cached builds): every RUN stage
 #                      declares SOURCE_DATE_EPOCH; in EVERY stage no COPY --from of a stage that
 #                      has a RUN before the stage's first epoch-keyed RUN (a $ reference fails
@@ -96,6 +96,7 @@ check_actionlint() {
 }
 
 check_versions() { "$REPO_ROOT/scripts/ci/py.sh" python scripts/ci/lint-versions.py; }
+check_bench_columns() { "$REPO_ROOT/scripts/ci/py.sh" python scripts/ci/check-bench-columns.py; }
 check_docs_versions() { "$REPO_ROOT/scripts/ci/py.sh" python scripts/ci/check-docs-versions.py; }
 check_bilingual() { "$REPO_ROOT/scripts/ci/py.sh" python scripts/check-bilingual.py; }
 
@@ -216,7 +217,7 @@ check_relock() {
   echo "relock: ok (tools/ci and every images/*/uv.lock reproduce with the pinned uv)"
 }
 
-all=(hadolint shellcheck yamllint ruff actionlint dockerfile-epoch dockerfile-apt versions docs-versions bilingual trivyignore renovate pins conf relock mkdocs)
+all=(hadolint shellcheck yamllint ruff actionlint dockerfile-epoch dockerfile-apt versions bench-columns docs-versions bilingual trivyignore renovate pins conf relock mkdocs)
 checks=("$@")
 [ "${#checks[@]}" -gt 0 ] || checks=("${all[@]}")
 

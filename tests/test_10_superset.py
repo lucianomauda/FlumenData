@@ -19,6 +19,9 @@ the tests image needs nothing new.
   its own name, no self-registration, a Host allow-list and a limit on failed logins.
 * The Trino connection is provisioned by superset-init with "allow DML" off, and a SQL Lab query
   through the API on the sample dataset returns rows.
+* The engine-lab dashboard (task 4.4) is provisioned by superset-init with its seven charts, its disclaimer and its
+  scenario filter, on datasets that do not hard-code a round; every chart loads, with or without the table
+  `bench.results` (CI never runs a round: then Trino's "does not exist" is the expected answer).
 * Writes are refused in layers: by Superset ("allow DML" off) and by Trino, which makes the connection's
   user `superset` read-only through the connectors of the read-only catalogs `delta_ro` and `hive_ro`
   (conf/trino/catalog), including table procedures (`ALTER TABLE ... EXECUTE`), which Superset's own
@@ -395,6 +398,187 @@ def test_datasets_are_provisioned_and_queryable_through_the_api(admin):
     assert status == 200, body
     rows = body["result"][0]["data"]
     assert len(rows) == 5 and sum(r["n"] for r in rows) == 15000
+
+
+# ---- the engine-lab dashboard (task 4.4) -----------------------------------------------------------
+
+ENGINE_LAB_SLUG = "engine-lab"
+ENGINE_LAB_CHARTS = [
+    "Warm time per query and engine",
+    "Ratio to the fastest engine",
+    "Total warm time by engine",
+    "Cold against warm",
+    "Memory: engines inside the runner",
+    "Memory: servers",
+    "Failed, timed-out and invalid runs",
+]
+# The disclaimer of the TPC fair-use policy (plan decision D7), word for word.
+TPC_DISCLAIMER = (
+    "The FlumenData engine lab is derived from the TPC Benchmark H and as such is not comparable to published TPC "
+    "Benchmark H results, as the FlumenData engine lab results do not comply with the TPC Benchmark H Specification."
+)
+EXISTENCE_ERRORS = ("does not exist", "table_not_found", "schema_not_found")
+
+
+def bench_results_exist() -> bool:
+    """Whether the benchmark loader has created bench.results (CI never runs a round, so usually it has not)."""
+    try:
+        return "results" in {r[0] for r in trino_as("fdsmoke", "SHOW TABLES FROM delta.bench")}
+    except TrinoQueryError as err:
+        assert err.error_name == "SCHEMA_NOT_FOUND", str(err)
+        return False
+
+
+@pytest.fixture(scope="module")
+def engine_lab(admin) -> dict:
+    status, body, _ = admin.call("GET", f"/api/v1/dashboard/{ENGINE_LAB_SLUG}")
+    assert status == 200, f"the dashboard '{ENGINE_LAB_SLUG}' is not provisioned ({status}): see the superset-init log"
+    status, charts, _ = admin.call("GET", f"/api/v1/dashboard/{ENGINE_LAB_SLUG}/charts")
+    assert status == 200, charts
+    return {"dashboard": body["result"], "charts": {c["slice_name"]: c for c in charts["result"]}}
+
+
+def test_engine_lab_dashboard_is_provisioned_with_its_charts(admin, engine_lab):
+    dashboard = engine_lab["dashboard"]
+    assert dashboard["dashboard_title"] == "Engine lab" and dashboard["published"]
+    assert sorted(engine_lab["charts"]) == sorted(ENGINE_LAB_CHARTS)
+    # the first panel carries the disclaimer, word for word, and never says "TPC-H results" as its own
+    layout = json.loads(dashboard["position_json"])
+    texts = " ".join(n["meta"].get("code", "") for n in layout.values() if isinstance(n, dict) and "meta" in n)
+    assert TPC_DISCLAIMER in texts.replace("**", "")
+    metadata = json.loads(dashboard["json_metadata"])
+    # colours follow the entity: 4x4 and cold are one colour, 4x8 and warm another
+    colors = metadata["label_colors"]
+    assert colors["4x4"] == colors["cold"] != colors["4x8"] == colors["warm"]
+    assert metadata["shared_label_colors"] == []
+    filters = metadata["native_filter_configuration"]
+    assert [f["name"] for f in filters] == ["Scenario"]
+    # the native filter must reach exactly the charts that have a scenario (the time, ratio and cold/warm charts)
+    scoped = set(filters[0]["chartsInScope"])
+    in_scope = {c["id"] for n, c in engine_lab["charts"].items() if n in ENGINE_LAB_CHARTS[:2] + [ENGINE_LAB_CHARTS[3]]}
+    assert scoped == in_scope, (scoped, in_scope)
+
+
+def test_engine_lab_dashboard_survives_an_export_and_an_import(admin, engine_lab):
+    # Superset's own v1 importer validates the metadata, the layout, the charts and the datasets: the export of the
+    # provisioned dashboard has to come back in without an error, and leave the dashboard as it was.
+    dashboard = engine_lab["dashboard"]
+    request = urllib.request.Request(
+        BASE + "/api/v1/dashboard/export/?q=" + urllib.parse.quote(f"!({dashboard['id']})"),
+        headers={"Authorization": f"Bearer {admin.token}", "Referer": BASE + "/"},
+    )
+    with admin.opener.open(request, timeout=120) as response:  # bytes: the answer is a zip archive
+        raw_zip = response.read()
+    assert raw_zip.startswith(b"PK"), raw_zip[:200]
+    boundary = "----fdtest" + uuid.uuid4().hex
+    parts = []
+    for name, value in (("overwrite", "true"),):
+        parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n{value}\r\n'.encode())
+    parts.append(
+        f'--{boundary}\r\nContent-Disposition: form-data; name="formData"; filename="dashboard.zip"\r\n'
+        "Content-Type: application/zip\r\n\r\n".encode() + raw_zip + b"\r\n"
+    )
+    parts.append(f"--{boundary}--\r\n".encode())
+    status, text, _ = admin.raw(
+        "POST",
+        "/api/v1/dashboard/import/",
+        b"".join(parts),
+        {
+            "Authorization": f"Bearer {admin.token}",
+            "X-CSRFToken": admin.csrf,
+            "Referer": BASE + "/",
+            "Content-Type": f"multipart/form-data; boundary={boundary}",
+            "Accept": "application/json",
+        },
+    )
+    assert status == 200, f"the import of the exported dashboard failed ({status}): {text[:1500]}"
+    status, charts, _ = admin.call("GET", f"/api/v1/dashboard/{ENGINE_LAB_SLUG}/charts")
+    assert status == 200 and sorted(c["slice_name"] for c in charts["result"]) == sorted(ENGINE_LAB_CHARTS)
+    # ... and the parts of the dashboard that carry its meaning are the same as before the round trip
+    status, after, _ = admin.call("GET", f"/api/v1/dashboard/{ENGINE_LAB_SLUG}")
+    assert status == 200, after
+    shown = {
+        label: {k: v.get("meta", {}).get("chartId") for k, v in json.loads(d["position_json"]).items()
+                if isinstance(v, dict) and v.get("type") == "CHART"}
+        for label, d in (("before", dashboard), ("after", after["result"]))
+    }
+    assert dashboard_essentials(after["result"]) == dashboard_essentials(dashboard), json.dumps(shown)
+
+
+def dashboard_essentials(dashboard: dict) -> dict:
+    """What a user sees of the dashboard: the native filter (targets, scope), the colours, the charts in the layout."""
+    metadata = json.loads(dashboard["json_metadata"])
+    layout = json.loads(dashboard["position_json"])
+    nodes = [n for n in layout.values() if isinstance(n, dict) and n.get("type") == "CHART"]
+    chart_ids = sorted(n["meta"]["chartId"] for n in nodes)
+    filters = [
+        {k: f.get(k) for k in ("name", "filterType", "targets", "chartsInScope", "scope", "controlValues")}
+        for f in metadata["native_filter_configuration"]
+    ]
+    return {"filters": filters, "label_colors": metadata["label_colors"], "charts_in_layout": chart_ids}
+
+
+def test_engine_lab_dashboard_accepts_its_own_metadata_and_lists_its_datasets(admin, engine_lab):
+    dashboard = engine_lab["dashboard"]
+    # the same call the UI makes when a user saves the dashboard
+    status, body, _ = admin.call(
+        "PUT",
+        f"/api/v1/dashboard/{dashboard['id']}",
+        {"json_metadata": dashboard["json_metadata"], "position_json": dashboard["position_json"]},
+    )
+    assert status == 200, (status, body)
+    status, body, _ = admin.call("GET", f"/api/v1/dashboard/{ENGINE_LAB_SLUG}/datasets")
+    assert status == 200, (status, body)
+    assert {"bench_runs", "bench_query_engine"} <= {d["table_name"] for d in body["result"]}
+
+
+def test_engine_lab_datasets_do_not_depend_on_the_table_or_on_a_round(admin):
+    status, body, _ = admin.call("GET", "/api/v1/dataset/?q=" + urllib.parse.quote(json.dumps({"page_size": 100})))
+    assert status == 200
+    by_name = {d["table_name"]: d for d in body["result"]}
+    assert {"bench_runs", "bench_query_engine"} <= set(by_name)
+    for name in ("bench_runs", "bench_query_engine"):
+        status, detail, _ = admin.call("GET", f"/api/v1/dataset/{by_name[name]['id']}")
+        assert status == 200
+        result = detail["result"]
+        assert "delta_ro.bench.results" in result["sql"]
+        # no round id is written in the SQL: the latest complete reference round of each scenario is chosen by the query
+        assert not re.search(r"\d{8}T\d{6}Z", result["sql"]), "a round id is hard-coded in the dataset"
+        assert "full-sf1" in result["sql"] and "round_complete" in result["sql"] and "scenario_applied" in result["sql"]
+        assert result["columns"], name
+    columns = {c["column_name"] for c in detail["result"]["columns"]}
+    assert {"engine", "scenario", "warm_s", "ratio_to_fastest", "complete_engine"} <= columns
+
+
+def test_engine_lab_charts_load_with_or_without_results(admin, engine_lab):
+    exists = bench_results_exist()
+    for name, chart in engine_lab["charts"].items():
+        status, detail, _ = admin.call("GET", f"/api/v1/chart/{chart['id']}")
+        assert status == 200, (name, detail)
+        context = json.loads(detail["result"]["query_context"])
+        context["force"] = True
+        status, body, _ = admin.call("POST", "/api/v1/chart/data", context)
+        if exists:
+            assert status == 200, (name, body)
+            data = body["result"][0]["data"]
+            # What the chart's dataset holds, counted through the dataset's own SQL (not through a copy of its row
+            # rule written here): an empty answer is only acceptable when the dataset itself has no rows. The failures
+            # table may legitimately be empty (a round where every run was confirmed and validated).
+            dataset_id = context["datasource"]["id"]
+            status, dataset, _ = admin.call("GET", f"/api/v1/dataset/{dataset_id}")
+            assert status == 200, dataset
+            sql = dataset["result"]["sql"].strip().rstrip(";")
+            where = context["queries"][0].get("extras", {}).get("where") or "true"  # the chart's own filters
+            held = trino_as("superset", f"SELECT count(*) FROM ({sql}) WHERE {where}", "delta_ro")[0][0]
+            assert bool(data) == bool(held), f"{name}: the dataset holds {held} matching rows, the chart {len(data)}"
+        else:
+            # no table yet: Trino says so, and the dashboard's first panel explains how to produce results
+            assert status in (400, 422) or "error" in json.dumps(body).lower(), (name, status, body)
+            assert any(word in json.dumps(body).lower() for word in EXISTENCE_ERRORS), (name, body)
+    # the same through GET /chart/<id>/data/ (what a report or a thumbnail uses)
+    first = next(iter(engine_lab["charts"].values()))
+    status, body, _ = admin.call("GET", f"/api/v1/chart/{first['id']}/data/?force=true")
+    assert (status == 200) if exists else (status in (400, 422))
 
 
 # ---- writes are refused ---------------------------------------------------------------------------

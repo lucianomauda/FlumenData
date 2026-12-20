@@ -10,6 +10,7 @@ Runs inside the Superset application context, after `superset db upgrade` and `s
    nothing downloaded), and, when the Spark Declarative Pipelines example has run
    (`just pipeline-run`), a dataset on `medallion_gold.daily_sales`. The gold dataset appears at the
    first `just up bi` after the pipeline ran.
+4. The engine-lab datasets, charts and dashboard (provision_bench.py), which do not need `bench.results` to exist.
 
 Nothing here reads the Internet; `superset load-examples` (which downloads from GitHub) is never run.
 The admin password comes from the environment and is never printed.
@@ -180,6 +181,14 @@ def main() -> None:
                     log(f"WARNING: dataset {schema}.{table} skipped: {type(exc).__name__}: {exc}")
             else:
                 log(f"{schema}.{table} does not exist yet (`just pipeline-run`, then `just up bi`): no dataset")
+        # The engine-lab dashboard (task 4.4). It does not need bench.results to exist: see provision_bench.py.
+        try:
+            import provision_bench
+
+            provision_bench.provision(db, database, owner)
+        except Exception as exc:  # optional: Superset must still start; the smoke test of the dashboard fails instead
+            db.session.rollback()
+            log(f"WARNING: the engine-lab dashboard was not provisioned: {type(exc).__name__}: {str(exc)[:500]}")
     log("done")
 
 

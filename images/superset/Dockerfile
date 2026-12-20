@@ -115,7 +115,7 @@ RUN set -eux; \
 # The scripts of the services (compose/bi.yaml): init (superset-init), serve (superset), the
 # provisioning of the admin user, the Trino connection and the datasets, and the password setter.
 COPY --chmod=755 images/superset/init.sh images/superset/serve.sh /opt/flumendata/
-COPY --chmod=644 images/superset/provision.py images/superset/set-password.py /opt/flumendata/
+COPY --chmod=644 images/superset/provision.py images/superset/provision_bench.py images/superset/set-password.py /opt/flumendata/
 
 # Cache rule (scripts/ci/check-dockerfile-epoch.sh enforces it): the RUN below is keyed on
 # SOURCE_DATE_EPOCH (ARG above it), and the only COPY --from of this stage is the `uv` mount.
