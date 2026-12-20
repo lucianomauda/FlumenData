@@ -28,6 +28,8 @@ dependencies = [
     "polars",
     "duckdb",
     "deltalake",
+    # Static charts of the engine-lab notebook (05_engine_lab).
+    "matplotlib",
 ]
 
 # pyspark-client is published as a source distribution only (no wheel). The image

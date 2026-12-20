@@ -48,15 +48,17 @@ echo "ok: no Java, no Spark distribution"
 # (a script file, not `-c`: pyspark.sql.connect takes a main module without __file__).
 check=$(mktemp)
 cat >"$check" <<'EOF'
-import deltalake, duckdb, grpc, ipywidgets, jupyterlab, jupyterlab_git, numpy, pandas, polars, pyarrow
+import deltalake, duckdb, grpc, ipywidgets, jupyterlab, jupyterlab_git, matplotlib, numpy, pandas, polars, pyarrow
 import pyspark.sql.connect.session
 import notebook_shim  # noqa: F401  (jupyterlab dependency)
 major = int(jupyterlab.__version__.split(".")[0])
 assert major == 4, f"JupyterLab {jupyterlab.__version__} is not 4.x"
 print("ok: imports, JupyterLab", jupyterlab.__version__)
 EOF
-py -I "$check"
-rm -f "$check"
+# matplotlib wants a writable config/cache directory: a throwaway one, removed right after.
+mplconfig=$(mktemp -d)
+MPLCONFIGDIR="$mplconfig" py -I "$check"
+rm -rf "$check" "$mplconfig"
 HOME=/tmp /opt/venv/bin/jupyter server extension list 2>&1 | grep -q 'jupyterlab_git.*enabled' \
   || fail "the jupyterlab_git server extension is not enabled"
 HOME=/tmp /opt/venv/bin/jupyter labextension list 2>&1 | grep -q '@jupyterlab/git.*enabled' \
