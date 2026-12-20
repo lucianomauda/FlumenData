@@ -17,7 +17,7 @@ Um ADR não é reescrito quando a stack muda. Uma nova decisão que substitui um
 | [ADR-005](0005-compose-include-profiles.md) | Um único `compose.yaml` com `include` e profiles, `just` como linha de comando | Aceito |
 | [ADR-006](0006-reproducibility.md) | Reprodutibilidade: um arquivo de versões, digests, checksums, lockfiles | Aceito |
 | [ADR-007](0007-spark-workers.md) | Dois workers Spark de 4 GB, o segundo atrás do profile `scale` | Aceito |
-| [ADR-008](0008-remote-access.md) | Acesso remoto: três variáveis de endereço e um gateway autenticado | Aceito — endereços de bind implementados na tarefa 1.1; o gateway chega com a tarefa 5.1 |
+| [ADR-008](0008-remote-access.md) | Acesso remoto: quatro variáveis de endereço e um gateway autenticado | Aceito — endereços de bind implementados na tarefa 1.1; o gateway implementado na tarefa 5.1 |
 | [ADR-009](0009-engine-benchmark.md) | Benchmark de engines: consultas derivadas do TPC-H, um orçamento de CPU e memória para todas as engines, os mesmos arquivos Parquet do RustFS | Aceito, implementado nas tarefas 4.0 a 4.5 ([plano](../roadmap/v2-plan.md)) |
 | [ADR-010](0010-docs-mkdocs-i18n.md) | Documentação com MkDocs Material e i18n estático | Aceito |
 | [ADR-011](0011-python-313.md) | Python 3.13 em todo lugar onde o PySpark roda | Aceito |

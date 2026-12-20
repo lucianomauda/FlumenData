@@ -45,7 +45,7 @@ Phase 4 of the [plan](../roadmap/v2-plan.md) builds the lab. The owner took the 
 
 The runners (`bench-runner` and `bench-runner-2`, one per scenario) are the only containers that Airflow may start. Each holds only the read-only benchmark key, which can read `s3://bench/tpch/` and nothing else; no write key, no Docker socket, no `privileged`, never root and no writable host mount, all enforced by `scripts/check-pins.sh`. A DAG can read the runner's environment (the Docker inspect call returns it), which is why that key is the only credential in it.
 
-This isolation has a limit that the [compatibility page](../reference/compatibility.md) records as condition H11: like every client of the client network, a runner reaches Spark Connect and Trino, which have no authentication in this stack and are never published to the LAN. Through them a process in the runner can read and write every table and run code on the Spark workers, which hold the workload key. The isolation covers what a DAG can read from the runner, the socket, the host mounts and the published ports, not the client network. Authentication of Spark Connect and Trino is phase 5 work. The condition that the runner prints no secret is enforced by the harness, which scrubs its output, and by its tests, not by `check-pins.sh`. Whoever can write the `bench/` directory is an Airflow administrator, because Airflow imports it in its task process, like `dags/` and `pipelines/`.
+This isolation has a limit that the [compatibility page](../reference/compatibility.md) records as condition H11: like every client of the client network, a runner reaches Spark Connect and Trino, which have no authentication in this stack and are never published to the LAN. Through them a process in the runner can read and write every table and run code on the Spark workers, which hold the workload key. The isolation covers what a DAG can read from the runner, the socket, the host mounts and the published ports, not the client network. The gateway of task 5.1 authenticates what comes from the LAN, not the client network, so this limit stays. The condition that the runner prints no secret is enforced by the harness, which scrubs its output, and by its tests, not by `check-pins.sh`. Whoever can write the `bench/` directory is an Airflow administrator, because Airflow imports it in its task process, like `dags/` and `pipelines/`.
 
 ## Alternatives considered
 
@@ -77,7 +77,7 @@ Negative:
 - `4x4` is intended for 16 GB hosts and was measured on a 24 GiB host (a host peak of 11339 of 24445 MiB in the reference round); it has not been run on a real 16 GB host. `4x8` needs a host of about 24 GB.
 - At SF1 the data is small; a Spark job's fixed costs dominate, so SF1 ratios are not ratios at scale. SF10 is on demand only.
 - Cold is not truly cold. For the servers it includes what a new session and the first run of a query prepare, and a small residual of the server's first queries after a restart remains.
-- The runner can reach Spark Connect and Trino, which have no authentication until phase 5.
+- The runner can reach Spark Connect and Trino, which have no authentication on the client network (the gateway authenticates only the LAN side).
 - The scenario recipe resizes running services and `just up` undoes it; a user must apply the scenario after the stack is up.
 
 ## Implementation

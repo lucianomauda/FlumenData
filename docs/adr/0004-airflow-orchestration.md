@@ -61,7 +61,7 @@ Negative:
 - **A person creates the runner.** `just bench-create` is needed after `just up orchestration` and after every `just down`; without the container the benchmark task is skipped, not failed, with a message that names the recipe. The names the proxy allows are the two runners', listed one by one, never a pattern.
 - **Every write of an example DAG must be an overwrite or a `MERGE`,** and the pool `fd_writer` serializes only the Airflow tasks that declare it; a DAG without it, a notebook, `just pipeline-run` and Trino are not covered. After a cut-off the next writer cancels the old session and waits 30 seconds; a flow that needs longer can still commit after it. Only the medallion DAG checks for that (`check_gold`, a repeated key in silver or gold), and a rerun repairs it ([Airflow](../services/airflow.md#rerun)).
 - **A metadata migration cannot be undone**, so an upgrade starts with a dump of the `airflow` database.
-- **The web page is plain HTTP on the LAN** until the gateway of phase 5; an SSH tunnel is the safer way.
+- **The web page is plain HTTP on the LAN** when `BIND_ADDRESS` publishes it; the TLS gateway (task 5.1, [ADR-008](0008-remote-access.md)) or an SSH tunnel is the safer way.
 
 ## Implementation
 
