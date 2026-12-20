@@ -292,7 +292,7 @@ graph TB
 | The gateway's certificate authority and own certificate | `DATA_DIR/gateway` on the host (bind mount) | Created by `just init`; holds the CA root key of the gateway and, in own-certificate mode, `own-tls/` |
 | Hive Metastore | Nothing on disk | Stateless; its schema is in PostgreSQL |
 
-`just down` keeps all of it. `just clean --data` deletes the PostgreSQL volume, `DATA_DIR/rustfs`, `DATA_DIR/gateway` (the CA, so clients must trust the new one) and **your notebooks** in `DATA_DIR/notebooks`, after you type the path. The Spark work-directory volumes are removed by `just clean --data` as well; they hold only regenerable files.
+`just down` keeps all of it. `just clean --data` deletes every named volume of the project (the PostgreSQL volume, the benchmark results and data, the Airflow logs and the Spark work directories; the prompt lists them), `DATA_DIR/rustfs`, `DATA_DIR/gateway` (the CA, so clients must trust the new one) and **your notebooks** in `DATA_DIR/notebooks`, after you type the path. PostgreSQL, the benchmark results and the Airflow logs cannot be rebuilt; the rest (the Spark work directories, the staged benchmark data and the benchmark scratch volumes) can.
 
 ## Profiles
 

@@ -292,7 +292,7 @@ O `--wait` retorna quando todo serviço de longa duração está healthy e todo 
 | A autoridade certificadora e o certificado próprio do gateway | `DATA_DIR/gateway` no host (bind mount) | Criado pelo `just init`; guarda a chave raiz da CA do gateway e, no modo de certificado próprio, o `own-tls/` |
 | Hive Metastore | Nada em disco | Sem estado; o schema dele fica no PostgreSQL |
 
-O `just down` mantém tudo isso. O `just clean --data` apaga o volume do PostgreSQL, o `DATA_DIR/rustfs`, o `DATA_DIR/gateway` (a CA, então os clientes precisam confiar na nova) e **os seus notebooks** em `DATA_DIR/notebooks`, depois que você digita o caminho. Os volumes de diretório de trabalho do Spark também são removidos pelo `just clean --data`; eles só guardam arquivos regeneráveis.
+O `just down` mantém tudo isso. O `just clean --data` apaga todo volume nomeado do projeto (o volume do PostgreSQL, os resultados e os dados do benchmark, os logs do Airflow e os diretórios de trabalho do Spark; o prompt os lista), o `DATA_DIR/rustfs`, o `DATA_DIR/gateway` (a CA, então os clientes precisam confiar na nova) e **os seus notebooks** em `DATA_DIR/notebooks`, depois que você digita o caminho. O PostgreSQL, os resultados do benchmark e os logs do Airflow não podem ser reconstruídos; o resto (os diretórios de trabalho do Spark, os dados preparados do benchmark e os volumes de rascunho do benchmark) pode.
 
 ## Profiles
 

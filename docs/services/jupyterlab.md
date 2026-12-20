@@ -50,7 +50,7 @@ Then open `http://localhost:8888` on your own machine. Use a LAN address only on
 | `examples/` | `notebooks/examples` in the repository | **Read-only.** Copy a notebook into `notebooks/` before you change it (right-click in the file browser, or `cp` in a terminal) |
 | `notebooks/.jupyter-state/` | `${DATA_DIR}/notebooks/.jupyter-state` | JupyterLab settings, workspaces and the git identity. Hidden in the file browser; it survives restarts and holds a `.gitignore` that ignores everything in it |
 
-The home directory itself (`/home/jupyter`) is a 64 MiB tmpfs: anything you save outside `notebooks/` is gone when the container restarts. `just clean --data` deletes `${DATA_DIR}/notebooks` along with the RustFS objects and the PostgreSQL volume, after you type the full path of `DATA_DIR`; `just clean` without `--data` keeps them. Copy out whatever you want to keep before cleaning the data.
+The home directory itself (`/home/jupyter`) is a 64 MiB tmpfs: anything you save outside `notebooks/` is gone when the container restarts. `just clean --data` deletes `${DATA_DIR}/notebooks` along with the RustFS objects and every named volume of the project (PostgreSQL included), after you type the full path of `DATA_DIR`; `just clean` without `--data` keeps them. Copy out whatever you want to keep before cleaning the data.
 
 ## The image {#image}
 

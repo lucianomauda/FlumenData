@@ -50,7 +50,7 @@ Depois abra `http://localhost:8888` na sua própria máquina. Use um endereço d
 | `examples/` | `notebooks/examples` no repositório | **Somente leitura.** Copie um notebook para `notebooks/` antes de alterá-lo (botão direito no navegador de arquivos, ou `cp` em um terminal) |
 | `notebooks/.jupyter-state/` | `${DATA_DIR}/notebooks/.jupyter-state` | Configurações e workspaces do JupyterLab e a identidade do git. Oculto no navegador de arquivos; sobrevive a reinícios e contém um `.gitignore` que ignora tudo dentro dele |
 
-O diretório home (`/home/jupyter`) é um tmpfs de 64 MiB: o que você salvar fora de `notebooks/` some quando o container reinicia. O `just clean --data` apaga `${DATA_DIR}/notebooks` junto com os objetos do RustFS e o volume do PostgreSQL, depois que você digita o caminho completo de `DATA_DIR`; o `just clean` sem `--data` os mantém. Copie para fora o que quiser guardar antes de limpar os dados.
+O diretório home (`/home/jupyter`) é um tmpfs de 64 MiB: o que você salvar fora de `notebooks/` some quando o container reinicia. O `just clean --data` apaga `${DATA_DIR}/notebooks` junto com os objetos do RustFS e todo volume nomeado do projeto (o do PostgreSQL inclusive), depois que você digita o caminho completo de `DATA_DIR`; o `just clean` sem `--data` os mantém. Copie para fora o que quiser guardar antes de limpar os dados.
 
 ## A imagem {#image}
 

@@ -108,7 +108,7 @@ O PostgreSQL e o Hive Metastore nunca são publicados; use `just psql` para um s
 just down
 ```
 
-O `just down` remove os containers e as redes e mantém todos os volumes e o diretório de dados. O `just up` traz as mesmas tabelas de volta. Para apagar os dados também, use `just clean --data`, que pede que você digite o caminho completo do `DATA_DIR`; ele apaga os objetos do RustFS, **os seus notebooks** em `DATA_DIR/notebooks` e a autoridade certificadora do gateway em `DATA_DIR/gateway`. Um `just clean` simples pede confirmação e, como o `just down`, mantém os dados.
+O `just down` remove os containers e as redes e mantém todos os volumes e o diretório de dados. O `just up` traz as mesmas tabelas de volta. Para apagar os dados também, use `just clean --data`, que pede que você digite o caminho completo do `DATA_DIR`; ele apaga todo volume nomeado do projeto (PostgreSQL, resultados do benchmark, logs do Airflow, listados no prompt), os objetos do RustFS, **os seus notebooks** em `DATA_DIR/notebooks` e a autoridade certificadora do gateway em `DATA_DIR/gateway`. Um `just clean` simples pede confirmação e, como o `just down`, mantém os dados.
 
 ## Notas por tipo de host
 
