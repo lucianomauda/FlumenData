@@ -23,7 +23,10 @@ The `justfile` in the repository root is the command-line interface of FlumenDat
 | `just superset-password` | Chooses or changes the Superset `admin` password, in Superset and in `.env` |
 | `just airflow-password` | Chooses or changes the Airflow `admin` password, in Airflow's database and in `.env` |
 | `just dag-run <dag_id> [--timeout <s>]` | Runs one Airflow DAG to the end and prints the result |
-| `just bench-create` | Creates the benchmark runner container, for the benchmark DAG to start |
+| `just bench-create` | Creates the benchmark runner container of a round and scenario, for the benchmark DAG to start |
+| `just bench-scenario` | Gives RustFS, the Spark cluster and Trino the budget of a benchmark scenario (`4x4` or `4x8`) |
+| `just bench` | Runs a benchmark round without Airflow and loads the results into `bench.results` |
+| `just bench-reset` | Deletes the benchmark results (table and results volume), after a confirmation |
 | `just clean [--yes] [--data]` | Removes containers and networks, and with `--data` also the data |
 | `just lint [check...]` | Runs the CI lint and consistency checks |
 | `just pins-remote [checksums] [images] [constraints]` | Checks `versions.env` against the internet |
@@ -164,18 +167,27 @@ Needs `just up orchestration` (otherwise it stops with exit code 1 and says so).
 
 | Exit code | Meaning |
 |---|---|
-| `0` | The run succeeded: every task succeeded |
+| `0` | The run succeeded: every task succeeded (a task the DAG itself skipped next to tasks that succeeded does not change that: the benchmark DAG skips the runner of the scenario that has no container) |
 | `1` | A task failed (the tail of its log is printed), or Airflow is not running |
 | `2` | The recipe could not do its job: unknown DAG, an import error in the DAG file, a sign-in or API error (an unknown DAG gives it only after two minutes, because the recipe waits for the file to be read), or the run did not end within `--timeout` (then the DAG stays unpaused, because the run goes on; the message says how to pause it) |
-| `3` | Nothing failed, but a task was skipped: the DAG did not do its work (for example `example_benchmark_trigger` before `just bench-create`) |
+| `3` | Nothing failed, but every task was skipped: the DAG did not do its work (for example `example_benchmark_trigger` before `just bench-create`) |
 
-### bench-create
+### bench-create, bench-scenario, bench and bench-reset
 
 ```bash
-just bench-create
+just bench-create [round] [scenario]    # default: full-sf1 4x4
+just bench-scenario <4x4|4x8>
+just bench [round] [scenario]
+just bench-reset [--dry-run] [--yes]
 ```
 
-Creates the container of the benchmark runner (service `bench-runner`, profile `bench`) without starting it, because Airflow does not create containers: the benchmark DAG starts it through the [socket proxy](../services/airflow.md#docker-proxy). Run it after `just up orchestration` and again after every `just down`, which removes the container. It prints `bench-runner: created` or `bench-runner: already up to date`; a container whose image or configuration changed is replaced, and one that is running is never touched (the recipe stops with exit code 1: wait for the round to end, or stop it). It takes no arguments. Today the runner is a placeholder that prints a line a second for 20 seconds and exits with 0; `BENCH_PLACEHOLDER_SECONDS` and `BENCH_PLACEHOLDER_EXIT`, read from the environment of the recipe, change that (for example `BENCH_PLACEHOLDER_EXIT=3 just bench-create`). Phase 4 replaces the placeholder with the real runner. More in [Airflow](../services/airflow.md#benchmark).
+The scenarios are budgets of CPUs and memory that every engine gets: `4x4` (4 CPUs, 4 GiB, intended for 16 GB hosts; measured on a 24 GiB host) and `4x8` (4 CPUs, 8 GiB, a host of about 24 GB). The numbers of each are in `bench/scenarios/<scenario>.env`.
+
+`bench-create` creates the container of the benchmark runner of a scenario (`bench-runner` for 4x4, `bench-runner-2` for 4x8; profile `bench`) without starting it, because Airflow does not create containers: the benchmark DAG starts it through the [socket proxy](../services/airflow.md#docker-proxy). The round is the command of the container, so run it again to change the round. A round that is not a smoke round is refused unless RustFS has the limit of a scenario (2 GiB), which `bench-scenario` sets; on the DAG path the limit recorded in the results is the one at the time of this call. A container whose image or configuration changed is replaced; one that is running is never touched.
+
+`bench-scenario` gives RustFS, the Spark cluster (the whole of it: driver and one worker) and Trino the budget of the scenario, by variables of that one command, never `.env`. `just up` brings every default back: a service of a profile that is not selected (Trino without `sql`, `spark-worker-2` without `scale`) that was changed for a scenario is removed, and one that is selected is recreated. `4x8` refuses a host with less than about 24 GB of memory unless `BENCH_FORCE_SCENARIO=yes`.
+
+`bench` runs a round without Airflow (same code and round files), then loads the rows into `bench.results`; it refuses while a runner is running. For the two servers (Spark Connect, Trino) one untimed statement (`SELECT count(*) FROM nation`) runs right before the engine's turn, with `just bench` and with the DAG, and its time is recorded in the `engine_run` column (field `warm_up`) of the engine's rows, so "cold" means the first run of a query in a new client session on a server that has already run SQL. Exit status of `bench`: 0 the round ran and its rows are in the table; 1 an answer was invalid or an engine had no good result (the rows are in the table); 2 refused; 3 the round file is wrong; 4 the round ran, but its rows were not all loaded (run `just bench-load` again). `bench-load` exits 0 when everything was loaded, 1 when a round was skipped (named in its log) and 2 when the loader failed. `bench-reset` deletes the results (the Delta table `bench.results` and the results volume) after you type `bench-reset`; `--dry-run` only says what it would delete, `--yes` skips the question. It removes every container of the project that references the volume, Airflow included (run `just up orchestration` afterwards), refuses when a container of another project references it, and keeps the CSV exports. More in [Airflow](../services/airflow.md#benchmark).
 
 ## Spark workers
 

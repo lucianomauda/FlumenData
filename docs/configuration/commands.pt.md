@@ -23,7 +23,10 @@ O `justfile` na raiz do repositório é a interface de linha de comando do Flume
 | `just superset-password` | Escolhe ou troca a senha do `admin` do Superset, no Superset e no `.env` |
 | `just airflow-password` | Escolhe ou troca a senha do `admin` do Airflow, no banco do Airflow e no `.env` |
 | `just dag-run <dag_id> [--timeout <s>]` | Roda uma DAG do Airflow até o fim e imprime o resultado |
-| `just bench-create` | Cria o container do runner de benchmark, para a DAG de benchmark iniciar |
+| `just bench-create` | Cria o container do runner de benchmark de uma rodada e cenário, para a DAG de benchmark iniciar |
+| `just bench-scenario` | Dá ao RustFS, ao cluster Spark e ao Trino o orçamento de um cenário de benchmark (`4x4` ou `4x8`) |
+| `just bench` | Roda uma rodada de benchmark sem o Airflow e carrega os resultados em `bench.results` |
+| `just bench-reset` | Apaga os resultados do benchmark (tabela e volume de resultados), após uma confirmação |
 | `just clean [--yes] [--data]` | Remove containers e redes e, com `--data`, também os dados |
 | `just lint [verificação...]` | Roda as verificações de lint e consistência do CI |
 | `just pins-remote [checksums] [images] [constraints]` | Confere o `versions.env` com a internet |
@@ -164,18 +167,27 @@ Precisa do `just up orchestration` (senão termina com código 1 e diz isso). Ro
 
 | Código de saída | Significado |
 |---|---|
-| `0` | A execução teve sucesso: toda tarefa teve sucesso |
+| `0` | A execução teve sucesso: toda tarefa teve sucesso (uma tarefa que a própria DAG ignorou ao lado de tarefas que tiveram sucesso não muda isso: a DAG do benchmark ignora o runner do cenário que não tem container) |
 | `1` | Uma tarefa falhou (o fim do log dela é impresso), ou o Airflow não está rodando |
 | `2` | A receita não conseguiu fazer o seu trabalho: DAG desconhecida, erro de import no arquivo da DAG, erro de login ou da API (uma DAG desconhecida só dá esse código depois de dois minutos, porque a receita espera o arquivo ser lido), ou a execução não terminou em `--timeout` (a DAG então fica fora da pausa, porque a execução continua; a mensagem diz como pausá-la) |
-| `3` | Nada falhou, mas uma tarefa foi ignorada (skipped): a DAG não fez o seu trabalho (por exemplo a `example_benchmark_trigger` antes do `just bench-create`) |
+| `3` | Nada falhou, mas toda tarefa foi ignorada (skipped): a DAG não fez o seu trabalho (por exemplo a `example_benchmark_trigger` antes do `just bench-create`) |
 
-### bench-create
+### bench-create, bench-scenario, bench e bench-reset
 
 ```bash
-just bench-create
+just bench-create [rodada] [cenário]    # padrão: full-sf1 4x4
+just bench-scenario <4x4|4x8>
+just bench [rodada] [cenário]
+just bench-reset [--dry-run] [--yes]
 ```
 
-Cria o container do runner de benchmark (serviço `bench-runner`, profile `bench`) sem iniciá-lo, porque o Airflow não cria containers: a DAG de benchmark o inicia pelo [proxy do socket](../services/airflow.md#docker-proxy). Rode-o depois do `just up orchestration` e de novo depois de todo `just down`, que remove o container. Ele imprime `bench-runner: created` ou `bench-runner: already up to date`; um container cuja imagem ou configuração mudou é substituído, e um que está rodando nunca é tocado (a receita para com código 1: espere a rodada terminar, ou pare o container). Não recebe argumentos. Hoje o runner é um placeholder que imprime uma linha por segundo durante 20 segundos e sai com 0; `BENCH_PLACEHOLDER_SECONDS` e `BENCH_PLACEHOLDER_EXIT`, lidas do ambiente da receita, mudam isso (por exemplo `BENCH_PLACEHOLDER_EXIT=3 just bench-create`). A fase 4 troca o placeholder pelo runner de verdade. Mais em [Airflow](../services/airflow.md#benchmark).
+Os cenários são orçamentos de CPUs e memória que todo engine recebe: `4x4` (4 CPUs, 4 GiB, pensado para hosts de 16 GB; medido num host de 24 GiB) e `4x8` (4 CPUs, 8 GiB, um host de cerca de 24 GB). Os números de cada um estão em `bench/scenarios/<cenário>.env`.
+
+O `bench-create` cria o container do runner de benchmark de um cenário (`bench-runner` para o 4x4, `bench-runner-2` para o 4x8; profile `bench`) sem iniciá-lo, porque o Airflow não cria containers: a DAG de benchmark o inicia pelo [proxy do socket](../services/airflow.md#docker-proxy). A rodada é o comando do container, então rode-o de novo para trocar a rodada. Uma rodada que não é de teste rápido (smoke) é recusada se o RustFS não tiver o limite de um cenário (2 GiB), que o `bench-scenario` define; no caminho da DAG o limite registrado nos resultados é o do momento desta chamada. Um container cuja imagem ou configuração mudou é substituído; um que está rodando nunca é tocado.
+
+O `bench-scenario` dá ao RustFS, ao cluster Spark (inteiro: driver e um worker) e ao Trino o orçamento do cenário, por variáveis só daquele comando, nunca no `.env`. O `just up` traz todos os padrões de volta: um serviço de um profile não selecionado (Trino sem `sql`, `spark-worker-2` sem `scale`) que foi alterado para um cenário é removido, e um selecionado é recriado. O `4x8` recusa um host com menos de cerca de 24 GB de memória, a menos que `BENCH_FORCE_SCENARIO=yes`.
+
+O `bench` roda uma rodada sem o Airflow (mesmo código e mesmos arquivos de rodada) e depois carrega as linhas em `bench.results`; ele recusa enquanto um runner estiver rodando. Para os dois servidores (Spark Connect, Trino) uma instrução sem cronometragem (`SELECT count(*) FROM nation`) roda logo antes da vez do engine, com o `just bench` e com o DAG, e o seu tempo fica registrado na coluna `engine_run` (campo `warm_up`) das linhas do engine; assim "fria" significa a primeira execução de uma consulta numa sessão nova de cliente, num servidor que já executou SQL. Código de saída do `bench`: 0 a rodada rodou e suas linhas estão na tabela; 1 uma resposta foi inválida ou um engine não teve resultado bom (as linhas estão na tabela); 2 recusada; 3 o arquivo da rodada está errado; 4 a rodada rodou, mas nem todas as suas linhas foram carregadas (rode `just bench-load` de novo). O `bench-load` sai com 0 quando tudo foi carregado, 1 quando uma rodada foi pulada (nomeada no log) e 2 quando o carregador falhou. O `bench-reset` apaga os resultados (a tabela Delta `bench.results` e o volume de resultados) depois que você digita `bench-reset`; `--dry-run` só diz o que apagaria, `--yes` pula a pergunta. Ele remove todo container do projeto que referencia o volume, o Airflow inclusive (rode `just up orchestration` depois), recusa se um container de outro projeto o referencia, e mantém as exportações CSV. Mais em [Airflow](../services/airflow.md#benchmark).
 
 ## Workers do Spark
 
