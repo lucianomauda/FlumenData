@@ -169,7 +169,7 @@ ARG RUNTIME_UID=10004
 
 USER root
 
-# Security upgrade of the C library packages only, from the pinned Ubuntu snapshot (the same step
+# Security upgrade of the C library packages and libsqlite3-0 only, from the pinned Ubuntu snapshot (the same step
 # as images/spark, which has the same step: keep the two in step; see there for APT::Update::Error-Mode=any and why the suite is hard-coded).
 RUN set -eux; \
     . /etc/os-release; \
@@ -180,7 +180,15 @@ RUN set -eux; \
       "deb https://snapshot.ubuntu.com/ubuntu/${UBUNTU_SNAPSHOT}/ jammy-security main universe" \
       > /etc/apt/sources.list; \
     apt-get -o APT::Update::Error-Mode=any update; \
-    apt-get install -y --no-install-recommends --only-upgrade libc6 libc-bin locales; \
+    pkgs="libc6 libc-bin locales libsqlite3-0"; \
+    apt-get install -y --no-install-recommends --only-upgrade $pkgs; \
+    for p in $pkgs; do \
+      have="$(dpkg-query -W -f='${Version}' "$p")"; \
+      apt-cache policy "$p" > /tmp/policy.txt; \
+      want="$(sed -n 's/^  Candidate: //p' /tmp/policy.txt)"; \
+      [ -n "$want" ] && [ "$have" = "$want" ] || { echo "$p is at $have, apt names $want as its candidate" >&2; exit 1; }; \
+    done; \
+    rm -f /tmp/policy.txt; \
     rm -rf /var/lib/apt/lists/* /var/cache/apt /var/log/apt /var/log/dpkg.log /var/log/alternatives.log \
            /var/cache/ldconfig/aux-cache /var/cache/debconf/*-old
 
