@@ -9,7 +9,7 @@ RustFS is the S3-compatible object store of the lakehouse: it holds the Delta an
 | `9000` (`RUSTFS_API_PORT`) | S3 API | `BIND_ADDRESS` | Access key and secret |
 | `9001` (`RUSTFS_CONSOLE_PORT`) | Web console | `BIND_ADDRESS` | Root account login |
 
-Both ports have native authentication, so they follow `BIND_ADDRESS` (loopback by default). On a headless server, reach them from your workstation with an SSH tunnel, or set `BIND_ADDRESS` to the server's LAN address on a trusted network. Plain HTTP crosses the wire: the root password is sent in clear at every console sign-in and all S3 data is unencrypted, so an SSH tunnel is the safer default even on a LAN. See [Remote access](../getting-started/remote-access.md).
+Both ports have native authentication, so they follow `BIND_ADDRESS` (loopback by default). On a headless server, reach them from your workstation with an SSH tunnel, or set `BIND_ADDRESS` to the server's LAN address on a trusted network. Plain HTTP crosses the wire: the root password is sent in clear at every console sign-in and all S3 data is unencrypted, so an SSH tunnel is the safer default even on a LAN. With the gateway on (`just gateway-on`) the S3 API and the console are also reachable over TLS, on `https://<PUBLIC_HOST>:8445` and `https://<PUBLIC_HOST>:8446/rustfs/console/index.html`; the console keeps its own port because it has its own origin. See [Remote access](../getting-started/remote-access.md).
 
 Inside the stack, services reach RustFS at `http://rustfs:9000` with path-style access. It sits on both networks: `default` for clients and `cluster` for the Hive Metastore and Spark.
 
@@ -58,7 +58,7 @@ Objects are stored under `$DATA_DIR/rustfs`, created by `just init` with mode 70
 
 ## CORS and PUBLIC_HOST
 
-The console and the API allow one origin, `http://<PUBLIC_HOST>:<RUSTFS_CONSOLE_PORT>`, so the console works when you reach it under the server's name. Set `RUSTFS_CORS_ORIGINS` (comma-separated, never `*`) for other names. `scripts/check-pins.sh` rejects a wildcard and checks the resolved value. FTP, FTPS and WebDAV listeners are off, and the vendor's startup version check is disabled.
+The console and the API allow one origin, `http://<PUBLIC_HOST>:<RUSTFS_CONSOLE_PORT>`, so the console works when you reach it under the server's name. In gateway mode the default also allows `https://<PUBLIC_HOST>:<GATEWAY_CONSOLE_PORT>`, but only while `RUSTFS_CORS_ORIGINS` is unset: once you set it, it replaces the default and must list every origin you use. Set `RUSTFS_CORS_ORIGINS` (comma-separated, never `*`) for other names. `scripts/check-pins.sh` rejects a wildcard and checks the resolved value. FTP, FTPS and WebDAV listeners are off, and the vendor's startup version check is disabled.
 
 ## Health and sizing
 

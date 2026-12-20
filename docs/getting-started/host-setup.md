@@ -217,7 +217,7 @@ sudo scripts/bootstrap-host.sh
 exit   # reconnect so the docker group applies
 ```
 
-FlumenData publishes its ports on `127.0.0.1` by default, so nothing is reachable from the network. Several endpoints (Spark Connect, the Spark UIs) have no authentication of their own, so they stay on the loopback interface until the authenticated gateway arrives in phase 5. Until then, keep the default and reach each service through an SSH tunnel from your computer:
+FlumenData publishes its ports on `127.0.0.1` by default, so nothing is reachable from the network. Several endpoints (Spark Connect, the Spark UIs) have no authentication of their own, so they stay on the loopback interface and reach the network only through the authenticated TLS gateway ([Remote Access](remote-access.md#gateway), `just gateway-on`). Without the gateway, keep the default and reach each service through an SSH tunnel from your computer:
 
 ```bash
 ssh -N -L 127.0.0.1:<port>:127.0.0.1:<port> <user>@<server>
@@ -225,7 +225,7 @@ ssh -N -L 127.0.0.1:<port>:127.0.0.1:<port> <user>@<server>
 
 Loopback is per host, not per user: any local account or process on the server can reach those endpoints, so use this setup only on a server whose users you trust.
 
-Then open `http://localhost:<port>` on your computer. [Remote Access](remote-access.md) lists the ports, the tunnel command for the whole stack and the three variables that control exposure.
+Then open `http://localhost:<port>` on your computer. [Remote Access](remote-access.md) lists the ports, the tunnel command for the whole stack, the gateway and the four variables that control exposure.
 
 ## Security note: the `docker` group
 

@@ -199,7 +199,7 @@ O Docker enxerga a RAM e as CPUs da máquina; o `just bench-scenario 4x8` confer
 
 ### Servidor headless na LAN
 
-Rode as receitas por SSH no servidor. Nada do lab é publicado na rede. Para ler os resultados, lembre que ainda não há gateway (fase 5): o JupyterLab e o Superset têm login próprio e podem ser publicados com o `BIND_ADDRESS` no endereço de LAN do servidor, e de outro modo você usa um túnel SSH, como descrito em [Acesso remoto](../getting-started/remote-access.md); ou copie o CSV de `$DATA_DIR/bench/results/` no servidor. Não rode uma rodada enquanto outras pessoas usam os cores e o disco do servidor.
+Rode as receitas por SSH no servidor. Nada do lab é publicado na rede. Para ler os resultados, use o gateway com TLS (`just gateway-on`: o JupyterLab em `https://<PUBLIC_HOST>:8447/` e o Superset em `/superset/` na porta do gateway), ou um túnel SSH, como descrito em [Acesso remoto](../getting-started/remote-access.md); o JupyterLab e o Superset têm login próprio e também podem ser publicados em HTTP puro com o `BIND_ADDRESS` no endereço de LAN do servidor, o que não é recomendado; ou copie o CSV de `$DATA_DIR/bench/results/` no servidor. Não rode uma rodada enquanto outras pessoas usam os cores e o disco do servidor.
 
 ## Rodando uma rodada {#run-a-round}
 

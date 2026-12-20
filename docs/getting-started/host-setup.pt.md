@@ -217,7 +217,7 @@ sudo scripts/bootstrap-host.sh
 exit   # reconecte para que o grupo docker passe a valer
 ```
 
-Por padrão, o FlumenData publica as portas em `127.0.0.1`, então nada fica acessível pela rede. Vários endpoints (Spark Connect, as interfaces do Spark) não têm autenticação própria, por isso ficam na interface de loopback até a chegada do gateway autenticado, na fase 5. Até lá, mantenha o padrão e acesse cada serviço por um túnel SSH a partir do seu computador:
+Por padrão, o FlumenData publica as portas em `127.0.0.1`, então nada fica acessível pela rede. Vários endpoints (Spark Connect, as interfaces do Spark) não têm autenticação própria, por isso ficam na interface de loopback e chegam à rede só pelo gateway autenticado com TLS ([Acesso remoto](remote-access.md#gateway), `just gateway-on`). Sem o gateway, mantenha o padrão e acesse cada serviço por um túnel SSH a partir do seu computador:
 
 ```bash
 ssh -N -L 127.0.0.1:<porta>:127.0.0.1:<porta> <usuário>@<servidor>
@@ -225,7 +225,7 @@ ssh -N -L 127.0.0.1:<porta>:127.0.0.1:<porta> <usuário>@<servidor>
 
 O loopback vale por host, não por usuário: qualquer conta ou processo local do servidor alcança esses endpoints, então use este arranjo apenas em um servidor cujos usuários você conhece e em quem confia.
 
-Depois abra `http://localhost:<porta>` no seu computador. O [Acesso remoto](remote-access.md) lista as portas, o comando de túnel para a stack inteira e as três variáveis que controlam a exposição.
+Depois abra `http://localhost:<porta>` no seu computador. O [Acesso remoto](remote-access.md) lista as portas, o comando de túnel para a stack inteira, o gateway e as quatro variáveis que controlam a exposição.
 
 ## Nota de segurança: o grupo `docker`
 

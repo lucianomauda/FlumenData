@@ -33,7 +33,7 @@ The menu wording belongs to the extension and changes between its versions. If t
 | WSL2 | With VS Code attached to the distro (the WSL extension), `http://localhost:8888`, as on Linux. From a plain Windows window, `localhost` also reaches the distro through WSL's localhost forwarding, which is on by default ([Remote access](../getting-started/remote-access.md#wsl2)) |
 | Headless server on the LAN, VS Code on your computer | Open an SSH tunnel first, `ssh -N -L 127.0.0.1:8888:127.0.0.1:8888 user@server`, then enter `http://localhost:8888`. Or use VS Code's Remote-SSH to the server, where `localhost:8888` is the server's own |
 
-Entering `http://<PUBLIC_HOST>:8888` with `BIND_ADDRESS` set to a LAN address also works, but the password and the session cookie then cross the network in clear: [Remote access](../getting-started/remote-access.md#lan) and [JupyterLab](../services/jupyterlab.md#lan) explain why the tunnel is the better default.
+Entering `http://<PUBLIC_HOST>:8888` with `BIND_ADDRESS` set to a LAN address also works, but the password and the session cookie then cross the network in clear: [Remote access](../getting-started/remote-access.md#lan) and [JupyterLab](../services/jupyterlab.md#lan) explain why the tunnel is the better default. With the gateway on, JupyterLab is also at `https://<PUBLIC_HOST>:8447/` (TLS, its own origin); for a browser that is the way to use it from the LAN. Connecting VS Code to that address was not tested, and VS Code must trust the gateway's root certificate first, so keep the tunnel for VS Code.
 
 ## What to know before you rely on it {#limits}
 

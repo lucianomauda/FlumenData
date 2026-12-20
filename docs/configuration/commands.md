@@ -16,6 +16,9 @@ The `justfile` in the repository root is the command-line interface of FlumenDat
 | `just psql [args...]` | Opens `psql` as the PostgreSQL superuser |
 | `just trino [args...]` | Opens the Trino CLI in the `trino` container (profile `sql` or `bi`) |
 | `just scale-on`, `just scale-off` | Starts or stops Spark worker 2 |
+| `just gateway-on`, `just gateway-off` | Turns the gateway mode (profile `gateway` and its compose file) on or off in `.env` |
+| `just gateway-ca` | Exports the gateway's root certificate and prints its SHA-256 fingerprint |
+| `just urls` | Prints the addresses of the stack for the current mode |
 | `just pipeline-run [name]`, `just pipeline-dry-run [name]` | Runs or validates a Spark Declarative Pipeline (default `medallion`) |
 | `just test [pytest args...]` | Runs the smoke tests against the running stack |
 | `just test-notebooks [name...]` | Runs the example notebooks headless in the `jupyterlab` container |
@@ -46,9 +49,9 @@ The `justfile` in the repository root is the command-line interface of FlumenDat
 just init
 ```
 
-First-time setup, safe to repeat. It checks that `conf/`, `tests/`, `notebooks/`, `pipelines/` and `dags/` are world-readable (the containers run as other uids; a umask 027 or 077 checkout fails here with the fix `chmod -R a+rX conf tests notebooks pipelines dags`; for the same reason never put a credential in `conf/`, which is world-readable by design: secrets live in `.env`), runs `scripts/gen-secrets.sh`, creates `$DATA_DIR/rustfs` and `$DATA_DIR/notebooks` with mode 700 and the marker `$DATA_DIR/.flumendata-data`, prints the resolved data directory and runs `scripts/check-pins.sh`.
+First-time setup, safe to repeat. It checks that `conf/`, `tests/`, `notebooks/`, `pipelines/` and `dags/` are world-readable (the containers run as other uids; a umask 027 or 077 checkout fails here with the fix `chmod -R a+rX conf tests notebooks pipelines dags`; for the same reason never put a credential in `conf/`, which is world-readable by design: secrets live in `.env`), runs `scripts/gen-secrets.sh`, creates `$DATA_DIR/rustfs`, `$DATA_DIR/notebooks` and `$DATA_DIR/gateway` with mode 700 and the marker `$DATA_DIR/.flumendata-data`, prints the resolved data directory and runs `scripts/check-pins.sh`.
 
-`scripts/gen-secrets.sh` creates `.env` from `.env.example` only when `.env` does not exist, fills every empty secret with a random value, sets `HOST_UID` and `HOST_GID`, and never overwrites a value that is already set (so a `JUPYTER_PASSWORD` you chose stays). `scripts/gen-secrets.sh --set KEY` writes one key from standard input into `.env`, atomically and keeping `.env` a symlink if it is one; `just jupyter-password`, `just superset-password` and `just airflow-password` use it. Run it again after an upgrade to add keys a newer version needs: an older `.env` lacks keys such as `SPARK_AUTH_SECRET`, `JUPYTER_PASSWORD`, `TRINO_SHARED_SECRET`, the Superset and Airflow ones and `BENCH_S3_ACCESS_KEY` and `BENCH_S3_SECRET_KEY` (the read-only key of the benchmark runner), and because Compose reads them even for profiles that are off, every recipe stops with a message to run `just init` until they exist. It does not run as root.
+`scripts/gen-secrets.sh` creates `.env` from `.env.example` only when `.env` does not exist, fills every empty secret with a random value, sets `HOST_UID` and `HOST_GID`, and never overwrites a value that is already set (so a `JUPYTER_PASSWORD` you chose stays). `scripts/gen-secrets.sh --set KEY` writes one key from standard input into `.env`, atomically and keeping `.env` a symlink if it is one; `just jupyter-password`, `just superset-password`, `just airflow-password` and `just gateway-on` use it. `scripts/gen-secrets.sh --clear KEY` removes the `COMPOSE_PROFILES` or `COMPOSE_FILE` line (an empty `COMPOSE_FILE=` is an error of Compose, so the line has to go); `just gateway-off` uses it. Run it again after an upgrade to add keys a newer version needs: an older `.env` lacks keys such as `SPARK_AUTH_SECRET`, `JUPYTER_PASSWORD`, `TRINO_SHARED_SECRET`, the Superset and Airflow ones and `BENCH_S3_ACCESS_KEY` and `BENCH_S3_SECRET_KEY` (the read-only key of the benchmark runner), and because Compose reads them even for profiles that are off, every recipe stops with a message to run `just init` until they exist. It does not run as root.
 
 ### up
 
@@ -58,7 +61,7 @@ just up scale
 WAIT_TIMEOUT=900 just up scale
 ```
 
-Starts the core plus the profiles you name, in this order: the permissions check, `scripts/check-pins.sh`, `scripts/ci/build-plan.sh ensure <images>` (the locally built images, `flumendata.local/<name>`, of the services that Compose selects with the profiles you name and `COMPOSE_PROFILES`, from `docker compose config --images`; it builds an image only when the local one is not current), then `docker compose up -d --wait --wait-timeout "${WAIT_TIMEOUT:-300}"`. `--wait` returns only when every long-running service is healthy and every one-shot (`postgres-init`, `storage-init`) has exited 0, so when `just up` finishes the stack is ready. The first run builds the images and takes a while. Later runs skip every image whose local copy carries the revision of its inputs (a clean commit; see [build](#build)), so they need neither internet access nor the build cache, and print `build-plan: <target>: up to date (<first 12 characters of the revision>), build skipped`; an image whose inputs changed, or have uncommitted changes, is rebuilt first. Profiles can also be set permanently with `COMPOSE_PROFILES` in `.env`; `scale`, `sql`, `bi` and `orchestration` exist now (`just up bi` also starts Trino and builds the Superset image; `just up orchestration` starts Airflow and builds its image), the others arrive with their phases. `just up test` is refused: the `test` profile belongs to `just test`. So is `just up bench`: the runner container is created by `just bench-create` and started by the benchmark DAG. Raise the timeout with `WAIT_TIMEOUT=900 just up` (see [Environment variables](environment.md)).
+Starts the core plus the profiles you name, in this order: the permissions check, `scripts/check-pins.sh`, `scripts/ci/build-plan.sh ensure <images>` (the locally built images, `flumendata.local/<name>`, of the services that Compose selects with the profiles you name and `COMPOSE_PROFILES`, from `docker compose config --images`; it builds an image only when the local one is not current), then `docker compose up -d --wait --wait-timeout "${WAIT_TIMEOUT:-300}"`. `--wait` returns only when every long-running service is healthy and every one-shot (`postgres-init`, `storage-init`) has exited 0, so when `just up` finishes the stack is ready. The first run builds the images and takes a while. Later runs skip every image whose local copy carries the revision of its inputs (a clean commit; see [build](#build)), so they need neither internet access nor the build cache, and print `build-plan: <target>: up to date (<first 12 characters of the revision>), build skipped`; an image whose inputs changed, or have uncommitted changes, is rebuilt first. Profiles can also be set permanently with `COMPOSE_PROFILES` in `.env`; `scale`, `sql`, `bi`, `orchestration` and `gateway` exist now (`just up bi` also starts Trino and builds the Superset image; `just up orchestration` starts Airflow and builds its image), the others arrive with their phases. `just up test` is refused: the `test` profile belongs to `just test`. So is `just up bench`: the runner container is created by `just bench-create` and started by the benchmark DAG. Raise the timeout with `WAIT_TIMEOUT=900 just up` (see [Environment variables](environment.md)). The profiles of `COMPOSE_PROFILES` are added to the ones you name (Compose would otherwise ignore the variable as soon as one `--profile` is given), so `just up bi` in gateway mode still starts the gateway; `just up gateway` is refused unless `just gateway-on` has turned the mode on.
 
 ### down
 
@@ -139,7 +142,7 @@ just pipeline-dry-run
 just jupyter-password
 ```
 
-Asks twice, with a hidden prompt, for the JupyterLab password (at least 12 characters, no spaces, no quotes, `$`, `#`, backslash or backtick), writes it to `.env` and recreates only `jupyterlab` if it is running (otherwise the new password applies at the next `just up`). The password is never printed and never appears on a command line. Open sessions and kernels end when the container is recreated.
+Asks twice, with a hidden prompt, for the JupyterLab password (at least 16 characters, because JupyterLab has no login throttle; no spaces, no quotes, `$`, `#`, backslash or backtick), writes it to `.env` and recreates only `jupyterlab` if it is running (otherwise the new password applies at the next `just up`). The password is never printed and never appears on a command line. Open sessions and kernels end when the container is recreated.
 
 ### superset-password
 
@@ -147,7 +150,7 @@ Asks twice, with a hidden prompt, for the JupyterLab password (at least 12 chara
 just superset-password
 ```
 
-Needs Superset running (`just up bi`). Asks twice, with a hidden prompt, for the new password of the Superset user `admin` (same rules as `jupyter-password`: at least 12 characters, no spaces, no quotes, `$`, `#`, backslash or backtick). It sets the password inside the running application through Superset's own security manager, then writes it to `.env` as `SUPERSET_ADMIN_PASSWORD`, because the smoke tests log in with that value. The password travels on standard input only and is never printed. The change is immediate and needs no restart; open sessions stay valid. The Superset UI (the **Settings** menu, top right, then **Info** under **User**, then "Reset my password") changes the password too, but leaves `.env` with the old value.
+Needs Superset running (`just up bi`). Asks twice, with a hidden prompt, for the new password of the Superset user `admin` (same rules as `jupyter-password`, except the length: at least 12 characters, no spaces, no quotes, `$`, `#`, backslash or backtick). It sets the password inside the running application through Superset's own security manager, then writes it to `.env` as `SUPERSET_ADMIN_PASSWORD`, because the smoke tests log in with that value. The password travels on standard input only and is never printed. The change is immediate and needs no restart; open sessions stay valid. The Superset UI (the **Settings** menu, top right, then **Info** under **User**, then "Reset my password") changes the password too, but leaves `.env` with the old value.
 
 ### airflow-password
 
@@ -155,7 +158,7 @@ Needs Superset running (`just up bi`). Asks twice, with a hidden prompt, for the
 just airflow-password
 ```
 
-Needs PostgreSQL running (any `just up`), not Airflow itself. Asks twice, with a hidden prompt, for the new password of the Airflow user `admin` (same rules as `jupyter-password`: at least 12 characters, no spaces, no quotes, `$`, `#`, backslash or backtick). It builds the Airflow image if the local one is not current, sets the password in Airflow's database through the FAB security manager in a short-lived container of `airflow-init`, then writes it to `.env` as `AIRFLOW_ADMIN_PASSWORD`, because the smoke tests log in with that value. The password travels on standard input only and is never printed. The new password works at once; every browser session and API token issued before it ends within about 2 seconds. The Airflow UI (the user menu, "Reset my password") changes the password too, but leaves `.env` with the old value. More in [Airflow](../services/airflow.md#password).
+Needs PostgreSQL running (any `just up`), not Airflow itself. Asks twice, with a hidden prompt, for the new password of the Airflow user `admin` (same rules as `jupyter-password`, except the length: at least 12 characters, no spaces, no quotes, `$`, `#`, backslash or backtick). It builds the Airflow image if the local one is not current, sets the password in Airflow's database through the FAB security manager in a short-lived container of `airflow-init`, then writes it to `.env` as `AIRFLOW_ADMIN_PASSWORD`, because the smoke tests log in with that value. The password travels on standard input only and is never printed. The new password works at once; every browser session and API token issued before it ends within about 2 seconds. The Airflow UI (the user menu, "Reset my password") changes the password too, but leaves `.env` with the old value. More in [Airflow](../services/airflow.md#password).
 
 ## Airflow DAGs
 
@@ -210,6 +213,34 @@ just scale-off
 
 If the Spark master restarts on its own (a crash, or a restart outside Compose such as `docker restart flumendata-spark-master-1`), restart Spark Connect afterwards with `docker compose restart spark-connect`: the master forgets its applications and the Connect driver does not register again by itself. When you restart the master through Compose, Compose restarts Spark Connect for you.
 
+## Gateway
+
+### gateway-on and gateway-off
+
+```bash
+just gateway-on
+just up bi orchestration
+just gateway-off
+```
+
+`gateway-on` turns the gateway mode on: it adds `gateway` to `COMPOSE_PROFILES` and writes `COMPOSE_FILE=compose.yaml:compose/gateway-mode.yaml` into `.env` (atomically, mode 600), then runs `scripts/check-pins.sh`. It needs `just init` first (the data directory and the two gateway secrets) and starts nothing: run `just up` next, with your profiles. It is safe to repeat and keeps the other profiles of `COMPOSE_PROFILES`. `gateway-off` removes `gateway` from `COMPOSE_PROFILES` (the other profiles stay) and deletes the `COMPOSE_FILE` line, then removes the `caddy` container (`docker compose --profile gateway rm -sf caddy`), so nothing keeps listening on `GATEWAY_BIND_ADDRESS`; Superset and Airflow get their own ports back at the next `just up`. Both recipes are thin wrappers over `scripts/gateway-mode.sh`. The certificate authority stays in `$DATA_DIR/gateway`. How to use the gateway is in [Remote access](../getting-started/remote-access.md#gateway).
+
+### gateway-ca
+
+```bash
+just gateway-ca
+```
+
+Copies the public root certificate of the gateway's authority to `$DATA_DIR/gateway/flumendata-root.crt` and prints its path, subject, expiry and SHA-256 fingerprint. Compare the fingerprint on each client before it trusts the file ([Remote access](../getting-started/remote-access.md#gateway-ca)). It fails until the gateway has started once; the private key stays in `$DATA_DIR/gateway/caddy/pki` and is never printed.
+
+### urls
+
+```bash
+just urls
+```
+
+Prints the addresses of the stack for the current mode: the gateway addresses (`https://<PUBLIC_HOST>:<port>/...`, with the login of each; JupyterLab is on its own port, 8447) in gateway mode, and the plain-HTTP addresses of every published port otherwise. The profiles you run decide which of them answer.
+
 ## Tests
 
 ### test
@@ -220,7 +251,7 @@ just test -m "not large"
 just test -k delta
 ```
 
-Runs the smoke tests (`pytest` in the `tests` container, on the client network) against the running stack, then checks the Hive Metastore log and, when `airflow` is running, the Airflow logs. It builds the `tests` image when the local one is not current, reads which Spark workers are running and refuses to start when there is none (run `just up` first). Extra arguments go to pytest. The suite writes only under the `fdsmoke/` prefix and into databases named `fdsmoke_*` (in Airflow, temporary `fdsmoke_*` users and one DAG run), and removes them at the end, so it is safe on a stack that holds your data.
+Runs the smoke tests (`pytest` in the `tests` container, on the client network) against the running stack, then checks the Hive Metastore log and, when `airflow` is running, the Airflow logs. When `caddy` is running, `just test` also runs the module `test_15_gateway.py` in a probe container (`gateway-probe`) that is on the `edge` network only, like a computer on the LAN, with the gateway's public root certificate, and then checks with `scripts/ci/check-gateway-live.sh` what the stack really publishes (the probe run is `scripts/gateway-probe.sh`; it runs `test_15_gateway.py` only, so a file argument such as `just test test_03_delta.py` selects tests in the main run and does not break the probe). It builds the `tests` image when the local one is not current, reads which Spark workers are running and refuses to start when there is none (run `just up` first). Extra arguments go to pytest. The suite writes only under the `fdsmoke/` prefix and into databases named `fdsmoke_*` (in Airflow, temporary `fdsmoke_*` users and one DAG run), and removes them at the end, so it is safe on a stack that holds your data.
 
 Run it on an idle stack, or with `-m "not large"`: the `large` module loads the shared Spark Connect driver, which would slow down or interrupt someone else's session ([details](../reference/known-limitations.md#busy-stack-tests)). The exit status is non-zero when pytest or the log check fails. What the suite covers and how it runs are in [Testing and CI](../development/testing.md).
 
@@ -243,7 +274,7 @@ just clean --yes
 just clean --data
 ```
 
-Without flags it asks you to type `yes`, then does what `just down` does. `--yes` skips the question. `--data` is the destructive one: it also removes **every named volume of the project** (PostgreSQL with the metastore, the Spark work directories, Airflow task logs) `$DATA_DIR/rustfs` (all RustFS objects) and `$DATA_DIR/notebooks` (**your own notebooks**; the examples in `notebooks/examples` are part of the repository and stay). Before deleting anything it checks that `DATA_DIR` is not `/`, your home, the repository or a parent of it, that the directory contains the `.flumendata-data` marker written by `just init`, and then makes you type the full path of `DATA_DIR`. `--data` is never skippable, and `--yes` does not apply to it. Images are kept either way.
+Without flags it asks you to type `yes`, then does what `just down` does. `--yes` skips the question. `--data` is the destructive one: it also removes **every named volume of the project** (PostgreSQL with the metastore, the Spark work directories, Airflow task logs) `$DATA_DIR/rustfs` (all RustFS objects), `$DATA_DIR/notebooks` (**your own notebooks**; the examples in `notebooks/examples` are part of the repository and stay) and `$DATA_DIR/gateway` (the gateway's certificate authority, so every client must trust a new root afterwards, and your own `own-tls/` certificate and key: keep a copy outside `DATA_DIR`). Before deleting anything it checks that `DATA_DIR` is not `/`, your home, the repository or a parent of it, that the directory contains the `.flumendata-data` marker written by `just init`, and then makes you type the full path of `DATA_DIR`. `--data` is never skippable, and `--yes` does not apply to it. Images are kept either way.
 
 ## Images and maintenance
 
@@ -300,7 +331,7 @@ just lint
 just lint mkdocs bilingual
 ```
 
-Runs `scripts/ci/lint.sh` with the pinned tools in containers. With no argument it runs every check; otherwise the ones you name: `hadolint`, `shellcheck`, `yamllint`, `ruff`, `actionlint`, `dockerfile-epoch`, `dockerfile-apt` (every `apt-get update` in a Dockerfile has `-o APT::Update::Error-Mode=any`, because without it apt exits 0 when the archive cannot be reached), `versions`, `bench-columns` (the columns of `bench.results` that the engine-lab notebook and dashboard list or read must match `COLUMNS` in `bench/flumendata_bench/load.py`, in name and type), `docs-versions`, `bilingual`, `trivyignore`, `renovate`, `pins`, `conf`, `relock`, `mkdocs`.
+Runs `scripts/ci/lint.sh` with the pinned tools in containers. With no argument it runs every check; otherwise the ones you name: `hadolint`, `shellcheck`, `yamllint`, `ruff`, `actionlint`, `dockerfile-epoch`, `dockerfile-apt` (every `apt-get update` in a Dockerfile has `-o APT::Update::Error-Mode=any`, because without it apt exits 0 when the archive cannot be reached), `versions`, `bench-columns` (the columns of `bench.results` that the engine-lab notebook and dashboard list or read must match `COLUMNS` in `bench/flumendata_bench/load.py`, in name and type), `docs-versions`, `bilingual`, `trivyignore`, `renovate`, `pins`, `gateway` (the Caddyfile validates with the pinned Caddy in both certificate modes, listens on 8443 to 8447 only, with no port 80, no admin endpoint and no HTTP/3, and `conf/caddy/start.sh` refuses a missing secret), `conf`, `relock`, `mkdocs`.
 
 ### pins-remote
 

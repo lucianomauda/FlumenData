@@ -49,7 +49,7 @@ The shell predefines a Spark Connect session named `spark`. Leave it with `exit(
 
 ### From your own computer
 
-A client on another computer needs a tunnel to port 15002 (see [Remote Access](remote-access.md)) and the same versions as the server: `pyspark-client` equal to `SPARK_VERSION`, the same Python minor version as `PYTHON_VERSION` if you run Python UDFs ([ADR-011](../adr/0011-python-313.md)) and `pandas<3`. The set that the project tests is locked, with hashes, in `images/tests/uv.lock`; install from that lockfile or use the client container above. There is no unlocked install command here on purpose.
+A client on another computer reaches Spark Connect through the gateway (`sc://<host>:8443/;use_ssl=true;token=<SPARK_CONNECT_GATEWAY_TOKEN>`) or through a tunnel to port 15002 (see [Remote Access](remote-access.md#gateway)) and needs the same versions as the server: `pyspark-client` equal to `SPARK_VERSION`, the same Python minor version as `PYTHON_VERSION` if you run Python UDFs ([ADR-011](../adr/0011-python-313.md)) and `pandas<3`. The set that the project tests is locked, with hashes, in `images/tests/uv.lock`; install from that lockfile or use the client container above. There is no unlocked install command here on purpose.
 
 !!! note "The first query waits for executors"
     Spark Connect starts executors on demand (dynamic allocation with `minExecutors=0`) and releases them after 60 seconds without work. The first query after a quiet period therefore waits a few seconds for an executor to start; the following ones do not.
@@ -81,7 +81,7 @@ spark.sql("SHOW DATABASES").show()
 - **Master UI**, `http://localhost:8080`: the registered workers and the running application, `FlumenData Spark Connect`. Executors show up while a query runs and are released after they have been idle for a minute.
 - **History Server**, `http://localhost:18080`: finished applications and their stages. The Spark Connect driver never ends, so its event log is published in rolled files of 10 MB: the application appears in the History Server only after its first 10 MB of events, which takes a few busy queries, not at the start of a session.
 
-When the stack runs on another machine, both UIs need an SSH tunnel; see [Remote Access](remote-access.md).
+When the stack runs on another machine, both UIs need the gateway (`/spark/` and `/history/`) or an SSH tunnel; see [Remote Access](remote-access.md).
 
 ## Bigger data
 

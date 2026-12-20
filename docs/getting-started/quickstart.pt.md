@@ -49,7 +49,7 @@ O shell já define uma sessão Spark Connect chamada `spark`. Saia com `exit()`.
 
 ### A partir do seu computador
 
-Um cliente em outro computador precisa de um túnel para a porta 15002 (veja [Acesso remoto](remote-access.md)) e das mesmas versões do servidor: `pyspark-client` igual a `SPARK_VERSION`, a mesma versão minor do Python que `PYTHON_VERSION` se você executar UDFs Python ([ADR-011](../adr/0011-python-313.md)) e `pandas<3`. O conjunto que o projeto testa está travado, com hashes, em `images/tests/uv.lock`; instale a partir desse lockfile ou use o container cliente acima. Não há aqui um comando de instalação sem lockfile, de propósito.
+Um cliente em outro computador alcança o Spark Connect pelo gateway (`sc://<host>:8443/;use_ssl=true;token=<SPARK_CONNECT_GATEWAY_TOKEN>`) ou por um túnel até a porta 15002 (veja [Acesso remoto](remote-access.md#gateway)) e precisa das mesmas versões do servidor: `pyspark-client` igual a `SPARK_VERSION`, a mesma versão minor do Python que `PYTHON_VERSION` se você executar UDFs Python ([ADR-011](../adr/0011-python-313.md)) e `pandas<3`. O conjunto que o projeto testa está travado, com hashes, em `images/tests/uv.lock`; instale a partir desse lockfile ou use o container cliente acima. Não há aqui um comando de instalação sem lockfile, de propósito.
 
 !!! note "A primeira consulta espera pelos executors"
     O Spark Connect sobe executors sob demanda (alocação dinâmica com `minExecutors=0`) e os libera depois de 60 segundos sem trabalho. Por isso, a primeira consulta depois de um período parado espera alguns segundos por um executor; as seguintes não.
@@ -81,7 +81,7 @@ O `SHOW DATABASES` lista `default` e `demo`. Os arquivos da tabela estão no buc
 - **UI do master**, `http://localhost:8080`: os workers registrados e a aplicação em execução, `FlumenData Spark Connect`. Os executors aparecem enquanto uma consulta roda e são liberados depois de um minuto ociosos.
 - **History Server**, `http://localhost:18080`: aplicações encerradas e seus stages. O driver do Spark Connect nunca termina, então o log de eventos dele é publicado em arquivos rotacionados de 10 MB: a aplicação só aparece no History Server depois dos primeiros 10 MB de eventos, o que leva algumas consultas intensas, e não no começo da sessão.
 
-Quando a stack roda em outra máquina, as duas interfaces precisam de um túnel SSH; veja [Acesso remoto](remote-access.md).
+Quando a stack roda em outra máquina, as duas interfaces precisam do gateway (`/spark/` e `/history/`) ou de um túnel SSH; veja [Acesso remoto](remote-access.md).
 
 ## Dados maiores
 

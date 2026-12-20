@@ -35,6 +35,15 @@ graph TB
         POSTGRES[("PostgreSQL<br/>metadata")]
     end
 
+    GATEWAY["Caddy gateway<br/>TLS, login · profile gateway"]
+
+    GATEWAY -->|TLS, login| JUPYTER
+    GATEWAY -->|TLS, login| SUPERSET
+    GATEWAY -->|TLS, login| AIRFLOW
+    GATEWAY -->|UIs, token| MASTER
+    GATEWAY -->|token| CONNECT
+    GATEWAY -->|login| TRINO
+    GATEWAY -->|S3, console| RUSTFS
     PIPE -->|Spark Connect| CONNECT
     JUPYTER -->|Spark Connect| CONNECT
     JUPYTER -->|S3| RUSTFS
@@ -67,20 +76,20 @@ graph TB
     classDef layer fill:#9CA3AF14,stroke:#9CA3AF
     classDef group fill:#00D2C414,stroke:#008497
     class JUPYTER,CONNECT,MASTER,WORKERS,HISTORY,HIVE core
-    class PIPE,SUPERSET,AIRFLOW,PROXY,TRINO,LAB optional
+    class PIPE,SUPERSET,AIRFLOW,PROXY,TRINO,LAB,GATEWAY optional
     class POSTGRES,RUSTFS store
     class tools,engines,foundation layer
     class spark group
 ```
 
-Green-blue services are the core and grey ones store the data; `just up` always starts both. Blue ones are optional. An arrow goes from the service that makes a request to the one that serves it; Spark Connect and the workers talk in both directions. The initialization one-shots (`postgres-init`, `storage-init`, `superset-init`, `airflow-init`), the tests container and the data generator and loader of the engine lab (`bench-datagen`, `bench-load`) are left out; the [Components](#components) table lists them. The engine lab runner is started by Airflow through the socket proxy, or by `just bench`, and compares Spark Connect, Trino and seven engines that run inside the runner itself ([methodology](../benchmark/methodology.md)). The diagram in [Networks](#networks) shows the three networks and the main ports.
+Green-blue services are the core and grey ones store the data; `just up` always starts both. Blue ones are optional. An arrow goes from the service that makes a request to the one that serves it; Spark Connect and the workers talk in both directions. The initialization one-shots (`postgres-init`, `storage-init`, `superset-init`, `airflow-init`), the tests container and the data generator and loader of the engine lab (`bench-datagen`, `bench-load`) are left out; the [Components](#components) table lists them. The engine lab runner is started by Airflow through the socket proxy, or by `just bench`, and compares Spark Connect, Trino and seven engines that run inside the runner itself ([methodology](../benchmark/methodology.md)). The diagram in [Networks](#networks) shows the main networks and ports.
 
 ### Target: 2.0 complete
 
 ```mermaid
 graph TB
     USERS["Browser on the LAN"]
-    GATEWAY["Caddy gateway<br/>login, TLS, routing<br/>phase 5"]
+    GATEWAY["Caddy gateway<br/>login, TLS, routing"]
 
     subgraph tools["Notebooks, pipelines, BI and orchestration"]
         PIPE["Declarative Pipelines"]
@@ -133,11 +142,12 @@ graph TB
     class JUPYTER,SPARK,HIVE core
     class PIPE,SUPERSET,AIRFLOW,TRINO,BENCH optional
     class POSTGRES,RUSTFS store
-    class GATEWAY,UNITY planned
+    class GATEWAY optional
+    class UNITY planned
     class tools,engines,foundation,USERS layer
 ```
 
-The colours are those of the diagram of today; the engine lab is no longer planned. Purple boxes with a dashed border do not exist yet; each one shows the phase that brings it, and they will be optional too. The gateway will also front the Spark UIs, Spark Connect, Trino and RustFS. Unity Catalog is a proof of concept that ends in a decision: the Hive Metastore stays the catalog until then.
+The colours are those of the diagram of today; the engine lab is no longer planned. The purple box with a dashed border does not exist yet; it shows the phase that brings it, and it will be optional too. The gateway (`just gateway-on`) also fronts the Spark UIs, Spark Connect, Trino and RustFS. Unity Catalog is a proof of concept that ends in a decision: the Hive Metastore stays the catalog until then.
 
 ## Components
 
@@ -159,6 +169,8 @@ The colours are those of the diagram of today; the engine lab is no longer plann
 | `superset-init`, `superset` | Profile `bi`: the one-shot that prepares Superset's database and provisions the connection, and the BI server, which reads only through Trino's read-only catalogs; port on `BIND_ADDRESS` ([Superset](../services/superset.md)) | built locally |
 | `airflow-init`, `airflow` | Profile `orchestration`: the one-shot that migrates Airflow's database, creates the `admin` user and the pool `fd_writer`, and the orchestrator, one container with the api-server, scheduler, DAG processor and triggerer (LocalExecutor), which reaches Spark through Spark Connect; port on `BIND_ADDRESS` ([Airflow](../services/airflow.md)) | built locally |
 | `docker-socket-proxy` | Profile `orchestration`: the only service that mounts the Docker socket (read-only); it lets Airflow start, inspect, stop and read the log of two containers, the benchmark runners `flumendata-bench-runner-1` and `flumendata-bench-runner-2-1`, and refuses everything else; on the `internal` network only, no published port ([Airflow](../services/airflow.md#docker-proxy)) | pulled, pinned by digest |
+| `caddy` | Profile `gateway`: the gateway, the one TLS entry from the LAN (`just gateway-on`). It publishes five ports on `GATEWAY_BIND_ADDRESS`, authenticates the Spark UIs, Trino and Spark Connect, and proxies Superset, Airflow, JupyterLab and RustFS to their own logins. Configuration in `conf/caddy/`, 128 MB ([Remote Access](remote-access.md#gateway)) | pulled, pinned by digest |
+| `gateway-probe` | Profile `test`, started only by `just test` and only when `caddy` is running (`scripts/gateway-probe.sh`): a client on the `edge` network that runs `tests/test_15_gateway.py` and nothing else | built locally (the tests image) |
 | `bench-datagen` | One-shot, profile `bench`, run only by `just bench-data`: generates the TPC-H derived Parquet files, uploads them to the bucket `bench` of RustFS and registers them as external tables in the metastore (through Spark Connect). Client network only | built locally (the engine-lab image) |
 | `bench-runner`, `bench-runner-2` | Profile `bench`, never started by `just up`: the runner of the scenario `4x4` (4 CPUs, 4 GiB) and of `4x8` (4 CPUs, 8 GiB). It runs a round of nine engines under one budget, with a read-only S3 key and no other secret. `just bench-create` creates it and the benchmark DAG starts it; `just bench` runs it once with `docker compose run`. Idle, it does not exist as a running container ([Methodology](../benchmark/methodology.md)) | built locally (the engine-lab image) |
 | `bench-load` | One-shot, profile `bench`, run by `just bench`, `just bench-load` and `just bench-export`: reads the results volume and merges the rows into the Delta table `bench.results` through Spark Connect. The benchmark DAG does not start it: its last task, `load_results`, does the same inside Airflow's task process, importing `flumendata_bench.load` from the read-only mount | built locally (the engine-lab image) |
@@ -168,7 +180,7 @@ Spark Connect is where every client writes shared tables, and it stays the main 
 
 ## Networks
 
-The stack has two bridge networks, and a third one while the `orchestration` profile is up. The split is a segmentation boundary: a client container cannot reach the metastore or Spark's internal RPC because it has no route to them, not because a firewall rule says no.
+The stack has two bridge networks, a third one while the `orchestration` profile is up and two more while the `gateway` profile is up. The split is a segmentation boundary: a client container cannot reach the metastore or Spark's internal RPC because it has no route to them, not because a firewall rule says no.
 
 ```mermaid
 graph TB
@@ -232,12 +244,15 @@ graph TB
 | `default` | `flumendata_net` | `spark-connect`, `rustfs`, `postgres`, `trino`, the one-shots, and every client container (`jupyterlab`, `superset`, `airflow`, the benchmark containers `bench-runner`, `bench-runner-2`, `bench-load` and `bench-datagen` while they exist, and `tests` and `pipeline` when they run) | Spark Connect (15002), the S3 API (9000), SQL to Trino (8080) and PostgreSQL logins |
 | `cluster` | `flumendata_cluster` | `hive-metastore`, every Spark role, `trino`, `rustfs` and `postgres` | Hive Metastore Thrift (9083), Spark RPC (master 7077, workers, executors, the driver on 7078 and its block manager on 7079) and the Spark UIs |
 | `internal` | `flumendata_internal` | `airflow` and `docker-socket-proxy`, nothing else (profile `orchestration`) | The Docker API calls that the benchmark DAG sends through the proxy (port 2375, not published) |
+| `gateway` | `flumendata_gateway` | `caddy`, `superset` and `airflow`, nothing else (profile `gateway`, gateway mode) | The traffic of the gateway to Superset (8088) and Airflow (8080), under the aliases `superset-gw` and `airflow-gw`; a fixed subnet and a fixed address for `caddy` |
+| `edge` | `flumendata_edge` | `caddy` and the test probe `gateway-probe`, nothing else (profile `gateway`) | The LAN-like side: a client here has a route to the gateway and to nothing else (`tests/test_15_gateway.py`) |
 
 - `spark-connect` is the only Spark role on both networks. Clients reach it on `default`; the executors reach its driver on `cluster` through the alias `spark-driver`, to which the driver's RPC and block-manager ports are bound, so those ports are not reachable from the client side.
 - `rustfs` and `postgres` are on both networks because both sides use them (clients read S3 and log in to PostgreSQL; the metastore and Spark use them as backends).
 - `hive-metastore` is on `cluster` only and its port 9083 is never published. PostgreSQL's 5432 is never published either; use `just psql`.
 - The benchmark containers are on `default` only, publish nothing and have no route to the metastore or to Spark's internal RPC. Like every client container they reach Spark Connect and Trino, which have no authentication of their own, and that is a recorded condition ([Compatibility, H11](../reference/compatibility.md)).
 - `internal` is a Compose `internal: true` network: it has no route to the internet, and only `airflow` and `docker-socket-proxy` are on it, so JupyterLab, Superset and your notebooks cannot reach the proxy ([Airflow](../services/airflow.md#docker-proxy)).
+- `caddy` is on `default` and `cluster` (to reach every upstream: Spark Connect, Trino, JupyterLab and RustFS on `default`, the Spark master UI and the History Server on `cluster`), on `gateway` and on `edge`. Superset and Airflow join `gateway` only in gateway mode, and trust the forwarded client address from the fixed address of `caddy` on it and from nowhere else ([ADR-008](../adr/0008-remote-access.md)).
 - Only the endpoints in [Remote Access](remote-access.md) are published to the host.
 
 !!! warning "`default` and `cluster` have outbound internet access"
@@ -268,9 +283,10 @@ graph TB
 | Spark logs, worker directories, shuffle and spill (`spark.local.dir`), S3A upload buffers, Spark Connect upload staging | A named volume per Spark service on `/opt/spark/work-dir`: `spark-master-work`, `spark-worker-1-work`, `spark-worker-2-work`, `spark-connect-work` and `spark-history-work` | On disk, never on tmpfs; the Spark Connect staging directory is cleared at every start |
 | Airflow's task logs | Named volume `airflow-logs` (`flumendata_airflow-logs`) | Files older than `AIRFLOW_LOG_RETENTION_DAYS` are deleted; the history of the runs, the users and the connections are in the `airflow` database of PostgreSQL. Your DAG files are in `dags/` of the repository, mounted read-only |
 | Scratch space of each container | A size-capped `tmpfs` at `/tmp` | Gone when the container stops |
+| The gateway's certificate authority and own certificate | `DATA_DIR/gateway` on the host (bind mount) | Created by `just init`; holds the CA root key of the gateway and, in own-certificate mode, `own-tls/` |
 | Hive Metastore | Nothing on disk | Stateless; its schema is in PostgreSQL |
 
-`just down` keeps all of it. `just clean --data` deletes the PostgreSQL volume, `DATA_DIR/rustfs` and **your notebooks** in `DATA_DIR/notebooks`, after you type the path. The Spark work-directory volumes are removed by `just clean --data` as well; they hold only regenerable files.
+`just down` keeps all of it. `just clean --data` deletes the PostgreSQL volume, `DATA_DIR/rustfs`, `DATA_DIR/gateway` (the CA, so clients must trust the new one) and **your notebooks** in `DATA_DIR/notebooks`, after you type the path. The Spark work-directory volumes are removed by `just clean --data` as well; they hold only regenerable files.
 
 ## Profiles
 
@@ -284,7 +300,8 @@ A plain `just up` starts the core. Optional components are Compose profiles, lis
 | `sql`, `bi` | `sql`: Trino. `bi`: Superset (`superset-init`, `superset`), and it brings Trino by itself, the one service that lists two profiles (`just up bi`) |
 | `orchestration` | Airflow (`airflow-init`, `airflow`) and `docker-socket-proxy`: `just up orchestration` |
 | `bench` | The engine lab: the data generator (`bench-datagen`), the two runners (`bench-runner`, `bench-runner-2`) and the loader (`bench-load`). Never enabled for `up`: `just bench-data`, `just bench`, `just bench-create` and `just bench-load` handle them, and the benchmark DAG starts a runner that `just bench-create` made |
-| `gateway`, `uc` | Reserved for later phases; no service uses them yet |
+| `gateway` | `caddy`, the TLS gateway: `just gateway-on` writes it into `COMPOSE_PROFILES` together with the gateway mode file (`COMPOSE_FILE`), and `just up` then starts it |
+| `uc` | Reserved for a later phase; no service uses it yet |
 
 You can also set `COMPOSE_PROFILES` in `.env` to start a set of profiles with every `just up`.
 

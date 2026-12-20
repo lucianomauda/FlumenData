@@ -33,7 +33,7 @@ Os nomes dos menus são da extensão e mudam entre as versões dela. Se o servid
 | WSL2 | Com o VS Code conectado à distro (a extensão WSL), `http://localhost:8888`, como no Linux. De uma janela comum do Windows, o `localhost` também alcança a distro pelo encaminhamento de localhost do WSL, que vem ligado por padrão ([Acesso remoto](../getting-started/remote-access.md#wsl2)) |
 | Servidor headless na rede local, VS Code no seu computador | Abra antes um túnel SSH, `ssh -N -L 127.0.0.1:8888:127.0.0.1:8888 user@server`, e informe `http://localhost:8888`. Ou use o Remote-SSH do VS Code até o servidor, onde `localhost:8888` é o do próprio servidor |
 
-Informar `http://<PUBLIC_HOST>:8888` com o `BIND_ADDRESS` em um endereço da rede local também funciona, mas então a senha e o cookie de sessão trafegam em claro pela rede: o [Acesso remoto](../getting-started/remote-access.md#lan) e o [JupyterLab](../services/jupyterlab.md#lan) explicam por que o túnel é o melhor padrão.
+Informar `http://<PUBLIC_HOST>:8888` com o `BIND_ADDRESS` em um endereço da rede local também funciona, mas então a senha e o cookie de sessão trafegam em claro pela rede: o [Acesso remoto](../getting-started/remote-access.md#lan) e o [JupyterLab](../services/jupyterlab.md#lan) explicam por que o túnel é o melhor padrão. Com o gateway ligado, o JupyterLab também fica em `https://<PUBLIC_HOST>:8447/` (TLS, origem própria); para um navegador, é o caminho para usá-lo a partir da rede local. A conexão do VS Code a esse endereço não foi testada, e o VS Code precisaria confiar antes no certificado raiz do gateway, então mantenha o túnel para o VS Code.
 
 ## O que saber antes de depender disso {#limits}
 

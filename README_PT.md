@@ -22,7 +22,7 @@ O FlumenData roda os blocos de uma plataforma de dados gerenciada em uma máquin
 
 ## Status
 
-**O FlumenData 2.0 está em andamento** na branch `v2`. A fase 1, o núcleo reprodutível, entrega RustFS, PostgreSQL, Hive Metastore, Spark 4.3.0 com Delta Lake 4.5.0 (master, workers, Spark Connect, History Server), smoke tests e CI. A fase 2 acrescenta JupyterLab com notebooks de exemplo (também usável pelo VS Code), Spark Declarative Pipelines, Trino (`just up sql`) e Superset (`just up bi`). A fase 3 acrescenta o Airflow (`just up orchestration`) com quatro DAGs de exemplo: um job PySpark, o pipeline medallion, a manutenção do Delta e um gatilho de benchmark. A fase 4 acrescenta o laboratório de engines, que roda as mesmas 22 consultas derivadas do TPC-H em nove engines com um só orçamento de CPU e memória (`just bench`; veja a [metodologia](docs/benchmark/methodology.pt.md)), com um notebook e um dashboard do Superset para os resultados. O gateway autenticado chega numa fase posterior; veja o [plano](docs/roadmap/v2-plan.pt.md). Vindo da 1.x? Leia [Atualizando da 1.x](docs/getting-started/upgrade-from-1x.pt.md).
+**O FlumenData 2.0 está em andamento** na branch `v2`. A fase 1, o núcleo reprodutível, entrega RustFS, PostgreSQL, Hive Metastore, Spark 4.3.0 com Delta Lake 4.5.0 (master, workers, Spark Connect, History Server), smoke tests e CI. A fase 2 acrescenta JupyterLab com notebooks de exemplo (também usável pelo VS Code), Spark Declarative Pipelines, Trino (`just up sql`) e Superset (`just up bi`). A fase 3 acrescenta o Airflow (`just up orchestration`) com quatro DAGs de exemplo: um job PySpark, o pipeline medallion, a manutenção do Delta e um gatilho de benchmark. A fase 4 acrescenta o laboratório de engines, que roda as mesmas 22 consultas derivadas do TPC-H em nove engines com um só orçamento de CPU e memória (`just bench`; veja a [metodologia](docs/benchmark/methodology.pt.md)), com um notebook e um dashboard do Superset para os resultados. A fase 5 acrescenta o gateway Caddy (`just gateway-on`), que serve a stack na rede local por TLS com login em toda rota ([Acesso remoto](docs/getting-started/remote-access.pt.md)); veja o [plano](docs/roadmap/v2-plan.pt.md). Vindo da 1.x? Leia [Atualizando da 1.x](docs/getting-started/upgrade-from-1x.pt.md).
 
 ## Arquitetura
 
@@ -32,6 +32,8 @@ Como os serviços se conectam entre si, hoje e quando a 2.0 estiver completa.
 
 ```mermaid
 graph TB
+    GATEWAY["Gateway Caddy<br/>TLS, login · profile gateway"]
+
     subgraph tools["Notebooks, pipelines, BI e orquestração"]
         PIPE["Declarative Pipelines<br/>just pipeline-run"]
         JUPYTER["JupyterLab<br/>notebooks"]
@@ -57,6 +59,13 @@ graph TB
         POSTGRES[("PostgreSQL<br/>metadados")]
     end
 
+    GATEWAY --> JUPYTER
+    GATEWAY --> SUPERSET
+    GATEWAY --> AIRFLOW
+    GATEWAY --> MASTER
+    GATEWAY --> CONNECT
+    GATEWAY --> TRINO
+    GATEWAY --> RUSTFS
     PIPE -->|Spark Connect| CONNECT
     JUPYTER -->|Spark Connect| CONNECT
     JUPYTER -->|S3| RUSTFS
@@ -91,6 +100,7 @@ graph TB
     class JUPYTER,CONNECT,MASTER,WORKERS,HISTORY,HIVE core
     class PIPE,SUPERSET,AIRFLOW,PROXY,TRINO,LAB optional
     class POSTGRES,RUSTFS store
+    class GATEWAY optional
     class tools,engines,foundation layer
     class spark group
 ```
@@ -102,7 +112,7 @@ Os serviços em verde-azulado são o núcleo e os cinza guardam os dados; o `jus
 ```mermaid
 graph TB
     USERS["Navegador na rede local"]
-    GATEWAY["Gateway Caddy<br/>login, TLS, roteamento<br/>fase 5"]
+    GATEWAY["Gateway Caddy<br/>login, TLS, roteamento"]
 
     subgraph tools["Notebooks, pipelines, BI e orquestração"]
         PIPE["Declarative Pipelines"]
@@ -155,11 +165,12 @@ graph TB
     class JUPYTER,SPARK,HIVE core
     class PIPE,SUPERSET,AIRFLOW,TRINO,BENCH optional
     class POSTGRES,RUSTFS store
-    class GATEWAY,UNITY planned
+    class GATEWAY optional
+    class UNITY planned
     class tools,engines,foundation,USERS layer
 ```
 
-As cores são as do diagrama da situação atual. As caixas roxas com borda tracejada ainda não existem; cada uma mostra a fase que a traz, e elas também serão opcionais. O gateway também ficará na frente das UIs do Spark, do Spark Connect, do Trino e do RustFS. O Unity Catalog é uma prova de conceito que termina numa decisão: até lá, o catálogo continua sendo o Hive Metastore.
+As cores são as do diagrama da situação atual. A caixa roxa com borda tracejada ainda não existe; ela mostra a fase que a traz, e também será opcional. O gateway (`just gateway-on`) também fica na frente das UIs do Spark, do Spark Connect, do Trino e do RustFS. O Unity Catalog é uma prova de conceito que termina numa decisão: até lá, o catálogo continua sendo o Hive Metastore.
 
 ## Requisitos
 

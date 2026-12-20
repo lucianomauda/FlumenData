@@ -199,7 +199,7 @@ Docker sees the machine's RAM and CPUs; `just bench-scenario 4x8` checks `MemTot
 
 ### Headless server on the LAN
 
-Run the recipes over SSH on the server. Nothing in the lab is published to the network. To read the results, remember that there is no gateway yet (phase 5): JupyterLab and Superset have their own login and can be published with `BIND_ADDRESS` set to the server's LAN address, and otherwise you use an SSH tunnel, as described in [Remote access](../getting-started/remote-access.md); or copy the CSV from `$DATA_DIR/bench/results/` on the server. Do not run a round while other people use the server's cores and disk.
+Run the recipes over SSH on the server. Nothing in the lab is published to the network. To read the results, use the TLS gateway (`just gateway-on`: JupyterLab at `https://<PUBLIC_HOST>:8447/` and Superset at `/superset/` on the gateway port), or an SSH tunnel, as described in [Remote access](../getting-started/remote-access.md); JupyterLab and Superset have their own login and can also be published in plain HTTP with `BIND_ADDRESS` set to the server's LAN address, which is not recommended; or copy the CSV from `$DATA_DIR/bench/results/` on the server. Do not run a round while other people use the server's cores and disk.
 
 ## Running a round {#run-a-round}
 

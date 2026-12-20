@@ -9,7 +9,7 @@ O RustFS é o armazenamento de objetos compatível com S3 do lakehouse: guarda o
 | `9000` (`RUSTFS_API_PORT`) | API S3 | `BIND_ADDRESS` | Access key e secret |
 | `9001` (`RUSTFS_CONSOLE_PORT`) | Console web | `BIND_ADDRESS` | Login da conta root |
 
-As duas portas têm autenticação nativa, então seguem o `BIND_ADDRESS` (loopback por padrão). Num servidor headless, acesse da sua estação com um túnel SSH, ou ajuste `BIND_ADDRESS` para o endereço do servidor na LAN, em rede confiável. O HTTP trafega sem criptografia: a senha root vai em claro a cada login no console e todos os dados S3 ficam sem criptografia, então um túnel SSH é o padrão mais seguro mesmo numa LAN. Veja [Acesso remoto](../getting-started/remote-access.md).
+As duas portas têm autenticação nativa, então seguem o `BIND_ADDRESS` (loopback por padrão). Num servidor headless, acesse da sua estação com um túnel SSH, ou ajuste `BIND_ADDRESS` para o endereço do servidor na LAN, em rede confiável. O HTTP trafega sem criptografia: a senha root vai em claro a cada login no console e todos os dados S3 ficam sem criptografia, então um túnel SSH é o padrão mais seguro mesmo numa LAN. Com o gateway ligado (`just gateway-on`), a API S3 e o console também ficam acessíveis por TLS, em `https://<PUBLIC_HOST>:8445` e `https://<PUBLIC_HOST>:8446/rustfs/console/index.html`; o console mantém a porta própria porque tem origem própria. Veja [Acesso remoto](../getting-started/remote-access.md).
 
 Dentro da stack, os serviços alcançam o RustFS em `http://rustfs:9000`, com acesso path-style. Ele está nas duas redes: `default` para os clientes e `cluster` para o Hive Metastore e o Spark.
 
@@ -58,7 +58,7 @@ Os objetos ficam em `$DATA_DIR/rustfs`, criado pelo `just init` com modo 700. O 
 
 ## CORS e PUBLIC_HOST
 
-O console e a API aceitam uma origem, `http://<PUBLIC_HOST>:<RUSTFS_CONSOLE_PORT>`, então o console funciona quando você o acessa pelo nome do servidor. Defina `RUSTFS_CORS_ORIGINS` (separadas por vírgula, nunca `*`) para outros nomes. O `scripts/check-pins.sh` rejeita curinga e confere o valor resolvido. Os listeners de FTP, FTPS e WebDAV estão desligados, e a verificação de versão do fornecedor na inicialização está desativada.
+O console e a API aceitam uma origem, `http://<PUBLIC_HOST>:<RUSTFS_CONSOLE_PORT>`, então o console funciona quando você o acessa pelo nome do servidor. No modo gateway o padrão também aceita `https://<PUBLIC_HOST>:<GATEWAY_CONSOLE_PORT>`, mas só enquanto `RUSTFS_CORS_ORIGINS` não estiver definida: depois que você a define, ela substitui o padrão e precisa listar toda origem que você usa. Defina `RUSTFS_CORS_ORIGINS` (separadas por vírgula, nunca `*`) para outros nomes. O `scripts/check-pins.sh` rejeita curinga e confere o valor resolvido. Os listeners de FTP, FTPS e WebDAV estão desligados, e a verificação de versão do fornecedor na inicialização está desativada.
 
 ## Saúde e dimensionamento
 

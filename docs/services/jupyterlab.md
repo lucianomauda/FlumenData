@@ -26,15 +26,15 @@ The rules, as the recipe enforces them:
 
 | Rule | Value |
 |---|---|
-| Minimum length | 12 characters |
+| Minimum length | 16 characters (the entrypoint refuses to start below 12) |
 | Allowed characters | Printable characters without spaces |
 | Forbidden characters | `$` `#` `'` `"` `\` and the backtick (they are special in `.env` files and in Compose) |
 
-An empty value, two different entries or a value that breaks a rule leave `.env` untouched. The image's entrypoint refuses to start with fewer than 12 characters as well, so a hand-edited `.env` cannot hold less. The password is never printed and never passed as a command-line argument; the entrypoint hashes it with argon2 at start-up and removes it from the environment of the server and of the kernels. That protects against accidents (an environment dump, a child process), not against code that runs in a kernel: see [Security notes](#security). More in [Commands](../configuration/commands.md#jupyter-password) and [Environment variables](../configuration/environment.md).
+An empty value, two different entries or a value that breaks a rule leave `.env` untouched. The image's entrypoint refuses to start with fewer than 12 characters, so a hand-edited `.env` cannot hold less than that. JupyterLab has no login throttle, which is why the recipe asks for 16. The password is never printed and never passed as a command-line argument; the entrypoint hashes it with argon2 at start-up and removes it from the environment of the server and of the kernels. That protects against accidents (an environment dump, a child process), not against code that runs in a kernel: see [Security notes](#security). More in [Commands](../configuration/commands.md#jupyter-password) and [Environment variables](../configuration/environment.md).
 
 ## LAN use {#lan}
 
-The server speaks plain HTTP until the gateway of phase 5, so with `BIND_ADDRESS` set to a LAN address the password and the session cookie cross the network in clear. From another machine, prefer an SSH tunnel and keep the default bind address:
+The server itself speaks plain HTTP, so with `BIND_ADDRESS` set to a LAN address the password and the session cookie cross the network in clear. From another machine, prefer the TLS gateway ([Remote access](../getting-started/remote-access.md#gateway)), which serves JupyterLab at `https://<PUBLIC_HOST>:8447/` (a port of its own, so its own browser origin; the direct `http://localhost:8888/` on the host itself does not change), or an SSH tunnel with the default bind address:
 
 ```bash
 ssh -N -L 127.0.0.1:8888:127.0.0.1:8888 user@server

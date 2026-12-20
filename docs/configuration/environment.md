@@ -16,9 +16,10 @@ Compose loads both files for every `include` in `compose.yaml`, so `just` recipe
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `BIND_ADDRESS` | `127.0.0.1` | Address that services with native authentication publish on: RustFS (API and console), JupyterLab, Superset (profile `bi`) and Airflow (profile `orchestration`) now (one variable publishes all of them), and the gateway later. Set a LAN address only on a trusted network: the traffic is plain HTTP, so the RustFS root password, the JupyterLab password and the Superset and Airflow passwords (with their session cookies) cross the LAN in clear at every sign-in and all S3 data is unencrypted. An SSH tunnel avoids that ([Remote access](../getting-started/remote-access.md)) |
-| `LOCAL_BIND_ADDRESS` | `127.0.0.1` | Address of the endpoints without authentication: Spark master UI, History Server, Spark Connect and Trino. It must stay on loopback: `scripts/check-pins.sh` refuses anything else, because whoever reaches Spark Connect can run code. From another machine, use an SSH tunnel |
-| `PUBLIC_HOST` | `localhost` | Host name people type in the browser. It builds the default CORS origin of the RustFS console. Use the server's DNS name or LAN IP when the stack runs on another machine. It is also the one extra `Host` name that Superset and Airflow accept (besides `localhost`, the service's own name and IP addresses). It must not contain `*` |
+| `BIND_ADDRESS` | `127.0.0.1` | Address that services with native authentication publish on: RustFS (API and console), JupyterLab, Superset (profile `bi`) and Airflow (profile `orchestration`) (one variable publishes all of them); in gateway mode Superset and Airflow publish no port. Set a LAN address only on a trusted network: the traffic is plain HTTP, so the RustFS root password, the JupyterLab password and the Superset and Airflow passwords (with their session cookies) cross the LAN in clear at every sign-in and all S3 data is unencrypted. An SSH tunnel avoids that ([Remote access](../getting-started/remote-access.md)) |
+| `LOCAL_BIND_ADDRESS` | `127.0.0.1` | Address of the endpoints without authentication: Spark master UI, History Server, Spark Connect and Trino. It must stay on loopback: `scripts/check-pins.sh` refuses anything else, because whoever reaches Spark Connect can run code. From another machine, use the gateway or an SSH tunnel |
+| `GATEWAY_BIND_ADDRESS` | `127.0.0.1` | Address on which the Caddy gateway (profile `gateway`) publishes its five TLS ports, and the only service that is meant to use it. Set the server's LAN address to serve the stack on the network over TLS, and keep `BIND_ADDRESS` on loopback. `scripts/check-pins.sh` refuses `0.0.0.0`, and refuses any other service on this address when it is a LAN address that differs from `BIND_ADDRESS` ([Remote access](../getting-started/remote-access.md#gateway)) |
+| `PUBLIC_HOST` | `localhost` | Host name people type in the browser. It builds the default CORS origin of the RustFS console. Use the server's DNS name or LAN IP when the stack runs on another machine. It is also the one extra `Host` name that Superset and Airflow accept (besides `localhost`, the service's own name and IP addresses). With the gateway it is also the name that clients type, the name in the certificate (use the server's LAN IP here when there is no DNS) and the public URL of Airflow. It must not contain `*` |
 
 The reasoning and the access recipes are in [Remote access](../getting-started/remote-access.md).
 
@@ -26,12 +27,13 @@ The reasoning and the access recipes are in [Remote access](../getting-started/r
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `DATA_DIR` | `./data` | Where RustFS keeps its objects (`$DATA_DIR/rustfs`) and where JupyterLab keeps your notebooks (`$DATA_DIR/notebooks`). Relative paths resolve against the repository root. Keep it on the Linux filesystem (ext4 or xfs), not under `/mnt/c` on WSL2. PostgreSQL does not live here: it uses the named volume `postgres-data`, and each Spark service has its own work-dir volume |
+| `DATA_DIR` | `./data` | Where RustFS keeps its objects (`$DATA_DIR/rustfs`), where JupyterLab keeps your notebooks (`$DATA_DIR/notebooks`) and where the gateway keeps its certificate authority and your own certificate (`$DATA_DIR/gateway`). Relative paths resolve against the repository root. Keep it on the Linux filesystem (ext4 or xfs), not under `/mnt/c` on WSL2. PostgreSQL does not live here: it uses the named volume `postgres-data`, and each Spark service has its own work-dir volume |
 | `RUSTFS_MEM_LIMIT` | `1g` | Container memory limit of RustFS. Raise it when a worker gets more than 4 cores: see [Memory for the storage](#storage-memory). A benchmark scenario sets it to 2 GiB for one command through `just bench-scenario`, without touching `.env` |
 | `HOST_UID`, `HOST_GID` | your `id -u` and `id -g` | Owner of the RustFS files and of the notebooks under `DATA_DIR`, and the user and group that the JupyterLab container runs as. `just init` fills them; `scripts/gen-secrets.sh` refuses to run as root unless `FLUMEN_ALLOW_ROOT=1` is set |
-| `COMPOSE_PROFILES` | empty | Comma-separated profiles that a plain `just up` or `docker compose up` also starts: `scale`, `sql`, `bi`, `orchestration`, `gateway`, `uc`. Empty means the core only. `scale`, `sql`, `bi` and `orchestration` exist now (`bi` brings Trino by itself, and `just up` builds the Superset image when `bi` is active and the Airflow image when `orchestration` is); the others arrive with their phases ([plan](../roadmap/v2-plan.md)). Do not put `test`, `pipeline` or `bench` here: `just test`, `just pipeline-run` and `just bench-create` handle them |
+| `COMPOSE_PROFILES` | empty | Comma-separated profiles that a plain `just up` or `docker compose up` also starts: `scale`, `sql`, `bi`, `orchestration`, `gateway`, `uc`. Empty means the core only. `scale`, `sql`, `bi`, `orchestration` and `gateway` exist now (`bi` brings Trino by itself, and `just up` builds the Superset image when `bi` is active and the Airflow image when `orchestration` is); the others arrive with their phases ([plan](../roadmap/v2-plan.md)). `gateway` is put here by `just gateway-on`, together with `COMPOSE_FILE`; do not add it by hand. Do not put `test`, `pipeline` or `bench` here: `just test`, `just pipeline-run` and `just bench-create` handle them |
+| `COMPOSE_FILE` | not set | Written by `just gateway-on` as `compose.yaml:compose/gateway-mode.yaml` and removed by `just gateway-off`. The second file is the gateway mode: Superset and Airflow publish no port and trust the gateway's forwarded headers. `scripts/check-pins.sh` refuses the profile `gateway` without this file and this file without the profile |
 
-`just init` creates `$DATA_DIR/rustfs` and `$DATA_DIR/notebooks` (mode 700) and a marker file, `$DATA_DIR/.flumendata-data`. `just clean --data` refuses to delete anything in a directory without that marker; when it runs, it deletes your notebooks along with the objects.
+`just init` creates `$DATA_DIR/rustfs`, `$DATA_DIR/notebooks` and `$DATA_DIR/gateway` (mode 700) and a marker file, `$DATA_DIR/.flumendata-data`. `just clean --data` refuses to delete anything in a directory without that marker; when it runs, it deletes your notebooks along with the objects, and `$DATA_DIR/gateway` too: the gateway's certificate authority (every client must then trust a new root) and your own certificate and key (keep a copy outside `DATA_DIR`).
 
 ## Spark sizing
 
@@ -86,14 +88,32 @@ When the limit is too low, RustFS first fills its memory and its swap and takes 
 | `RUSTFS_API_PORT` | `9000` | RustFS S3 API | `BIND_ADDRESS` |
 | `RUSTFS_CONSOLE_PORT` | `9001` | RustFS console | `BIND_ADDRESS` |
 | `JUPYTER_PORT` | `8888` | JupyterLab | `BIND_ADDRESS` |
-| `SUPERSET_PORT` | `8088` | Superset (profile `bi`; has its own login) | `BIND_ADDRESS` |
-| `AIRFLOW_PORT` | `8085` | Airflow (profile `orchestration`; has its own login) | `BIND_ADDRESS` |
+| `SUPERSET_PORT` | `8088` | Superset (profile `bi`; has its own login) | `BIND_ADDRESS` (no port in gateway mode) |
+| `AIRFLOW_PORT` | `8085` | Airflow (profile `orchestration`; has its own login) | `BIND_ADDRESS` (no port in gateway mode) |
 | `SPARK_MASTER_UI_PORT` | `8080` | Spark master UI | `LOCAL_BIND_ADDRESS` |
 | `SPARK_CONNECT_PORT` | `15002` | Spark Connect | `LOCAL_BIND_ADDRESS` |
 | `SPARK_HISTORY_PORT` | `18080` | Spark History Server | `LOCAL_BIND_ADDRESS` |
 | `TRINO_PORT` | `8082` | Trino (profiles `sql` and `bi`; no authentication) | `LOCAL_BIND_ADDRESS` |
+| `GATEWAY_PORT` | `8443` | Gateway: the UIs by path and Spark Connect (profile `gateway`) | `GATEWAY_BIND_ADDRESS` |
+| `GATEWAY_TRINO_PORT` | `8444` | Gateway: Trino | `GATEWAY_BIND_ADDRESS` |
+| `GATEWAY_S3_PORT` | `8445` | Gateway: the RustFS S3 API | `GATEWAY_BIND_ADDRESS` |
+| `GATEWAY_CONSOLE_PORT` | `8446` | Gateway: the RustFS console | `GATEWAY_BIND_ADDRESS` |
+| `GATEWAY_JUPYTER_PORT` | `8447` | Gateway: JupyterLab, at `/` of its own origin | `GATEWAY_BIND_ADDRESS` |
 
 PostgreSQL (5432) and the Hive Metastore (9083) are never published, and neither are the Spark RPC ports. `scripts/check-pins.sh` checks the resolved configuration for this on every `just up`.
+
+## Gateway {#gateway}
+
+Settings of the Caddy gateway (profile `gateway`). Turn it on with `just gateway-on`; what it routes and how to use it is in [Remote access](../getting-started/remote-access.md#gateway). The ports and `GATEWAY_BIND_ADDRESS` are in the two tables above.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `GATEWAY_USER` | `flumen` | The gateway user: the login of the Spark master UI, the History Server and Trino, and the Trino identity of every query that comes through the gateway. Not secret |
+| `GATEWAY_CPUS` | `1` (commented out in `.env.example`) | The CPU limit of the `caddy` container. Every wrong password sent to a basic-auth route costs one bcrypt check, so the limit keeps a flood of wrong passwords from taking the host's cores; it slows the gateway only. `scripts/check-pins.sh` requires a limit |
+| `GATEWAY_OWN_CERT` | not set | `1` uses your own certificate: the full chain in `$DATA_DIR/gateway/own-tls/cert.pem` and the key in `$DATA_DIR/gateway/own-tls/key.pem` (the gateway refuses to start without them), instead of Caddy's internal CA. Keep a copy of both outside `DATA_DIR`: `just clean --data` deletes them. `just test` then reads the CA that signed it from `$DATA_DIR/gateway/own-tls/ca.pem`, and the certificate must also name `gateway` and `localhost` (the probe's names); this mode has not been run live with `just test` |
+| `GATEWAY_SUBNET` | `172.30.254.0/24` (commented out in `.env.example`) | The subnet of the private `gateway` network that `caddy`, Superset and Airflow share. Change it, together with the two variables below, only when it collides with one of your networks |
+| `GATEWAY_IP_RANGE` | `172.30.254.128/25` (commented out in `.env.example`) | The part of the subnet that Docker hands out to Superset and Airflow. It excludes `GATEWAY_PROXY_IP`, so no other container can take it. It must lie inside `GATEWAY_SUBNET` |
+| `GATEWAY_PROXY_IP` | `172.30.254.2` (commented out in `.env.example`) | The fixed address of `caddy` on that network. Superset and Airflow trust the forwarded client address from this address only. It must lie inside `GATEWAY_SUBNET` and outside `GATEWAY_IP_RANGE`; `scripts/check-pins.sh` refuses any other combination |
 
 ## Airflow
 
@@ -117,7 +137,7 @@ The sizes of a scenario are not set in `.env`. A scenario (`4x4` or `4x8`) is a 
 |---|---|---|
 | `S3_BUCKETS` | `lakehouse storage spark-events bench` | Buckets that `storage-init` creates, space-separated, and the only ones the workload key can touch. Keep `lakehouse` (the warehouse) and `spark-events` (event logs): Spark's configuration points at them |
 | `RUSTFS_ROOT_USER` | `flumen-admin` | RustFS root account name: console login and administration. Not secret |
-| `RUSTFS_CORS_ORIGINS` | commented out | Origins allowed by the RustFS console and API, comma-separated, no `*`. Without it the origin is `http://<PUBLIC_HOST>:<RUSTFS_CONSOLE_PORT>` |
+| `RUSTFS_CORS_ORIGINS` | commented out | Origins allowed by the RustFS console and API, comma-separated, no `*`. Without it the origin is `http://<PUBLIC_HOST>:<RUSTFS_CONSOLE_PORT>`, and in gateway mode also `https://<PUBLIC_HOST>:<GATEWAY_CONSOLE_PORT>`. If you set it in gateway mode, include the `https://` gateway origin or the console sign-in on the gateway port stops working |
 
 ## Secrets
 
@@ -134,7 +154,7 @@ Leave these empty in `.env.example`: `just init` fills every empty one with a ra
 | `S3_ACCESS_KEY`, `S3_SECRET_KEY` | Spark, Hive Metastore, tests, JupyterLab, Trino | Least-privilege workload key, limited to `S3_BUCKETS` by `storage-init`. The access key is 20 characters |
 | `BENCH_S3_ACCESS_KEY`, `BENCH_S3_SECRET_KEY` | Benchmark runner (profile `bench`) | Read-only S3 key of the engine lab, created by `storage-init`: it can list and read `s3://bench/tpch/` and nothing else. The runner holds this key and no other |
 | `SPARK_AUTH_SECRET` | Spark master, workers, Spark Connect | Shared secret of Spark's own RPC (`spark.authenticate`) |
-| `JUPYTER_PASSWORD` | JupyterLab, tests | Login password, in plain text in `.env` (mode 600). `just init` generates a random one only when it is empty or absent; choose or change it with `just jupyter-password` (at least 12 characters). The container hashes it at start-up |
+| `JUPYTER_PASSWORD` | JupyterLab, tests | Login password, in plain text in `.env` (mode 600). `just init` generates a random one only when it is empty or absent; choose or change it with `just jupyter-password` (at least 16 characters; the image itself refuses anything under 12). The container hashes it at start-up |
 | `TRINO_SHARED_SECRET` | Trino (profiles `sql` and `bi`) | Trino's `internal-communication.shared-secret`; required even with a single node |
 | `SUPERSET_SECRET_KEY` | Superset (profile `bi`) | Flask `SECRET_KEY`: signs the session cookies and encrypts the passwords of database connections stored in Superset |
 | `SUPERSET_ADMIN_PASSWORD` | Superset `superset-init`, tests | Password of the Superset user `admin`, in plain text in `.env` (mode 600): used to create it the first time `just up bi` runs, and never again (an existing admin keeps its password). To choose your own, edit it in `.env` before that, or change it later with `just superset-password`, which also updates `.env`. At least 12 printable characters, no spaces, none of `$ # ' " \` or the backtick; a shorter value makes `superset-init` fail. Do not empty it |
@@ -142,6 +162,8 @@ Leave these empty in `.env.example`: `just init` fills every empty one with a ra
 | `AIRFLOW_FERNET_KEY` | Airflow (profile `orchestration`) | Encrypts the passwords of connections and the variables stored in Airflow's database |
 | `AIRFLOW_API_SECRET_KEY` | Airflow (profile `orchestration`) | Signs the browser session |
 | `AIRFLOW_JWT_SECRET` | Airflow (profile `orchestration`) | Signs the API tokens (the browser uses one too) |
+| `GATEWAY_PASSWORD` | Gateway (profile `gateway`) | Password of the gateway user `GATEWAY_USER`, in plain text in `.env` (mode 600). The gateway container hashes it with bcrypt at every start and removes the plain value from its environment. It protects the Spark UIs and Trino, and has no login throttle, so keep it random |
+| `SPARK_CONNECT_GATEWAY_TOKEN` | Gateway (profile `gateway`), tests | The bearer token that Spark Connect clients send through the gateway: `sc://<host>:8443/;use_ssl=true;token=<this value>`. The Spark server itself never checks it |
 
 `just init` on an existing `.env` adds any secret key that is missing, without touching the rest. It does not add non-secret settings that a newer `.env.example` introduced: Compose defaults cover them, and you can copy the lines you want by hand.
 
@@ -179,6 +201,8 @@ Empty the value in `.env` (`KEY=`), run `just init` and then `just up`, unless t
 | `AIRFLOW_API_SECRET_KEY` | `airflow-init` and `airflow` are recreated; every browser session ends | With Airflow running, use `just up orchestration` |
 | `AIRFLOW_JWT_SECRET` | `airflow-init` and `airflow` are recreated; every API token ends, and the browser uses a token of this kind too | With Airflow running, use `just up orchestration`. After a suspected leak, also look for users you did not create ([Airflow](../services/airflow.md#security)) |
 | `AIRFLOW_ADMIN_PASSWORD` | Emptying it and running `just init` only generates a value for `.env`: an existing admin keeps its password, because `airflow-init` creates the user once, and the login test fails until the two agree | Do not empty it: use `just airflow-password` to change the password in Airflow and in `.env` together |
+| `GATEWAY_PASSWORD` | The `caddy` container is recreated and hashes the new password at start-up; the browsers that were signed in to the Spark UIs and Trino are asked again | None: `just up` includes the `gateway` profile through `COMPOSE_PROFILES`. Tell the people who use the gateway user |
+| `SPARK_CONNECT_GATEWAY_TOKEN` | The `caddy` container is recreated with the new token; the old one stops working at once, and a Spark Connect session that came through the gateway fails at its next call | None: `just up`. Give the new value to every client that connects through the gateway. Clients inside the Docker network never used it |
 
 !!! warning "Secrets are visible to `docker inspect`"
     Compose passes secrets to containers as environment variables, so anyone who can run `docker` on the host (a member of the `docker` group) can read them. The Spark image keeps `SPARK_AUTH_SECRET` out of command lines and out of the daemon JVMs' environment, and the JupyterLab image hashes `JUPYTER_PASSWORD` at start-up and removes it from the server's environment, but `docker inspect` still shows both. `just config` hides the values; `just config --full` prints them.
