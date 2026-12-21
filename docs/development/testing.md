@@ -1,487 +1,210 @@
-# Testing Guide
+# Testing and CI
 
-FlumenData includes comprehensive testing to ensure all components work correctly together.
+Two kinds of checks protect the repository: **smoke tests** that exercise the running stack (`just test`), and **static and reproducibility checks** (lint, version pins, documentation parity, image builds, vulnerability scan) that need no stack. CI runs both on every push; everything it runs can be run locally with the same pinned tools.
 
-## Test Architecture
+## Smoke tests
 
-### Test Levels
+The suite lives in `tests/` and runs with pytest inside a container, against the stack that is up. It checks what a user depends on, through the same entry points a user has: Spark Connect, the S3 API and, with the `sql` profile, Trino's HTTP API (`http://trino:8080`), with `bi`, Superset's HTTP API (`http://superset:8088`) and, with `orchestration`, Airflow's HTTP API (`http://airflow:8080`).
 
-1. **Health Checks**: Verify services are running
-2. **Smoke Tests**: Basic functionality verification
-3. **Integration Tests**: Multi-service workflows
-4. **Persistence Tests**: Data survives restarts
+| Module | What it covers |
+|---|---|
+| `test_01_storage.py` | The S3 API with the workload key: put, get, ranges, listing and pagination, multipart upload and abort, copy; the key is least-privilege; the stack's buckets exist; conditional writes (`If-None-Match: *`) on an existing key get 412 and keep the first object, for `PUT` and for `CompleteMultipartUpload`, and 8 writers racing for the same new key over 25 rounds give exactly one winner per round (what Delta 4.5 commits rely on, [ADR-003](../adr/0003-spark-delta-connect.md#amendment-2026-12-15)) |
+| `test_02_connect.py` | The Spark Connect session: client and server versions agree, the server runs the configuration the design depends on, Python workers match the client interpreter, DataFrame round trips, a clean error for invalid SQL |
+| `test_03_delta.py` | Delta Lake: create, insert, update, delete, merge, time travel by version and timestamp, restore, schema enforcement and evolution, path-based tables, `OPTIMIZE`, `VACUUM`, `REORG TABLE ... APPLY (PURGE)` on a table with deletion vectors, properties and CTAS; and a real commit was written by the conditional log store (`io.delta.storage.S3LogStore`) |
+| `test_04_catalog.py` | The Hive Metastore through the Hive client shim: databases, partitions, views, statistics, rename, truncate, drop and re-create, with the metadata transformer off; plus three strict `xfail` tests that pin the [explicit-`LOCATION` limitation](../reference/known-limitations.md#explicit-location) |
+| `test_05_cluster.py` | Executors and where they run: tasks run on every active worker, a shuffle across executors, S3 reads from executors, a Parquet overwrite; and two configuration checks: the executors get the 256 KiB cache chunk (`spark.storage.unrollMemoryThreshold`) and the executor log rolling size is a number of bytes |
+| `test_06_isolation.py` | Network isolation seen from a client: Spark Connect and RustFS are reachable and nothing of the engine network is |
+| `test_07_jupyter.py` | JupyterLab seen from a client: `/login` is public, everything else (the API, and the `/git` and `/nbdime` pages and endpoints) refuses unauthenticated requests (a browser is sent to the login page), a token login does not exist, the wrong password is refused, a websocket from another origin and a POST without the XSRF token are refused, and the full VS Code "existing Jupyter server" flow works (login with the XSRF cookie, kernelspecs, start a kernel, run a Spark Connect query over the websocket, shut the kernel down). It fails, not skips, when `jupyterlab` is unreachable: run `just up` first |
+| `test_08_pipelines.py` | Spark Declarative Pipelines: the medallion tables written by `just pipeline-run` (the three layers, row counts, silver cleaning, gold figures, Delta format, default database location), skipped until that recipe has run; and a small pipeline written by the test and run twice from the tests container into a smoke database: a dry run writes nothing, the second run gives the same rows, the tables are Delta |
+| `test_09_trino.py` | Trino (profile `sql`), skipped as a whole when `trino` is not among the running services (and failing, not skipping, when it is listed but unreachable): exactly the catalogs `delta`, `delta_ro`, `hive`, `hive_ro`, `system` and `tpch` (and no runtime `CREATE CATALOG`), Trino reading what Spark wrote (a partitioned table, after update, delete and merge, with deletion vectors, time travel), the `hive` and `delta` catalogs redirecting to each other (a Delta table through `hive`, a Parquet table through `delta`), Trino writing (insert, create table, CTAS) with Spark reading the result back, the catalogs the `superset` user sees, the management interface (the system-information endpoints `/v1/thread` and `/v1/announce` are denied to `superset` and readable by the smoke-test user, and shutdown is denied to everybody; `/v1/node` does not exist in Trino 484, so it answers 404 to every user and cannot test the rules), and the read-only catalogs `delta_ro` and `hive_ro` refusing every write, table procedure and `CALL` even from the ordinary smoke-test user, for a Delta and a Parquet table |
+| `test_10_superset.py` | Superset (profile `bi`), skipped as a whole when `superset` is not among the running services (and failing, not skipping, when it is listed but unreachable): the API refuses anonymous calls and a wrong password, the admin logs in with the password of `.env` (through the API and through the browser's login form), the login page sends a Content-Security-Policy without third parties, framing and sniffing protection and an `HttpOnly`, `SameSite=Lax` session cookie, no CORS headers, self-registration is off (there is no `POST /register/form` route), the refresh token lasts 12 hours, a request with an unknown `Host` is refused, CSRF protection is on, the provisioned Trino connection (to the read-only catalog `delta_ro`) exists with DML off and no password in its URI, a SQL Lab query and a chart query through the API return rows of the sample datasets, a write is refused by Superset, and Trino itself refuses every write (including `ALTER TABLE ... EXECUTE` table procedures, also inside `EXECUTE IMMEDIATE`) of its user `superset` in the read-only catalogs `delta_ro` and `hive_ro`, and any access of that user to the writable `delta` and `hive` (a table procedure there is refused too, and so is the `SET SESSION` that would point a read-only catalog at a writable one), while other users keep their access. The engine-lab dashboard is checked as well: it is provisioned with its seven charts, the TPC fair-use disclaimer and the Scenario filter, whose scope is exactly the charts that have a scenario; its export imports back into Superset's own importer and leaves it unchanged; a `PUT` of its own metadata and the list of its datasets are accepted; its datasets hard-code no round and no table that must exist; and its charts load with or without `bench.results`. Also covered: the refusal of `SET SESSION AUTHORIZATION`, SQL Lab's Stop button (the user stops its own queries and not another user's), and the refusal of a write or a table procedure sent from SQL Lab (with "allow DML" off, and on for that one test). Failed logins are throttled (429 with the guard's own text, also for the right password and with a forged `X-Forwarded-For`; only real failures count, never successful logins or posts without a CSRF token). A loop of wrong passwords sent through the login form alone, without any API login, reaches the guard's own 429 as well. The login-throttling tests come last and wait until the lock lifts |
+| `test_11_airflow.py` | Airflow (profile `orchestration`), skipped as a whole when `airflow` is not among the running services (and failing, not skipping, when it is listed, running or restarting, and does not answer): the health endpoint reports the metadata database, scheduler, DAG processor and triggerer healthy; anonymous calls and a wrong password are refused; the admin logs in through the API and through the browser's login form (HttpOnly cookies); no import errors and no example DAGs; the interactive API documentation is off; a DAG run (the paused DAG `fdsmoke_connect` of `tests/airflow-dags`) succeeds and reaches Spark Connect, with the admin password in neither the task log nor the container log (`scripts/ci/check-airflow-log.sh`, run by `just test` after pytest); the login guard of `conf/airflow/flumendata_auth.py` answers an unknown `Host` with 400, the four API documentation pages with 404, sets `X-Frame-Options` and `X-Content-Type-Options` on every answer, and allows at most four password checks at once (each of the four password routes answers 429 after FAB's limit of five attempts per 40 seconds, a burst of 60 wrong passwords gets about ten guesses through at most, a forged `X-Forwarded-For` changes nothing, the lock expires on its own); a token and a browser cookie issued before a password change, and a cookie after the logout, are refused (a temporary user that the test creates and deletes: the admin's password is never changed). The tests that lock the address come last and wait for the lock to expire, so a second `just test` right after the first passes. |
+| `test_12_dags.py` | The example DAGs and the Docker socket proxy (profile `orchestration`), skipped as a whole when `airflow` is not running: the four DAGs are parsed without an import error, created paused and tagged `example`, every writing task is in the pool `fd_writer` (one slot) with no Airflow retry; the tables they write are checked when they exist; the proxy refuses every call that is not inspect, logs, start or stop of one of the two runner names (`flumendata-bench-runner-1` and `flumendata-bench-runner-2-1`), and cannot be reached from the client network; the benchmark DAG runs end to end only when no runner container exists, and then its two runner tasks and the loader are skipped with a message that names `just bench-create` (the tests never start a real round: a runner that exists makes the test skip) |
+| `test_12_retry_helper.py` | The helpers of the DAGs (`dags/fd_lib/spark.py`) without Airflow: only Delta conflicts are repeated, at most three times, and the writer's session is released and waited for |
+| `test_13_bench_data.py` | The engine-lab data (profile `bench`): the read-only benchmark key reads and lists `s3://bench/tpch/` and is refused everything else (this part runs on every `just test`); and, skipped until `just bench-data` has run, the manifest of the files matches the objects in RustFS read with that key, the external tables `bench_tpch_sf<N>.<table>` answer the row counts through Spark Connect and, when Trino runs, through Trino, and both agree on a sum |
+| `test_14_bench_results.py` | The loader of the engine lab against Spark Connect and Delta, on a table of the run's own database and synthetic rounds: loading twice duplicates nothing, a round loaded before it finished is completed by the next load, a complete round is not read again unless asked, a column an older loader did not write stays null, a badly typed round or a failed merge is skipped and named while the next round loads; and the real `bench.results`, when it exists, has the expected columns and no duplicate key (it is only read) |
+| `test_15_gateway.py` | The gateway (profile `gateway`). `just test` runs it in the `gateway-probe` container, which is on the `edge` network only (a route to Caddy's TLS ports and to nothing else, like a computer on the LAN) and trusts the gateway's public root certificate; the module is skipped in the `tests` container and when `caddy` is not running, and fails, not skips, when `caddy` is running and unreachable. It covers: TLS on all five ports, no connection without the root, no plain HTTP, no `Server` banner, no HSTS and no `Alt-Svc`; 401 without and 200 with the gateway user on the Spark master UI, the History Server and Trino, and a wrong password refused; the public landing page and `/healthz`; the Superset, Airflow and JupyterLab logins through the gateway (a form login with its CSRF token, `Secure` cookies written exactly once, a kernel websocket on JupyterLab's own port 8447, and a foreign `Origin` refused by JupyterLab); forged `Forwarded`, `X-Real-Ip` and similar headers stripped; the task Execution API and the old `/jupyter` path answering 404; the Spark UI pages (master, every worker, the jobs page of the Spark Connect application) keeping every link under `/spark/`; access with no server name when `PUBLIC_HOST` is an IP address (skipped when it is a name); the login throttles of Superset and Airflow counting the real client address, with a forged `X-Forwarded-For` changing nothing; Spark Connect with no token, a wrong token and the right one (a 70-second query is not cut, and plain text is refused); Trino running as the gateway user whatever user name the client sends; and S3 (boto3) and the RustFS console through their own ports (a signed login through 8446 works, a wrong secret is refused, and the Trino and console cookies are `Secure`). The module takes about 5 minutes, mostly deliberate waits for the throttles, so allow about 15 minutes for the whole `just test` in gateway mode. After pytest, `scripts/ci/check-gateway-live.sh` checks from the host that Superset and Airflow publish no port and that Caddy publishes exactly 8443 to 8447 on `GATEWAY_BIND_ADDRESS` |
+| `test_16_unity_catalog.py` | Unity Catalog (profile `uc`, experimental), skipped as a whole when `unity-catalog` is not running and failing when it is listed but unreachable: through Spark Connect, the catalog `uc` is listed, a managed Delta table is created, updated, read with time travel and dropped under `s3://lakehouse/uc/` in a schema `fdsmoke_<run id>`, and the default catalog is still `spark_catalog` ([Unity Catalog](../services/unity-catalog.md)) |
+| `test_90_large_data.py` | Large payloads through the shared Connect driver: a 56 MB upload works, an upload above the limit is rejected cleanly, a 256 MB `toPandas()` and a million-row `collect()`; and a serialized cache of about 2.9 GB, larger than the executor's storage memory, spills to disk without losing an executor (it fills that memory, so it is `large` too) |
 
-### Test Organization
+Files run in name order, cheap checks first and the large module last, so a failure there cannot hide the other results. Two markers are defined in `tests/pytest.ini`:
 
-```
-Testing Hierarchy:
-├── make test                  # All tests
-│   ├── make test-tier0       # Foundation tests
-│   │   ├── make test-postgres
-│   │   └── make test-minio
-│   └── make test-tier1       # Data platform tests
-│       ├── make test-hive
-│       └── make test-spark
-│   └── make test-tier2       # Analytics & development tests
-│       └── make test-jupyterlab
-│   └── make test-tier3       # SQL & BI tests
-│       └── make test-trino
-```
+- `large` marks the module that loads the shared driver and fills the executor's storage memory; `-m "not large"` skips it.
+- `scale` marks the test that needs the second worker; it is skipped unless `spark-worker-2` is running.
 
-## Running Tests
+`tests/pytest.ini` also sets `--tb=short`: the default long traceback prints the arguments of every frame, which would show the Superset admin password (the login helpers of `test_10` receive it) in a failure log. A single run can ask for a longer one knowingly: `just test --tb=long`.
 
-### Complete Test Suite
+A healthy run on the core stack, after `just pipeline-run` has run once, ends with everything passed except the skipped tests (`scale`; the whole Trino module when neither `sql` nor `bi` is up; the whole Superset module when `bi` is not up, even with `sql` up; the two Airflow modules (`test_11_airflow.py` and `test_12_dags.py`) when `orchestration` is not up; the whole Unity Catalog module (`test_16_unity_catalog.py`) when `uc` is not up; with `bi`, `orchestration` and `uc` up, only the `scale` test skips, and the table test of `example_pyspark_job` too, until that DAG has run) and three `xfailed` tests. Without `just pipeline-run`, the five medallion tests of `test_08` are skipped too. The `xfail` markers are **strict**: if the stack ever fixes the limitation, the test starts passing and the run fails until the marker (and the [known-limitations](../reference/known-limitations.md#explicit-location) entry) is removed. A single test may take up to 10 minutes before pytest gives up, because Spark waits for executors to start.
 
-```bash
-# Run all tests
-make test
-```
+### Safety on a stack with your data
 
-**Output:**
-```
-[test] Running all tests...
-[postgres:test] ✓ Connection successful
-[postgres:test] ✓ Table creation successful
-[postgres:test] ✓ Data insertion successful
-[minio:test] ✓ Bucket creation successful
-[minio:test] ✓ Object upload successful
-[hive:test] ✓ Metastore connection successful
-[hive:test] ✓ Database creation successful
-[spark:test] ✓ SparkPi job completed successfully
-[trino:test] ✓ CLI query succeeded
-[test] All tests passed!
-```
+Every object a test creates lives in a database named `fdsmoke_<8 hex>` (at `s3a://lakehouse/fdsmoke/<run id>/` or in the warehouse) or under the S3 prefix `fdsmoke/<run id>/`, and teardown removes only those. The Airflow module also creates temporary `fdsmoke_*` users and a DAG run in Airflow: it removes them, but nothing cleans them after a crashed run. `just test` also runs the probe DAG `fdsmoke_proxy` and `example_benchmark_trigger`, and leaves the latter paused even if it was on. Leftovers of a crashed earlier run are removed only when they match the strict name pattern, carry the marker database property `flumendata.smoke` and are over an hour old. Run it on an idle stack or with `-m "not large"` ([why](../reference/known-limitations.md#busy-stack-tests)). `just pipeline-run`, which CI runs before the tests, is not a test: it writes the example's three `medallion_*` databases and keeps them, outside `fdsmoke_*`.
 
-### Tier-Specific Tests
+### The tests container
 
-```bash
-# Test foundation services
-make test-tier0
+`just test` builds the image `flumendata.local/tests:<SPARK_VERSION>` when the local one is not current (locked client libraries only) and runs `docker compose --profile test run --rm --no-deps tests pytest ...`. The container is a one-shot that exists only while the tests run, and it is built to be a plain client:
 
-# Test data platform services
-make test-tier1
-```
+- profile `test` (never started by `just up`, which refuses it), client network only, no published port, so the engine network is unreachable from it by construction;
+- a non-root user (uid 10003), read-only root filesystem, a 256 MB `/tmp`, `cap_drop: ALL`, `no-new-privileges`, a 2 GiB limit;
+- `tests/` and `dags/` mounted read-only, so editing a test needs no rebuild;
+- the workload S3 key, never the root account; the server is `sc://spark-connect:15002` (and `http://trino:8080` when `sql` or `bi` is up);
+- `JUPYTER_URL` (`http://jupyterlab:8888`) and `JUPYTER_PASSWORD`, for `test_07_jupyter.py` only: the password is passed to this container's environment so the tests can log in, as the user would;
+- `SUPERSET_URL` (`http://superset:8088`), `SUPERSET_ADMIN_USER` and `SUPERSET_ADMIN_PASSWORD`, for `test_10_superset.py` only, for the same reason. The password is the value of `.env`: a password changed only in the Superset UI fails the login test, so use `just superset-password`.
+- `AIRFLOW_URL` (`http://airflow:8080`), `AIRFLOW_ADMIN_USER` and `AIRFLOW_ADMIN_PASSWORD`, for `test_11_airflow.py` and `test_12_dags.py`, for the same reason. The password is the value of `.env`: a password changed only in the Airflow UI fails the login tests, so use `just airflow-password`.
 
-### Individual Service Tests
+Run the container only through its Compose service `tests`, in one of three ways: `just test`; its Compose equivalent ([installation](../getting-started/installation.md), offline option 2); or the quickstart client exactly as written. Never add `-p`/`--service-ports`, `-v`/`--mount`, `--user`, `--cap-add`, `--privileged` or `--network` to `run`. An interactive session runs only your own code, which must not feed untrusted input to `sqlite3`, `infocmp` or Perl.
+
+These conditions are hard condition **H7** of the [compatibility page](../reference/compatibility.md): the scanner's accepted findings for this image hold only while they are kept ([known limitations](../reference/known-limitations.md#tests-image-findings)).
+
+### Running the tests
 
 ```bash
-make test-postgres
-make test-minio
-make test-hive
-make test-spark
-make test-jupyterlab
-make test-trino
+just up
+just pipeline-run
+just test
+just test -m "not large"
+just test -k delta
+just test test_03_delta.py
 ```
 
-## Test Details
+Arguments go to pytest. `just test` reads which Spark workers are running and tells the suite to expect tasks on each; with `just up scale` it expects two. It also passes the names of every running or restarting service as `TEST_RUNNING_SERVICES` (next to `TEST_EXPECTED_WORKERS`, in `compose/tests.yaml`): `just up bi` (which also starts Trino) makes it run the Trino and Superset modules (`just up sql` only the Trino one, `just up orchestration` only the Airflow one, `just up uc` only the Unity Catalog one), and a service that is listed but does not answer fails the run instead of skipping. A plain `pytest` run, without the variable, expects nothing optional. After pytest it runs `scripts/ci/check-hms-log.sh` and, when `airflow` is listed, `scripts/ci/check-airflow-log.sh`, even when a test failed, because the log often explains the failure.
 
-### PostgreSQL Tests
+### Sizing the conditional-write race
 
-**Location:** `makefiles/postgres.mk`
-
-**What it tests:**
-```bash
-make test-postgres
-```
-
-1. **Connection test**: Verify PostgreSQL accepts connections
-2. **Table creation**: Create test table
-3. **Data insertion**: Insert sample data
-4. **Data retrieval**: Query inserted data
-
-**Implementation:**
-```makefile
-test-postgres:
-	@echo "[postgres:test] Testing connection..."
-	@docker exec flumen_postgres psql -U ${POSTGRES_USER} -d ${POSTGRES_DB} -c "SELECT 1" > /dev/null
-	@echo "[postgres:test] ✓ Connection successful"
-
-	@echo "[postgres:test] Creating test table..."
-	@docker exec flumen_postgres psql -U ${POSTGRES_USER} -d ${POSTGRES_DB} -c \
-	  "CREATE TABLE IF NOT EXISTS test_table (id SERIAL, data TEXT)"
-	@echo "[postgres:test] ✓ Table created"
-
-	@echo "[postgres:test] Inserting data..."
-	@docker exec flumen_postgres psql -U ${POSTGRES_USER} -d ${POSTGRES_DB} -c \
-	  "INSERT INTO test_table (data) VALUES ('test')"
-	@echo "[postgres:test] ✓ Data inserted"
-
-	@echo "[postgres:test] Querying data..."
-	@docker exec flumen_postgres psql -U ${POSTGRES_USER} -d ${POSTGRES_DB} -c \
-	  "SELECT * FROM test_table"
-	@echo "[postgres:test] ✓ All tests passed"
-```
-
-
-### MinIO Tests
-
-**Location:** `makefiles/minio.mk`
-
-**What it tests:**
-```bash
-make test-minio
-```
-
-1. **Connection test**: Verify MinIO API is accessible
-2. **Bucket operations**: Create and list buckets
-3. **Object operations**: Upload and download objects
-4. **Cleanup**: Remove test data
-
-**Implementation:**
-```makefile
-test-minio:
-	@echo "[minio:test] Testing connection..."
-	@docker exec flumen_minio mc alias set local http://localhost:9000 ${MINIO_ROOT_USER} ${MINIO_ROOT_PASSWORD}
-	@echo "[minio:test] ✓ Connection successful"
-
-	@echo "[minio:test] Creating test bucket..."
-	@docker exec flumen_minio mc mb local/test-bucket --ignore-existing
-	@echo "[minio:test] ✓ Bucket created"
-
-	@echo "[minio:test] Uploading test object..."
-	@docker exec flumen_minio sh -c "echo 'test data' | mc pipe local/test-bucket/test-object"
-	@echo "[minio:test] ✓ Upload successful"
-
-	@echo "[minio:test] Downloading test object..."
-	@docker exec flumen_minio mc cat local/test-bucket/test-object | grep "test data"
-	@echo "[minio:test] ✓ Download successful"
-
-	@echo "[minio:test] Cleaning up..."
-	@docker exec flumen_minio mc rb local/test-bucket --force
-	@echo "[minio:test] ✓ All tests passed"
-```
-
-### Hive Metastore Tests
-
-**Location:** `makefiles/hive.mk`
-
-**What it tests:**
-```bash
-make test-hive
-```
-
-1. **Connection test**: Verify Thrift API is accessible
-2. **Database creation**: Create test database
-3. **Metadata storage**: Verify metadata in PostgreSQL
-4. **Cleanup**: Drop test database
-
-**Implementation:**
-```makefile
-test-hive:
-	@echo "[hive:test] Testing connection..."
-	@docker exec flumen_spark_master nc -zv hive-metastore 9083
-	@echo "[hive:test] ✓ Connection successful"
-
-	@echo "[hive:test] Creating test database..."
-	@docker exec flumen_spark_master /opt/spark/bin/spark-sql \
-	  -e "CREATE DATABASE IF NOT EXISTS test_db LOCATION 's3a://lakehouse/warehouse/test_db.db'"
-	@echo "[hive:test] ✓ Database created"
-
-	@echo "[hive:test] Verifying in PostgreSQL..."
-	@docker exec flumen_postgres psql -U ${POSTGRES_USER} -d ${POSTGRES_DB} \
-	  -c "SELECT * FROM \"DBS\" WHERE \"NAME\" = 'test_db'"
-	@echo "[hive:test] ✓ Metadata stored"
-
-	@echo "[hive:test] Cleaning up..."
-	@docker exec flumen_spark_master /opt/spark/bin/spark-sql \
-	  -e "DROP DATABASE IF EXISTS test_db CASCADE"
-	@echo "[hive:test] ✓ All tests passed"
-```
-
-### Spark Tests
-
-**Location:** `makefiles/spark.mk`
-
-**What it tests:**
-```bash
-make test-spark
-```
-
-1. **Job submission**: Submit SparkPi example job
-2. **Execution**: Verify job completes successfully
-3. **Result verification**: Check Pi calculation output
-
-**Implementation:**
-```makefile
-test-spark:
-	@echo "[spark:test] Running SparkPi job..."
-	@docker exec flumen_spark_master /opt/spark/bin/spark-submit \
-	  --master spark://spark-master:7077 \
-	  --class org.apache.spark.examples.SparkPi \
-	  /opt/spark/examples/jars/spark-examples_2.13-*.jar \
-	  10
-	@echo "[spark:test] ✓ Job completed successfully"
-```
-
-## Integration Tests
-
-### Delta Lake Integration Test
-
-Create a Python test file:
-
-```python
-# test_delta_integration.py
-from pyspark.sql import SparkSession
-
-spark = SparkSession.builder \
-    .appName("Delta Integration Test") \
-    .master("spark://spark-master:7077") \
-    .getOrCreate()
-
-# Create test database
-spark.sql("CREATE DATABASE IF NOT EXISTS test_integration")
-spark.sql("USE test_integration")
-
-# Create Delta table
-spark.sql("""
-    CREATE TABLE test_delta (
-        id BIGINT,
-        value STRING
-    ) USING DELTA
-    LOCATION 's3a://lakehouse/warehouse/test_integration.db/test_delta'
-""")
-
-# Insert data
-spark.sql("INSERT INTO test_delta VALUES (1, 'test')")
-
-# Query data
-result = spark.sql("SELECT * FROM test_delta").collect()
-assert len(result) == 1
-assert result[0]['id'] == 1
-assert result[0]['value'] == 'test'
-
-# Time travel
-spark.sql("INSERT INTO test_delta VALUES (2, 'test2')")
-history = spark.sql("DESCRIBE HISTORY test_delta").collect()
-assert len(history) >= 2
-
-# Cleanup
-spark.sql("DROP DATABASE test_integration CASCADE")
-
-print("✓ All integration tests passed!")
-```
-
-**Run the test:**
-```bash
-docker cp test_delta_integration.py flumen_spark_master:/tmp/
-docker exec flumen_spark_master /opt/spark/bin/spark-submit /tmp/test_delta_integration.py
-```
-
-### Hive + Spark Integration Test
-
-```python
-# test_hive_spark_integration.py
-from pyspark.sql import SparkSession
-
-spark = SparkSession.builder \
-    .appName("Hive Spark Integration") \
-    .enableHiveSupport() \
-    .getOrCreate()
-
-# Verify Hive catalog
-catalog = spark.catalog.currentCatalog()
-assert catalog == "spark_catalog"
-
-# Create database in Hive
-spark.sql("CREATE DATABASE IF NOT EXISTS hive_test")
-databases = [db.name for db in spark.catalog.listDatabases()]
-assert "hive_test" in databases
-
-# Create table
-spark.sql("""
-    CREATE TABLE hive_test.test_table (
-        id INT,
-        name STRING
-    ) USING PARQUET
-""")
-
-# Verify table exists
-tables = [t.name for t in spark.catalog.listTables("hive_test")]
-assert "test_table" in tables
-
-# Insert and query
-spark.sql("INSERT INTO hive_test.test_table VALUES (1, 'test')")
-result = spark.sql("SELECT * FROM hive_test.test_table").collect()
-assert len(result) == 1
-
-# Cleanup
-spark.sql("DROP DATABASE hive_test CASCADE")
-
-print("✓ Hive + Spark integration tests passed!")
-```
-
-## Persistence Tests
-
-Verify data survives container restarts:
-
-### PostgreSQL Persistence
+`test_01_storage.py` runs a race of 8 writers over 25 rounds. `TEST_RACE_WRITERS` and `TEST_RACE_ROUNDS` (passed through `compose/tests.yaml`, defaults 8 and 25) change its size from the shell, for a heavier run:
 
 ```bash
-make persist-postgres
+TEST_RACE_WRITERS=32 TEST_RACE_ROUNDS=400 just test -k race
 ```
 
-**What it does:**
-1. Insert test data
-2. Restart PostgreSQL container
-3. Verify data still exists
+### The metastore log check
 
-### MinIO Persistence
+`scripts/ci/check-hms-log.sh [service...]` (default: `hive-metastore`) fails when the service's log since its container started contains `ClassNotFoundException` or `NoClassDefFoundError`. The Hive image removes the jars the metastore does not need, and a class that something still asks for shows up only when that code path runs, which the suite does. It also fails when the log has fewer than five lines, since an empty log proves nothing.
+
+### Measuring memory
+
+`scripts/ci/measure-memory.sh` reports per-service memory in MiB:
 
 ```bash
-make persist-minio
+scripts/ci/measure-memory.sh snapshot
+scripts/ci/measure-memory.sh run -- just test
 ```
 
-**What it does:**
-1. Upload test object
-2. Restart MinIO container
-3. Verify object still exists
+`snapshot` is one reading (idle, once the stack settled). `run` samples every 2 seconds while the command runs and prints, for each service: idle, peak, the kernel's high-water mark (`cgroup`), swap, the limit, container restarts and OOM kills. A service whose peak is at or above 90% of its limit is flagged `NEAR LIMIT`, and restarts and OOM kills are listed under the table as `ATTENTION`. A full `just test` can flag `spark-worker-1`: the spill test of the `large` module fills its limit (see `spark-worker-N` in the [plan](../roadmap/v2-plan.md)). A last line, `HOST`, has the highest sampled memory and swap in use on the whole machine while the command ran. In GitHub Actions the `HOST` and `ATTENTION` lines are annotations of the job too, which can be read without a login. The exit status is the command's. The memory figures in the [plan](../roadmap/v2-plan.md) and in [Host setup](../getting-started/host-setup.md) come from it.
 
-### Spark Persistence
+### Airflow cut-off scenarios {#airflow-cutoff}
+
+`just test` cannot stop or kill the `airflow` container (the tests container has no Compose and no Docker), so what happens when a task or a benchmark round is cut off is checked by hand, on a running stack, by a script that is not part of CI:
 
 ```bash
-make persist-spark
+just up orchestration sql && just bench-create smoke 4x4
+scripts/ci/airflow-cutoff.sh          # pipeline, benchmark or all (the default)
 ```
 
-**What it does:**
-1. Restart Spark cluster
-2. Verify workers reconnect to master
-3. Submit test job
+The stack must not be in a benchmark scenario (the case that expects the runner to refuse a round needs the defaults; `just up` puts them back). The benchmark part runs the real runner with the `smoke` round, and `BENCH_HOLD_SECONDS`, a test hook of the runner, keeps its container up for some seconds after the round so that a cut has time to land; the script sets it itself, and it is never set for a real round. It takes about 35 minutes (`pipeline` about 20, `benchmark` about 15; the argument runs only that part). It cuts the medallion pipeline while it writes, three ways (`docker kill` of `airflow`, `docker compose stop` of it, and "mark the task failed and trigger a new run at once"). It also marks a run failed while it waits for the writer before it: that run must never start its pipeline. A case passes only when no commit of the old run lands after the new run started, there is one row per key and the row counts of `test_08_pipelines.py` still hold, the Variable `fd_writer_session` is gone after the clean run, and the 30 s wait shows in the log. The `stop` case usually shows that a stop cuts nothing short: the scheduler gives running tasks 18 s, a pipeline on a warm cluster ends inside them, and the script prints `NOTE`. `kill` and "mark failed" are the cases that cut. A FAIL on "the old run was really cut" means that the run ended before the cut: run it again. For the benchmark it stops and kills `airflow` in the middle of a round (the new try attaches to the running runner, and one round only runs), lets a round end while `airflow` is down, marks the task failed or clears it, passes the time limit, makes the runner refuse a round (exit code 2, because the stack is not in a scenario), removes the container in the middle, and stops the proxy for a minute. It prints `PASS` or `FAIL` for every check and leaves the stack as it found it, except the Variable `fd_writer_session`, which an interrupted script leaves on purpose for the next writer. It writes only the tables of `example_medallion_pipeline`, which its own scenarios rebuild, so run it on a stack where those tables hold nothing you need.
 
-## Writing New Tests
+Run it after a bump of Spark, Delta or Airflow (the cut-off behaviour depends on how Airflow resets a task and on what Spark Connect does with an interrupted write), and after a change to `dags/fd_lib/` or to the Docker proxy.
 
-### Test Template
+## Static checks
 
-```makefile
-# makefiles/myservice.mk
+- **`scripts/check-pins.sh`** guards the single source of versions and secure defaults on every `just init`, `just up`, `just config`, `just scale-on`, `just gateway-on`, `just gateway-off`, `just pipeline-run`, `just pipeline-dry-run`, `just jupyter-password`, `just superset-password`, `just airflow-password`, `just dag-run`, `just bench-create` and `just test`. It fails when `.env` or the shell defines a key that `versions.env` owns, when an image of the resolved configuration is not pinned by digest, when `LOCAL_BIND_ADDRESS` is not loopback, when `PUBLIC_HOST` or the CORS origins contain `*`, when the resolved configuration publishes a port wrongly (an unauthenticated service on a non-loopback address, or any of PostgreSQL, the metastore or the Spark RPC ports at all), when a bind mount comes from outside the repository and `DATA_DIR`, when a service other than `docker-socket-proxy` names the Docker socket, and when the proxy's command, its one mount (`DOCKER_SOCKET`: an absolute path ending in `.sock`), its `internal` network or its dropped capabilities differ from what the repository declares. For the gateway it refuses the profile `gateway` without the mode file in `COMPOSE_FILE` and the reverse, `caddy` anywhere but `GATEWAY_BIND_ADDRESS` or on a port outside 8443 to 8447, another service on `GATEWAY_BIND_ADDRESS` (when that is a LAN address that differs from `BIND_ADDRESS`), a root or writable `caddy` or one without a CPU limit, proxy trust in Superset or Airflow outside the mode (or a published port inside it, or a trusted address other than caddy's), a `GATEWAY_PROXY_IP` outside `GATEWAY_SUBNET` or inside `GATEWAY_IP_RANGE`, and a `gateway` or `edge` network that is not internal or has an unexpected member; it prints a warning when the mode is on and `BIND_ADDRESS` is not loopback. Since task 5.2 it also refuses a `DATA_DIR` that is `/`, a system directory, the home directory, the repository or a parent of it; a bind mount source or a `configs`/`secrets` file whose real path (symlinks followed) leaves the repository and `DATA_DIR`, or that is not written plainly (whitespace, a quote, a backslash or a second line); a natively authenticated service published on an address that is neither loopback nor `BIND_ADDRESS`; any service that is privileged, has a `security_opt` entry other than `no-new-privileges:true`, lacks `cap_drop: ALL`, has `cap_add`, a host or shared namespace, `devices` or `sysctls`, or a root `user:` (uid or gid, in any spelling), and any upstream image without an explicit non-root `user:` (exceptions: `postgres` and `docker-socket-proxy`; the same rule refuses `HOST_UID` or `HOST_GID` set to root, which would make `rustfs`, `jupyterlab` and `caddy` root); a `COMPOSE_PROJECT_NAME` other than `flumendata`; a `unity-catalog` outside the `cluster` network; and an invalid `PUBLIC_HOST`, `GATEWAY_USER`, `SPARK_CONNECT_GATEWAY_TOKEN` or `GATEWAY_PASSWORD` (the last two only with the gateway on). It prints keys and verdicts, never values.
+- **`scripts/check-bilingual.py [root]`** checks that every `docs/**/*.md` has its `.pt.md` twin (and `README.md` its `README_PT.md`) with the same structure: heading levels, table sizes, code block languages and lengths, and links. It uses only the standard library.
+- **`scripts/ci/lint.sh [check...]`** runs the lint and consistency checks in pinned tool containers: `hadolint`, `shellcheck`, `yamllint`, `ruff`, `actionlint`, `dockerfile-epoch` (every stage of an image Dockerfile that has a `RUN` declares `ARG SOURCE_DATE_EPOCH` before it, and in every stage no `COPY --from` of a stage that has a `RUN` (directly or through the stages it is built from or copies from) comes before the stage's own first `RUN`; `COPY --link --from` is rejected, as are `RUN --mount=type=cache`, a `# syntax=` directive and a heredoc that is never terminated (a heredoc starts only at a word beginning with `<<`); `MAVEN_REPO` (the build arg of the Maven mirror) appears only on an `ARG MAVEN_REPO=` line and on `ADD --checksum=sha256:` lines, in a heredoc body or anywhere else (comments aside) it fails, and a stage that declares it has no `RUN` and is not the last stage, so the mirror cannot reach a command, a layer of the final image or the cache key of a `RUN`; a `$` reference in `FROM` or `COPY --from` is checked against every local stage it could match, so it fails closed; and the Dockerfiles checked are those of the bake targets. A cached build then cannot keep the file times of an older build. `scripts/ci/check-dockerfile-epoch.sh` points at the line; it is a cheap guard that cannot see everything, and the weekly stale-cache test is the final authority), `versions` (format and cross-checks of `versions.env`), `bench-columns` (the columns of `bench.results` that the engine-lab notebook and dashboard list or read match `COLUMNS` of `bench/flumendata_bench/load.py`, in name and type, so that a column cannot be renamed in one place only), `docs-versions` (the compatibility page agrees with `versions.env`), `bilingual`, `trivyignore`, `renovate`, `pins` (tests of `check-pins.sh`), `gateway` (the Caddyfile and `conf/caddy/start.sh`, with the pinned Caddy image; see `check-gateway.sh` below), `conf` (no runtime-download settings in `conf/`), `relock` (every `uv.lock` reproduces) and `mkdocs` (`mkdocs build --strict`, with anchor validation). No argument runs them all.
 
-test-myservice:
-	@echo "[myservice:test] Starting tests..."
+## Scripts in `scripts/ci/`
 
-	# Test 1: Connection
-	@echo "[myservice:test] Testing connection..."
-	@docker exec flumen_myservice command-to-test-connection
-	@echo "[myservice:test] ✓ Connection successful"
+| Script | What it does |
+|---|---|
+| `lint.sh` | Runs the lint and consistency checks listed above |
+| `py.sh` | Runs a command in the CI tools image (mkdocs, ruff, the Python checks), built from `tools/ci/uv.lock` |
+| `lib.sh` | Helpers sourced by the others: repository root, `versions.env` lookups, running a tool image, and `build_retry` (`just build` with the Maven mirror and the retries, shared by `build-cached.sh`, `repro-check.sh` and `stale-cache-check.sh`; its options are arguments, and `BUILD_RETRY_PAUSE`, digits only, is the only setting it takes from the environment (`GITHUB_ACTIONS` only adds annotations); a build with no Maven jars uses Maven Central alone) |
+| `load-versions.sh` | Exports named `versions.env` keys to a GitHub Actions job, so workflows never repeat a version |
+| `lint-versions.py` | Lints `versions.env`: format, digests and checksums, duplicated values that must agree |
+| `check-docs-versions.py` | Checks that the compatibility pages agree with `versions.env` |
+| `check-bench-columns.py` | Checks that the lists of `bench.results` columns in `images/superset/provision_bench.py` and in the notebook `05_engine_lab` agree with `COLUMNS` of `bench/flumendata_bench/load.py` (names and types) |
+| `check-pins-remote.sh` | Network checks of `versions.env` (checksums for both architectures, image digests and platforms, and the sha256 of the Airflow constraints file) |
+| `check-checksums.py` | Downloads every artifact `versions.env` has a checksum for and verifies it; a jar comes from Maven Central, or from Google's mirror when Central refuses |
+| `check-image-index.py` | Validates the manifests of every `*_IMAGE`: digest matches, multi-arch index, amd64 and arm64 |
+| `lock-tools.sh` | Regenerates `tools/ci/uv.lock` |
+| `gen-trivyignore.sh`, `gen-trivyignore.py` | Generate `.trivyignore.yaml` from the accepted-risk table of the compatibility page |
+| `scan.sh` | Verifies Trivy with cosign and scans the built images and the Caddy gateway image (pulled by its digest); HIGH and CRITICAL findings that the ignore file does not cover fail it (`--report-only`, which only `scan-upstream.sh` passes, only reports them, and is refused for the Caddy image and the images built here) |
+| `scan-upstream.sh`, `upstream-summary.py` | The non-blocking report of the other upstream runtime images (PostgreSQL, RustFS, Trino, the Docker socket proxy): `scan.sh --report-only`, then a table of HIGH and CRITICAL counts and how many have a fix |
+| `verify-signatures.sh` | cosign verification of the pinned third-party images that publish signatures |
+| `bake-images.py`, `image-list.sh` | List the images of the default bake group |
+| `image-record.py`, `record-images.sh` | Record and compare the digests of the images built from a commit |
+| `build-plan.sh` | The build itself: the epoch and revision of each image from the commits that changed its inputs, the `versions.env` keys it uses (`plan`, `keys`), the bake run (`bake`) and the skip-if-current logic of `just up` and `just test` (`ensure`) |
+| `build-cached.sh` | `just build` with one local cache directory per image (`read` imports it; `write` also exports a new one that replaces it) and the exact buildx filesystem grants (`--allow`) for those directories; it takes the jars from a mirror of Maven Central on odd attempts and from Central on even ones (same checksums, same image), tries again after a pause (up to 5 attempts) when a download that BuildKit makes itself fails (`ADD`, base images; HTTP 429 or 5xx, a broken connection, or wrong bytes, which end the build when both sources send them), and fails at once on anything else, a failed `RUN` step included; used by the `bake`, `scan` and `stack` jobs |
+| `check-dockerfile-epoch.sh` | The static check behind `just lint dockerfile-epoch`; it also rejects an `ADD --checksum` after a `RUN` of its stage (downloads belong in a `FROM scratch` stage, so a new epoch does not fetch them again), an `ADD` of a URL without a checksum, and a `COPY --from` of a download stage in the last stage (it would keep the server's file time) |
+| `check-dockerfile-apt.sh` | The static check behind `just lint dockerfile-apt`: every `apt-get update` in a Dockerfile carries `-o APT::Update::Error-Mode=any` |
+| `check-gateway.sh` | The static check behind `just lint gateway`: `conf/caddy/Caddyfile` validates with the pinned Caddy image in both certificate modes (the internal CA and your own files) and with `PUBLIC_HOST=localhost`; the adapted configuration listens on 8443 to 8447 only, with no port 80, no admin endpoint and no HTTP/3; and `conf/caddy/start.sh` refuses a missing password, a missing token and `GATEWAY_OWN_CERT=1` without the certificate files, and produces a bcrypt hash. Needs Docker and `openssl`, not the stack |
+| `check-gateway-live.sh` | Run by `just test` when `caddy` is running: from the host, Superset and Airflow publish no port and Caddy publishes exactly 8443 to 8447 on `GATEWAY_BIND_ADDRESS` (it reads only the port bindings of the containers, never their environment) |
+| `repro-check.sh` | Rebuilds with `--no-cache` and requires the same digests as the cached build; the jars come from the Maven mirror and Maven Central as in `build-cached.sh` (`build_retry`), and the digests do not depend on which one served them: `MAVEN_REPO` is only on `ADD --checksum` lines of a stage without a `RUN` (the `dockerfile-epoch` check enforces it) |
+| `stale-cache-check.sh` | Builds each image (the targets named on its command line, which must be targets of the default group, or the whole group) with the cache at a new epoch and without cache at the same epoch, proves with a cache-only probe that the cache is present, requires the same digests and writes tars instead of loading images; the jars come from the Maven mirror and Central as in `build-cached.sh` (`build_retry`), the probe repeats the `MAVEN_REPO` of the build it checks and keeps the log of every attempt (a retry cannot hide a cache miss), and the log of each build says which `MAVEN_REPO` it was configured with (the Maven mirror or Maven Central: the configuration, not proof of a download, since a checksum `ADD` that the builder already has is not fetched again) |
+| `check-buildkit.sh` | Asserts that the buildx builder uses the pinned BuildKit |
+| `check-tools.sh` | Compares Docker, Buildx and Compose with the pins (a warning; an error with `CI_STRICT_TOOLS=1`) |
+| `install-docker.sh` | Installs the pinned Docker Engine, Buildx and Compose on a CI runner, through `bootstrap-host.sh` |
+| `install-just.sh` | Installs the pinned `just` with a checksum check |
+| `test-bootstrap-host.sh`, `bootstrap-checks.sh` | Function tests of `bootstrap-host.sh` in clean distribution containers (the first starts them, the second runs inside), each as uid 0, uid 65534 (`nobody`) and uid 4242, which has no `passwd` entry |
+| `test-check-pins.sh` | Tests of `check-pins.sh`, including every way of writing a setting that could bypass it. Its `real_refusal` helper runs the real `docker compose config` and also checks the text of the verdict, so a case cannot pass for another reason |
+| `changed.sh` | Decides whether an expensive job must run: on the weekly run, manually, or when given paths changed |
+| `size-for-ci.sh` | Applies `CI_ENV_OVERRIDES` to `.env` (for example the shrunk executors of the `scale` run) |
+| `mask-secrets.sh` | Masks the generated secrets in CI logs and redacts them in uploaded artifacts; no secret is ever put on a command line (the values reach a single Python process through its environment) |
+| `measure-memory.sh` | Memory per service, idle and peak (see above) |
+| `annotate-tests.sh` | Runs a test command; if it fails in CI, publishes the names of the failed tests as an annotation of the job |
+| `check-hms-log.sh` | The metastore log check (see above) |
+| `airflow-cutoff.sh` | By hand, never in CI: the cut-off scenarios of the example DAGs on a running stack, with its helpers `airflow-api.py` and `airflow-cutoff-hist.py` ([Airflow cut-off scenarios](#airflow-cutoff)) |
+| `check-airflow-log.sh` | The Airflow log check: neither the `airflow` nor the `airflow-init` log holds a credential of `.env`, and neither do the task logs (`just test` runs it when `airflow` is up) |
+| `collect-logs.sh` | Collects states, logs (the Airflow task logs included) and the secret-free configuration of a failed stack job |
 
-	# Test 2: Basic operation
-	@echo "[myservice:test] Testing basic operation..."
-	@docker exec flumen_myservice command-to-test-operation
-	@echo "[myservice:test] ✓ Operation successful"
+## CI jobs
 
-	# Test 3: Data verification
-	@echo "[myservice:test] Verifying data..."
-	@docker exec flumen_myservice command-to-verify | grep "expected"
-	@echo "[myservice:test] ✓ Data verified"
+The workflow is `.github/workflows/ci.yml`. It runs on a push to `main` or `v2`, on a pull request to those branches, manually, and on a weekly schedule (Monday 03:17 UTC). No job uses secrets, so pull requests from forks run the same pipeline. Tool versions are never written in the workflow: tools run as digest-pinned images from `versions.env`, and the GitHub Actions are pinned by commit SHA.
 
-	# Cleanup
-	@echo "[myservice:test] Cleaning up..."
-	@docker exec flumen_myservice command-to-cleanup
-	@echo "[myservice:test] ✓ All tests passed"
+| Job | What it runs |
+|---|---|
+| `lint` | `hadolint`, `shellcheck`, `yamllint`, `ruff`, `actionlint`, `dockerfile-epoch`, `dockerfile-apt` |
+| `versions` | `versions`, `bench-columns`, `trivyignore`, `renovate`, `pins`, `gateway`, `conf` and `relock` checks |
+| `pins-remote` | `check-pins-remote.sh`, only when `versions.env` or a Dockerfile changed, and on the weekly and manual runs (it downloads hundreds of MB) |
+| `docs` | `docs-versions`, `bilingual` and `mkdocs` |
+| `bootstrap` | `bootstrap-host.sh` function tests, one matrix entry per supported distribution |
+| `signatures` | cosign verification of the pinned third-party images |
+| `bake` | Installs the pinned Docker, builds all images with `just build`, records their digests; on the weekly and manual runs, also a `--no-cache` rebuild that must give the same digests |
+| `stale-cache` | Weekly and manual runs only, in parallel with `bake`: `stale-cache-check.sh`, a cached build at a new epoch must equal a clean build at that epoch |
+| `scan` | Trivy scan of the images the `bake` job built, and of the Caddy gateway image pulled by its digest (blocking: HIGH and CRITICAL findings fail the job unless `.trivyignore.yaml` accepts them; the Caddy findings are accepted until the expiry in the accepted-findings table of the compatibility page) |
+| `upstream-report` | Not blocking (`continue-on-error`): a Trivy report of PostgreSQL, RustFS, Trino and the Docker socket proxy, pulled by their digests, with the same pinned Trivy and ignore file and `--exit-code 0`. It only restores the Trivy cache, never saves it. Runs on the weekly and manual runs and when `versions.env`, `scan-upstream.sh`, `upstream-summary.py`, `scan.sh` or `.trivyignore.yaml` changed. The HIGH and CRITICAL counts, and how many have a fix, are a table in the job summary; the JSON reports are an artifact |
+| `stack` | `just init`, `just up`, `just pipeline-run` twice (the medallion example: the second run checks idempotency, and its tests then run instead of skipping), `just test` and `just test-notebooks` (the example notebooks run from scratch) on a runner, with memory measured around both, and `just down`. Matrix: `core`, `core + bi` (`just up bi` brings Trino and Superset, so that their tests run instead of being skipped; this entry runs `just test` without the `large` module and skips `just test-notebooks`, which the `core` entry runs) and `core + orchestration` (`just up orchestration` brings Airflow, so that `test_11_airflow.py` runs instead of being skipped; same two conditions as `bi`; after the two `just pipeline-run`, this entry also runs `just dag-run example_pyspark_job` twice, `example_medallion_pipeline` and `example_delta_maintenance`, and `just bench-data` before `just test`, so that the data tests of `test_13_bench_data.py` run instead of being skipped; after `just test` it runs `just bench-create smoke 4x4` and `just dag-run example_benchmark_trigger`, the real runner with the short `smoke` round, loaded into `bench.results` (the full rounds need a host of the scenario's size and are not run in CI): any DAG run that does not end with exit code 0 fails the job) on every run, and `gateway` (the gateway mode with `bi` and `orchestration`: `just gateway-on`, then `just up bi orchestration`, then `just test -m "not large"`, which also runs the gateway probe `test_15_gateway.py` from the `edge` network and `check-gateway-live.sh`, and runs `just dag-run example_pyspark_job --timeout 480`, which guards the `AIRFLOW_URL` of the gateway mode file; it skips `just test-notebooks`) on every push and pull request, each on its own runner in parallel; `core + sql` (Trino alone, where the Superset module skips), `core + uc` (the experimental Unity Catalog server next to the core: `just up uc` waits for the healthcheck, which requires the catalog `uc` that a `post_start` hook creates, and `just test -m "not large"` then runs `test_16_unity_catalog.py`; the notebooks are skipped, as for `bi`) and `core + scale` (two workers, executors shrunk to fit a hosted runner) on the weekly and manual runs only. `uc` does not run on pushes and pull requests, because the default lakehouse path does not use it; its image is still built and scanned on every push by the `bake` and `scan` jobs |
 
-.PHONY: test-myservice
-```
+The `scan` and `stack` jobs rebuild the images from the bake job's cache and check that their digests equal the recorded ones, so the images scanned and the stack under test are the ones that were built. When `just test` or `just test-notebooks` fails, an annotation shows the failed tests or the last lines of the output (it can be read without a login). When a stack job fails, it uploads the logs of every service as an artifact.
 
-### Best Practices
+On the weekly and manual runs two checks make sure the build cache hides nothing. At the end of the `bake` job, `repro-check.sh` rebuilds with `--no-cache` and compares the digests with the cached build of the same commit. The `stale-cache` job, a separate job with no `needs:` that runs in parallel with `bake` and allows 120 minutes, runs `stale-cache-check.sh`, which covers what that cannot see, because the cache is only dangerous across commits: for each image it builds without cache at an old epoch, then builds again with the cache at a new epoch, then without cache at the same new epoch, and requires the last two digests to be equal. That is what a commit that changes one input of an image does to a cache made by an older commit. Right after the first build, a probe re-runs it at the same epoch and revision with `output=type=cacheonly` (nothing is exported) and requires every `RUN` and `COPY` step to come from the cache; otherwise the test fails with "cache not exercised (build 1's cache is not present)", because a comparison that never used the cache proves nothing. It takes three builds and a cache-only probe per image (about 11 minutes on a developer machine with the downloads cached), and it writes the images to temporary tar files instead of loading them, so the images you built stay untouched. The `bake` job allows 120 minutes. The build cache of the CI jobs is saved under the key prefix `buildx-r2-`, hashed over `images/**`, `conf/**`, `versions.env` and `docker-bake.hcl`; the prefix is raised whenever the caches saved so far must never be restored again (`r2` dropped the ones made before the Dockerfile cache rule was fixed). To run the check by hand, on a machine with Docker and `just`, one image or all of them:
 
-1. **Always cleanup**: Remove test data after tests
-2. **Check exit codes**: Use `set -e` in shell commands
-3. **Descriptive output**: Use emoji and colors
-4. **Independent tests**: Don't depend on test execution order
-5. **Idempotent**: Tests should be runnable multiple times
-
-### Example: Comprehensive Test
-
-```makefile
-test-comprehensive:
-	@set -e; \
-	echo "$(BLUE)[test] Starting comprehensive test suite$(NC)"; \
-	\
-	echo "$(YELLOW)[test] Phase 1: Health checks$(NC)"; \
-	$(MAKE) health; \
-	\
-	echo "$(YELLOW)[test] Phase 2: Service tests$(NC)"; \
-	$(MAKE) test-tier0; \
-	$(MAKE) test-tier1; \
-	\
-	echo "$(YELLOW)[test] Phase 3: Integration tests$(NC)"; \
-	docker cp test_integration.py flumen_spark_master:/tmp/; \
-	docker exec flumen_spark_master /opt/spark/bin/spark-submit /tmp/test_integration.py; \
-	\
-	echo "$(YELLOW)[test] Phase 4: Persistence tests$(NC)"; \
-	$(MAKE) persist-postgres; \
-	$(MAKE) persist-minio; \
-	\
-	echo "$(GREEN)[test] ✓ All comprehensive tests passed!$(NC)"
-
-.PHONY: test-comprehensive
-```
-
-## Continuous Integration
-
-### GitHub Actions Example
-
-```yaml
-# .github/workflows/test.yml
-name: Integration Tests
-
-on: [push, pull_request]
-
-jobs:
-  test:
-    runs-on: ubuntu-latest
-
-    steps:
-      - uses: actions/checkout@v3
-
-      - name: Install dependencies
-        run: |
-          docker --version
-          docker compose version
-
-      - name: Initialize environment
-        run: make init
-
-      - name: Run health checks
-        run: make health
-
-      - name: Run tests
-        run: make test
-
-      - name: Show logs on failure
-        if: failure()
-        run: make logs
-```
-
-## Troubleshooting Tests
-
-### Test Failures
-
-**View detailed logs:**
 ```bash
-make logs | grep ERROR
+scripts/ci/stale-cache-check.sh hive
+scripts/ci/stale-cache-check.sh
 ```
 
-**Run individual test with verbose output:**
+It uses the builder's own cache (do not point it at an external one) and needs no git history, because it forces its own epoch and revision.
+
+## Running the same checks locally
+
+| CI job | Locally |
+|---|---|
+| `lint`, `versions`, `docs` | `just lint` (all), or name the checks: `just lint mkdocs bilingual docs-versions` |
+| `pins-remote` | `just pins-remote` |
+| `bootstrap` | `just test-bootstrap` |
+| `signatures` | `scripts/ci/verify-signatures.sh` |
+| `bake` | `just build` (add `--metadata-file /tmp/bake-metadata.json` to record digests) |
+| `scan` | `just scan` |
+| `upstream-report` | `just scan-upstream` |
+| `stack` | `just init`, `just up`, `just pipeline-run` (twice), `just test`, `just test-notebooks`, `just down`; for the `bi` entry, `just up bi` and `just test -m "not large"`; for the `orchestration` entry, `just up orchestration` and `just test -m "not large"`; for the `uc` entry, `just up uc` and `just test -m "not large"`; for the `gateway` entry, `just init`, `just gateway-on`, `just up bi orchestration`, `just test -m "not large"`, `just dag-run example_pyspark_job --timeout 480` (and `just gateway-off` afterwards) |
+
+To run the `bi` entry as CI does, no shrinking is needed: `just up bi`, then `just test -m "not large"` (the `large` module runs in the `core` entry, with `sql` and `bi` stopped). The `sql` entry is the same with `just up sql`, the `orchestration` entry with `just up orchestration` and the `uc` entry with `just up uc`. The `gateway` entry needs about 17.6 GiB of limits (core, `bi`, `orchestration` and `caddy`): on a 16 GB host run it with one of the two profiles.
+
+To run the `scale` entry as CI does, shrink the executors first. The script edits `.env` in place, so use a throw-away checkout or revert the two lines afterwards:
+
 ```bash
-docker exec -it flumen_spark_master /opt/spark/bin/spark-submit \
-  --verbose \
-  /tmp/test_integration.py
+CI_ENV_OVERRIDES="SPARK_EXECUTOR_MEMORY=2g SPARK_WORKER_MEM_LIMIT=3584m" scripts/ci/size-for-ci.sh
+just up scale
+just test
+just test-notebooks
 ```
-
-### Common Issues
-
-**Issue:** Tests pass locally but fail in CI
-- **Cause:** Timing issues, resource constraints
-- **Solution:** Increase health check timeouts, add delays
-
-**Issue:** Intermittent test failures
-- **Cause:** Race conditions, async operations
-- **Solution:** Add explicit waits, check dependencies
-
-**Issue:** Cleanup doesn't run
-- **Cause:** Test fails before cleanup
-- **Solution:** Use trap in bash or try/finally in Python
-
-## Next Steps
-
-- [Architecture](../getting-started/architecture.md) - Understand system design
-- [Commands Reference](../configuration/commands.md) - Available commands

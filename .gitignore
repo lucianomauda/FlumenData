@@ -17,6 +17,8 @@ config/
 storage/
 .env
 .env.*.local
+.env.*
+!.env.example
 *.log
 
 # Compose artefacts
@@ -31,3 +33,16 @@ storage/
 *.war
 *.tar.gz
 *.zip
+
+# Claude Code (personal/local only; .claude/agents and .claude/settings.json are versioned)
+.claude/settings.local.json
+.claude/worktrees/
+
+# FlumenData 2.0 runtime data (DATA_DIR default)
+/data/
+
+# CI outputs (task 1.8)
+/scan-reports/
+/ci-logs/
+/image-ids.txt
+/site/

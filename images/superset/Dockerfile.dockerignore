@@ -1,0 +1,12 @@
+# The build context is the repository root; send only what the Dockerfile uses.
+*
+!images/superset/pyproject.toml
+!images/superset/uv.lock
+!images/superset/base-packages.txt
+!images/superset/verify-build.sh
+!images/superset/list-packages.py
+!images/superset/init.sh
+!images/superset/serve.sh
+!images/superset/provision.py
+!images/superset/provision_bench.py
+!images/superset/set-password.py

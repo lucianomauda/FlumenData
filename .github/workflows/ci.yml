@@ -1,0 +1,588 @@
+name: CI
+
+# FlumenData CI (plan task 1.8). The jobs only call scripts under scripts/ci/ (and
+# `just`), so every check runs the same way on a developer machine. Tool versions
+# are never written here: tools run as digest-pinned images from versions.env, and
+# the steps read the few values they need from it (scripts/ci/load-versions.sh).
+# The only literals are the GitHub Actions, pinned by full commit SHA with the
+# release in a comment (CLAUDE.md rule 3, exceptions); Renovate keeps them current.
+# No job uses secrets: pull requests from forks run the same pipeline.
+#
+# Weekly schedule (Monday 03:17 UTC) additionally runs, besides every push job: the
+# download checks of versions.env (checksums of both architectures, image digests and
+# platforms), a --no-cache rebuild whose digests must equal the cached build's, the
+# stale-cache test (a cached build at a new epoch equals a clean one), and the
+# `sql` and `scale` entries of the `stack` job (see its comment) and the non-blocking Trivy
+# report of the upstream runtime images (`upstream-report`, which also runs when versions.env
+# changed). Manual runs (workflow_dispatch) do the same.
+
+on:
+  push:
+    branches: [main, v2]
+  pull_request:
+    branches: [main, v2]
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  lint:
+    name: Lint (hadolint, shellcheck, yamllint, ruff, actionlint, dockerfile-epoch, dockerfile-apt)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: scripts/ci/lint.sh hadolint shellcheck yamllint ruff actionlint dockerfile-epoch dockerfile-apt
+
+  versions:
+    name: versions.env, Renovate, locks, check-pins tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: scripts/ci/lint.sh versions bench-columns trivyignore renovate pins gateway conf relock
+
+  pins-remote:
+    name: versions.env against the internet (checksums, image digests)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # Hundreds of MB: only when versions.env, a Dockerfile, the Airflow constraints checksum
+      # (images/airflow/pyproject.toml) or the Maven mirror URL (scripts/ci/lib.sh, compared by
+      # check-checksums.py) changed, and weekly.
+      - id: changed
+        run: >-
+          scripts/ci/changed.sh versions.env 'images/**/Dockerfile' 'images/Dockerfile*' images/airflow/pyproject.toml
+          scripts/ci/lib.sh scripts/ci/check-checksums.py
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      - if: steps.changed.outputs.run == 'true'
+        run: scripts/ci/check-pins-remote.sh
+
+  docs:
+    name: Docs (versions cited, bilingual parity, mkdocs --strict)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: scripts/ci/lint.sh docs-versions bilingual mkdocs
+
+  bootstrap:
+    name: bootstrap-host.sh (${{ matrix.image }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [UBUNTU_2404_IMAGE, UBUNTU_2604_IMAGE, DEBIAN_12_IMAGE, DEBIAN_13_IMAGE]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: scripts/ci/test-bootstrap-host.sh "${{ matrix.image }}"
+
+  signatures:
+    name: cosign (Trivy, socket proxy)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: scripts/ci/verify-signatures.sh
+
+  bake:
+    name: Build images (docker buildx bake)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    outputs:
+      digests: ${{ steps.record.outputs.digests }}
+    steps:
+      # Full history: `just build` derives each image's SOURCE_DATE_EPOCH and revision label
+      # from `git log` of that image's inputs (scripts/ci/build-plan.sh); a shallow clone
+      # would return HEAD for every path and change the image digests. Pull requests build the head commit, not the
+      # merge commit, so the digests match a local build of the same commit.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      # Eight images (bench and the Unity Catalog server included) and the buildx cache: remove the unused preinstalled
+      # toolchains first, and print df before and after (scripts/ci/free-disk.sh).
+      - name: Free disk space
+        run: scripts/ci/free-disk.sh
+      - run: scripts/ci/load-versions.sh BUILDKIT_IMAGE
+      # The pinned Docker Engine, Buildx and Compose (bootstrap-host.sh's apt pinning), before
+      # the builder is created; check-tools.sh then FAILS on any difference.
+      - run: scripts/ci/install-docker.sh
+      # The BuildKit of the pinned Docker Engine (the group "docker-engine").
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver-opts: image=${{ env.BUILDKIT_IMAGE }}
+      - run: scripts/ci/check-buildkit.sh
+      - run: scripts/ci/check-tools.sh
+        env:
+          CI_STRICT_TOOLS: "1"
+      - run: scripts/ci/install-just.sh
+      # The cache key prefix ("buildx-rN-") is bumped whenever the caches saved so far must
+      # never be restored again: r2 drops the caches made before the Dockerfile cache rule
+      # (ARG SOURCE_DATE_EPOCH in every stage, no early COPY --from) was fixed in task 1.10,
+      # which hold layers with the file times of older epochs.
+      - name: Build cache key
+        id: key
+        run: echo "inputs=${{ hashFiles('images/**', 'conf/**', 'versions.env', 'docker-bake.hcl') }}" >>"$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/buildx-cache
+          key: buildx-r2-${{ steps.key.outputs.inputs }}
+          restore-keys: buildx-r2-
+      # One local cache directory per image, read and replaced by this build, with the exact
+      # buildx filesystem grants (see scripts/ci/build-cached.sh).
+      - name: just build
+        run: |
+          scripts/ci/build-cached.sh write "${RUNNER_TEMP}/buildx-cache" \
+            --metadata-file "${RUNNER_TEMP}/bake-metadata.json"
+      # BuildKit digests (store independent) + engine, store, buildx and compose versions.
+      - name: Record the image digests of this commit
+        id: record
+        run: scripts/ci/record-images.sh record "${RUNNER_TEMP}/bake-metadata.json" image-record.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image-record-${{ github.event.pull_request.head.sha || github.sha }}
+          path: image-record.txt
+          retention-days: 90
+      # Weekly: the cache must not hide a non-reproducible step.
+      - name: --no-cache rebuild gives the same digests
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: scripts/ci/repro-check.sh "${DIGESTS}"
+        env:
+          DIGESTS: ${{ steps.record.outputs.digests }}
+
+  # Weekly and manual only: a cached build at a NEW epoch must equal a clean build at that
+  # epoch (the cache must not keep the file times of an older build). Its own job, in
+  # parallel with `bake`: it builds each image three times (two of them --no-cache) on its
+  # own runner, with the builder's own cache, so it does not slow `bake` down or share its
+  # disk, and a failure of the reproducibility check does not skip it. Timeout: about 11
+  # minutes for hive, spark and tests plus roughly 4 more for jupyter (six images with
+  # superset and airflow, three builds each; seven with bench, task 4.1: its layers shared with spark,
+  # jupyter and tests are cache hits; eight with the Unity Catalog server, task 5.3, whose layers are mostly its own jars,
+  # and the job frees disk first, scripts/ci/free-disk.sh) on a developer machine with the downloads cached;
+  # airflow adds about 4 (a --no-cache build of it took 83 s there, task 3.1 QA); a hosted
+  # runner is several times slower, so 120 minutes still leave a wide margin.
+  stale-cache:
+    name: Stale-cache test (cached build at a new epoch equals a clean build)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      # The test forces its own epoch and revision, so it needs no git history.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Eight images (bench and the Unity Catalog server included) and the buildx cache: remove the unused preinstalled
+      # toolchains first, and print df before and after (scripts/ci/free-disk.sh).
+      - name: Free disk space
+        run: scripts/ci/free-disk.sh
+      - run: scripts/ci/load-versions.sh BUILDKIT_IMAGE
+      - run: scripts/ci/install-docker.sh
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver-opts: image=${{ env.BUILDKIT_IMAGE }}
+      - run: scripts/ci/check-buildkit.sh
+      - run: scripts/ci/check-tools.sh
+        env:
+          CI_STRICT_TOOLS: "1"
+      - run: scripts/ci/install-just.sh
+      - run: scripts/ci/stale-cache-check.sh
+
+  scan:
+    name: Trivy scan of the built images and of the Caddy gateway image
+    needs: bake
+    runs-on: ubuntu-24.04
+    # The Spark image needs about an hour (--timeout 60m); the database download comes on top.
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      # Eight images (bench and the Unity Catalog server included) and the buildx cache: remove the unused preinstalled
+      # toolchains first, and print df before and after (scripts/ci/free-disk.sh).
+      - name: Free disk space
+        run: scripts/ci/free-disk.sh
+      - run: scripts/ci/load-versions.sh BUILDKIT_IMAGE
+      # The same pinned Docker Engine and Buildx as the bake job: the scan rebuilds the images,
+      # and a different builder would give other digests.
+      - run: scripts/ci/install-docker.sh
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver-opts: image=${{ env.BUILDKIT_IMAGE }}
+      - run: scripts/ci/check-tools.sh
+        env:
+          CI_STRICT_TOOLS: "1"
+      - run: scripts/ci/install-just.sh
+      - name: Build cache key
+        id: key
+        run: |
+          echo "inputs=${{ hashFiles('images/**', 'conf/**', 'versions.env', 'docker-bake.hcl') }}" >>"$GITHUB_OUTPUT"
+          echo "day=$(date -u +%F)" >>"$GITHUB_OUTPUT"
+      # Restore only: the bake job owns the cache, so this rebuild is all cache hits.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/buildx-cache
+          key: buildx-r2-${{ steps.key.outputs.inputs }}
+          restore-keys: buildx-r2-
+      - name: just build (from the cache of the bake job)
+        run: |
+          scripts/ci/build-cached.sh read "${RUNNER_TEMP}/buildx-cache" \
+            --metadata-file "${RUNNER_TEMP}/bake-metadata.json"
+      # The images scanned are the images the bake job recorded.
+      - name: Image digests equal the bake job's record
+        run: scripts/ci/record-images.sh compare "${RUNNER_TEMP}/bake-metadata.json" "${DIGESTS}"
+        env:
+          DIGESTS: ${{ needs.bake.outputs.digests }}
+      # Vulnerability database and Java DB (about 3.6 GB), refreshed once a day.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/trivy
+          key: trivy-${{ steps.key.outputs.day }}
+          restore-keys: trivy-
+      # The built images and the Caddy gateway image (CADDY_IMAGE, pulled by its digest: the one
+      # upstream image that faces the LAN). Its findings that have no fixed release are accepted
+      # with an expiry in the accepted-findings table of the compatibility page (.trivyignore.yaml).
+      - name: Verify Trivy (cosign) and scan
+        run: scripts/ci/scan.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: trivy-reports-${{ github.event.pull_request.head.sha || github.sha }}
+          path: scan-reports/
+          if-no-files-found: ignore
+
+  # The other upstream runtime images (PostgreSQL, RustFS, Trino, the Docker socket proxy) are
+  # run as published, not built here. They are only REPORTED, never gated: pulled by their digest
+  # from versions.env, scanned with the same pinned Trivy and ignore file with --exit-code 0, one
+  # table in the job summary and the JSON as an artifact. Runs weekly, on manual runs and when
+  # versions.env, the report scripts, scan.sh or the ignore file changed. A Trivy error shows on
+  # the job but does not fail the workflow. It only RESTORES the Trivy cache (never saves it),
+  # so it cannot change what the blocking `scan` job reads.
+  upstream-report:
+    name: Trivy report of the upstream runtime images (not blocking)
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: changed
+        run: scripts/ci/changed.sh versions.env scripts/ci/scan-upstream.sh scripts/ci/upstream-summary.py scripts/ci/scan.sh .trivyignore.yaml
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Build cache key
+        id: key
+        if: steps.changed.outputs.run == 'true'
+        run: echo "day=$(date -u +%F)" >>"$GITHUB_OUTPUT"
+      # Restore only, with the key and restore-keys of the `scan` job: no save step.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.changed.outputs.run == 'true'
+        with:
+          path: ~/.cache/trivy
+          key: trivy-${{ steps.key.outputs.day }}
+          restore-keys: trivy-
+      - name: Verify Trivy (cosign) and report
+        if: steps.changed.outputs.run == 'true'
+        run: scripts/ci/scan-upstream.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && steps.changed.outputs.run == 'true'
+        with:
+          name: trivy-upstream-reports-${{ github.event.pull_request.head.sha || github.sha }}
+          path: scan-reports/upstream/
+          if-no-files-found: ignore
+
+  # The core stack and the smoke tests (`just init`, `just up`, `just pipeline-run`, `just test`,
+  # `just test-notebooks`).
+  #
+  # The `scale` profile (the second Spark worker) and a hosted runner:
+  #   * Hosted runners have 4 vCPU and 16 GB: this holds for PUBLIC repositories only (a private
+  #     repository gets 2 vCPU and 7 GB on the standard runner, and the stack does not fit).
+  #     Both task 1.8 risks are settled: the core and bi entries, and
+  #     scripts/ci/install-docker.sh, passed on hosted runners (run 49791947131, 2026-12-16).
+  #     The core's container limits add up to 12 GiB, JupyterLab's 1 GiB included
+  #     (scripts/ci/size-for-ci.sh); `scale` adds a 4.5 GiB worker, and the tests container
+  #     2 GiB while it runs: 18.5 GiB of limits, over the runner's RAM before the OS and the
+  #     runner agent. Measured use is lower, but a run that thrashes or is OOM-killed tells
+  #     nothing, so `scale` is NOT run on push and pull requests.
+  #   * It runs on the weekly schedule and on manual runs (workflow_dispatch), as a second
+  #     matrix entry that shrinks the executors (SPARK_EXECUTOR_MEMORY=2g with
+  #     SPARK_WORKER_MEM_LIMIT=3584m: 14.5 GiB of core + scale limits, 16.5 GiB with the tests
+  #     container, just above the runner's RAM; measured use is far lower) so both workers fit.
+  #     The tests are the same; they only check that tasks ran on every worker that is up.
+  #   * The `core` entry (core, one worker, full-size limits) is the sizing that ships, and every
+  #     push and pull request runs it. It also proves that the suite stays green, with the
+  #     Trino and Superset modules skipped, when no optional profile is up.
+  #
+  # The `bi` profile (Superset, task 2.4; `just up bi` brings Trino, task 2.3's `sql` profile) is a
+  # second entry on every push and pull request, on its own runner and in parallel with `core`, so
+  # it adds no wall-clock time and the memory of one entry cannot upset the other. It runs the
+  # Trino tests (test_09) and the Superset tests (test_10), and it is the largest profile set that
+  # runs per push, so it is also the upper bound for the 16 GB claim. Limits: core 12 GiB
+  # (JupyterLab's 1 GiB included) + trino 3 GiB + superset 1 GiB (+ 0.75 GiB for the superset-init
+  # one-shot, which has exited by the time the tests run) + the tests container 2 GiB = 18 GiB
+  # against 16 GB of RAM (the three profiles without the tests container are 16 GiB). Limits are
+  # caps: measured use of core + sql under the full `just test`
+  # (QA, task 2.3, before JupyterLab joined the core, `large` included) is about 8.8 GiB (the sum
+  # of the per-service peaks, 9006 MiB; the whole VM used at most about 9.9 GiB; see plan 4.1), and
+  # Superset adds about half a GiB, so it fits at full size, with the sizing that ships; this
+  # entry's job summary records its own figure. The bi entry skips the `large` module, which the
+  # core entry runs: that is the safety margin plan 4.1 gives 16 GB hosts (run `large` with sql
+  # and bi stopped). If the measurement of this entry ever shows memory pressure, shrink its
+  # executors with CI_ENV_OVERRIDES as the `scale` entry does before touching Trino: its JVM
+  # options are a file, not a setting of .env. The `sql` profile alone (Trino without Superset,
+  # the test_10 skip path) runs on the weekly schedule and on manual runs.
+  #
+  # The `orchestration` profile (Airflow, task 3.1; `just up orchestration`) is a third entry on every push
+  # and pull request, on its own runner and in parallel with `core` and `bi`. It runs the Airflow tests
+  # (test_11: logins, the DAG processor, one DAG run that reaches Spark Connect) and the example DAGs of
+  # task 3.2: it runs example_pyspark_job (twice), example_medallion_pipeline and example_delta_maintenance
+  # with `just dag-run`, so that test_12_dags.py runs its table tests (the other entries run no DAG: they skip
+  # those tests); it generates the SF1 benchmark data with `just bench-data` and, after the tests, runs the benchmark
+  # DAG with the `smoke` round on the real runner (task 4.3). Limits: core 12 GiB
+  # (JupyterLab's 1 GiB included) + airflow 1.5 GiB (+ 0.75 GiB for the airflow-init one-shot, which has
+  # exited by the time the tests run) + the tests container 2 GiB = 15.5 GiB against 16 GB of RAM, 2.5 GiB
+  # less than `bi`. The benchmark DAG step adds the runner (4 GiB, two engines) and the docker-socket-proxy
+  # while the tests container is gone: that is about 20 GiB of limits on that path, so it is a claim about
+  # measured use, not about limits: the step runs under measure-memory.sh and its peak is in the job summary
+  # (the development host measured 11.8 GiB used for the whole VM on this path, 2026-12-18). Measured by QA (task 3.1) during the full `just test`, `large` included: airflow 796 MiB
+  # at rest, 953 MiB at its highest sampled use (1044 MiB by the kernel's high-water mark, start-up and page
+  # cache included); airflow-init 183 MiB at most; the whole VM used at most 10.8 GiB, of which the 4.6 GiB
+  # worker filled by the `large` module, which this entry skips. Like `bi` it skips `large` (the `core` entry
+  # runs it with no optional profile up) and the notebooks (they do not use Airflow). The Airflow image adds
+  # 2.01 GB to the runner's disk (uncompressed, base image included) and 0.43 GB to the build cache.
+  #
+  # The `gateway` entry (task 5.1, the Caddy gateway of ADR-008) is a fourth entry on every push and pull
+  # request: the GATEWAY MODE with `bi` and `orchestration` (the two services that move behind the gateway
+  # and lose their published ports). `just gateway-on` writes `gateway` into COMPOSE_PROFILES and
+  # COMPOSE_FILE=compose.yaml:compose/gateway-mode.yaml into the runner's own .env (both are needed:
+  # scripts/check-pins.sh refuses one without the other), so `just up bi orchestration` takes the union of
+  # its arguments and the profiles of .env. `just test` then also runs the gateway probe (tests/test_15_gateway.py,
+  # from the `edge` network, over TLS, with the public root of the gateway's CA) and
+  # scripts/ci/check-gateway-live.sh (no published port on Superset and Airflow). Limits: core 12 GiB +
+  # trino 3 GiB + superset 1 GiB + airflow 1.5 GiB + caddy 0.125 GiB + the tests container 2 GiB = 19.6 GiB,
+  # and the probe container (1 GiB) runs after the tests container has exited; the entry is a claim about
+  # measured use, like the others (its job summary records it). It skips `large` (the `core` entry runs it)
+  # and the notebooks, and runs one example DAG, `example_pyspark_job` through `just dag-run`, for the Airflow
+  # URL of the mode file (the `orchestration` entry runs the others).
+  # The `uc` profile (Unity Catalog 0.8 proof of concept, task 5.3; `just up uc`) is an entry of the schedule and
+  # of manual runs only, like `sql` and `scale`: it is an experiment that the default lakehouse path does not
+  # use (ADR-012), so it does not gate pull requests. The inert connector jar is already proven by `core`, because
+  # the jar is in every Spark image. The entry: the server (1 GiB limit, about 0.4 GiB in use) next to the core, 13
+  # GiB of limits plus the tests container. `just up uc` waits for the server's healthcheck, which requires the
+  # catalog `uc` that the container's `post_start` hook creates (a failed hook fails `up`); `just test` then runs
+  # tests/test_16_unity_catalog.py (the server answers, a managed Delta table round trip through Spark Connect on
+  # RustFS, the default catalog untouched). Like `bi` it skips `large` (the `core` entry runs it) and the notebooks
+  # (they do not use Unity Catalog). The image is in the bake `default` group, so the `bake` and `scan` jobs
+  # already build and scan it on every push.
+  stack:
+    name: >-
+      Stack + smoke tests (${{ matrix.stack == 'scale' && 'core + scale, shrunk executors'
+      || matrix.stack == 'sql' && 'core + sql' || matrix.stack == 'bi' && 'core + bi'
+      || matrix.stack == 'uc' && 'core + uc'
+      || matrix.stack == 'orchestration' && 'core + orchestration'
+      || matrix.stack == 'gateway' && 'gateway mode + bi + orchestration' || 'core' }})
+    needs: bake
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        # The entry is also the Compose profile it adds to the core (none for `core`).
+        stack: >-
+          ${{ fromJSON(contains(fromJSON('["schedule", "workflow_dispatch"]'), github.event_name)
+          && '["core", "bi", "orchestration", "gateway", "uc", "sql", "scale"]'
+          || '["core", "bi", "orchestration", "gateway"]') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      # Eight images (bench and the Unity Catalog server included) and the buildx cache: remove the unused preinstalled
+      # toolchains first, and print df before and after (scripts/ci/free-disk.sh).
+      - name: Free disk space
+        run: scripts/ci/free-disk.sh
+      # Only BUILDKIT_IMAGE is exported to the job environment: scripts/check-pins.sh
+      # rejects a process environment that overrides the keys of versions.env that
+      # the compose files use.
+      - run: scripts/ci/load-versions.sh BUILDKIT_IMAGE
+      # The pinned Docker Engine, Buildx and Compose (bootstrap-host.sh's apt pinning): the
+      # compose behavior the tests exercise is the one hosts get. check-tools.sh FAILS on any
+      # difference (CI_STRICT_TOOLS=1).
+      - run: scripts/ci/install-docker.sh
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver-opts: image=${{ env.BUILDKIT_IMAGE }}
+      - run: scripts/ci/check-tools.sh
+        env:
+          CI_STRICT_TOOLS: "1"
+      - run: scripts/ci/install-just.sh
+      - name: Build cache key
+        id: key
+        run: echo "inputs=${{ hashFiles('images/**', 'conf/**', 'versions.env', 'docker-bake.hcl') }}" >>"$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/buildx-cache
+          key: buildx-r2-${{ steps.key.outputs.inputs }}
+          restore-keys: buildx-r2-
+      # `just up` and `just test` only build an image whose local copy is not at the revision
+      # of its inputs; the images built here are, so they skip the build.
+      - name: just build (from the cache of the bake job)
+        run: |
+          scripts/ci/build-cached.sh read "${RUNNER_TEMP}/buildx-cache" \
+            --metadata-file "${RUNNER_TEMP}/bake-metadata.json"
+      - name: Image digests equal the bake job's record
+        run: scripts/ci/record-images.sh compare "${RUNNER_TEMP}/bake-metadata.json" "${DIGESTS}"
+        env:
+          DIGESTS: ${{ needs.bake.outputs.digests }}
+      # The runner's disk with every image built and the restored cache on it (eight images, the Unity Catalog server's 0.84 GB included: the Airflow
+      # image is 2.01 GB of them, and the bench image, task 4.1, adds about 2 GB of unique layers: 12 of
+      # its 15 layers are shared with spark, jupyter and tests, measured locally). The "Free disk space"
+      # step above has already removed the unused preinstalled toolchains: the figure to read before adding
+      # another image.
+      - name: Disk after the build
+        run: |
+          { echo '### Disk after the build'; echo; echo '```'; df -h /; docker system df; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: just init
+        run: just init
+      # The generated secrets must not reach the log or the uploaded artifacts.
+      - name: Mask the generated secrets
+        run: scripts/ci/mask-secrets.sh mask
+      # The core, bi and sql entries run the sizing that ships (no override). The scale entry shrinks
+      # the executors so that two workers fit a 16 GB runner (see the comment of the job).
+      - name: Size the stack for the runner
+        run: scripts/ci/size-for-ci.sh
+        env:
+          CI_ENV_OVERRIDES: ${{ matrix.stack == 'scale' && 'SPARK_EXECUTOR_MEMORY=2g SPARK_WORKER_MEM_LIMIT=3584m' || '' }}
+      # Gateway entry only (task 5.1): the mode goes into the runner's own .env (never a shared one), before `just up`.
+      - name: just gateway-on
+        if: ${{ matrix.stack == 'gateway' }}
+        run: just gateway-on
+      - name: just up (waits until every service is healthy)
+        run: just up ${{ matrix.stack == 'gateway' && 'bi orchestration' || (matrix.stack != 'core' && matrix.stack || '') }}
+      # Idle memory of every container, then the memory during the tests, in the job summary.
+      - name: Memory at rest
+        run: scripts/ci/measure-memory.sh snapshot
+      # The medallion example (Spark Declarative Pipelines, task 2.2), twice: the second run must
+      # also succeed (idempotency), and the part of tests/test_08_pipelines.py that checks its
+      # tables then runs instead of skipping.
+      - name: just pipeline-run (medallion example)
+        run: just pipeline-run
+      - name: just pipeline-run again (idempotent)
+        run: just pipeline-run
+      # The example DAGs of Airflow (task 3.2), orchestration entry only, after the pipeline so that the
+      # four medallion tables already exist, and before `just test` so that the table tests of
+      # tests/test_12_dags.py run instead of skipping. `just dag-run` exits 0 (success), 1 (a task failed),
+      # 3 (every task was SKIPPED: the DAG did not do its work, which here is a failure: in CI each of them has
+      # something to do) or 2 (could not run, or --timeout): any non-zero code fails the step. The three
+      # DAGs share the pool fd_writer (one slot) and run one after the other. The order matters:
+      # example_pyspark_job creates example_pyspark.daily_events, so example_delta_maintenance (last of the
+      # three) finds its five tables. example_pyspark_job runs twice: the second run shows it is safe to repeat.
+      # Measured on the development machine (2026-12-17): 33 and 29 s for the job, 43 s for the pipeline, 77 s for
+      # maintenance. --timeout (seconds, per run) is far above that, for a slower runner: the four limits add up to
+      # 37 minutes; with `just bench-data` (20) and the benchmark DAG step (15) below that is 72 of the 75 minutes
+      # of the job, the upper bound these steps can add to it.
+      # Gateway entry (task 5.1): one quick DAG through `just dag-run`, a recipe that passes `--profile orchestration` (which
+      # replaces COMPOSE_PROFILES, so the project must still resolve without the gateway profile) and calls the API server
+      # under its /airflow path (AIRFLOW_URL of compose/gateway-mode.yaml).
+      - name: just dag-run example_pyspark_job (gateway mode)
+        if: ${{ matrix.stack == 'gateway' }}
+        timeout-minutes: 10
+        run: just dag-run example_pyspark_job --timeout 480
+      - name: just dag-run example_pyspark_job
+        if: ${{ matrix.stack == 'orchestration' }}
+        timeout-minutes: 10
+        run: just dag-run example_pyspark_job --timeout 480
+      - name: just dag-run example_pyspark_job again (idempotent)
+        if: ${{ matrix.stack == 'orchestration' }}
+        timeout-minutes: 10
+        run: just dag-run example_pyspark_job --timeout 480
+      - name: just dag-run example_medallion_pipeline
+        if: ${{ matrix.stack == 'orchestration' }}
+        timeout-minutes: 10
+        run: just dag-run example_medallion_pipeline --timeout 480
+      - name: just dag-run example_delta_maintenance
+        if: ${{ matrix.stack == 'orchestration' }}
+        timeout-minutes: 15
+        run: just dag-run example_delta_maintenance --timeout 780
+      # The TPC-H data of the engine lab at scale factor 1 (task 4.1): tests/test_13_bench_data.py checks the files,
+      # the manifest and the tables, and the `smoke` round below reads it. Without a runner container, the
+      # benchmark test of test_12_dags.py runs the DAG and expects every task to be skipped.
+      - name: just bench-data
+        if: ${{ matrix.stack == 'orchestration' }}
+        timeout-minutes: 20
+        run: just bench-data
+      # `just test` runs pytest in the tests container, then checks the Hive Metastore log for
+      # ClassNotFoundException / NoClassDefFoundError since the container started.
+      # annotate-tests.sh publishes the names of failed tests as an annotation (readable without a login).
+      - name: just test
+        run: >-
+          scripts/ci/measure-memory.sh run -- scripts/ci/annotate-tests.sh just test
+          ${{ contains(fromJSON('["sql", "bi", "orchestration", "gateway", "uc"]'), matrix.stack) && '-m "not large"' || '' }}
+        env:
+          MEASURE_TITLE: just test (${{ matrix.stack }})
+      # Task 4.3: the benchmark DAG end to end with the REAL runner and the short `smoke` round (two engines, three
+      # queries, no Spark cluster or Trino to size, so no scenario is applied): the runner container is created by
+      # Compose, the DAG starts it through the socket proxy, and the loader task puts the rows into bench.results.
+      # The full rounds (`full-sf1`, `full-sf10`) need a host of the scenario's size and are not run here.
+      - name: just bench-create smoke, then the benchmark DAG
+        if: ${{ matrix.stack == 'orchestration' }}
+        timeout-minutes: 15
+        run: scripts/ci/measure-memory.sh run -- bash -c 'just bench-create smoke 4x4 && just dag-run example_benchmark_trigger --timeout 600'
+        env:
+          MEASURE_TITLE: benchmark DAG, smoke round (${{ matrix.stack }})
+      # Plan task 2.1 acceptance: the example notebooks run from scratch. They execute top to
+      # bottom in the jupyterlab container through Spark Connect and clean up the tables they
+      # create. In the scale entry, 02_parallelism runs against two workers. The sql and bi
+      # entries skip them: JupyterLab itself is already tested by their `just test` (test_07), and
+      # the notebooks use neither Trino nor Superset. The orchestration entry skips them for the same
+      # reason (the notebooks do not use Airflow), and so that its job stays short.
+      - name: just test-notebooks
+        if: ${{ !contains(fromJSON('["sql", "bi", "orchestration", "gateway", "uc"]'), matrix.stack) }}
+        run: scripts/ci/measure-memory.sh run -- scripts/ci/annotate-tests.sh just test-notebooks
+        env:
+          MEASURE_TITLE: just test-notebooks (${{ matrix.stack }})
+      - name: Collect logs
+        if: failure()
+        run: scripts/ci/collect-logs.sh ci-logs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: stack-logs-${{ matrix.stack }}-${{ github.event.pull_request.head.sha || github.sha }}
+          path: ci-logs/
+          if-no-files-found: ignore
+      - name: just down
+        if: always()
+        run: just down

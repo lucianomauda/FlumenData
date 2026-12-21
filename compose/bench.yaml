@@ -1,0 +1,176 @@
+# Engine lab (profile `bench`, plan tasks 4.1 and 4.3, ADR-009): the TPC-H data every engine reads, the two benchmark
+# runners, and the loader of their results. One image for all of it, flumendata.local/bench (images/bench).
+#
+# DATA (task 4.1) - bench-datagen is a one-shot that `just bench-data [1|10]` runs (never `up`, never Airflow):
+#   1. tpchgen-cli (pinned in images/bench/uv.lock) writes Parquet files into the named volume
+#      `bench-data` at /data/tpch/sf<N>/<table>/, the staging area, and a manifest with the sha256 of
+#      every file (manifest.sha256). The generator is deterministic: the same scale factor gives the
+#      same manifest, and the script says whether it matches the previous one.
+#   2. the same files go to s3://bench/tpch/sf<N>/<table>/ (the manifest too), with the WORKLOAD key,
+#      and are read back and checked against the manifest. This is the one copy every engine reads.
+#   3. Spark Connect registers them as EXTERNAL Parquet tables bench_tpch_sf<N>.<table> in the metastore
+#      (location s3a://bench/tpch/sf<N>/<table>/), so that Spark and Trino see the same files. The tables
+#      only point at the files: dropping one never deletes data. Idempotent (drop and create).
+#   No Delta copy is built (decision D8 of phase 4): every engine of the comparison reads Parquet.
+#   bench-datagen is on the client network only; it holds the workload S3 key (it writes), never the read-only
+#   benchmark key and never the root account. Nothing is published. Memory: the measured peak of scale factor 10 plus
+#   headroom (task 4.1 report); override with BENCH_DATAGEN_MEM_LIMIT. It uses 4 CPUs (BENCH_DATAGEN_CPUS; Docker
+#   refuses a limit above the host's CPU count).
+#
+# RUNNERS (task 4.3) - `bench-runner` (scenario 4x4: 4 CPUs, 4 GiB) and `bench-runner-2` (scenario 4x8: 4 CPUs, 8 GiB;
+# a host with 24 GB of memory or more). A scenario is a TOTAL budget that every engine gets: the in-container engines
+# share the container's limits, the Spark cluster (driver + workers) and Trino are resized to the same budget by
+# `just bench-scenario <4x4|4x8>`, and the runner refuses a round whose servers do not match (bench/flumendata_bench/
+# cluster.py). Same limits for everyone is the point: one container cannot have two limits, hence one service per scenario.
+#   - Two ways to run a round, the same code: `just bench <round> <scenario>` (`docker compose run`, no Airflow) and the
+#     DAG example_benchmark_trigger. For the DAG, `just bench-create <round> <scenario>` creates the container WITHOUT
+#     starting it (the round is its command) and Airflow starts it through docker-socket-proxy, which allows exactly the
+#     four calls (inspect, log, start, stop) on the two exact names flumendata-bench-runner-1 and
+#     flumendata-bench-runner-2-1, and nothing else. Airflow never creates a container. `just down` removes them.
+#   - The rounds are files (bench/rounds/<name>.yaml); the code of the harness is ./bench, mounted read-only (a
+#     reviewed change to the repository, never to the DAG run).
+#   - What the runner holds (condition H11 of docs/reference/compatibility.md; scripts/check-pins.sh enforces it): ONE
+#     credential, the READ-ONLY benchmark key (BENCH_S3_*, limited to s3://bench/tpch/); no write key, no Docker
+#     socket, no other secret. Uid 10004, read-only root, cap_drop ALL, no-new-privileges, not privileged, nothing
+#     published, no host mount but the read-only harness code. What this does NOT cover: the runner is on the client
+#     network, like every client, so it reaches Spark Connect and Trino, which have no authentication INSIDE the stack
+#     (they reach the LAN only through the gateway, with a token or basic auth, and the internal trust model is
+#     unchanged); through them a process in the runner can read and write every table and run code
+#     on the Spark workers, which hold the workload key. The isolation is about what a DAG can read from the runner
+#     (the read-only key only), the socket, host mounts and published ports. The runner writes to two named volumes:
+#     `bench-results` (JSON lines and a round description per round: what the loader reads) and a scratch volume for
+#     spill files (it must allow executables: snappy-java loads a native library from it; wiped at the start and the
+#     end of every round). The staged files of `bench-data` are NOT mounted: every engine reads RustFS, and the
+#     manifest is read from RustFS too.
+#   - Memory: the container limit IS the scenario (`mem_limit`, no swap). Idle, the container is not running at all.
+#     Measured peaks are in the task 4.3 report and plan section 4.1.
+#
+# LOADER (task 4.3) - `bench-load` reads `bench-results` read-only and MERGEs the rows into the Delta table
+# `bench.results` through Spark Connect (idempotent); `just bench` runs it after the round, the DAG runs the same code
+# as its third task. `just bench-export` runs it with the command `export` (CSV on stdout).
+x-bench-environment: &bench-environment
+  HOME: /tmp
+  PYTHONPATH: /opt/bench/harness
+  FD_BENCH_SCRATCH: /scratch
+  FD_BENCH_RESULTS: /results
+  SPARK_REMOTE: sc://spark-connect:15002
+  TRINO_HOST: trino
+  BENCH_S3_ENDPOINT: http://rustfs:9000
+  # The one credential of a runner: read-only, limited to bench/tpch/ (task 4.1). Never S3_* or a root account.
+  BENCH_S3_ACCESS_KEY: ${BENCH_S3_ACCESS_KEY:?run "just init" to generate secrets in .env}
+  BENCH_S3_SECRET_KEY: ${BENCH_S3_SECRET_KEY:?run "just init" to generate secrets in .env}
+  AWS_REGION: us-east-1
+  # Facts the round records that a container cannot see itself; the recipes that create it pass them, as they are when
+  # the CONTAINER IS CREATED (`just bench-create` for the DAG path, `just bench` otherwise): the live memory limit of
+  # RustFS in bytes (read with `docker inspect`), the commit and whether the repository was dirty, the image, and the
+  # digest of the harness package (the round driver flags rows whose code differs at run time: ./bench is live).
+  BENCH_RUSTFS_MEM_LIMIT: ${BENCH_RUSTFS_MEM_LIMIT:-unknown}
+  BENCH_GIT_COMMIT: ${BENCH_GIT_COMMIT:-unknown}
+  BENCH_GIT_DIRTY: ${BENCH_GIT_DIRTY:-unknown}
+  BENCH_PACKAGE_SHA256: ${BENCH_PACKAGE_SHA256:-unknown}
+  BENCH_IMAGE: ${BENCH_IMAGE:-unknown}
+  BENCH_IMAGE_REVISION: ${BENCH_IMAGE_REVISION:-unknown}
+  # Tests only: keeps the container up this many seconds after the round (scripts/ci/airflow-cutoff.sh).
+  BENCH_HOLD_SECONDS: ${BENCH_HOLD_SECONDS:-0}
+
+x-bench-runner: &bench-runner
+  extends:
+    file: compose/_common.yaml
+    service: hardened
+  profiles: [bench]
+  image: flumendata.local/bench:${SPARK_VERSION:?SPARK_VERSION is defined in versions.env}
+  pull_policy: never
+  restart: "no"
+  user: "10004:10004"
+  read_only: true
+  tmpfs:
+    - /tmp:size=256m,mode=1777
+  networks:
+    - default
+  entrypoint: ["/opt/python/bin/python", "-m", "flumendata_bench"]
+  environment: *bench-environment
+
+services:
+  bench-datagen:
+    extends:
+      file: compose/_common.yaml
+      service: hardened
+    profiles: [bench]
+    image: flumendata.local/bench:${SPARK_VERSION:?SPARK_VERSION is defined in versions.env}
+    pull_policy: never
+    restart: "no"
+    mem_limit: ${BENCH_DATAGEN_MEM_LIMIT:-1536m}
+    cpus: ${BENCH_DATAGEN_CPUS:-4}
+    user: "10004:10004"
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+    networks:
+      - default
+    # Only matters for a plain `docker compose run` without --no-deps (`just bench-data` uses --no-deps
+    # after checking that the stack is up).
+    depends_on:
+      spark-connect:
+        condition: service_healthy
+      storage-init:
+        condition: service_completed_successfully
+    environment:
+      HOME: /tmp
+      SPARK_REMOTE: sc://spark-connect:15002
+      AWS_ENDPOINT_URL: http://rustfs:9000
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:?run "just init" to generate secrets in .env}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?run "just init" to generate secrets in .env}
+      AWS_REGION: us-east-1
+    volumes:
+      - bench-data:/data
+    entrypoint: ["/usr/local/bin/bench-datagen"]
+    # The scale factor (1 or 10); `just bench-data 10` replaces it.
+    command: ["1"]
+
+  # Scenario 4x4. The command is the round: `just bench-create <round> 4x4` sets BENCH_ROUND when it creates the
+  # container; the default is the full SF1 round. `just bench` replaces the command.
+  bench-runner:
+    <<: *bench-runner
+    cpus: 4
+    mem_limit: 4g
+    memswap_limit: 4g
+    command: ["round", "${BENCH_ROUND:-full-sf1}", "--scenario", "4x4"]
+    volumes:
+      - ./bench:/opt/bench/harness:ro
+      - bench-results:/results
+      - bench-scratch:/scratch
+
+  # Scenario 4x8 (a host with 24 GB or more): the same CPUs with twice the memory.
+  bench-runner-2:
+    <<: *bench-runner
+    cpus: 4
+    mem_limit: 8g
+    memswap_limit: 8g
+    command: ["round", "${BENCH_ROUND:-full-sf1}", "--scenario", "4x8"]
+    volumes:
+      - ./bench:/opt/bench/harness:ro
+      - bench-results:/results
+      - bench-scratch-2:/scratch
+
+  # The loader: bench-results (read-only) -> the Delta table bench.results, through Spark Connect. No S3 key.
+  bench-load:
+    <<: *bench-runner
+    mem_limit: 1g
+    cpus: 1
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    command: ["load"]
+    environment:
+      HOME: /tmp
+      PYTHONPATH: /opt/bench/harness
+      FD_BENCH_RESULTS: /results
+      SPARK_REMOTE: sc://spark-connect:15002
+    volumes:
+      - ./bench:/opt/bench/harness:ro
+      - bench-results:/results:ro
+
+# bench-results is defined in compose.yaml (Airflow's loader task reads it too).
+volumes:
+  bench-data:
+  bench-scratch:
+  bench-scratch-2:

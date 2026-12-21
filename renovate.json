@@ -1,0 +1,651 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "FlumenData: versions.env, GitHub Actions and the uv lockfiles. Groups: docs/reference/compatibility.md, 'Upgrade procedure'. scripts/ci/lint-versions.py checks that every scoped rule still accepts the values of versions.env.",
+  "extends": [
+    "config:recommended",
+    "helpers:pinGitHubActionDigestsToSemver"
+  ],
+  "timezone": "UTC",
+  "labels": [
+    "dependencies"
+  ],
+  "automerge": false,
+  "platformAutomerge": false,
+  "separateMinorPatch": true,
+  "minimumReleaseAge": "3 days",
+  "prConcurrentLimit": 6,
+  "pinDigests": true,
+  "enabledManagers": [
+    "custom.regex",
+    "github-actions",
+    "pep621"
+  ],
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": [
+      "before 6am on the first day of the month"
+    ],
+    "automerge": false
+  },
+  "vulnerabilityAlerts": {
+    "minimumReleaseAge": "3 days",
+    "addLabels": [
+      "security",
+      "needs-version-researcher"
+    ]
+  },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "versions.env *_IMAGE entries: <registry>/<repo>:<tag>@sha256:<digest>",
+      "managerFilePatterns": [
+        "/^versions\\.env$/"
+      ],
+      "matchStrings": [
+        "(?m)^[A-Z][A-Z0-9_]*_IMAGE=(?<depName>[^:@\\s]+):(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]{64})$"
+      ],
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^versions\\.env$/"
+      ],
+      "matchStrings": [
+        "(?m)^JUST_VERSION=(?<currentValue>\\S+)$"
+      ],
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "casey/just"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^versions\\.env$/"
+      ],
+      "matchStrings": [
+        "(?m)^UV_VERSION=(?<currentValue>\\S+)$"
+      ],
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "astral-sh/uv"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^versions\\.env$/"
+      ],
+      "matchStrings": [
+        "(?m)^PYTHON_STANDALONE_RELEASE=(?<currentValue>\\d{8})$"
+      ],
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "astral-sh/python-build-standalone"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^versions\\.env$/"
+      ],
+      "matchStrings": [
+        "(?m)^PYTHON_VERSION=(?<currentValue>\\d+\\.\\d+\\.\\d+)$"
+      ],
+      "datasourceTemplate": "docker",
+      "depNameTemplate": "docker.io/library/python"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^versions\\.env$/"
+      ],
+      "matchStrings": [
+        "(?m)^SPARK_VERSION=(?<currentValue>\\d+\\.\\d+\\.\\d+)$"
+      ],
+      "datasourceTemplate": "github-tags",
+      "depNameTemplate": "apache/spark",
+      "extractVersionTemplate": "^v(?<version>\\d+\\.\\d+\\.\\d+)$"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^versions\\.env$/"
+      ],
+      "matchStrings": [
+        "(?m)^DELTA_VERSION=(?<currentValue>\\d+\\.\\d+\\.\\d+)$"
+      ],
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "delta-io/delta",
+      "extractVersionTemplate": "^v(?<version>\\d+\\.\\d+\\.\\d+)$"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^versions\\.env$/"
+      ],
+      "matchStrings": [
+        "(?m)^UNITYCATALOG_VERSION=(?<currentValue>\\d+\\.\\d+\\.\\d+)$"
+      ],
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "unitycatalog/unitycatalog",
+      "extractVersionTemplate": "^v(?<version>\\d+\\.\\d+\\.\\d+)$"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^versions\\.env$/"
+      ],
+      "matchStrings": [
+        "(?m)^HIVE_VERSION=(?<currentValue>\\d+\\.\\d+\\.\\d+)$"
+      ],
+      "datasourceTemplate": "github-tags",
+      "depNameTemplate": "apache/hive",
+      "extractVersionTemplate": "^rel/release-(?<version>\\d+\\.\\d+\\.\\d+)$"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^versions\\.env$/"
+      ],
+      "matchStrings": [
+        "(?m)^AIRFLOW_VERSION=(?<currentValue>\\d+\\.\\d+\\.\\d+)$"
+      ],
+      "datasourceTemplate": "github-tags",
+      "depNameTemplate": "apache/airflow",
+      "extractVersionTemplate": "^(?<version>\\d+\\.\\d+\\.\\d+)$"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^versions\\.env$/"
+      ],
+      "matchStrings": [
+        "(?m)^SUPERSET_VERSION=(?<currentValue>\\d+\\.\\d+\\.\\d+)$"
+      ],
+      "datasourceTemplate": "github-tags",
+      "depNameTemplate": "apache/superset",
+      "extractVersionTemplate": "^(?<version>\\d+\\.\\d+\\.\\d+)$"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^versions\\.env$/"
+      ],
+      "matchStrings": [
+        "(?m)^POSTGRES_JDBC_VERSION=(?<currentValue>\\d+\\.\\d+\\.\\d+)$"
+      ],
+      "datasourceTemplate": "maven",
+      "depNameTemplate": "org.postgresql:postgresql"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^versions\\.env$/"
+      ],
+      "matchStrings": [
+        "(?m)^DOCKER_CE_VERSION=(?<currentValue>\\d+\\.\\d+\\.\\d+)-\\d+$"
+      ],
+      "datasourceTemplate": "github-tags",
+      "depNameTemplate": "moby/moby",
+      "extractVersionTemplate": "^(?:docker-)?v(?<version>\\d+\\.\\d+\\.\\d+)$"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^versions\\.env$/"
+      ],
+      "matchStrings": [
+        "(?m)^CONTAINERD_IO_VERSION=(?<currentValue>\\d+\\.\\d+\\.\\d+)-\\d+$"
+      ],
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "containerd/containerd",
+      "extractVersionTemplate": "^v(?<version>\\d+\\.\\d+\\.\\d+)$"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^versions\\.env$/"
+      ],
+      "matchStrings": [
+        "(?m)^DOCKER_BUILDX_PLUGIN_VERSION=(?<currentValue>\\d+\\.\\d+\\.\\d+)-\\d+$"
+      ],
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "docker/buildx",
+      "extractVersionTemplate": "^v(?<version>\\d+\\.\\d+\\.\\d+)$"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^versions\\.env$/"
+      ],
+      "matchStrings": [
+        "(?m)^DOCKER_COMPOSE_PLUGIN_VERSION=(?<currentValue>\\d+\\.\\d+\\.\\d+)-\\d+$"
+      ],
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "docker/compose",
+      "extractVersionTemplate": "^v(?<version>\\d+\\.\\d+\\.\\d+)$"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "No automerge anywhere: the pinned stacks move only after review and the smoke tests",
+      "matchPackageNames": [
+        "*"
+      ],
+      "automerge": false
+    },
+    {
+      "description": "ghcr.io publishes no release timestamps; with the default timestamp-required behaviour minimumReleaseAge would hold every ghcr.io update (and its pair, e.g. UV_VERSION) forever",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "ghcr.io/**"
+      ],
+      "minimumReleaseAgeBehaviour": "timestamp-optional"
+    },
+    {
+      "description": "Digest-only updates of a tag carry no release timestamp either",
+      "matchUpdateTypes": [
+        "digest"
+      ],
+      "minimumReleaseAgeBehaviour": "timestamp-optional"
+    },
+    {
+      "description": "spark-stack leaders: Spark, Delta, Unity Catalog and pyspark-client (the derived entries are re-derived by the version-researcher, not by Renovate)",
+      "groupName": "spark-stack",
+      "matchPackageNames": [
+        "docker.io/library/spark",
+        "docker.io/unitycatalog/unitycatalog",
+        "apache/spark",
+        "delta-io/delta",
+        "unitycatalog/unitycatalog",
+        "pyspark-client"
+      ],
+      "addLabels": [
+        "needs-version-researcher"
+      ],
+      "prBodyNotes": [
+        "**Do not merge as is.** Renovate cannot compute the checksums, the apt revisions or the derived pins of `versions.env`. The version-researcher re-derives the whole chain from primary sources and pushes the result to this branch (docs/reference/compatibility.md, 'Upgrade procedure'); merge only when CI and the smoke tests pass."
+      ]
+    },
+    {
+      "description": "A new Spark, Delta or Unity Catalog minor needs approval: the connectors must exist for it first",
+      "matchPackageNames": [
+        "docker.io/library/spark",
+        "docker.io/unitycatalog/unitycatalog",
+        "apache/spark",
+        "delta-io/delta",
+        "unitycatalog/unitycatalog",
+        "pyspark-client"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "major"
+      ],
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "hive-stack leaders: Hive and its runtime base (the Temurin base also feeds the Unity Catalog server image)",
+      "groupName": "hive-stack",
+      "matchPackageNames": [
+        "docker.io/apache/hive",
+        "docker.io/library/eclipse-temurin",
+        "apache/hive"
+      ],
+      "addLabels": [
+        "needs-version-researcher"
+      ],
+      "prBodyNotes": [
+        "**Do not merge as is.** Renovate cannot compute the checksums, the apt revisions or the derived pins of `versions.env`. The version-researcher re-derives the whole chain from primary sources and pushes the result to this branch (docs/reference/compatibility.md, 'Upgrade procedure'); merge only when CI and the smoke tests pass."
+      ]
+    },
+    {
+      "description": "A new Hive minor, or a new Java major, needs approval (the Spark client shim must support it)",
+      "matchPackageNames": [
+        "docker.io/apache/hive",
+        "docker.io/library/eclipse-temurin",
+        "apache/hive"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "major"
+      ],
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "python: CPython, the python-slim image and python-build-standalone move together",
+      "groupName": "python",
+      "matchPackageNames": [
+        "docker.io/library/python",
+        "astral-sh/python-build-standalone"
+      ],
+      "addLabels": [
+        "needs-version-researcher"
+      ],
+      "prBodyNotes": [
+        "**Do not merge as is.** Renovate cannot compute the checksums, the apt revisions or the derived pins of `versions.env`. The version-researcher re-derives the whole chain from primary sources and pushes the result to this branch (docs/reference/compatibility.md, 'Upgrade procedure'); merge only when CI and the smoke tests pass."
+      ]
+    },
+    {
+      "description": "python group: patch updates only; a Python minor is a manual change of the whole group",
+      "matchPackageNames": [
+        "docker.io/library/python"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "major"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "docker-engine: engine, containerd, buildx, compose and the BuildKit embedded in the engine",
+      "groupName": "docker-engine",
+      "matchPackageNames": [
+        "moby/moby",
+        "containerd/containerd",
+        "docker/buildx",
+        "docker/compose",
+        "docker.io/moby/buildkit"
+      ],
+      "addLabels": [
+        "needs-version-researcher"
+      ],
+      "prBodyNotes": [
+        "**Do not merge as is.** Renovate cannot compute the checksums, the apt revisions or the derived pins of `versions.env`. The version-researcher re-derives the whole chain from primary sources and pushes the result to this branch (docs/reference/compatibility.md, 'Upgrade procedure'); merge only when CI and the smoke tests pass."
+      ]
+    },
+    {
+      "description": "UV_VERSION and UV_IMAGE are one version",
+      "groupName": "uv",
+      "matchPackageNames": [
+        "astral-sh/uv",
+        "ghcr.io/astral-sh/uv"
+      ]
+    },
+    {
+      "description": "AIRFLOW_VERSION and AIRFLOW_IMAGE are one version",
+      "groupName": "airflow",
+      "matchPackageNames": [
+        "apache/airflow",
+        "docker.io/apache/airflow"
+      ],
+      "addLabels": [
+        "needs-version-researcher"
+      ],
+      "prBodyNotes": [
+        "**Do not merge as is. A new Airflow release is a task, not a version bump.** One release changes eight things, and none of them may be left out: (1) `AIRFLOW_VERSION` and `AIRFLOW_IMAGE` in `versions.env` (tag and digest, the version-researcher); (2) set the `==` pins of `apache-airflow` and of the providers in `images/airflow/pyproject.toml` to the versions of the release's constraints file, and raise `exclude-newer` to a time after the release's last upload (the pin comes first: `gen-constraints.py` reads the release from it); (3) download the official `constraints-<version>/constraints-<Python minor>.txt` for the release and run `python3 images/airflow/gen-constraints.py <file>` (it writes the release and the sha256 into the pyproject, `scripts/ci/lint-versions.py` compares them with `AIRFLOW_VERSION`, and `scripts/ci/check-pins-remote.sh constraints` compares the sha256 with the published file); (4) `just lock airflow` (it touches the lock so that BuildKit sees it); (5) the purge list `images/airflow/purge-packages.txt` and the `--only-upgrade` list of `images/airflow/Dockerfile` for the new base (`apt-get -s purge` must print exactly the list: the build checks it); (6) the Trivy scan and the accepted rows of `docs/reference/compatibility.md` (EN and PT), then `just trivyignore`; also read the Airflow security advisories by hand, because Trivy does not report them; (7) `just test` with the `orchestration` profile, twice in a row; (8) the migration is one-way: take a dump of the `airflow` database before the first `just up orchestration` with the new image. Minor and major releases need approval on the Dependency Dashboard."
+      ]
+    },
+    {
+      "description": "Airflow minor and major releases need approval on the Dependency Dashboard (a migration is one-way, the constraints, purge list and accepted rows change)",
+      "matchPackageNames": [
+        "apache/airflow",
+        "docker.io/apache/airflow",
+        "apache-airflow"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "major"
+      ],
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "SUPERSET_VERSION and SUPERSET_IMAGE are one version; a bump also regenerates images/superset (base-packages.txt, constraints, uv.lock)",
+      "groupName": "superset",
+      "matchPackageNames": [
+        "apache/superset",
+        "docker.io/apache/superset"
+      ],
+      "addLabels": [
+        "needs-version-researcher"
+      ],
+      "prBodyNotes": [
+        "**Do not merge as is.** Superset needs more than the two `versions.env` keys: the version-researcher re-derives the digest, then regenerates `images/superset/base-packages.txt` from the new base image (steps in its header), raises `exclude-newer` in `images/superset/pyproject.toml` to a date after the new release, runs `python3 images/superset/list-packages.py --write-constraints` and `just lock superset`, and checks `verify-build.sh` (every base package unchanged except the upgrades), the Trino catalogs and `conf/superset/superset_config.py` (including its colour-scheme block) against the release notes. `images/superset/provision_bench.py` writes the engine-lab charts and dashboard as form data of Superset 6.1.0 (viz types, `position_json`, native filters): re-check it against the new release, and the dashboard export/import test of `tests/test_10_superset.py` must pass. Also: re-check each entry of `[tool.flumendata] upgrades` in `images/superset/pyproject.toml` (a new base may already ship the fix, so the entry is dropped; the lint fails when an upgrade is not newer than the base), the two lists of the Dockerfile (the build-only packages it purges and the OS packages it upgrades) and `DEBIAN_SNAPSHOT` (bookworm packages of the base need a snapshot that has their fixes). `superset db upgrade` runs at every `just up bi` and is one-way: back up the `superset` database before using a new minor or major."
+      ]
+    },
+    {
+      "description": "Superset minor and major versions need approval (database migrations, UI and config changes)",
+      "matchPackageNames": [
+        "apache/superset",
+        "docker.io/apache/superset"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "major"
+      ],
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "Independent: PostgreSQL JDBC minor updates need approval",
+      "matchPackageNames": [
+        "org.postgresql:postgresql"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "major"
+      ],
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "PostgreSQL: a major version is a manual migration (collation, reindex)",
+      "matchPackageNames": [
+        "docker.io/library/postgres"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "v-prefixed release tags (docker versioning does not parse the prefix); strict, so variants such as -rootless are never picked",
+      "matchPackageNames": [
+        "ghcr.io/hadolint/hadolint",
+        "docker.io/koalaman/shellcheck",
+        "ghcr.io/sigstore/cosign/cosign",
+        "docker.io/moby/buildkit",
+        "docker.io/unitycatalog/unitycatalog"
+      ],
+      "versioning": "regex:^v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$"
+    },
+    {
+      "matchPackageNames": [
+        "docker.io/apache/hive"
+      ],
+      "versioning": "regex:^standalone-metastore-(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$"
+    },
+    {
+      "description": "Temurin JRE on Ubuntu noble: <major>.<minor>.<patch>[.<build>]_<revision>-jre-noble",
+      "matchPackageNames": [
+        "docker.io/library/eclipse-temurin"
+      ],
+      "versioning": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)(?:\\.(?<build>\\d+))?_(?<revision>\\d+)-jre-noble$"
+    },
+    {
+      "description": "Airflow slim image: slim-<version>-python<minor>; the Python minor belongs to the python group",
+      "matchPackageNames": [
+        "docker.io/apache/airflow"
+      ],
+      "versioning": "regex:^slim-(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-python3\\.13$"
+    },
+    {
+      "description": "Superset image: <version>-py<NNN>; the Python variant of the base is kept (py312), never rc or dev tags",
+      "matchPackageNames": [
+        "docker.io/apache/superset"
+      ],
+      "versioning": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-py312$"
+    },
+    {
+      "description": "Ubuntu and Debian test images: <codename>-<date>[.<n>]; the codename never changes",
+      "matchPackageNames": [
+        "docker.io/library/ubuntu",
+        "docker.io/library/debian"
+      ],
+      "versioning": "regex:^(?<compatibility>[a-z]+)-(?<major>\\d{8})(?:\\.(?<minor>\\d+))?$"
+    },
+    {
+      "description": "CI tool and test-fixture images: weekly (Renovate itself releases several times a day)",
+      "matchPackageNames": [
+        "ghcr.io/hadolint/hadolint",
+        "docker.io/koalaman/shellcheck",
+        "docker.io/rhysd/actionlint",
+        "ghcr.io/renovatebot/renovate",
+        "ghcr.io/aquasecurity/trivy",
+        "ghcr.io/sigstore/cosign/cosign",
+        "docker.io/library/ubuntu",
+        "docker.io/library/debian"
+      ],
+      "schedule": [
+        "before 6am on monday"
+      ],
+      "addLabels": [
+        "ci-tools"
+      ]
+    },
+    {
+      "description": "GitHub Actions: one weekly pull request, pinned by commit SHA with the version comment",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "groupName": "github-actions",
+      "schedule": [
+        "before 6am on monday"
+      ],
+      "pinDigests": true
+    },
+    {
+      "description": "Everything that touches versions.env needs the version-researcher",
+      "matchFileNames": [
+        "versions.env"
+      ],
+      "addLabels": [
+        "needs-version-researcher"
+      ]
+    },
+    {
+      "description": "The Superset image's packages are checked against the base image at build time: never merge a bump of images/superset/pyproject.toml alone",
+      "matchManagers": [
+        "pep621"
+      ],
+      "matchFileNames": [
+        "images/superset/pyproject.toml"
+      ],
+      "groupName": "superset-python",
+      "addLabels": [
+        "needs-version-researcher"
+      ],
+      "prBodyNotes": [
+        "**Do not merge as is.** The dependencies and `[tool.flumendata] upgrades` of `images/superset/pyproject.toml` are two lists that must change together: edit both lists, raise `exclude-newer` in the same file to a date after the new release (the lock refuses a version published later), run `python3 images/superset/list-packages.py --write-constraints`, then `just lock superset`. The two drivers (`trino`, `psycopg2-binary`) are pinned with `==` in `dependencies` only and follow the same steps. An upgrade must stay newer than the base image's version (`scripts/ci/lint-versions.py`, `verify-build.sh`), and a package that Superset 6.1.0 declares a range for needs the smoke test of `verify-build.sh` to still pass."
+      ]
+    },
+    {
+      "description": "The Airflow image's packages are the ones of Airflow's official constraints file for the release: never merge a bump of images/airflow/pyproject.toml alone",
+      "matchManagers": [
+        "pep621"
+      ],
+      "matchFileNames": [
+        "images/airflow/pyproject.toml"
+      ],
+      "groupName": "airflow-python",
+      "addLabels": [
+        "needs-version-researcher"
+      ],
+      "prBodyNotes": [
+        "**Do not merge as is.** The dependencies and the `constraint-dependencies` of `images/airflow/pyproject.toml` are the exact versions that the Apache Airflow project publishes for AIRFLOW_VERSION and the Python minor (`constraints-<AIRFLOW_VERSION>/constraints-<Python minor>.txt`); a provider or library moves only with a new Airflow release. The version-researcher downloads that file for the new `AIRFLOW_VERSION`, runs `python3 images/airflow/gen-constraints.py <file>` (it records the file's sha256 and applies the documented overrides, today pandas < 3 for PySpark), updates the `==` pins of `dependencies` to the same file, raises `exclude-newer` to a date after the release, then runs `just lock airflow` and `just build airflow` (verify-build.sh compares the installed packages with the lock). pyspark-client moves with SPARK_VERSION (see the spark-stack group)."
+      ]
+    },
+    {
+      "description": "apache-airflow in images/airflow/pyproject.toml is the same release as AIRFLOW_VERSION: it belongs to the airflow group, so that one pull request carries the whole change",
+      "matchManagers": [
+        "pep621"
+      ],
+      "matchFileNames": [
+        "images/airflow/pyproject.toml"
+      ],
+      "matchPackageNames": [
+        "apache-airflow"
+      ],
+      "groupName": "airflow",
+      "addLabels": [
+        "needs-version-researcher"
+      ]
+    },
+    {
+      "description": "pyspark-client in every uv.lock moves with SPARK_VERSION",
+      "matchManagers": [
+        "pep621"
+      ],
+      "matchPackageNames": [
+        "pyspark-client"
+      ],
+      "groupName": "spark-stack"
+    },
+    {
+      "description": "The Python minor is a manual change of the whole python group, never a requires-python bump",
+      "matchManagers": [
+        "pep621"
+      ],
+      "matchDepNames": [
+        "python"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "PySpark 4.3 documents pandas >=2.2.0,<3.0.0: the images whose PySpark runs executors or notebooks (spark, jupyter, tests) cap pandas<3 in their pyproject.toml, so never propose a new major there; images/bench is the exception (pandas 3 is one of the benchmarked engines; Spark local mode and the Spark Connect client run there, and the adapters avoid toPandas and pandas UDFs) and follows the pandas releases",
+      "matchManagers": [
+        "pep621"
+      ],
+      "matchFileNames": [
+        "!images/bench/pyproject.toml"
+      ],
+      "matchPackageNames": [
+        "pandas"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "duckdb in images/bench/pyproject.toml is the DuckDB of DUCKDB_VERSION: the baked extensions (httpfs, tpch) are built per DuckDB version with their own checksums in versions.env, so the Python package never moves alone",
+      "matchManagers": [
+        "pep621"
+      ],
+      "matchFileNames": [
+        "images/bench/pyproject.toml"
+      ],
+      "matchPackageNames": [
+        "duckdb"
+      ],
+      "groupName": "duckdb",
+      "addLabels": [
+        "needs-version-researcher"
+      ],
+      "prBodyNotes": [
+        "**Do not merge as is.** `duckdb` must equal `DUCKDB_VERSION` in `versions.env`, and the two `httpfs` and `tpch` extension checksums per architecture (`DUCKDB_HTTPFS_SHA256_*`, `DUCKDB_TPCH_SHA256_*`) change with it. The version-researcher updates them with evidence; `scripts/ci/lint-versions.py` fails while the lock and `DUCKDB_VERSION` differ."
+      ]
+    },
+    {
+      "description": "pyarrow in images/bench is capped below 26 by daft 0.7.x (pyarrow<26); recheck when Daft allows 26 (compatibility page, CVE-2026-92287)",
+      "matchManagers": [
+        "pep621"
+      ],
+      "matchFileNames": [
+        "images/bench/pyproject.toml"
+      ],
+      "matchPackageNames": [
+        "pyarrow"
+      ],
+      "allowedVersions": "<26"
+    },
+    {
+      "description": "A new runner OS (runs-on) is a deliberate change, not a weekly bump",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchDepNames": [
+        "ubuntu"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "dependencyDashboardApproval": true
+    }
+  ]
+}

@@ -1,0 +1,264 @@
+# FlumenData gateway (profile `gateway`, task 5.1, ADR-008): the ONE entry the LAN sees. Mounted read-only at
+# /etc/caddy/Caddyfile by compose/gateway.yaml; static: every value that depends on .env arrives as an environment
+# variable of the container ({$NAME} is replaced when Caddy reads this file, {env.NAME} when a request is served).
+#
+# What it does
+#   * TLS everywhere, from Caddy's internal CA (`tls internal`) or from the files of the owner (GATEWAY_OWN_CERT).
+#     Nothing listens on plain HTTP (no :80, no redirect).
+#   * Five HTTPS ports inside the container (the host side is GATEWAY_PORT, GATEWAY_TRINO_PORT, GATEWAY_S3_PORT,
+#     GATEWAY_CONSOLE_PORT and GATEWAY_JUPYTER_PORT, published on GATEWAY_BIND_ADDRESS only):
+#       8443  the UIs by path (/spark/, /history/, /superset/, /airflow/) and Spark Connect (gRPC)
+#       8444  Trino: the client protocol (CLI, JDBC, Python) has no path prefix, and the web UI of Trino is built
+#             for the root of a host, so it cannot live under /trino/ (docs/adr/0008-remote-access.md)
+#       8445  the S3 API of RustFS (SigV4 signs the Host header and the path: no prefix is possible)
+#       8446  the RustFS console
+#       8447  JupyterLab (its own origin: the code a notebook runs must not share an origin with the other UIs)
+#   * Authentication. Endpoints WITHOUT a login of their own (Spark master UI, History Server, Trino) are behind
+#     basic auth, one gateway user (GATEWAY_USER, GATEWAY_PASSWORD of .env; conf/caddy/start.sh turns the password into
+#     a bcrypt hash before Caddy starts). Spark Connect is behind a bearer token. Superset, Airflow, JupyterLab and
+#     RustFS keep their own login and are proxied as they are (no double login).
+#   * The Host header is NOT rewritten: Superset and Airflow compare it with the Referer of a login form (CSRF), and
+#     JupyterLab with the Origin of a websocket, so the application must see the name the browser used. The applications'
+#     own Host guards (conf/superset/superset_config.py, conf/airflow/flumendata_auth.py) accept localhost, IP addresses
+#     and PUBLIC_HOST. Clients type PUBLIC_HOST (a DNS name, or the LAN address of the server when there is no DNS) or,
+#     on the server itself, localhost: those are the names with a certificate and a site address here.
+#   * Client address: Caddy puts the address of the TCP peer in X-Forwarded-For (a value sent by a client is replaced:
+#     no `trusted_proxies`), and Superset and Airflow trust that header only from the gateway's fixed address.
+#
+# No `Server` banner. No HSTS: the certificate comes from a private CA that each client trusts once, and HSTS on
+# `localhost` would lock a browser out of every other local service the day the CA changes. Cookies of Superset get
+# `Secure` here (the application serves plain HTTP inside the network, so it cannot decide that itself).
+{
+	# No admin endpoint: the configuration is this file and nothing else can change it at run time.
+	admin off
+	# The root is exported with `just gateway-ca` and installed by the owner; Caddy does not touch the container's store.
+	skip_install_trust
+	# No listener on :80 and no redirect to https.
+	auto_https disable_redirects
+	# A client that connects by IP address sends no server name; it gets the certificate of PUBLIC_HOST.
+	default_sni {$PUBLIC_HOST}
+	servers {
+		# No HTTP/3: the container publishes no UDP port, and the Alt-Svc header would send browsers to it.
+		protocols h1 h2
+		timeouts {
+			# Slow-header clients (a LAN is not a hostile network, but a stuck connection costs a file descriptor).
+			# Nothing else is limited: a Spark Connect query or an S3 upload may run for hours.
+			read_header 30s
+		}
+	}
+}
+
+(common) {
+	tls {$GATEWAY_TLS}
+	# The access log goes to the container log (rotated by Docker). Caddy replaces the value of the Authorization,
+	# Cookie and Set-Cookie headers with REDACTED in it.
+	log
+	header {
+		-Server
+		?X-Content-Type-Options nosniff
+		?Referrer-Policy same-origin
+	}
+	# Only the headers Caddy writes itself (X-Forwarded-For, -Proto, -Host) describe the client. These others, which a
+	# client could send, are honoured by some upstreams (Trino's process-forwarded: RFC 7239 `Forwarded` first; Tornado:
+	# X-Real-Ip, X-Scheme): the address that Trino records and the URLs in a response must not be a client's choice.
+	request_header -Forwarded
+	request_header -X-Forwarded-Port
+	request_header -X-Forwarded-Server
+	request_header -X-Forwarded-Prefix
+	request_header -X-Forwarded-Ssl
+	request_header -X-Real-Ip
+	request_header -X-Scheme
+}
+
+# The gateway user. The hash is computed by start.sh from GATEWAY_PASSWORD, never stored.
+(basic) {
+	basic_auth bcrypt FlumenData {
+		{$GATEWAY_USER} {$GATEWAY_PASSWORD_HASH}
+	}
+}
+
+# Every cookie the applications set is Secure (the browser reaches the gateway over TLS only), whether the application
+# marked it itself or not: an existing Secure attribute is removed first, so that it is never written twice.
+(secure_cookie) {
+	header_down Set-Cookie "(?i);\s*secure\b" ""
+	header_down Set-Cookie "^(.+)$" "$1; Secure"
+}
+
+# ---------------------------------------------------------------------------------------------------------------------
+# 8443: the UIs by path, and Spark Connect
+# ---------------------------------------------------------------------------------------------------------------------
+# `gateway` is the name the test probe uses on the `edge` network (compose/tests.yaml).
+localhost:8443, gateway:8443, {$PUBLIC_HOST}:8443 {
+	import common
+
+	# Readiness of the gateway itself (the container health check), no authentication, nothing in the answer.
+	handle /healthz {
+		respond "ok" 200
+	}
+
+	# Spark Connect (gRPC over HTTP/2). The method path is fixed by the protocol, so it shares the port with the UIs.
+	# `sc://<host>:<port>/;use_ssl=true;token=<SPARK_CONNECT_GATEWAY_TOKEN>` sends `Authorization: Bearer <token>`.
+	# Without it, or with a wrong one, the answer is a gRPC "trailers only" response with status 16 (UNAUTHENTICATED),
+	# which every gRPC client turns into an error. Clients inside the Docker network keep sc://spark-connect:15002.
+	handle /spark.connect.SparkConnectService/* {
+		@authorized header Authorization "Bearer {env.SPARK_CONNECT_GATEWAY_TOKEN}"
+		handle @authorized {
+			reverse_proxy h2c://spark-connect:15002 {
+				# Never buffer a stream; no timeout of Caddy's own ends a long query (the transport has none).
+				flush_interval -1
+				header_up -Authorization
+			}
+		}
+		handle {
+			header Content-Type application/grpc
+			header grpc-status 16
+			header grpc-message "missing or wrong bearer token"
+			respond 200
+		}
+	}
+
+	# Spark master UI. The prefix is removed and told to the UI (X-Forwarded-Context), so that its links carry it.
+	@spark_bare path /spark
+	redir @spark_bare /spark/ 308
+	handle_path /spark/* {
+		import basic
+		reverse_proxy spark-master:8080 {
+			header_up X-Forwarded-Context /spark
+			header_up -Authorization
+		}
+	}
+
+	@history_bare path /history
+	redir @history_bare /history/ 308
+	handle_path /history/* {
+		import basic
+		reverse_proxy spark-history:18080 {
+			header_up X-Forwarded-Context /history
+			header_up -Authorization
+		}
+	}
+
+	# Superset (SUPERSET_APP_ROOT=/superset: the application serves its own prefix, so it is NOT removed). The upstream
+	# name is an alias that exists on the `gateway` network only, so the gateway always connects from its fixed address,
+	# the only one Superset trusts for X-Forwarded-For and X-Forwarded-Proto.
+	@superset_bare path /superset
+	redir @superset_bare /superset/ 308
+	handle /superset/* {
+		reverse_proxy superset-gw:8088 {
+			import secure_cookie
+		}
+	}
+
+	# Airflow ([api] base_url ends in /airflow/: the application serves its own prefix). Same upstream rule.
+	@airflow_bare path /airflow
+	redir @airflow_bare /airflow/ 308
+	# The task Execution API is for the tasks that run inside the Airflow container (localhost:8080), not for the LAN.
+	handle /airflow/execution/* {
+		respond "Not found" 404
+	}
+	handle /airflow/* {
+		reverse_proxy airflow-gw:8080 {
+			import secure_cookie
+		}
+	}
+
+	# JupyterLab is NOT here: it runs arbitrary code and renders notebook output, so it has a browser origin of its own
+	# (port 8447 below). Under a path of this port a script in a notebook could drive Superset or Airflow with the
+	# session of the same origin. An old bookmark gets a plain 404 (no redirect: nothing here builds a URL from the Host).
+	handle /jupyter* {
+		respond "JupyterLab has its own port: see the list at /" 404
+	}
+
+	# The page that lists these addresses (a template: it reads the ports from the environment).
+	handle / {
+		templates
+		root * /etc/caddy/www
+		rewrite * /index.html
+		file_server
+	}
+
+	handle {
+		respond "Not found" 404
+	}
+}
+
+# ---------------------------------------------------------------------------------------------------------------------
+# 8444: Trino (web UI and client protocol), basic auth, the identity is the gateway user
+# ---------------------------------------------------------------------------------------------------------------------
+# Trino (conf/trino) has no authentication: it believes the X-Trino-User header. The gateway therefore authenticates the
+# caller and SETS that header to the gateway user, whatever the client sent, so a LAN client cannot act as another Trino
+# user (the rules of conf/trino/rules.json apply to the gateway user, and `superset`'s restrictions cannot be borrowed
+# or escaped by a name). `http-server.process-forwarded=true` (conf/trino/config.properties) makes the `nextUri` of a
+# query point back at the gateway (X-Forwarded-Host and -Proto, which Caddy sets). The Docker network keeps the trust
+# model of today: a client on it reaches trino:8080 with any user name.
+localhost:8444, gateway:8444, {$PUBLIC_HOST}:8444 {
+	import common
+	handle /healthz {
+		respond "ok" 200
+	}
+	handle {
+		import basic
+		reverse_proxy trino:8080 {
+			import secure_cookie
+			header_up X-Trino-User {http.auth.user.id}
+			header_up -X-Trino-Original-User
+			header_up -X-Trino-Extra-Credential
+			header_up -Authorization
+		}
+	}
+}
+
+# ---------------------------------------------------------------------------------------------------------------------
+# 8445: the S3 API of RustFS (own authentication: SigV4 with the access key; the Host header is passed unchanged, it is signed)
+# ---------------------------------------------------------------------------------------------------------------------
+localhost:8445, gateway:8445, {$PUBLIC_HOST}:8445 {
+	import common
+	handle /healthz {
+		respond "ok" 200
+	}
+	handle {
+		reverse_proxy rustfs:9000
+	}
+}
+
+# ---------------------------------------------------------------------------------------------------------------------
+# 8446: the RustFS console (own login)
+# ---------------------------------------------------------------------------------------------------------------------
+localhost:8446, gateway:8446, {$PUBLIC_HOST}:8446 {
+	import common
+	handle /healthz {
+		respond "ok" 200
+	}
+	handle {
+		reverse_proxy rustfs:9001 {
+			import secure_cookie
+		}
+	}
+}
+
+# ---------------------------------------------------------------------------------------------------------------------
+# 8447: JupyterLab (own login), at the root of its own origin
+# ---------------------------------------------------------------------------------------------------------------------
+# A separate port is a separate browser origin: a script that a notebook renders cannot call Superset, Airflow or the
+# Spark UIs with the session of those (same-origin policy), which it could under a path of port 8443. The Host header is
+# passed unchanged (the websocket Origin check of Jupyter compares it with the Origin of the page). Websockets (kernels,
+# terminals) pass through reverse_proxy.
+localhost:8447, gateway:8447, {$PUBLIC_HOST}:8447 {
+	import common
+	# Browsers send the path-scoped cookies of the applications on 8443 to every port of the same host: they never reach
+	# the JupyterLab upstream.
+	handle /superset* {
+		respond "not here: Superset is on the main gateway port" 404
+	}
+	handle /airflow* {
+		respond "not here: Airflow is on the main gateway port" 404
+	}
+	handle /healthz {
+		respond "ok" 200
+	}
+	handle {
+		reverse_proxy jupyterlab:8888 {
+			import secure_cookie
+		}
+	}
+}

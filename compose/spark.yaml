@@ -1,0 +1,384 @@
+# Spark cluster: spark-master, spark-worker-1, spark-worker-2 (profile `scale`),
+# spark-connect (the session driver and the entry point for every client) and
+# spark-history. One image for every role: flumendata.local/spark:${SPARK_VERSION},
+# built by `just build` (hence `pull_policy: never`).
+#
+# Networks (see compose.yaml)
+#   cluster  everything here, including Spark RPC. Never published.
+#   default  spark-connect only, so clients can reach 15002.
+#   A client container therefore reaches 15002 and nothing else of Spark.
+#
+# Published ports. The master UI, the History Server and Spark Connect have NO
+# authentication of their own (Spark Connect lets whoever reaches it run code
+# with the workload's S3 key), so they bind to LOCAL_BIND_ADDRESS, never to
+# BIND_ADDRESS. They reach the LAN only through the authenticated Caddy gateway
+# (profile gateway, phase 5). 7077, the worker and executor ports, the driver
+# RPC (7078) and the block managers (7079, random) are never published. The
+# master's REST submission server (6066) is switched off
+# (spark.master.rest.enabled=false): it would accept applications without
+# spark.authenticate.
+#
+# Authentication of Spark's own RPC (condition H4): spark.authenticate=true in
+# conf/spark/spark-defaults.conf. The secret (SPARK_AUTH_SECRET in .env, generated
+# by scripts/gen-secrets.sh) is an environment variable of the container that the
+# image's ENTRYPOINT (images/spark/entrypoint.sh) writes, as
+# `spark.authenticate.secret`, into a private copy of the conf directory on the /tmp
+# tmpfs (mode 0600, memory only) before unsetting the variable. It is therefore never
+# an argument and never on a disk, and it is not in the daemon/driver JVMs'
+# environment; the UIs redact the property. SPARK_CONF_DIR points at that copy in the image
+# environment, so a `docker compose exec spark-connect ...` shell is authenticated
+# too. The worker hands the secret on to its executors by itself (executors receive
+# it as `_SPARK_AUTH_SECRET`, Spark's own propagation). The container's configured
+# environment, hence `docker inspect`, still shows it. Why not a Compose
+# `secrets:` entry or `spark.authenticate.secret.file`: Compose cannot create an
+# environment-sourced secret in a read-only container (`file` is the sole supported
+# option), a file source would need a host file readable by uid 10002, and in
+# standalone mode Spark ignores the `.file` property (the driver insists on
+# `spark.authenticate.secret` in its SparkConf). The History Server does no Spark
+# RPC, so it gets no secret and runs with spark.authenticate=false.
+#
+# Credentials: the S3 WORKLOAD key (S3_ACCESS_KEY / S3_SECRET_KEY) is mapped to
+# AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY for the roles that touch S3 (workers,
+# whose executors inherit them; the Connect driver; the History Server). The
+# master never touches S3 and gets none. The RustFS root credentials are never used.
+#
+# Hardening (every role): no-new-privileges and cap_drop ALL (from `jvm` in
+# compose/_common.yaml, which also sets MALLOC_ARENA_MAX=2 on every JVM role),
+# read_only root filesystem, a size-capped /tmp tmpfs, a per-service named volume
+# on /opt/spark/work-dir (the only other writable path: logs, worker dir, pid files
+# and spark.local.dir for shuffle and spill, on disk, never on tmpfs). The user is
+# the image's own `sparkrt` (10002); HADOOP_USER_NAME is the image's, not overridden.
+# /tmp is mounted `exec` because the JVM extracts native libraries there (netty,
+# snappy, lz4, zstd) and Docker's tmpfs default is noexec.
+#
+# Configuration: the directory conf/spark/ is mounted read-only at /opt/spark/conf
+# (over the copy baked into the image), so an edit applies when the service
+# restarts. Role-specific and .env-driven settings are in the commands below.
+# The mounted files must be world-readable (the container user is uid 10002):
+# `just init` / `just up` check that.
+#
+# Memory (plan section 4.1). A container limit must hold the daemon or driver
+# heap, every off-heap part and the Python workers. Standalone mode does not
+# account memoryOverhead, so the off-heap parts are capped by JVM options in
+# spark-defaults.conf (MaxDirectMemorySize, MaxMetaspaceSize, ReservedCodeCacheSize)
+# and what is left is sized with margin. Numbers are measured (NMT and docker
+# stats; the spark-connect sizing is from task 1.7):
+#   spark-master    512m : daemon heap 256m + JVM non-heap, bounded by construction
+#                          (x-spark-daemon below: metaspace <= 128m, code cache <= 48m,
+#                          direct <= 64m, 2 CPUs seen by the JVM, exit on OOM).
+#                          Idle with the options: 259 MiB working set (docker stats),
+#                          285 MiB RSS, 28 threads; metaspace 41.5 MiB used (cap about 3x),
+#                          code cache 8 MiB used (cap 6x, the floor kept for the JIT),
+#                          direct memory unused (cap as the History Server's). The
+#                          worker daemon, the same kind of JVM, gets the same bounds;
+#                          its executors are separate JVMs and are not affected.
+#   spark-worker-N  4608m: daemon heap 256m + executor heap SPARK_EXECUTOR_MEMORY
+#                          (3g) + executor off-heap (direct <= 256m, metaspace
+#                          <= 192m, code cache <= 64m, threads/GC ~150m) +
+#                          SPARK_WORKER_CORES Python workers (spill threshold
+#                          256m each) + /tmp. The worker offers EXACTLY
+#                          SPARK_EXECUTOR_MEMORY to executors, so it always hosts
+#                          one executor. Rule for the limit: SPARK_WORKER_MEM_LIMIT
+#                          ~= SPARK_EXECUTOR_MEMORY + 1.5g.
+#   spark-connect   2816m: driver heap 1280m + driver off-heap (direct <= 256m,
+#                          metaspace <= 320m [measured 247m with NMT after a
+#                          catalog-heavy session: the Hive client classloader],
+#                          code cache <= 96m; measured threads ~85m, GC ~115m,
+#                          symbols ~90m, other ~130m) + a Python process for UDF
+#                          analysis + /tmp (128m cap). MALLOC_ARENA_MAX=2 (every
+#                          JVM role, set once in compose/_common.yaml): with glibc's
+#                          default of 8 x cores malloc arenas (256 arenas on the
+#                          32-CPU host it was measured on) the driver's native
+#                          memory outside the JVM's own accounting grew with every
+#                          suite run (NMT flat at ~2.1g while anonymous memory went
+#                          2.9, 3.1, 3.1g and kept rising; these figures were taken
+#                          under a temporary 3.5g limit, 3.1g of 3.5g after 3 runs;
+#                          an earlier 2560m limit sat at the limit and swapped). With
+#                          2 arenas it stays at about 2.1g after 3 runs. Measured
+#                          cgroup peaks in task 1.7: 2159-2283 MiB of 2816 MiB
+#                          (77-81% of the limit). Uploaded artifacts are
+#                          staged on disk (java.io.tmpdir in the work-dir volume).
+#                          The guard against a big upload is
+#                          spark.sql.session.localRelationSizeLimit (64 MiB,
+#                          spark-defaults.conf): the server rejects a larger
+#                          createDataFrame with a clear error. The driver HEAP is
+#                          the backstop: a smaller relation that still exhausts it
+#                          (millions of narrow rows) is a heap OOM,
+#                          ExitOnOutOfMemoryError restarts this container and every
+#                          session ends. Load bigger data through S3/Parquet.
+#   spark-history   768m : daemon heap 384m + metaspace <= 128m + code cache <= 48m +
+#                          direct <= 64m + threads/symbols (~50m); it replays event
+#                          logs in memory, at most 10 applications are kept.
+#                          Task 1.7 (heap 384m, `just test` applications loaded):
+#                          642 MiB sampled, 700 MiB cgroup peak of 768 MiB; task 2.6
+#                          (Spark 4.3, more logs stored): 681 and 686 MiB.
+#
+# Engine-lab scenarios (task 4.3): `just bench-scenario <4x4|4x8>` resizes spark-connect, the workers and Trino to the
+# budget of a benchmark scenario through the variables below, set in the environment of ONE docker compose call (never
+# in .env), and `just up` brings the defaults back. Defaults are the values written above:
+#   SPARK_CONNECT_MEM_LIMIT (2816m)  the driver container;    SPARK_DRIVER_MEMORY (1280m)  its heap
+#   SPARK_CONNECT_CPUS (0 = no limit) its CPU limit;          SPARK_CONNECT_MEMSWAP_LIMIT (0 = Docker's default)  its swap
+#   SPARK_WORKER_MEM_LIMIT (4608m)   a worker container;      SPARK_EXECUTOR_MEMORY (3g)   the executor heap inside it
+#   SPARK_WORKER_CORES (2)           cores a worker offers;   SPARK_WORKER_CPUS (0 = no limit)  its CPU limit
+#   SPARK_WORKER_MEMSWAP_LIMIT (0)   a worker's memory plus swap (a scenario sets it equal to the memory: no swap)
+# The numbers of every scenario are in ONE place, bench/scenarios/<name>.env (both: a driver of 1 CPU and ONE worker of 3 CPUs, 3 executor
+# cores, inside the scenario's CPUs and memory; no scenario uses spark-worker-2); `just bench-scenario` reads them and the runner
+# checks the live cluster against them. The label flumendata.scenario names the scenario a service was recreated for
+# (`none` = the defaults); `just up` recreates a service that carries one. "0" for a swap limit is "unset" to Docker, so
+# the defaults of the stack are the ones of v2.
+#
+# `just scale-on` runs: docker compose --profile scale up -d --wait spark-worker-2
+
+x-spark-service: &spark-service
+  extends:
+    file: compose/_common.yaml
+    service: jvm
+  image: flumendata.local/spark:${SPARK_VERSION:?SPARK_VERSION is defined in versions.env}
+  pull_policy: never
+  read_only: true
+  networks:
+    - cluster
+  # No `entrypoint:` here: the image's ENTRYPOINT (spark-entrypoint) builds the
+  # conf directory with the RPC secret and then runs the service command.
+
+# The RPC secret (every role that does Spark RPC) and the S3 workload key (every
+# role that touches S3) are separate so a role gets only what it needs.
+x-spark-auth: &spark-auth
+  SPARK_AUTH_SECRET: ${SPARK_AUTH_SECRET:?run "just init" to generate secrets in .env}
+
+x-spark-s3: &spark-s3
+  AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:?run "just init" to generate secrets in .env}
+  AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?run "just init" to generate secrets in .env}
+
+# The standalone master and worker daemons (heap 256m, see SPARK_DAEMON_MEMORY): bounded
+# by construction, so the container limit is not a guess. Metaspace, code cache and
+# direct memory are capped with 2x or more headroom over what a daemon uses (idle
+# master: 41.5m metaspace, 8m code cache; spark-history, the same kind of JVM, 62m and
+# 21m with 6 applications loaded), and
+# ActiveProcessorCount=2 stops the JIT/GC thread pools from scaling with the host's
+# CPUs (32 on the measured host). Executors are separate JVMs started with
+# spark.executor.extraJavaOptions, so none of this applies to them.
+x-spark-daemon: &spark-daemon
+  SPARK_DAEMON_JAVA_OPTS: >-
+    -XX:+ExitOnOutOfMemoryError -XX:MaxMetaspaceSize=128m
+    -XX:ReservedCodeCacheSize=48m -XX:MaxDirectMemorySize=64m
+    -XX:ActiveProcessorCount=2
+
+# Worker template; spark-worker-1 and spark-worker-2 differ only in name, volume and
+# profile. The worker offers exactly one executor's memory (SPARK_EXECUTOR_MEMORY),
+# so memory can never be too small to place an executor; cores come from
+# SPARK_WORKER_CORES (.env).
+x-spark-worker: &spark-worker
+  <<: *spark-service
+  mem_limit: ${SPARK_WORKER_MEM_LIMIT:-4608m}
+  # 0 = no CPU limit (the default stack). `just bench-scenario` sets the cores of a worker of the scenario.
+  cpus: ${SPARK_WORKER_CPUS:-0}
+  memswap_limit: ${SPARK_WORKER_MEMSWAP_LIMIT:-0}
+  labels:
+    flumendata.scenario: ${BENCH_SCENARIO:-none}
+  tmpfs:
+    - /tmp:exec,size=256m,mode=1777
+  depends_on:
+    spark-master:
+      condition: service_healthy
+  environment:
+    <<: [*spark-auth, *spark-s3, *spark-daemon]
+    SPARK_DAEMON_MEMORY: 256m
+    # Delete the work directory of finished applications (logs, jars) so the
+    # volume does not grow without bound.
+    SPARK_WORKER_OPTS: >-
+      -Dspark.worker.cleanup.enabled=true
+      -Dspark.worker.cleanup.interval=1800
+      -Dspark.worker.cleanup.appDataTtl=86400
+  command:
+    - /opt/spark/bin/spark-class
+    - org.apache.spark.deploy.worker.Worker
+    - --webui-port
+    - "8081"
+    - --cores
+    - ${SPARK_WORKER_CORES:-2}
+    - --memory
+    - ${SPARK_EXECUTOR_MEMORY:-3g}
+    - --work-dir
+    - /opt/spark/work-dir/worker
+    - spark://spark-master:7077
+  healthcheck:
+    # Registered with the master and ALIVE there.
+    test: ["CMD", "spark-healthcheck", "worker"]
+    interval: 10s
+    timeout: 8s
+    retries: 5
+    start_period: 60s
+    start_interval: 3s
+
+services:
+  spark-master:
+    <<: *spark-service
+    hostname: spark-master
+    mem_limit: 512m
+    tmpfs:
+      - /tmp:exec,size=64m,mode=1777
+    environment:
+      <<: [*spark-auth, *spark-daemon]
+      SPARK_DAEMON_MEMORY: 256m
+    command:
+      - /opt/spark/bin/spark-class
+      - org.apache.spark.deploy.master.Master
+      - --host
+      - spark-master
+      - --port
+      - "7077"
+      - --webui-port
+      - "8080"
+    ports:
+      - "${LOCAL_BIND_ADDRESS:-127.0.0.1}:${SPARK_MASTER_UI_PORT:-8080}:8080"
+    volumes:
+      - spark-master-work:/opt/spark/work-dir
+      - ./conf/spark:/opt/spark/conf:ro
+    healthcheck:
+      test: ["CMD", "spark-healthcheck", "master"]
+      interval: 10s
+      timeout: 6s
+      retries: 5
+      start_period: 40s
+      start_interval: 3s
+
+  spark-worker-1:
+    <<: *spark-worker
+    hostname: spark-worker-1
+    volumes:
+      - spark-worker-1-work:/opt/spark/work-dir
+      - ./conf/spark:/opt/spark/conf:ro
+
+  # Inactive by default: `just scale-on` / `just up scale`.
+  spark-worker-2:
+    <<: *spark-worker
+    profiles: [scale]
+    hostname: spark-worker-2
+    volumes:
+      - spark-worker-2-work:/opt/spark/work-dir
+      - ./conf/spark:/opt/spark/conf:ro
+
+  # The Spark driver that writes shared Delta tables (ADR-003; Trino may write them too): notebooks,
+  # pipelines and jobs reach it at sc://spark-connect:15002. Dynamic allocation
+  # (spark-defaults.conf) starts executors on demand and releases them when idle.
+  #
+  # spark-driver is an alias that exists on the cluster network only (the service
+  # name resolves to both networks): the driver RPC (7078) and the block manager
+  # (7079) are bound to it (spark.driver.bindAddress) and advertised to the
+  # executors (spark.driver.host), and SPARK_LOCAL_IP does the same for the
+  # application UI (4040), so none of them is reachable from the client network.
+  # The gRPC server (15002) listens on every address.
+  spark-connect:
+    <<: *spark-service
+    hostname: spark-connect
+    mem_limit: ${SPARK_CONNECT_MEM_LIMIT:-2816m}
+    # 0 = no CPU limit and Docker's own swap default (the stack as it was). `just bench-scenario` sets the driver's CPUs
+    # of the scenario and no swap.
+    cpus: ${SPARK_CONNECT_CPUS:-0}
+    memswap_limit: ${SPARK_CONNECT_MEMSWAP_LIMIT:-0}
+    labels:
+      flumendata.scenario: ${BENCH_SCENARIO:-none}
+    tmpfs:
+      - /tmp:exec,size=128m,mode=1777
+    networks:
+      default: {}
+      cluster:
+        aliases:
+          - spark-driver
+    depends_on:
+      spark-master:
+        condition: service_healthy
+        restart: true
+      spark-worker-1:
+        condition: service_healthy
+      hive-metastore:
+        condition: service_healthy
+      storage-init:
+        condition: service_completed_successfully
+    environment:
+      <<: [*spark-auth, *spark-s3]
+      SPARK_LOCAL_IP: spark-driver
+    command:
+      - /opt/spark/bin/spark-submit
+      - --class
+      - org.apache.spark.sql.connect.service.SparkConnectServer
+      - --name
+      - FlumenData Spark Connect
+      - --master
+      - spark://spark-master:7077
+      - --driver-memory
+      - ${SPARK_DRIVER_MEMORY:-1280m}
+      - --conf
+      - spark.driver.host=spark-driver
+      - --conf
+      - spark.driver.bindAddress=spark-driver
+      - --conf
+      - spark.driver.port=7078
+      - --conf
+      - spark.blockManager.port=7079
+      - --conf
+      - spark.executor.memory=${SPARK_EXECUTOR_MEMORY:-3g}
+      - --conf
+      - spark.executor.cores=${SPARK_WORKER_CORES:-2}
+      - --conf
+      # Not a Spark setting: the CPU limit of this container, so that the engine lab's runner can check it (a client
+      # cannot read a container limit). 0 = no limit.
+      - spark.flumendata.driver.cpus=${SPARK_CONNECT_CPUS:-0}
+      - spark-internal
+    ports:
+      - "${LOCAL_BIND_ADDRESS:-127.0.0.1}:${SPARK_CONNECT_PORT:-15002}:15002"
+    volumes:
+      - spark-connect-work:/opt/spark/work-dir
+      - ./conf/spark:/opt/spark/conf:ro
+    healthcheck:
+      # A real gRPC request that creates a session; executors are not needed.
+      test: ["CMD", "spark-healthcheck", "connect"]
+      interval: 15s
+      timeout: 8s
+      retries: 5
+      start_period: 120s
+      start_interval: 3s
+
+  spark-history:
+    <<: *spark-service
+    hostname: spark-history
+    mem_limit: 768m
+    tmpfs:
+      - /tmp:exec,size=64m,mode=1777
+    depends_on:
+      storage-init:
+        condition: service_completed_successfully
+    environment:
+      <<: [*spark-s3, *spark-daemon]
+      SPARK_DAEMON_MEMORY: 384m
+      # Caps sized from NMT (history with 6 applications loaded: metaspace 62 MB, code
+      # 21 MB, threads 19 MB, symbols 25 MB, GC ~1 MB at a 258 MB heap), so heap +
+      # caps + threads fit 768m by construction.
+      SPARK_DAEMON_JAVA_OPTS: >-
+        -XX:+ExitOnOutOfMemoryError -XX:MaxMetaspaceSize=128m
+        -XX:ReservedCodeCacheSize=48m -XX:MaxDirectMemorySize=64m
+      # No Spark RPC here, hence no RPC secret (see the header).
+      SPARK_HISTORY_OPTS: -Dspark.authenticate=false
+    command:
+      - /opt/spark/bin/spark-class
+      - org.apache.spark.deploy.history.HistoryServer
+    ports:
+      - "${LOCAL_BIND_ADDRESS:-127.0.0.1}:${SPARK_HISTORY_PORT:-18080}:18080"
+    volumes:
+      - spark-history-work:/opt/spark/work-dir
+      - ./conf/spark:/opt/spark/conf:ro
+    healthcheck:
+      test: ["CMD", "spark-healthcheck", "history"]
+      interval: 15s
+      timeout: 6s
+      retries: 5
+      start_period: 60s
+      start_interval: 3s
+
+volumes:
+  spark-master-work:
+  spark-worker-1-work:
+  spark-worker-2-work:
+  spark-connect-work:
+  spark-history-work:

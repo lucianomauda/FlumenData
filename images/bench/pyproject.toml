@@ -1,0 +1,48 @@
+# Python dependencies of the FlumenData engine-lab image (plan task 4.1, ADR-009): every engine
+# the benchmark compares, the data generator and the measurement helper. Locked with hashes in
+# uv.lock; the image installs from the lock only (wheels only).
+#
+# Versions are the newest stable ones on PyPI on 2026-12-18 (task 4.0: no dev or rc releases).
+# Three of them are tied to something else:
+#  - pyspark-client must equal SPARK_VERSION (versions.env). It is locked ONLY so that its
+#    third-party dependencies (grpcio, protobuf, ...) resolve together with the engines and so
+#    that the build can check the version; it is not installed. The image ships PySpark itself
+#    (/opt/spark/python of the Spark base image) for Spark local mode and for the Spark Connect
+#    client, and a second copy would shadow it.
+#  - duckdb must equal DUCKDB_VERSION (versions.env): DuckDB loads only extensions built for its
+#    exact version, and the httpfs and tpch extension files the image bakes are tied to it.
+#  - pyarrow is 25.0.1, not the newest 26.x: daft 0.7.26 requires pyarrow<26.
+# pandas 3 gives pyspark-client 4.3.0 a FutureWarning ("PySpark does not yet fully support
+# pandas >= 3.0.0"); the adapters must avoid toPandas and pandas UDFs.
+#
+# Regenerate with `just lock bench` (bake target lock; uv runs from the pinned UV_IMAGE inside the
+# pinned PYTHON_SLIM_IMAGE). Never edit uv.lock by hand.
+[project]
+name = "flumendata-bench-python"
+version = "0.0.0"
+description = "Python dependencies of the FlumenData engine-lab image"
+requires-python = "==3.13.*"
+dependencies = [
+    "pyspark-client==4.3.0",
+    "pysail==0.8.0",
+    "polars==2.2.0",
+    "pandas==3.1.2",
+    "pyarrow==25.0.1",
+    "duckdb==2.0.1",
+    "datafusion==55.0.0",
+    "daft==0.7.26",
+    "trino==0.341.0",
+    "psutil==7.2.2",
+    # The round files of the harness (bench/rounds/*.yaml). It was only a dependency of pyspark-client; the harness
+    # imports it directly, so it is declared here (the version the lock already held).
+    "pyyaml==6.0.5",
+    "tpchgen-cli==4.0.0",
+    # The unit tests of the harness (bench/tests) run in this image, as the plan says.
+    "pytest==9.2.0",
+]
+
+[tool.uv]
+package = false
+# Reproducible resolution: nothing published after the date of the research of task 4.0 can
+# enter the lock.
+exclude-newer = "2026-12-18T00:00:00Z"

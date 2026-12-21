@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FlumenData gateway</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+body { font: 16px/1.5 system-ui, sans-serif; max-width: 46rem; margin: 3rem auto; padding: 0 1rem; color: #1b1f24; }
+code { background: #eef1f5; padding: 0 .25em; border-radius: 3px; }
+li { margin: .25rem 0; }
+small { color: #57606a; }
+</style>
+</head>
+<body>
+<h1>FlumenData gateway</h1>
+<p>One HTTPS entry for this stack. Pages marked <em>gateway login</em> ask for the gateway user (<code>GATEWAY_USER</code> and
+<code>GATEWAY_PASSWORD</code> in <code>.env</code>); the others have their own login.</p>
+<ul>
+<li><a href="/spark/">Spark master UI</a> <small>(gateway login)</small></li>
+<li><a href="/history/">Spark History Server</a> <small>(gateway login)</small></li>
+<li><a href="/superset/">Superset</a> <small>(profile bi; own login)</small></li>
+<li><a href="/airflow/">Airflow</a> <small>(profile orchestration; own login)</small></li>
+</ul>
+<p>Other ports of this gateway, same host:</p>
+<ul>
+<li>Trino (UI and client protocol): <code>https://{{.Host}}:{{env "GATEWAY_TRINO_PORT"}}/</code> <small>(profile sql or bi; gateway login)</small></li>
+<li>S3 API: <code>https://{{.Host}}:{{env "GATEWAY_S3_PORT"}}/</code> <small>(S3 access key)</small></li>
+<li>JupyterLab: <a href="https://{{.Host}}:{{env "GATEWAY_JUPYTER_PORT"}}/">port {{env "GATEWAY_JUPYTER_PORT"}}</a> <small>(own login; its own port, so that the code of a notebook does not share a browser origin with the UIs above)</small></li>
+<li>RustFS console: <a href="https://{{.Host}}:{{env "GATEWAY_CONSOLE_PORT"}}/rustfs/console/index.html">port {{env "GATEWAY_CONSOLE_PORT"}}</a> <small>(own login)</small></li>
+<li>Spark Connect (gRPC): <code>sc://{{.Host}}:{{env "GATEWAY_PUBLIC_PORT"}}/;use_ssl=true;token=&lt;SPARK_CONNECT_GATEWAY_TOKEN&gt;</code></li>
+</ul>
+<p><small>The certificate is signed by this gateway's own CA: install its root once (<code>just gateway-ca</code>).</small></p>
+</body>
+</html>

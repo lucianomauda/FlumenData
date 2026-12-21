@@ -1,9 +1,0 @@
-connector.name=hive
-hive.metastore.uri=${HIVE_METASTORE_URI}
-hive.non-managed-table-writes-enabled=true
-hive.s3.aws-access-key=${MINIO_ROOT_USER}
-hive.s3.aws-secret-key=${MINIO_ROOT_PASSWORD}
-hive.s3.endpoint=${MINIO_SERVER_URL}
-hive.s3.path-style-access=true
-hive.s3.ssl.enabled=false
-hive.s3.max-connections=20

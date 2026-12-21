@@ -1,0 +1,165 @@
+# =============================================================================
+# FlumenData 2.0 - compose entry point
+# =============================================================================
+# This file only wires the stack together; services live in compose/*.yaml.
+#
+# Variable loading
+#   Interpolation needs two files: versions.env (image pins, owned by the
+#   version-researcher) and .env (host configuration + secrets, created by
+#   `just init` / scripts/gen-secrets.sh). Compose only reads ".env" on its own,
+#   so each `include:` entry below carries `env_file: [versions.env, .env]`
+#   (supported by the include directive). A plain `docker compose up` and every
+#   `just` recipe therefore behave identically, with no --env-file flags and no
+#   COMPOSE_ENV_FILES. The later file wins, and variables exported in the shell
+#   win over both, which is why scripts/check-pins.sh rejects a shell or .env
+#   value for any key that versions.env declares. The project's own .env is
+#   still read for COMPOSE_PROFILES and other COMPOSE_* settings.
+#   `project_directory: .` makes relative paths in the fragments (DATA_DIR,
+#   conf/..., ./data) resolve against the repository root instead of compose/.
+#
+# Shared service settings
+#   YAML anchors do not cross files, so the settings every service needs
+#   (restart policy, log rotation, no-new-privileges, init) live in
+#   compose/_common.yaml and fragments reuse them with `extends`:
+#       extends: {file: compose/_common.yaml, service: hardened}
+#   (the file path is relative to the repository root, because of
+#   project_directory). _common.yaml is deliberately NOT included here: it
+#   defines templates, not services.
+#
+# Profiles (optional components; no profile = core, always on)
+#   scale, sql, bi, orchestration, bench, gateway, uc, test, pipeline
+#   (test = the smoke-test container, pipeline = the Declarative Pipelines client, bench = the benchmark
+#   runner (a placeholder until task 4.3) and the TPC-H data generator: never enable them for `up`; `just test`,
+#   `just pipeline-run`, `just bench-create` and `just bench-data` handle them)
+#   Enable with `just up <profile>...`, COMPOSE_PROFILES in .env, or
+#   `docker compose --profile <name> up -d`.
+# =============================================================================
+
+name: flumendata
+
+x-env-files: &env-files
+  - versions.env
+  - .env
+
+include:
+  - path: compose/database.yaml
+    project_directory: .
+    env_file: *env-files
+  - path: compose/storage.yaml
+    project_directory: .
+    env_file: *env-files
+  # Hive Metastore (images/hive).
+  - path: compose/catalog.yaml
+    project_directory: .
+    env_file: *env-files
+  # Spark master, workers, Spark Connect, History Server (images/spark).
+  - path: compose/spark.yaml
+    project_directory: .
+    env_file: *env-files
+  # JupyterLab (images/jupyter, notebooks/examples): core, client network only.
+  - path: compose/notebooks.yaml
+    project_directory: .
+    env_file: *env-files
+  # Spark Declarative Pipelines client: one-shot behind the "pipeline" profile, run by `just pipeline-run`.
+  - path: compose/pipelines.yaml
+    project_directory: .
+    env_file: *env-files
+  # Trino (profiles sql and bi): upstream image, configuration in conf/trino.
+  - path: compose/sql.yaml
+    project_directory: .
+    env_file: *env-files
+  # Superset (profile bi, needs Trino): image images/superset, configuration in conf/superset.
+  - path: compose/bi.yaml
+    project_directory: .
+    env_file: *env-files
+  # Airflow (profile orchestration): image images/airflow, configuration in conf/airflow, DAGs in dags/;
+  # also docker-socket-proxy, which lets the benchmark DAG start the runners of compose/bench.yaml.
+  - path: compose/orchestration.yaml
+    project_directory: .
+    env_file: *env-files
+  # Smoke tests (images/tests, tests/): one-shot behind the "test" profile, run by `just test`.
+  - path: compose/tests.yaml
+    project_directory: .
+    env_file: *env-files
+  # Engine lab (profile bench, images/bench): the TPC-H data generator `bench-datagen` (`just bench-data`), the two
+  # benchmark runners `bench-runner` and `bench-runner-2` (`just bench`, `just bench-create`, the benchmark DAG) and
+  # the loader `bench-load` of the results. The whole profile is in this one fragment.
+  - path: compose/bench.yaml
+    project_directory: .
+    env_file: *env-files
+  # Unity Catalog 0.8 proof of concept (profile uc, images/unitycatalog, configuration in conf/unitycatalog).
+  - path: compose/uc.yaml
+    project_directory: .
+    env_file: *env-files
+  # Gateway (profile gateway, task 5.1): Caddy, the one TLS entry for the LAN. compose/gateway-mode.yaml (NOT an include:
+  # `just gateway-on` selects it through COMPOSE_FILE) removes the published ports of Superset and Airflow and turns on
+  # their proxy trust.
+  - path: compose/gateway.yaml
+    project_directory: .
+    env_file: *env-files
+
+# Networks (segmentation, plan condition H1)
+#
+#   default   "flumendata_net": the CLIENT side. Everything a user-facing client
+#             (JupyterLab, Airflow task containers, the benchmark runner, Superset)
+#             may talk to: Spark Connect (15002), RustFS (S3, authenticated),
+#             PostgreSQL (one scram-authenticated role per service) and Trino (profiles sql, bi).
+#             The one-shots postgres-init and storage-init live only here.
+#   cluster   "flumendata_cluster": the ENGINE side. Hive Metastore (9083), Spark
+#             RPC (master 7077, workers, executors, the Connect driver and its
+#             block manager) and the Spark UIs. Joined ONLY by the services that
+#             need it: hive-metastore, the Spark roles, and the two backends they
+#             read and write (rustfs, postgres), which sit on both networks.
+#             Trino (profiles sql, bi) joins it too (it needs the metastore), and so does the Unity Catalog
+#             server (profile uc, experimental, its API has no authentication). A client container
+#             on `default` has no route to this network, so HMS and Spark RPC are
+#             unreachable from it by construction, not by firewall rule.
+#
+#   internal  "flumendata_internal" (profile orchestration): `internal: true`, so no route to the internet (the
+#             host can still reach the address of a container on it: the proxy's `-allowfrom` refuses every
+#             client but airflow). Joined ONLY by airflow and docker-socket-proxy: the one path from Airflow to
+#             the Docker API, through a proxy that allows four calls on one container name. It is separate from
+#             `default` so that no other client (JupyterLab, Superset, a notebook) can reach the proxy.
+#
+#   gateway   "flumendata_gateway" (profile gateway): `internal: true`, a FIXED subnet (GATEWAY_SUBNET) and a fixed address for
+#             Caddy (GATEWAY_PROXY_IP), which lies OUTSIDE the dynamic range GATEWAY_IP_RANGE. Joined ONLY by caddy, superset and
+#             airflow: the two applications trust X-Forwarded-For and -Proto from that one address and from nobody else.
+#   edge      "flumendata_edge" (profile gateway): `internal: true`, the LAN-like side. Joined ONLY by caddy and the test probe
+#             gateway-probe (profile test): a client with a route to the gateway and to nothing else (no host, no internet).
+#
+#   Only spark-connect is on both networks as a Spark role: clients reach it on
+#   `default`, the executors reach its driver on `cluster` through the alias
+#   spark-driver (its RPC and block-manager sockets are bound to that address only).
+#   The cluster network is not `internal: true` because Docker cannot publish a
+#   port from a container whose networks are all internal, and the master UI and
+#   the History Server publish one (on LOCAL_BIND_ADDRESS). It is a normal bridge
+#   with its own NAT, so every container on it, including executors that run user
+#   code, HAS outbound internet access. Nothing in the stack downloads anything at
+#   runtime, but the network does not prevent it; closing that path (an egress
+#   filter on the host) is outside this compose file.
+networks:
+  default:
+    name: flumendata_net
+  cluster:
+    name: flumendata_cluster
+  internal:
+    name: flumendata_internal
+    internal: true
+  # `internal: true` on both: no route out of them, and Caddy publishes its ports through `default`. The ip_range keeps
+  # Docker's dynamic addresses (superset, airflow, the probe) away from GATEWAY_PROXY_IP, which only Caddy may hold.
+  gateway:
+    name: flumendata_gateway
+    internal: true
+    ipam:
+      config:
+        - subnet: ${GATEWAY_SUBNET:-172.30.254.0/24}
+          ip_range: ${GATEWAY_IP_RANGE:-172.30.254.128/25}
+  edge:
+    name: flumendata_edge
+    internal: true
+
+# Volumes shared by two included files (a fragment may only name a volume that its own file or this one defines):
+#   bench-results  the result files of the benchmark runners (compose/bench.yaml: written by the runners, read by
+#                  the loader) that the loader task of Airflow reads read-only (compose/orchestration.yaml).
+volumes:
+  bench-results:

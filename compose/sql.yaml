@@ -1,0 +1,103 @@
+# SQL layer (profiles `sql` and `bi`): Trino, the SQL engine over the lakehouse. `bi` brings
+# it too (Superset queries through it); a service shared by two profiles lists both. Image: the upstream
+# trinodb/trino image (TRINO_IMAGE in versions.env; it ships its own JDK), used as is:
+# everything FlumenData-specific is configuration under conf/trino/.
+#
+# - Catalogs (conf/trino/catalog): `delta` (Delta Lake tables, the ones Spark creates),
+#   `hive` (Hive-style tables; Delta tables found through it are redirected to `delta`) and
+#   `tpch` (generated data, no storage). Both real catalogs use the Hive Metastore and
+#   Trino's native S3 file system with the WORKLOAD key (S3_ACCESS_KEY / S3_SECRET_KEY, never
+#   the RustFS root account). The key is an environment variable of this one service, and
+#   the catalog files refer to it as ${ENV:S3_ACCESS_KEY}: no secret is in a file.
+#   `delta_ro` and `hive_ro` are the same two catalogs with connector-level read-only security
+#   (delta.security=READ_ONLY, hive.security=read-only): the only ones Superset's user `superset`
+#   may use, enforced by the file-based system access control (conf/trino/access-control.properties
+#   and rules.json). A guard against mistakes, not a boundary: Trino has no authentication.
+# - Networks: `default` (the clients: tests, JupyterLab, Superset, ...) and `cluster`.
+#   The Hive Metastore (Thrift 9083, no authentication, never published) is on `cluster`
+#   only, so Trino must join it to read the catalog; it is the second query engine on both
+#   networks, after spark-connect. A client reaches the metastore only through SQL that
+#   Trino runs, never directly, and Trino itself opens only the metastore (9083) and RustFS
+#   (9000). Reviewers (SR, AR): this is the one new path into `cluster`.
+# - Port: Trino itself has NO authentication (any user name is accepted), so the HTTP port
+#   (host TRINO_PORT, default 8082) is published on LOCAL_BIND_ADDRESS only, never on
+#   BIND_ADDRESS. For LAN use, go through the gateway (profile gateway: TLS and basic auth
+#   on its Trino port, and the gateway sets the Trino identity), or tunnel over SSH
+#   (ssh -L 8082:127.0.0.1:8082 <server>). Inside the stack the trust model is unchanged:
+#   every client on the `default` network can use Trino as any user.
+# - Writes (ADR-003): Spark Connect is the main writer of shared Delta tables. Trino may write
+#   a table that Spark also writes: it commits with S3 conditional writes too
+#   (delta.s3.transaction-log-conditional-writes.enabled, set explicitly; never turn it
+#   off), and a race with Spark was tested without a lost commit. See
+#   conf/trino/catalog/delta.properties.
+# - Hardening: no-new-privileges + cap_drop ALL + MALLOC_ARENA_MAX=2 (from `jvm`), read-only
+#   root filesystem, size-capped tmpfs for /tmp and for the node data directory, the image's
+#   `trino` user (uid 1000), conf/trino mounted read-only.
+#
+# Memory (mem_limit 3 GiB, the JVM options are in conf/trino/jvm.config):
+#   heap 1536 MiB (fixed: -Xms = -Xmx) + direct buffers <= 256 + metaspace <= 320
+#   + code cache <= 192 + thread stacks ~100 (they scale with the CPU count; measured on 32)
+#   + GC and JIT ~200 + tmpfs <= 64 (/tmp) + 32 (/data/trino), only when used
+#   = about 2.7 GiB of the 3 GiB limit, worst case. Measured (task 2.3): memory.peak
+#   1904 MiB after a full suite, heap 818 of 1536 MiB used, metaspace 213 MiB.
+#   Inside the heap, a query may use 640 MiB per node and 512 MiB stay as headroom for
+#   untracked allocations (conf/trino/config.properties).
+services:
+  trino:
+    extends:
+      file: compose/_common.yaml
+      service: jvm
+    # `bi` too: Superset's only data source is Trino, so `just up bi` must bring it (compose/bi.yaml).
+    profiles: [sql, bi]
+    image: ${TRINO_IMAGE:?TRINO_IMAGE is defined in versions.env}
+    # The defaults below are the stack's own budget. `just bench-scenario <4x4|4x8>` (engine lab, task 4.3) gives Trino
+    # the budget of a benchmark scenario for the duration of a round: TRINO_MEM_LIMIT and TRINO_CPUS, and the two
+    # files of conf/trino-scenario/ in place of jvm.config and config.properties (a heap of 75% of the container, and
+    # query memory per node of 50% and headroom of 25% of that heap, fixed before any run). `just up` brings the
+    # defaults back.
+    mem_limit: ${TRINO_MEM_LIMIT:-3g}
+    cpus: ${TRINO_CPUS:-0}
+    # 0 = Docker's own swap default (the stack as it was); a scenario sets it equal to the memory limit: no swap.
+    memswap_limit: ${TRINO_MEMSWAP_LIMIT:-0}
+    labels:
+      flumendata.scenario: ${BENCH_SCENARIO:-none}
+    # The image's own user (USER trino:trino, uid and gid 1000: the session 5.2-hard-2 checks them with `id` in the image),
+    # written out because scripts/check-pins.sh requires an explicit non-root user on every upstream image.
+    user: "1000:1000"
+    read_only: true
+    tmpfs:
+      # `exec`: Docker mounts a tmpfs noexec, and the JVM loads native libraries (Brotli,
+      # zstd, ...) that it unpacks into /tmp ("failed to map segment from shared object").
+      # The mount is size-capped, private to the container, and nothing from outside writes
+      # to it; the root filesystem stays read-only.
+      - /tmp:size=64m,mode=1777,exec
+      # node.data-dir (conf/trino/node.properties): owned by the image's trino user.
+      - /data/trino:size=32m,uid=1000,gid=1000,mode=0700
+    networks:
+      - default
+      - cluster
+    depends_on:
+      hive-metastore:
+        condition: service_healthy
+      storage-init:
+        condition: service_completed_successfully
+    environment:
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?run "just init" to generate secrets in .env}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?run "just init" to generate secrets in .env}
+      # internal-communication.shared-secret (conf/trino/config.properties).
+      TRINO_SHARED_SECRET: ${TRINO_SHARED_SECRET:?run "just init" to generate secrets in .env}
+    ports:
+      - "${LOCAL_BIND_ADDRESS:-127.0.0.1}:${TRINO_PORT:-8082}:8080"
+    volumes:
+      - ./conf/trino:/etc/trino:ro
+      - ${TRINO_JVM_CONFIG:-./conf/trino/jvm.config}:/etc/trino/jvm.config:ro
+      - ${TRINO_CONFIG_PROPERTIES:-./conf/trino/config.properties}:/etc/trino/config.properties:ro
+    healthcheck:
+      # The image's own check: GET /v1/info answers and "starting" is false, that is, the
+      # server finished loading its catalogs and accepts queries.
+      test: ["CMD", "/usr/lib/trino/bin/health-check"]
+      interval: 10s
+      timeout: 6s
+      retries: 6
+      start_period: 90s
+      start_interval: 3s

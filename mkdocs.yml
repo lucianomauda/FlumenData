@@ -1,7 +1,7 @@
 site_name: FlumenData
 site_description: Open Source Lakehouse Platform with Spark, Hive Metastore, and Delta Lake
 site_author: Luciano Mauda Junior
-site_url: https://www.flumendata.com
+site_url: https://lucianomauda.github.io/FlumenData/
 
 repo_name: lucianomauda/FlumenData
 repo_url: https://github.com/lucianomauda/FlumenData
@@ -10,23 +10,23 @@ edit_uri: edit/main/docs/
 theme:
   name: material
   language: en
-  logo: assets/images/flumendata-logoonly.png
-  favicon: assets/images/flumendata.ico
+  logo: assets/images/flumendata-on-dark.svg
+  favicon: assets/images/flumendata-favicon.png
+  font: false  # the fonts of the visual identity are loaded by assets/styles/brand.css
   palette:
     - scheme: default
-      primary: blue
-      accent: indigo
+      primary: custom
+      accent: custom
       toggle:
         icon: material/brightness-7
         name: Switch to dark mode
     - scheme: slate
-      primary: blue
-      accent: indigo
+      primary: custom
+      accent: custom
       toggle:
         icon: material/brightness-4
         name: Switch to light mode
   features:
-    - navigation.instant
     - navigation.tracking
     - navigation.tabs
     - navigation.sections
@@ -40,7 +40,7 @@ theme:
 plugins:
   - search
   - i18n:
-      default_language: en
+      docs_structure: suffix
       languages:
         - locale: en
           name: English
@@ -48,30 +48,53 @@ plugins:
         - locale: pt
           name: Português
           build: true
-      nav_translations:
-        pt:
-          Home: Início
-          Services: Serviços
-          Tier 0 - Foundation: Tier 0 - Fundação
-          Tier 1 - Data Platform: Tier 1 - Plataforma de Dados
-          Tier 2 - Analytics & Development: Tier 2 - Analytics & Desenvolvimento
-          Tier 3 - SQL & BI: Tier 3 - SQL & BI
-          PostgreSQL: PostgreSQL
-          MinIO: MinIO
-          Hive Metastore: Hive Metastore
-          Apache Spark: Apache Spark
-          JupyterLab: JupyterLab
-          Superset: Superset
-          Trino: Trino
-          Getting Started: Começando
-          Installation: Instalação
-          Quick Start: Início Rápido
-          Architecture: Arquitetura
-          Configuration: Configuração
-          Environment Variables: Variáveis de Ambiente
-          CLI Reference: Referência CLI
-          Development: Desenvolvimento
-          Testing: Testes
+          nav_translations:
+            Home: Início
+            Services: Serviços
+            Getting Started: Começando
+            Host Setup: Preparação do host
+            Installation: Instalação
+            Quick Start: Início Rápido
+            Architecture: Arquitetura
+            Remote Access: Acesso remoto
+            Upgrading from 1.x: Atualizando da 1.x
+            Configuration: Configuração
+            Environment Variables: Variáveis de Ambiente
+            Commands: Comandos
+            Development: Desenvolvimento
+            Testing and CI: Testes e CI
+            Roadmap: Roteiro
+            FlumenData 2.0 plan: Plano FlumenData 2.0
+            Changelog: Histórico de mudanças
+            Guides: Guias
+            Example Notebooks: Notebooks de exemplo
+            Using VS Code: Usando o VS Code
+            Cluster Size and Data Growth: Tamanho do cluster e crescimento dos dados
+            Reference: Referência
+            Compatibility: Compatibilidade
+            Known Limitations: Limitações conhecidas
+            Architecture Decisions: Decisões de Arquitetura
+            Overview: Visão geral
+            ADR-003 Spark and Delta: ADR-003 Spark e Delta
+            ADR-004 Airflow orchestration: ADR-004 Orquestração com Airflow
+            ADR-005 Compose and just: ADR-005 Compose e just
+            ADR-006 Reproducibility: ADR-006 Reprodutibilidade
+            ADR-007 Spark workers: ADR-007 Workers do Spark
+            ADR-008 Remote access: ADR-008 Acesso remoto
+            ADR-009 Engine benchmark: ADR-009 Benchmark de engines
+            ADR-010 Documentation: ADR-010 Documentação
+            Benchmark: Benchmark
+            Methodology: Metodologia
+            Add an engine: Adicionar uma engine
+
+# --strict turns these warnings into errors. Anchors that other pages (or the bootstrap
+# script) link to are set explicitly with attr_list ({#next-steps}) in both languages,
+# because the PT heading text would otherwise produce a different slug.
+validation:
+  nav:
+    omitted_files: warn
+  links:
+    anchors: warn
 
 markdown_extensions:
   - admonition
@@ -114,29 +137,55 @@ extra:
       link: https://github.com/lucianomauda
     - icon: fontawesome/brands/linkedin
       link: https://www.linkedin.com/in/lucianomaudajunior/?locale=en_US
-  version:
-    provider: mike
 
 nav:
   - Home: index.md
   - Getting Started:
+      - Host Setup: getting-started/host-setup.md
       - Installation: getting-started/installation.md
       - Quick Start: getting-started/quickstart.md
       - Architecture: getting-started/architecture.md
+      - Remote Access: getting-started/remote-access.md
+      - Upgrading from 1.x: getting-started/upgrade-from-1x.md
   - Services:
-      - Tier 0 - Foundation:
-          - PostgreSQL: services/postgres.md
-          - MinIO: services/minio.md
-      - Tier 1 - Data Platform:
-          - Hive Metastore: services/hive.md
-          - Apache Spark: services/spark.md
-      - Tier 2 - Analytics & Development:
-          - JupyterLab: services/jupyterlab.md
-      - Tier 3 - SQL & BI:
-          - Trino: services/trino.md
-          - Superset: services/superset.md
+      - RustFS: services/rustfs.md
+      - PostgreSQL: services/postgres.md
+      - Hive Metastore: services/hive.md
+      - Apache Spark: services/spark.md
+      - JupyterLab: services/jupyterlab.md
+      - Trino: services/trino.md
+      - Superset: services/superset.md
+      - Airflow: services/airflow.md
+      - Unity Catalog (experimental): services/unity-catalog.md
   - Configuration:
       - Environment Variables: configuration/environment.md
-      - CLI Reference: configuration/commands.md
+      - Commands: configuration/commands.md
+  - Guides:
+      - Example Notebooks: guides/example-notebooks.md
+      - Using VS Code: guides/vscode.md
+      - Cluster Size and Data Growth: guides/cluster-size.md
+  - Benchmark:
+      - Methodology: benchmark/methodology.md
+      - Add an engine: benchmark/add-an-engine.md
   - Development:
-      - Testing: development/testing.md
+      - Testing and CI: development/testing.md
+  - Reference:
+      - Compatibility: reference/compatibility.md
+      - Known Limitations: reference/known-limitations.md
+  - Architecture Decisions:
+      - Overview: adr/index.md
+      - ADR-001 RustFS: adr/0001-rustfs-object-storage.md
+      - ADR-002 Hive Metastore: adr/0002-hive-metastore-catalog.md
+      - ADR-003 Spark and Delta: adr/0003-spark-delta-connect.md
+      - ADR-004 Airflow orchestration: adr/0004-airflow-orchestration.md
+      - ADR-005 Compose and just: adr/0005-compose-include-profiles.md
+      - ADR-006 Reproducibility: adr/0006-reproducibility.md
+      - ADR-007 Spark workers: adr/0007-spark-workers.md
+      - ADR-008 Remote access: adr/0008-remote-access.md
+      - ADR-009 Engine benchmark: adr/0009-engine-benchmark.md
+      - ADR-010 Documentation: adr/0010-docs-mkdocs-i18n.md
+      - ADR-011 Python 3.13: adr/0011-python-313.md
+      - ADR-012 Unity Catalog: adr/0012-unity-catalog.md
+  - Roadmap:
+      - FlumenData 2.0 plan: roadmap/v2-plan.md
+      - Changelog: changelog.md

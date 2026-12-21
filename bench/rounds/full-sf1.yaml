@@ -1,0 +1,13 @@
+# The full comparison at scale factor 1: every engine, the 22 queries, three repetitions of each query in a child
+# process of its own (repetition 1 is the cold run, 2 and 3 are warm). Needs `just bench-data 1`; the Spark cluster and
+# Trino must be at the scenario's budget (`just bench-scenario <4x4|4x8>`), or the runner refuses the round.
+# timeout_s is the time one query child may run, all three repetitions together.
+description: all nine engines, 22 queries, SF1, three repetitions
+scales: [1]
+engines: [duckdb, datafusion, polars, sail, daft, pandas, spark_local, spark_connect, trino]
+queries: 1-22
+reps: 3
+timeout_s: 900
+only_scales:
+  pandas: [1]
+  daft: [1]

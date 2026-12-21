@@ -1,0 +1,7 @@
+# The build context is the repository root; send only what the Dockerfile uses.
+*
+!images/jupyter/pyproject.toml
+!images/jupyter/uv.lock
+!images/jupyter/verify-build.sh
+!images/jupyter/healthcheck.py
+!images/jupyter/entrypoint.py

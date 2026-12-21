@@ -1,0 +1,23 @@
+# yamllint configuration (plan task 1.8). Run through scripts/ci/lint.sh, which
+# lists the files.
+extends: default
+
+ignore: |
+  .trivyignore.yaml
+  .git/
+
+rules:
+  document-start: disable
+  # Long commands and URLs are normal in compose and workflow files.
+  line-length:
+    max: 200
+    level: warning
+  # "on:" is the workflow trigger key, not a boolean.
+  truthy:
+    check-keys: false
+  comments:
+    min-spaces-from-content: 1
+  comments-indentation: disable
+  indentation:
+    spaces: consistent
+    indent-sequences: consistent

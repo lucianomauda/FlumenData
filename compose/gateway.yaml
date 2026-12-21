@@ -1,0 +1,103 @@
+# Gateway (profile `gateway`, plan task 5.1, ADR-008): Caddy, the one entry the LAN sees. Image: the upstream caddy image
+# (CADDY_IMAGE in versions.env), used as is; everything FlumenData-specific is in conf/caddy (the Caddyfile, start.sh and
+# the landing page), mounted read-only. What it routes, which port does what and how it authenticates is written at the
+# top of conf/caddy/Caddyfile.
+#
+# Gateway MODE. `just gateway-on` puts two things in .env: `gateway` in COMPOSE_PROFILES and COMPOSE_FILE=
+# compose.yaml:compose/gateway-mode.yaml. The second file (the only one that is not an include) removes the published
+# ports of Superset and Airflow, turns on proxy trust in them, gives the Spark UIs the relative /spark
+# reverse-proxy URL, and adds the gateway's console origin to the CORS list of RustFS. A plain `docker compose up` honours it too, because Compose reads COMPOSE_FILE from .env.
+# scripts/check-pins.sh refuses a gateway profile without the mode file, and the reverse.
+#
+# Ports and addresses. Caddy publishes five TLS ports on GATEWAY_BIND_ADDRESS (default 127.0.0.1) and nothing else does:
+# the recommended LAN setup is GATEWAY_BIND_ADDRESS=<LAN address> with BIND_ADDRESS and LOCAL_BIND_ADDRESS left on
+# loopback (ADR-008 now has four variables). Inside the container the ports are high (8443-8447), so no capability is
+# needed: GATEWAY_PORT=443 only changes the host side.
+#
+# Networks. `default` and `cluster` (the upstreams: Spark Connect, Trino, JupyterLab, RustFS on default; the Spark
+# master UI and the History Server on cluster), `gateway` and `edge`.
+#   gateway  an internal bridge with a FIXED subnet and a fixed address for Caddy (GATEWAY_SUBNET, GATEWAY_PROXY_IP, kept out
+#            of the dynamic GATEWAY_IP_RANGE): Caddy, Superset and Airflow only (Superset and Airflow depend on caddy, so
+#            the address is taken before they join). Superset and Airflow trust X-Forwarded-For and -Proto only from that address,
+#            so another container of the client network cannot forge a client address (the login throttle) by talking
+#            to them directly. Caddy reaches them through the aliases superset-gw and airflow-gw, which exist on this
+#            network only, so its source address is always the fixed one.
+#   edge     Caddy and the test probe `gateway-probe` only (compose/tests.yaml): a client that has no route to anything
+#            but the gateway, the way a computer on the LAN has none, for tests/test_15_gateway.py.
+#
+# Certificates. `tls internal`: Caddy's own CA, root key in DATA_DIR/gateway (a bind mount owned by the host user, mode 700,
+# created by `just init`), so the root survives `just down` and `just up`; `just gateway-ca` exports the PUBLIC root certificate.
+# A certificate is issued for localhost (the server itself), gateway (the probe's name) and PUBLIC_HOST: clients type
+# PUBLIC_HOST (a DNS name, or the LAN address of the server when there is no DNS: then PUBLIC_HOST is that address, and
+# default_sni serves its certificate to a client that sends no server name).
+# GATEWAY_OWN_CERT=1 uses DATA_DIR/gateway/own-tls/cert.pem and key.pem instead (conf/caddy/start.sh).
+#
+# Authentication of the gateway user: GATEWAY_USER, GATEWAY_PASSWORD (generated into .env). start.sh turns the password
+# into a bcrypt hash for Caddy, with the pinned image's own `caddy hash-password` (no download, no volume), at every start.
+# SPARK_CONNECT_GATEWAY_TOKEN is the bearer token of Spark Connect over the gateway.
+#
+# Hardening: the host user (HOST_UID:HOST_GID, as RustFS and JupyterLab), no-new-privileges, cap_drop ALL, read-only root,
+# small tmpfs for /tmp and /config, no admin endpoint, no port below 1024. The memory limit is the plan's 128 MB.
+services:
+  caddy:
+    extends:
+      file: compose/_common.yaml
+      service: hardened
+    profiles: [gateway]
+    image: ${CADDY_IMAGE:?CADDY_IMAGE is defined in versions.env}
+    mem_limit: 128m
+    # A CPU quota: every wrong password sent to a basic-auth route costs one bcrypt check (cost 10, start.sh), and nothing
+    # throttles them. Go sizes GOMAXPROCS to the quota, so a flood from the LAN slows the gateway and nothing else.
+    # scripts/check-pins.sh requires a limit.
+    cpus: ${GATEWAY_CPUS:-1}
+    user: "${HOST_UID:?run \"just init\" to set HOST_UID in .env}:${HOST_GID:?run \"just init\" to set HOST_GID in .env}"
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+      # XDG_CONFIG_HOME of the image: Caddy keeps nothing there that must survive (no admin endpoint, no autosave).
+      - /config:size=8m,uid=${HOST_UID},gid=${HOST_GID},mode=0700
+    networks:
+      default: {}
+      cluster: {}
+      gateway:
+        ipv4_address: ${GATEWAY_PROXY_IP:-172.30.254.2}
+      edge:
+        aliases:
+          - gateway
+    environment:
+      PUBLIC_HOST: ${PUBLIC_HOST:-localhost}
+      GATEWAY_PUBLIC_PORT: ${GATEWAY_PORT:-8443}
+      GATEWAY_TRINO_PORT: ${GATEWAY_TRINO_PORT:-8444}
+      GATEWAY_S3_PORT: ${GATEWAY_S3_PORT:-8445}
+      GATEWAY_CONSOLE_PORT: ${GATEWAY_CONSOLE_PORT:-8446}
+      GATEWAY_JUPYTER_PORT: ${GATEWAY_JUPYTER_PORT:-8447}
+      GATEWAY_USER: ${GATEWAY_USER:-flumen}
+      GATEWAY_PASSWORD: ${GATEWAY_PASSWORD:?run "just init" to generate secrets in .env}
+      SPARK_CONNECT_GATEWAY_TOKEN: ${SPARK_CONNECT_GATEWAY_TOKEN:?run "just init" to generate secrets in .env}
+      GATEWAY_OWN_CERT: ${GATEWAY_OWN_CERT:-}
+    entrypoint: ["/bin/sh", "/etc/caddy/start.sh"]
+    ports:
+      - "${GATEWAY_BIND_ADDRESS:-127.0.0.1}:${GATEWAY_PORT:-8443}:8443"
+      - "${GATEWAY_BIND_ADDRESS:-127.0.0.1}:${GATEWAY_TRINO_PORT:-8444}:8444"
+      - "${GATEWAY_BIND_ADDRESS:-127.0.0.1}:${GATEWAY_S3_PORT:-8445}:8445"
+      - "${GATEWAY_BIND_ADDRESS:-127.0.0.1}:${GATEWAY_CONSOLE_PORT:-8446}:8446"
+      - "${GATEWAY_BIND_ADDRESS:-127.0.0.1}:${GATEWAY_JUPYTER_PORT:-8447}:8447"
+    volumes:
+      - ./conf/caddy:/etc/caddy:ro
+      # Caddy's data directory (the internal CA with its root key, the issued certificates) and the optional own-tls/
+      # directory. Created by `just init` (mode 700); never auto-created by Docker as root.
+      - type: bind
+        source: ${DATA_DIR:-./data}/gateway
+        target: /data
+        bind:
+          create_host_path: false
+    healthcheck:
+      # The TLS listener answers on the first port with the certificate of `localhost` and the route of /healthz is
+      # served: the configuration was accepted and a certificate exists. -k: the check runs inside the container,
+      # which does not have the root of its own CA in its trust store.
+      test: ["CMD", "curl", "-fsSk", "-o", "/dev/null", "https://localhost:8443/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+      start_interval: 2s

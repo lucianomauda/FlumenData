@@ -10,10 +10,23 @@
 *.conf text eol=lf
 *.cfg text eol=lf
 *.env text eol=lf
+.env.example text eol=lf
+*.dockerignore text eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf
+*.hcl text eol=lf
+*.toml text eol=lf
+*.lock text eol=lf
+*.json text eol=lf
+*.config text eol=lf
+*.csv text eol=lf
+*.ipynb text eol=lf
+justfile text eol=lf
+Dockerfile text eol=lf
+*.Dockerfile text eol=lf
 
-# Makefiles must use LF
-Makefile text eol=lf
-*.mk text eol=lf
+# DAGs: Airflow's DAG processor and the shell/SQL files a DAG ships are read inside Linux containers.
+dags/** text eol=lf
 
 # Documentation
 *.md text eol=lf

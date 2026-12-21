@@ -1,377 +1,267 @@
 # Architecture
 
-FlumenData implements a modern lakehouse architecture that combines the best features of data lakes and data warehouses.
+FlumenData is one Docker Compose project, `flumendata`. `compose.yaml` includes the fragments in `compose/` (database, storage, catalog, Spark, JupyterLab, pipelines, Trino, Superset, Airflow, the experimental Unity Catalog server, the engine lab and the smoke tests), shared settings live in `compose/_common.yaml`, and configuration files live in `conf/`. This page describes what runs in FlumenData 2.0.0 and how the parts connect. The decisions behind it are in the [FlumenData 2.0 plan](../roadmap/v2-plan.md) and the [ADRs](../adr/index.md).
 
 ## Overview
 
+One diagram shows everything that runs; the optional services start with their profile.
+
+### The services and how they connect
+
 ```mermaid
 graph TB
-    subgraph "Tier 1 - Data Platform"
-        SPARK[Apache Spark 4.0.1<br/>Master + 2 Workers]
-        HIVE[Hive Metastore 4.1.0<br/>Catalog Service]
+    GATEWAY["Caddy gateway<br/>TLS, login · profile gateway"]
+
+    subgraph tools["Notebooks, pipelines, BI and orchestration"]
+        PIPE["Declarative Pipelines<br/>just pipeline-run"]
+        JUPYTER["JupyterLab<br/>notebooks"]
+        SUPERSET["Superset<br/>dashboards · profile bi"]
+        AIRFLOW["Airflow<br/>scheduled jobs · profile orchestration"]
+        PROXY["Docker socket proxy<br/>profile orchestration"]
     end
 
-    subgraph "Tier 0 - Foundation"
-        POSTGRES[PostgreSQL 17.6<br/>Metadata Store]
-        MINIO[MinIO<br/>Object Storage]
+    subgraph engines["Engines"]
+        subgraph spark["Spark"]
+            CONNECT["Spark Connect<br/>entry point and driver"]
+            MASTER["Spark master"]
+            WORKERS["Spark workers<br/>1, or 2 with profile scale"]
+            HISTORY["History Server"]
+        end
+        TRINO["Trino<br/>profiles sql and bi"]
+        LAB["Engine lab runner<br/>9 engines · profile bench"]
     end
 
-    subgraph "Data Layer"
-        DELTA[Delta Lake 4.0<br/>ACID Tables]
+    subgraph foundation["Catalog and storage"]
+        HIVE["Hive Metastore<br/>catalog"]
+        RUSTFS[("RustFS · S3<br/>Delta tables, event logs")]
+        POSTGRES[("PostgreSQL<br/>metadata")]
     end
 
-    SPARK --> HIVE
-    SPARK --> DELTA
-    DELTA --> MINIO
+    GATEWAY -->|TLS, login| JUPYTER
+    GATEWAY -->|TLS, login| SUPERSET
+    GATEWAY -->|TLS, login| AIRFLOW
+    GATEWAY -->|UIs, login| MASTER
+    GATEWAY -->|login| HISTORY
+    GATEWAY -->|token| CONNECT
+    GATEWAY -->|login| TRINO
+    GATEWAY -->|S3, console| RUSTFS
+    PIPE -->|Spark Connect| CONNECT
+    JUPYTER -->|Spark Connect| CONNECT
+    JUPYTER -->|S3| RUSTFS
+    SUPERSET -->|SQL, read only| TRINO
+    SUPERSET --> POSTGRES
+    AIRFLOW -->|Spark Connect| CONNECT
+    AIRFLOW --> POSTGRES
+    AIRFLOW -->|Docker API, 4 calls| PROXY
+    PROXY -->|start, stop| LAB
+    LAB -->|S3, read only| RUSTFS
+    LAB -->|compares| CONNECT
+    LAB -->|compares| TRINO
+    CONNECT -->|asks for executors| MASTER
+    MASTER --> WORKERS
+    CONNECT <-->|tasks, results| WORKERS
+    CONNECT -->|tables| HIVE
+    CONNECT -->|S3| RUSTFS
+    WORKERS -->|S3| RUSTFS
+    HISTORY -->|S3| RUSTFS
+    TRINO -->|tables| HIVE
+    TRINO -->|S3| RUSTFS
+    HIVE -->|S3| RUSTFS
     HIVE --> POSTGRES
-    HIVE --> MINIO
-    SPARK --> MINIO
+    WORKERS ~~~ HIVE
+    MASTER ~~~ HISTORY
+
+    classDef core fill:#00D2C440,stroke:#008497,stroke-width:2px
+    classDef optional fill:#0066FF33,stroke:#0066FF,stroke-width:2px
+    classDef store fill:#9CA3AF66,stroke:#6B7280,stroke-width:2px
+    classDef layer fill:#9CA3AF14,stroke:#9CA3AF
+    classDef group fill:#00D2C414,stroke:#008497
+    class JUPYTER,CONNECT,MASTER,WORKERS,HISTORY,HIVE core
+    class PIPE,SUPERSET,AIRFLOW,PROXY,TRINO,LAB,GATEWAY optional
+    class POSTGRES,RUSTFS store
+    class tools,engines,foundation layer
+    class spark group
 ```
 
-## Architecture Layers
+Green-blue services are the core and grey ones store the data; `just up` always starts both. Blue ones are optional. An arrow goes from the service that makes a request to the one that serves it; Spark Connect and the workers talk in both directions. The initialization one-shots (`postgres-init`, `storage-init`, `superset-init`, `airflow-init`), the tests container and the data generator and loader of the engine lab (`bench-datagen`, `bench-load`) are left out; the [Components](#components) table lists them. The engine lab runner is started by Airflow through the socket proxy, or by `just bench`, and compares Spark Connect, Trino and seven engines that run inside the runner itself ([methodology](../benchmark/methodology.md)). The diagram in [Networks](#networks) shows the main networks and ports.
 
-### 1. Storage Layer (Tier 0)
+The gateway (`just gateway-on`) is the recommended way in from the LAN: the only one with TLS, and, apart from an [SSH tunnel](remote-access.md#ssh-tunnel), the only one for the endpoints without their own login (Spark UIs, Spark Connect, Trino). Services with their own login can also be published on the LAN with `BIND_ADDRESS` ([Remote access](remote-access.md), [on the LAN in plain HTTP](remote-access.md#lan)). The edge labels in this diagram are the only difference from the diagram on the Home page and in the README. The Hive Metastore is the catalog. The experimental Unity Catalog server (profile `uc`) is not in the diagram on purpose: the proof of concept ended in a no-go as the default catalog, so nothing depends on it ([Unity Catalog](../services/unity-catalog.md), [ADR-012](../adr/0012-unity-catalog.md)).
 
-#### MinIO - Object Storage
-- **Purpose**: S3-compatible object storage for all table data
-- **Technology**: MinIO (S3 API)
-- **Port**: 9000 (API), 9001 (Console)
-- **Data Format**: Parquet files organized by Delta Lake
-- **Bucket Structure**:
-  ```
-  lakehouse/
-  └── warehouse/
-      ├── database1.db/
-      │   ├── table1/
-      │   └── table2/
-      └── database2.db/
-  ```
+## Components
 
-#### PostgreSQL - Metadata Backend
-- **Purpose**: Store Hive Metastore metadata
-- **Technology**: PostgreSQL 17.6
-- **Port**: 5432
-- **Stores**:
-  - Database definitions
-  - Table schemas
-  - Partition information
-  - Column statistics
-  - Table locations (S3A paths)
+| Service | What it does | Image |
+|---|---|---|
+| `postgres` | The relational store; it holds the Hive Metastore database, with `bi` Superset's, with `orchestration` Airflow's and, for the experimental `uc` profile, the `unitycatalog` database (created on every `just up`). One database and one role per service | pulled, pinned by digest |
+| `postgres-init` | One-shot: creates the missing roles and databases and sets the role passwords from `.env`, on every `just up` | the PostgreSQL image |
+| `rustfs` | S3-compatible object storage: Delta tables, Spark event logs and the buckets `lakehouse`, `storage`, `spark-events` and `bench` | pulled, pinned by digest |
+| `storage-init` | One-shot: creates the buckets and the least-privilege workload user that every other service uses instead of the RustFS root account | the RustFS image |
+| `hive-metastore` | The catalog (databases, tables, locations), stored in PostgreSQL. Spark talks to it through the Hive client shim pinned in `versions.env` | built locally |
+| `spark-master` | The Spark standalone master and its UI | built locally |
+| `spark-worker-1` | A worker that offers one executor's memory; runs the executors | built locally |
+| `spark-worker-2` | A second worker, profile `scale`; inactive by default | built locally |
+| `spark-connect` | The Spark Connect server: the single entry point for clients and the driver through which clients write shared Delta tables | built locally |
+| `spark-history` | The History Server, reading the event logs from `s3a://spark-events/` | built locally |
+| `jupyterlab` | JupyterLab with the PySpark client (no Java, no Spark distribution): notebooks run in its kernels and talk to Spark Connect. Password login, port on `BIND_ADDRESS`; the examples are mounted read-only and your own notebooks live in `DATA_DIR/notebooks` | built locally |
+| `pipeline` | One-shot, profile `pipeline`, run only by `just pipeline-run` and `just pipeline-dry-run`: the Spark Declarative Pipelines client, which talks to Spark Connect | built locally (the Spark image) |
+| `trino` | Profiles `sql` and `bi`: the SQL engine over the same Delta tables, through the metastore and RustFS; on both networks, published on `LOCAL_BIND_ADDRESS` ([Trino](../services/trino.md)) | pulled, pinned by digest |
+| `superset-init`, `superset` | Profile `bi`: the one-shot that prepares Superset's database and provisions the connection, and the BI server, which reads only through Trino's read-only catalogs; port on `BIND_ADDRESS` ([Superset](../services/superset.md)) | built locally |
+| `airflow-init`, `airflow` | Profile `orchestration`: the one-shot that migrates Airflow's database, creates the `admin` user and the pool `fd_writer`, and the orchestrator, one container with the api-server, scheduler, DAG processor and triggerer (LocalExecutor), which reaches Spark through Spark Connect; port on `BIND_ADDRESS` ([Airflow](../services/airflow.md)) | built locally |
+| `unity-catalog` | Profile `uc`, experimental and off by default: the Unity Catalog OSS REST server, with its metadata in PostgreSQL and its managed tables on RustFS. On the `cluster` network only, never published, not routed by the gateway, no authentication; only Spark uses it, and Trino and Superset cannot read it ([Unity Catalog](../services/unity-catalog.md), [ADR-012](../adr/0012-unity-catalog.md)) | built locally |
+| `docker-socket-proxy` | Profile `orchestration`: the only service that mounts the Docker socket (read-only); it lets Airflow start, inspect, stop and read the log of two containers, the benchmark runners `flumendata-bench-runner-1` and `flumendata-bench-runner-2-1`, and refuses everything else; on the `internal` network only, no published port ([Airflow](../services/airflow.md#docker-proxy)) | pulled, pinned by digest |
+| `caddy` | Profile `gateway`: the gateway, the one TLS entry from the LAN (`just gateway-on`). It publishes five ports on `GATEWAY_BIND_ADDRESS`, authenticates the Spark UIs, Trino and Spark Connect, and proxies Superset, Airflow, JupyterLab and RustFS to their own logins. Configuration in `conf/caddy/`, 128 MB ([Remote Access](remote-access.md#gateway)) | pulled, pinned by digest |
+| `gateway-probe` | Profile `test`, started only by `just test` and only when `caddy` is running (`scripts/gateway-probe.sh`): a client on the `edge` network that runs `tests/test_15_gateway.py` and nothing else | built locally (the tests image) |
+| `bench-datagen` | One-shot, profile `bench`, run only by `just bench-data`: generates the TPC-H derived Parquet files, uploads them to the bucket `bench` of RustFS and registers them as external tables in the metastore (through Spark Connect). Client network only | built locally (the engine-lab image) |
+| `bench-runner`, `bench-runner-2` | Profile `bench`, never started by `just up`: the runner of the scenario `4x4` (4 CPUs, 4 GiB) and of `4x8` (4 CPUs, 8 GiB). It runs a round of nine engines under one budget, with a read-only S3 key and no other secret. `just bench-create` creates it and the benchmark DAG starts it; `just bench` runs it once with `docker compose run`. Idle, it does not exist as a running container ([Methodology](../benchmark/methodology.md)) | built locally (the engine-lab image) |
+| `bench-load` | One-shot, profile `bench`, run by `just bench`, `just bench-load` and `just bench-export`: reads the results volume and merges the rows into the Delta table `bench.results` through Spark Connect. The benchmark DAG does not start it: its last task, `load_results`, does the same inside Airflow's task process, importing `flumendata_bench.load` from the read-only mount | built locally (the engine-lab image) |
+| `tests` | The smoke tests, profile `test`, run on demand only by `just test`, its Compose equivalent or the [quickstart](quickstart.md) client, exactly as written | built locally |
 
-### 2. Metadata Layer (Tier 1)
+Spark Connect is where every client writes shared tables, and it stays the main writer. Delta 4.5 commits to S3 with a conditional create that RustFS enforces, so a colliding commit is refused and retried instead of lost, whether the other writer is a second Spark driver or Trino. A table written by Spark and Trino at the same time was tested and lost no commit; `UPDATE`, `DELETE` and `MERGE` can fail with a conflict error that you run again ([Apache Spark](../services/spark.md#two-rules), [ADR-003](../adr/0003-spark-delta-connect.md#amendment-2026-12-15)). Every writer other than Spark Connect and Trino, a second Spark driver included, writes a shared table only when nothing else writes it. The cost of the single entry point is that its memory is shared by every session; see [Known Limitations](../reference/known-limitations.md#local-data). The pinned version of every component is in the [compatibility matrix](../reference/compatibility.md).
 
-#### Hive Metastore
-- **Purpose**: Centralized catalog for lakehouse
-- **Technology**: Apache Hive 4.1.0 (standalone metastore)
-- **Port**: 9083 (Thrift)
-- **Architecture**:
-  - Thrift service for metadata API
-  - 2-level namespace: `database.table`
-  - Metadata stored in PostgreSQL
-  - Compatible with Spark, Trino, Presto
-- **Key Features**:
-  - ACID transaction metadata
-  - Schema evolution tracking
-  - Partition management
-  - Statistics storage
+## Networks
 
-### 3. Compute Layer (Tier 1)
-
-#### Apache Spark Cluster
-- **Purpose**: Distributed query and processing engine
-- **Technology**: Apache Spark 4.0.1
-- **Ports**: 7077 (Master), 8080 (UI)
-- **Components**:
-  - **Master Node**: Job coordination and scheduling
-  - **Worker Nodes** (x2): Task execution
-    - 2 CPU cores per worker
-    - 2 GB memory per worker
-
-### 4. Table Format Layer
-
-#### Delta Lake
-- **Purpose**: ACID table format with time travel
-- **Technology**: Delta Lake 4.0
-- **Features**:
-  - ACID transactions
-  - Schema evolution
-  - Time travel
-  - Audit history
-  - Unified batch/streaming
-- **Structure**:
-  ```
-  table/
-  ├── _delta_log/
-  │   ├── 00000000000000000000.json
-  │   ├── 00000000000000000001.json
-  │   └── _last_checkpoint
-  └── part-*.parquet
-  ```
-
-## Data Flow
-
-### 1. Write Path
+The stack has two bridge networks, a third one while the `orchestration` profile is up and two more while the `gateway` profile is up. The split is a segmentation boundary: a client container cannot reach the metastore or Spark's internal RPC because it has no route to them, not because a firewall rule says no.
 
 ```mermaid
-sequenceDiagram
-    participant User
-    participant Spark
-    participant Hive
-    participant Postgres
-    participant Delta
-    participant MinIO
+graph TB
+    U[Client: PySpark shell, tests, browser]
 
-    User->>Spark: CREATE TABLE / INSERT
-    Spark->>Hive: Register metadata
-    Hive->>Postgres: Store schema
-    Spark->>Delta: Write data + transaction log
-    Delta->>MinIO: Store Parquet files
-    MinIO-->>Delta: Confirm write
-    Delta-->>Spark: Transaction complete
-    Spark-->>User: Success
+    subgraph both["Both networks"]
+        SC[spark-connect :15002]
+        S3[(rustfs :9000 :9001)]
+        PG[(postgres :5432)]
+        TR[trino :8080 - profiles sql and bi]
+    end
+
+    subgraph cluster["cluster network - the engine"]
+        SM[spark-master]
+        W1[spark-worker-1]
+        W2[spark-worker-2 - profile scale]
+        HS[spark-history]
+        HMS[hive-metastore :9083]
+        UC[unity-catalog :8080 - profile uc, experimental]
+    end
+
+    JL[jupyterlab :8888 - client network]
+    SS[superset :8088 - client network, profile bi]
+    AF[airflow :8085 - client network and internal network, profile orchestration]
+    PX[docker-socket-proxy - internal network only, profile orchestration]
+    BR[bench-runner and bench-runner-2 - client network, profile bench]
+
+    U -->|Spark Connect| SC
+    U -->|S3 API| S3
+    U -->|browser or VS Code, password| JL
+    U -->|browser, password| SS
+    U -->|browser, password| AF
+    U -->|SQL client, no password| TR
+    JL -->|Spark Connect| SC
+    JL -->|S3 API| S3
+    AF -->|Spark Connect| SC
+    AF --> PG
+    AF -->|4 calls on the two runners| PX
+    BR -->|S3 API, read only key| S3
+    BR -->|Spark Connect| SC
+    BR -->|SQL, no password| TR
+    SS -->|SQL, read only| TR
+    SS --> PG
+    TR --> HMS
+    TR --> S3
+    SC --> SM
+    SM --> W1
+    SM --> W2
+    SC --> HMS
+    SC -->|REST, profile uc| UC
+    UC --> PG
+    UC --> S3
+    HMS --> PG
+    HMS --> S3
+    W1 --> S3
+    W2 --> S3
+    SC --> S3
+    HS --> S3
+    PGI[postgres-init] -.-> PG
+    SI[storage-init] -.-> S3
 ```
 
-**Steps:**
-1. User submits SQL query to Spark
-2. Spark contacts Hive Metastore for table metadata
-3. Hive stores/updates schema in PostgreSQL
-4. Spark writes data using Delta Lake format
-5. Delta Lake writes Parquet files to MinIO
-6. Delta Lake commits transaction log
-7. Success returned to user
+| Network | Compose name | Who is on it | What travels on it |
+|---|---|---|---|
+| `default` | `flumendata_net` | `spark-connect`, `rustfs`, `postgres`, `trino`, the one-shots, and every client container (`jupyterlab`, `superset`, `airflow`, the benchmark containers `bench-runner`, `bench-runner-2`, `bench-load` and `bench-datagen` while they exist, and `tests` and `pipeline` when they run) | Spark Connect (15002), the S3 API (9000), SQL to Trino (8080) and PostgreSQL logins |
+| `cluster` | `flumendata_cluster` | `hive-metastore`, every Spark role, `trino`, `rustfs`, `postgres` and `unity-catalog` (profile `uc`) | Hive Metastore Thrift (9083), the Unity Catalog REST API (8080, profile `uc`), Spark RPC (master 7077, workers, executors, the driver on 7078 and its block manager on 7079) and the Spark UIs |
+| `internal` | `flumendata_internal` | `airflow` and `docker-socket-proxy`, nothing else (profile `orchestration`) | The Docker API calls that the benchmark DAG sends through the proxy (port 2375, not published) |
+| `gateway` | `flumendata_gateway` | `caddy`, `superset` and `airflow`, nothing else (profile `gateway`, gateway mode) | The traffic of the gateway to Superset (8088) and Airflow (8080), under the aliases `superset-gw` and `airflow-gw`; a fixed subnet and a fixed address for `caddy` |
+| `edge` | `flumendata_edge` | `caddy` and the test probe `gateway-probe`, nothing else (profile `gateway`) | The LAN-like side: a client here has a route to the gateway and to nothing else (`tests/test_15_gateway.py`) |
 
-### 2. Read Path
+- `spark-connect` is the only Spark role on both networks. Clients reach it on `default`; the executors reach its driver on `cluster` through the alias `spark-driver`, to which the driver's RPC and block-manager ports are bound, so those ports are not reachable from the client side.
+- `rustfs` and `postgres` are on both networks because both sides use them (clients read S3 and log in to PostgreSQL; the metastore and Spark use them as backends).
+- `hive-metastore` is on `cluster` only and its port 9083 is never published. PostgreSQL's 5432 is never published either; use `just psql`.
+- `unity-catalog` (profile `uc`) is on `cluster` only, like `hive-metastore`, and its port 8080 is never published. Spark reaches it from there; a client container has no route to it.
+- The benchmark containers are on `default` only, publish nothing and have no route to the metastore or to Spark's internal RPC. Like every client container they reach Spark Connect and Trino, which have no authentication of their own, and that is a recorded condition ([Compatibility, H11](../reference/compatibility.md)).
+- `internal` is a Compose `internal: true` network: it has no route to the internet, and only `airflow` and `docker-socket-proxy` are on it, so JupyterLab, Superset and your notebooks cannot reach the proxy ([Airflow](../services/airflow.md#docker-proxy)).
+- `caddy` is on `default` and `cluster` (to reach every upstream: Spark Connect, Trino, JupyterLab and RustFS on `default`, the Spark master UI and the History Server on `cluster`), on `gateway` and on `edge`. Superset and Airflow join `gateway` only in gateway mode, and trust the forwarded client address from the fixed address of `caddy` on it and from nowhere else ([ADR-008](../adr/0008-remote-access.md)).
+- Only the endpoints in [Remote Access](remote-access.md) are published to the host.
 
-```mermaid
-sequenceDiagram
-    participant User
-    participant Spark
-    participant Hive
-    participant Postgres
-    participant Delta
-    participant MinIO
+!!! warning "`default` and `cluster` have outbound internet access"
+    Neither of these two networks is `internal`: Docker cannot publish a port from a container whose networks are all internal, and the Spark UIs publish one. Every container on them, including executors that run your code, can therefore open outbound connections. Nothing in the stack downloads anything at runtime, but the network does not prevent it. Closing that path means an egress filter on the host, which is outside the Compose files. There is no egress filter today, and none is planned.
 
-    User->>Spark: SELECT query
-    Spark->>Hive: Get table metadata
-    Hive->>Postgres: Fetch schema
-    Postgres-->>Hive: Return schema
-    Hive-->>Spark: Table metadata
-    Spark->>Delta: Plan query
-    Delta->>MinIO: Read Parquet files
-    MinIO-->>Delta: Return data
-    Delta-->>Spark: Data + stats
-    Spark-->>User: Query results
-```
+## Start-up order
 
-**Steps:**
-1. User submits SELECT query to Spark
-2. Spark requests table metadata from Hive
-3. Hive retrieves schema from PostgreSQL
-4. Spark uses Delta Lake to plan optimal read
-5. Delta Lake reads transaction log from MinIO
-6. Delta Lake performs partition pruning
-7. Only required Parquet files are read
-8. Results returned to user
+`just up` ends with `docker compose up -d --wait`. Compose can only wait for a stack that expresses readiness, so every long-running service has a healthcheck that reports real readiness, and the initialization work is done by one-shot services that other services depend on with `condition: service_completed_successfully`:
 
-## Component Interactions
+1. `postgres` becomes healthy, then `postgres-init` runs and exits 0.
+2. `rustfs` becomes healthy, then `storage-init` runs and exits 0.
+3. `hive-metastore` starts after both one-shots. Its entrypoint runs `schematool -initOrUpgradeSchema` on every start, which creates the schema, upgrades it or does nothing, so a restart never recreates it; then it serves.
+4. `spark-master` becomes healthy, then `spark-worker-1`.
+5. `spark-connect` starts after the master, the worker, the metastore and `storage-init` are healthy or finished. `spark-history` needs `storage-init`.
+6. With `sql` or `bi`, `trino` starts once the metastore is healthy and `storage-init` has finished.
+7. With `bi`, `superset-init` runs after `postgres-init`, a healthy `postgres` and a healthy `trino`, and `superset` starts after it exits 0.
+8. With `orchestration`, `airflow-init` runs after `postgres-init` and a healthy `postgres`, and `airflow` starts after it exits 0 and after `docker-socket-proxy` has started (it does not wait for the proxy to be healthy: only the benchmark DAG needs it). Airflow does not wait for Spark Connect. `just up` returns when both are healthy, but right after a cold start a task that runs again by itself can start before Spark Connect is ready.
 
-### Spark ↔ Hive Metastore
-- **Protocol**: Thrift (port 9083)
-- **Purpose**:
-  - Table creation/deletion
-  - Schema evolution
-  - Partition management
-  - Statistics collection
+`--wait` returns when every long-running service is healthy and every one-shot has exited with status 0, and fails otherwise (see `WAIT_TIMEOUT` in [Installation](installation.md)). Running `just up` again on a running stack re-runs the one-shots, which are idempotent. A Spark Connect session that exists while the master restarts loses its executors: after the master restarts for any reason, restart the driver too with `docker compose restart spark-connect`.
 
-### Spark ↔ MinIO
-- **Protocol**: S3A (HTTP on port 9000)
-- **Purpose**:
-  - Read/write Parquet files
-  - Read Delta transaction logs
-  - List partitions
+## Where the data lives
 
-### Hive ↔ PostgreSQL
-- **Protocol**: JDBC
-- **Purpose**:
-  - Store table metadata
-  - Schema versioning
-  - Partition tracking
+| What | Where | Notes |
+|---|---|---|
+| Object data: tables, event logs, every bucket | `DATA_DIR/rustfs` on the host (bind mount) | Owned by `HOST_UID` and `HOST_GID`; mode 700; created by `just init` |
+| Your notebooks (and JupyterLab's own state under `.jupyter-state/`) | `DATA_DIR/notebooks` on the host (bind mount) | Owned by `HOST_UID` and `HOST_GID`; mode 700; created by `just init`. The examples are in the repository (`notebooks/examples`), mounted read-only |
+| PostgreSQL cluster | Named volume `postgres-data` (`flumendata_postgres-data`) | Owned by the image's PostgreSQL user, so it is a volume and not a path under `DATA_DIR` |
+| Spark logs, worker directories, shuffle and spill (`spark.local.dir`), S3A upload buffers, Spark Connect upload staging | A named volume per Spark service on `/opt/spark/work-dir`: `spark-master-work`, `spark-worker-1-work`, `spark-worker-2-work`, `spark-connect-work` and `spark-history-work` | On disk, never on tmpfs; the Spark Connect staging directory is cleared at every start |
+| Airflow's task logs | Named volume `airflow-logs` (`flumendata_airflow-logs`) | Files older than `AIRFLOW_LOG_RETENTION_DAYS` are deleted; the history of the runs, the users and the connections are in the `airflow` database of PostgreSQL. Your DAG files are in `dags/` of the repository, mounted read-only |
+| Scratch space of each container | A size-capped `tmpfs` at `/tmp` | Gone when the container stops |
+| The gateway's certificate authority and own certificate | `DATA_DIR/gateway` on the host (bind mount) | Created by `just init`; holds the CA root key of the gateway and, in own-certificate mode, `own-tls/` |
+| Hive Metastore | Nothing on disk | Stateless; its schema is in PostgreSQL |
 
-### Delta Lake ↔ MinIO
-- **Protocol**: S3A
-- **Purpose**:
-  - ACID transaction logs
-  - Parquet data files
-  - Checkpoint files
+`just down` keeps all of it. `just clean --data` deletes every named volume of the project (the PostgreSQL volume, the benchmark results and data, the Airflow logs and the Spark work directories; the prompt lists them), `DATA_DIR/rustfs`, `DATA_DIR/gateway` (the CA, so clients must trust the new one) and **your notebooks** in `DATA_DIR/notebooks`, after you type the path. PostgreSQL, the benchmark results and the Airflow logs cannot be rebuilt; the rest (the Spark work directories, the staged benchmark data and the benchmark scratch volumes) can.
 
-## Deployment Architecture
+## Profiles
 
-### Docker Compose Tiers
+A plain `just up` starts the core. Optional components are Compose profiles, listed in `compose.yaml`:
 
-**Tier 0 (Foundation):**
-```yaml
-postgres:      # Metadata backend
-minio:         # Object storage
-```
+| Profile | Meaning |
+|---|---|
+| `scale` | `spark-worker-2`, the second worker (`just up scale`, or `just scale-on` and `just scale-off` on a running stack) |
+| `pipeline` | The pipeline client, run by `just pipeline-run`. Never enabled for `up`: the recipe refuses it |
+| `test` | The smoke-test container. Never enabled for `up`: `just test`, its Compose equivalent or the quickstart client runs it on demand, exactly as written, with no extra `run` flags |
+| `sql`, `bi` | `sql`: Trino. `bi`: Superset (`superset-init`, `superset`), and it brings Trino by itself, the one service that lists two profiles (`just up bi`) |
+| `orchestration` | Airflow (`airflow-init`, `airflow`) and `docker-socket-proxy`: `just up orchestration` |
+| `bench` | The engine lab: the data generator (`bench-datagen`), the two runners (`bench-runner`, `bench-runner-2`) and the loader (`bench-load`). Never enabled for `up`: `just bench-data`, `just bench`, `just bench-create` and `just bench-load` handle them, and the benchmark DAG starts a runner that `just bench-create` made |
+| `gateway` | `caddy`, the TLS gateway: `just gateway-on` writes it into `COMPOSE_PROFILES` together with the gateway mode file (`COMPOSE_FILE`), and `just up` then starts it |
+| `uc` | The experimental Unity Catalog server (`unity-catalog`), off by default: `just up uc` ([Unity Catalog](../services/unity-catalog.md)) |
 
-**Tier 1 (Data Platform):**
-```yaml
-hive-metastore:   # Catalog service
-spark-master:     # Spark coordinator
-spark-worker1:    # Spark executor
-spark-worker2:    # Spark executor
-```
+You can also set `COMPOSE_PROFILES` in `.env` to start a set of profiles with every `just up`.
 
-**Tier 2 (Analytics & Development):**
-```yaml
-jupyterlab:    # PySpark workspace
-```
+## Images
 
-**Tier 3 (SQL & BI):**
-```yaml
-trino:         # Distributed SQL engine
-superset:      # BI dashboards
-```
+The stack runs two kinds of images, and `compose.yaml` never uses a floating tag:
 
-### Startup Dependencies
+- **Built locally** by `docker buildx bake` through `just build` (and by `just up` for the stack images, and `just test` for the tests image): `flumendata.local/hive`, `flumendata.local/spark`, `flumendata.local/jupyter`, `flumendata.local/superset` (profile `bi`), `flumendata.local/airflow` (profile `orchestration`), `flumendata.local/bench` (profile `bench`, the engine lab) and `flumendata.local/tests`. Compose runs them with `pull_policy: never`, so it never looks for them in a registry. Their base images are pinned by digest, every JAR and binary is checksum-verified during the build, and Python dependencies come from `uv.lock` files with hashes.
+- **Pulled** from a registry by tag and digest, exactly as written in `versions.env`: PostgreSQL, RustFS, Trino (profiles `sql` and `bi`) and the Docker socket proxy (profile `orchestration`).
 
-```mermaid
-graph TD
-    T0[Tier 0 Services] --> POSTGRES[PostgreSQL]
-    T0 --> MINIO[MinIO]
+Every version, digest and checksum lives only in `versions.env`; the [compatibility matrix](../reference/compatibility.md) lists them. See [ADR-005](../adr/0005-compose-include-profiles.md) for the Compose layout and [ADR-006](../adr/0006-reproducibility.md) for the pinning rules.
 
-    POSTGRES --> HIVE[Hive Metastore]
-    MINIO --> HIVE
+## Configuration and memory
 
-    HIVE --> SPARK_MASTER[Spark Master]
-    SPARK_MASTER --> SPARK_W1[Spark Worker 1]
-    SPARK_MASTER --> SPARK_W2[Spark Worker 2]
+Configuration files under `conf/` (`conf/hive`, `conf/spark`, `conf/postgres`, `conf/jupyter`, `conf/trino`, `conf/superset`, `conf/airflow`) are mounted read-only into the containers, so an edit takes effect when the service restarts (`docker compose restart <service>`), with no rebuild. The files must be world-readable; `just init` and `just up` check that. Settings that depend on the host (ports, memory, bind addresses) come from `.env`; secrets reach each service only as environment variables of that service.
 
-    style T0 fill:#e1f5ff
-    style HIVE fill:#fff4e1
-    style SPARK_MASTER fill:#fff4e1
-```
+Every service has a memory limit, and the default profile set fits a 16 GB host. The limits, the measured use and the recommended combinations are in [Host setup](host-setup.md#memory-and-profiles); the sizing rule for the Spark workers is in [Environment Variables](../configuration/environment.md) and [ADR-007](../adr/0007-spark-workers.md).
 
-### Health Check Chain
-
-All services have health checks to ensure proper startup:
-
-1. **PostgreSQL**: `pg_isready` command
-2. **MinIO**: HTTP GET on `/minio/health/live`
-3. **Hive Metastore**: Process check `pgrep -f HiveMetaStore`
-4. **Spark Master**: HTTP GET on port 8080
-5. **Spark Workers**: Check Master UI accessibility
-
-## Network Architecture
-
-### Container Network
-All services run on the same Docker network (`tier0_network` and `tier1_network`):
-
-- **DNS**: Container names resolve to IP addresses
-- **Internal Communication**: No encryption (TLS optional)
-- **External Access**: Only selected ports exposed to host
-
-### Port Mapping
-
-| Service | Internal Port | External Port | Protocol |
-| Service | Host Port | Container Port | Protocol |
-|---------|-----------|----------------|----------|
-| PostgreSQL | 5432 | 5432 | TCP |
-| MinIO API | 9000 | 9000 | HTTP |
-| MinIO Console | 9001 | 9001 | HTTP |
-| Hive Metastore | 9083 | 9083 | Thrift |
-| Spark Master | 7077 | 7077 | RPC |
-| Spark Master UI | 8080 | 8080 | HTTP |
-| JupyterLab | 8888 | 8888 | HTTP |
-| Trino | ${TRINO_PORT:-8082} | 8080 | HTTP |
-| Superset | ${SUPERSET_PORT:-8088} | 8088 | HTTP |
-
-## Storage Architecture
-
-### Bind Mounts (User-Accessible Data)
-
-**Critical data directories mounted from `${DATA_DIR}`:**
-```
-${DATA_DIR}/minio/            # MinIO lakehouse storage (can grow to TBs)
-  ├── lakehouse/              # Delta Lake tables
-  └── storage/                # Staging bucket
-${DATA_DIR}/notebooks/        # JupyterLab notebooks (version control this!)
-```
-
-These directories are on your host filesystem and can be:
-- Backed up easily
-- Accessed from Windows Explorer (if using WSL)
-- Version controlled (especially notebooks/)
-
-### Docker Volumes (Internal Data)
-
-**Tier 0 Volumes:**
-```
-postgres_data    # PostgreSQL database files (Hive metadata)
-```
-
-**Tier 1 Volumes:**
-```
-spark_conf       # Spark configuration
-spark_ivy        # JAR dependency cache
-spark_work       # Spark work directory
-spark_logs       # Spark logs
-```
-
-**Tier 3 Volumes:**
-```
-flumen_superset_home       # Superset dashboards, uploads, config
-```
-
-### Data Retention
-
-- **Delta Lake**: Configurable retention (default 30 days)
-- **Hive Metadata**: Retained indefinitely in PostgreSQL
-- **Spark Logs**: Retained in volume (manual cleanup)
-- **MinIO Objects**: Retained until explicitly deleted
-
-## Scalability Considerations
-
-### Current Setup
-- 1 Spark Master
-- 2 Spark Workers
-- 1 Hive Metastore instance
-- Single-node PostgreSQL
-
-### Future Scaling Options
-1. **Add more Spark Workers**: Scale compute horizontally
-2. **Partition tables**: Improve query performance
-3. **PostgreSQL High Availability**: Primary + replica
-4. **Multiple Hive Metastore instances**: Load balancing
-5. **Distributed MinIO**: Multi-node object storage
-
-## Security Architecture
-
-### Current Security
-- **No encryption**: Internal communication unencrypted
-- **Basic authentication**: MinIO username/password
-- **Docker network isolation**: Services isolated from host network
-- **No TLS**: HTTP only for web interfaces
-
-### Production Considerations
-- Enable TLS for all services
-- Use secrets management (HashiCorp Vault, AWS Secrets Manager)
-- Implement network policies
-- Enable audit logging
-- Use RBAC for access control
-
-## High Availability
-
-Current setup is **not high-available** - suitable for development only.
-
-For production:
-- PostgreSQL: Primary-replica setup with automatic failover
-- Hive Metastore: Multiple instances behind load balancer
-- MinIO: Distributed mode with erasure coding
-- Spark: Multiple masters in HA mode
-
-## Next Steps
-
-- [Installation Guide](installation.md) - Deploy FlumenData
-- [Quick Start](quickstart.md) - Create your first table
-- [Configuration](../configuration/environment.md) - Customize the setup
+The engine lab has its own budget, a total of CPUs and memory per scenario (`4x4` and `4x8`), and a round is run on demand, one scenario at a time. It is intended for 16 GB hosts and was measured on a 24 GiB host: in the reference rounds the whole VM used at most 11339 MiB at `4x4` (through the Airflow DAG) and 14325 MiB at `4x8` (with `just bench`), of 24445 MiB. It has not been run on a real 16 GB host, and `4x8` needs a host of about 24 GB. The measured figures per service are in the [plan](../roadmap/v2-plan.md#41-services-profiles-and-memory-budget) and the rules in the [methodology](../benchmark/methodology.md#scenarios).

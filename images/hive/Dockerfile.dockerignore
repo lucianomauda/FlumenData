@@ -1,0 +1,7 @@
+# The build context is the repository root; send only what the Dockerfile uses.
+*
+!images/hive/entrypoint.sh
+!images/hive/healthcheck.sh
+!conf/hive/core-site.xml
+!conf/hive/metastore-site.xml
+!images/hive/verify-classes.sh

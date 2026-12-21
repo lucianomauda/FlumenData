@@ -1,0 +1,109 @@
+# PostgreSQL (core), the image pinned as POSTGRES_IMAGE. One server, one
+# database + one role per service: metastore, superset, airflow and unitycatalog
+# (the last one for the proof of concept of the `uc` profile).
+#
+# - Not published to the host: services reach it as postgres:5432 on the stack
+#   network; humans use `just psql`.
+# - Roles and databases are created and kept in line with .env by the one-shot
+#   `postgres-init` on EVERY `up` (it is idempotent), so changing a service
+#   password in .env and running `just up` is enough. The service passwords are
+#   visible only to postgres-init, never to the postgres service itself.
+# - The data volume is mounted at /var/lib/postgresql (the image's layout keeps
+#   the cluster in a version subdirectory below it, which lets a future major
+#   upgrade with pg_upgrade --link see old and new data under one mount).
+# - It is a named volume, not a bind mount under DATA_DIR: the files belong to
+#   the image's postgres user (uid 999), so a bind mount would put files in
+#   DATA_DIR that the host user cannot delete.
+# - Authentication: the image trusts local socket and loopback connections
+#   inside the container (needed by its own init) and requires scram-sha-256
+#   from every other client, i.e. from other containers.
+services:
+  postgres:
+    extends:
+      file: compose/_common.yaml
+      service: base
+    image: ${POSTGRES_IMAGE:?POSTGRES_IMAGE is defined in versions.env}
+    mem_limit: 512m
+    # The entrypoint needs these to chown the data directory and drop to the
+    # postgres user with gosu; everything else is dropped.
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+    read_only: true
+    tmpfs:
+      - /var/run/postgresql
+      - /tmp
+    # Client network (service logins) and cluster network (the Hive Metastore).
+    networks:
+      - default
+      - cluster
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run "just init" to generate secrets in .env}
+      POSTGRES_DB: postgres
+    # Sized for the 512 MB limit; scram-sha-256 is already the image default.
+    command:
+      - postgres
+      - -c
+      - shared_buffers=128MB
+      - -c
+      - effective_cache_size=256MB
+      - -c
+      - max_connections=100
+      - -c
+      - work_mem=4MB
+      - -c
+      - maintenance_work_mem=64MB
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      # Over TCP on purpose: while the entrypoint runs its first-start init,
+      # a temporary server listens on the socket only, and it must not count
+      # as healthy.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5432 -U \"$$POSTGRES_USER\" -d postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+      start_interval: 2s
+
+  # One-shot: creates the missing roles and databases, converges the role
+  # passwords with .env and tightens privileges (conf/postgres/init-databases.sql).
+  # Runs on every `up`; exits 0 when done. Services that need a database gate on
+  # it with `condition: service_completed_successfully`.
+  postgres-init:
+    extends:
+      file: compose/_common.yaml
+      service: hardened
+    image: ${POSTGRES_IMAGE:?POSTGRES_IMAGE is defined in versions.env}
+    mem_limit: 128m
+    restart: "no"
+    user: "65534:65534"
+    read_only: true
+    tmpfs:
+      - /tmp
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGUSER: ${POSTGRES_USER:-postgres}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?run "just init" to generate secrets in .env}
+      PGDATABASE: postgres
+      # Read by the SQL script with \getenv, never passed on a command line.
+      METASTORE_DB_PASSWORD: ${METASTORE_DB_PASSWORD:?run "just init" to generate secrets in .env}
+      SUPERSET_DB_PASSWORD: ${SUPERSET_DB_PASSWORD:?run "just init" to generate secrets in .env}
+      AIRFLOW_DB_PASSWORD: ${AIRFLOW_DB_PASSWORD:?run "just init" to generate secrets in .env}
+      UC_DB_PASSWORD: ${UC_DB_PASSWORD:?run "just init" to generate secrets in .env}
+    entrypoint: ["psql", "-X", "-v", "ON_ERROR_STOP=1", "-f", "/init/init-databases.sql"]
+    volumes:
+      - ./conf/postgres/init-databases.sql:/init/init-databases.sql:ro
+
+volumes:
+  postgres-data:

@@ -1,476 +1,99 @@
 # JupyterLab
 
-JupyterLab serves as the interactive development environment for FlumenData, providing notebooks, data exploration, and direct integration with the Spark cluster.
+JupyterLab is the notebook client of the stack. One image, `flumendata.local/jupyter:<SPARK_VERSION>`, built by `just build` from `images/jupyter`, runs it. It is a lean client: the notebooks send their work to the cluster through Spark Connect and read and write S3 with the workload key. The authentication decision is in [ADR-008](../adr/0008-remote-access.md) and the write rule for shared tables in [ADR-003](../adr/0003-spark-delta-connect.md).
 
-## Overview
+## Opening it {#opening}
 
-**Image**: `flumendata/jupyterlab:spark-4.0.1` (custom built)
-**Base**: `jupyter/scipy-notebook:python-3.10`
-**Port**: 8888 (Web UI)
-**Python**: 3.10
-**PySpark**: 4.0.1 (matches cluster)
-**Delta Lake**: 4.0.0 (matches cluster)
+| Aspect | Value |
+|---|---|
+| URL | `http://localhost:8888` on the host that runs the stack |
+| Port | 8888 (`JUPYTER_PORT`) |
+| Published on | `BIND_ADDRESS` (`127.0.0.1` by default): JupyterLab authenticates by itself, so it follows the rule of the services with native authentication |
+| Networks | The client network only; it has no route to the Hive Metastore or to Spark RPC |
+| Memory | Limit of 1 GiB, for the server and every open kernel together |
+| Healthcheck | The `/login` page answers 200, which happens once the server and its extensions are loaded |
 
-## Architecture
+`just up` starts it with the core. `just jupyter-password` prints the address (`PUBLIC_HOST` and `JUPYTER_PORT` from `.env`) after it changes the password. That address works from another machine only if `BIND_ADDRESS` publishes it. On a headless server see [LAN use](#lan). VS Code can use this server for its notebooks too, with the same password: see [Using VS Code](../guides/vscode.md).
 
-JupyterLab provides:
-- **Interactive Notebooks**: Jupyter notebooks with Python, PySpark, and SQL kernels
-- **Spark Integration**: Direct connection to FlumenData Spark cluster (client mode)
-- **Delta Lake Support**: Read and write Delta tables with ACID guarantees
-- **Hive Metastore Access**: Query and manage databases and tables
-- **S3/MinIO Integration**: Direct access to data lake storage
-- **Data Science Stack**: pandas, matplotlib, seaborn, plotly for analysis and visualization
+## The password {#password}
 
-## Configuration
+There is no token and no unauthenticated mode: the server refuses to start without a password, and a token in the URL or in a header is rejected.
 
-### Spark Configuration
+- **`just init`** writes a random `JUPYTER_PASSWORD` to `.env` the first time, only when none is set. Read it from `.env` if you want to keep it.
+- **`just jupyter-password`** sets your own. It asks twice with a hidden prompt, rewrites that one line of `.env` and recreates only the `jupyterlab` container, so open sessions and kernels end but your files are kept. If JupyterLab is not running, the new password applies at the next `just up`.
 
-JupyterLab uses a pre-configured Spark settings file:
+The rules, as the recipe enforces them:
 
-```properties
-# Connect to FlumenData Spark cluster
-spark.master spark://spark-master:7077
-spark.submit.deployMode client
+| Rule | Value |
+|---|---|
+| Minimum length | 16 characters (the entrypoint refuses to start below 12) |
+| Allowed characters | Printable characters without spaces |
+| Forbidden characters | `$` `#` `'` `"` `\` and the backtick (they are special in `.env` files and in Compose) |
 
-# Delta Lake integration
-spark.sql.extensions io.delta.sql.DeltaSparkSessionExtension
-spark.sql.catalog.spark_catalog org.apache.spark.sql.delta.catalog.DeltaCatalog
+An empty value, two different entries or a value that breaks a rule leave `.env` untouched. The image's entrypoint refuses to start with fewer than 12 characters, so a hand-edited `.env` cannot hold less than that. JupyterLab has no login throttle, which is why the recipe asks for 16. The password is never printed and never passed as a command-line argument; the entrypoint hashes it with argon2 at start-up and removes it from the environment of the server and of the kernels. That protects against accidents (an environment dump, a child process), not against code that runs in a kernel: see [Security notes](#security). More in [Commands](../configuration/commands.md#jupyter-password) and [Environment variables](../configuration/environment.md).
 
-# Hive Metastore
-spark.hadoop.hive.metastore.uris thrift://hive-metastore:9083
-spark.sql.catalogImplementation hive
-spark.sql.warehouse.dir s3a://lakehouse/warehouse
+## LAN use {#lan}
 
-# S3A MinIO access
-spark.hadoop.fs.s3a.endpoint http://minio:9000
-spark.hadoop.fs.s3a.access.key minioadmin
-spark.hadoop.fs.s3a.secret.key minioadmin123
-```
-
-## Make Commands
+The server itself speaks plain HTTP, so with `BIND_ADDRESS` set to a LAN address the password and the session cookie cross the network in clear. From another machine, prefer the TLS gateway ([Remote access](../getting-started/remote-access.md#gateway)), which serves JupyterLab at `https://<PUBLIC_HOST>:8447/` (a port of its own, so its own browser origin; the direct `http://localhost:8888/` on the host itself does not change), or an SSH tunnel with the default bind address:
 
 ```bash
-# Build and start
-make build-jupyterlab        # Build custom JupyterLab image
-make up-tier2                # Start JupyterLab and other Tier 2 services
-
-# Access
-make token-jupyterlab        # Get JupyterLab access token
-make logs-jupyterlab         # View JupyterLab logs
-
-# Development
-make shell-jupyterlab        # Open bash shell
-make python-jupyterlab       # Open Python shell
-
-# Testing
-make test-jupyterlab         # Test Spark integration
-make health-jupyterlab       # Check service health
-
-# Management
-make restart-jupyterlab      # Restart service
-make down-tier2              # Stop Tier 2 services
+ssh -N -L 127.0.0.1:8888:127.0.0.1:8888 user@server
 ```
 
-## Getting Started
+Then open `http://localhost:8888` on your own machine. Use a LAN address only on a network you trust, and remember that `BIND_ADDRESS` publishes RustFS (and Superset, when `bi` is up) as well, not only JupyterLab. [Remote access](../getting-started/remote-access.md) describes both ways for the three host types (WSL2, bare-metal Linux and a headless server).
 
-### 1. Start JupyterLab
+## Files {#files}
 
-```bash
-make up-tier2
-```
+| In the file browser | On the host | Notes |
+|---|---|---|
+| `notebooks/` | `${DATA_DIR}/notebooks` | Your own work. Created by `just init` (mode 700), owned by `HOST_UID:HOST_GID`, which is also the user the container runs as |
+| `examples/` | `notebooks/examples` in the repository | **Read-only.** Copy a notebook into `notebooks/` before you change it (right-click in the file browser, or `cp` in a terminal) |
+| `notebooks/.jupyter-state/` | `${DATA_DIR}/notebooks/.jupyter-state` | JupyterLab settings, workspaces and the git identity. Hidden in the file browser; it survives restarts and holds a `.gitignore` that ignores everything in it |
 
-### 2. Get Access Token
+The home directory itself (`/home/jupyter`) is a 64 MiB tmpfs: anything you save outside `notebooks/` is gone when the container restarts. `just clean --data` deletes `${DATA_DIR}/notebooks` along with the RustFS objects and every named volume of the project (PostgreSQL included), after you type the full path of `DATA_DIR`; `just clean` without `--data` keeps them. Copy out whatever you want to keep before cleaning the data.
 
-```bash
-make token-jupyterlab
-```
+## The image {#image}
 
-### 3. Access Web UI
+| It contains | It does not contain |
+|---|---|
+| JupyterLab 4 and its Git extension (`jupyterlab-git`, with `git`), `ipywidgets` | Java |
+| `pyspark-client`, with the same version as the Spark server (`SPARK_VERSION`) | A Spark distribution, or the full `pyspark` |
+| pandas, polars, DuckDB, pyarrow, matplotlib, `deltalake` | `pip`; the extension manager is switched off, so nothing is installed from PyPI |
 
-Open http://localhost:8888 and enter the token.
+The Python minor version is the one of the cluster (`PYTHON_VERSION`, see the [compatibility page](../reference/compatibility.md)), so Python UDFs that Spark Connect ships to the executors run on the same interpreter. The build fails if either version differs. `SPARK_REMOTE` is set to `sc://spark-connect:15002`, which is what `SparkSession.builder.remote(...)` in the example notebooks uses. The session is a thin client: the work runs on the executors.
 
-## Using PySpark in Notebooks
+## S3 from notebooks {#s3}
 
-### Create Spark Session
+The container carries the least-privilege **workload** key (never the RustFS root account) in boto-style variables: `AWS_ENDPOINT_URL`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION` and `AWS_ALLOW_HTTP`, plus `S3_BUCKET=storage` for scratch files (the `lakehouse` bucket is for tables). polars and `deltalake` take these values through `storage_options`; pyarrow takes them as arguments of `pyarrow.fs.S3FileSystem`. The first notebook shows both ([01 Quick start](../guides/example-notebooks.md#notebook-01)).
+
+From a notebook, write shared Delta tables **only through Spark Connect**; polars, DuckDB and `deltalake` read them, or write their own scratch data. This is the operating rule of [ADR-003](../adr/0003-spark-delta-connect.md#amendment-2026-12-15). Since Delta 4.5 the storage refuses a Spark commit that would overwrite another one, and Spark tries again. Writing with `deltalake` or polars to a table that Spark is also writing was not tested here, so it could still lose data. Nothing blocks it technically: the workload key can write there, so the rule is yours to keep.
+
+!!! warning "Do not print `os.environ`"
+    Do not print `os.environ`, or any of its values, in a notebook, and especially not in one you commit: it shows the S3 key. Clear the outputs of a notebook before you commit it if you are unsure.
+
+## The 64 MiB rule {#local-relation}
+
+Data that you build in the notebook (`spark.createDataFrame(pandas_frame)`, a Python list, a long `VALUES`) travels through the shared Spark Connect driver. Above 64 MiB the server refuses it with `LOCAL_RELATION_SIZE_LIMIT_EXCEEDED`. The way around is to write the data to S3 yourself, as Parquet, and let Spark read it from there on the executors:
 
 ```python
-from pyspark.sql import SparkSession
-
-# Create Spark session connected to FlumenData cluster
-spark = SparkSession.builder \
-    .appName("JupyterLab-Notebook") \
-    .master("spark://spark-master:7077") \
-    .config("spark.submit.deployMode", "client") \
-    .config("spark.driver.memory", "2g") \
-    .getOrCreate()
-
-# Verify connection
-print(f"Spark version: {spark.version}")
-print(f"Catalog implementation: {spark.conf.get('spark.sql.catalogImplementation')}")
+pl.from_pandas(frame).write_parquet("s3://storage/notebooks/my-data.parquet", storage_options=s3)
+df = spark.read.parquet("s3a://storage/notebooks/my-data.parquet")
 ```
 
-### Working with Databases and Tables
+The [example notebooks page](../guides/example-notebooks.md#notebook-01) shows the refusal and this path with real output, and [Known limitations](../reference/known-limitations.md#local-data) explains the limit, including the narrow-rows case that stays under 64 MiB and can still exhaust the driver's heap.
 
-```python
-# Show available databases
-spark.sql("SHOW DATABASES").show()
+## Kernels and memory {#kernels}
 
-# Create a new database
-spark.sql("CREATE DATABASE IF NOT EXISTS analytics")
+The 1 GiB limit covers the server **and every open kernel**, and a heavy kernel can use hundreds of MiB. With the first three example notebooks the container peaked at 702 to 787 MiB (the [plan](../roadmap/v2-plan.md) has the measurements). Shut down the kernels you no longer use: the Kernel menu, *Shut Down Kernel*, or the *Running Terminals and Kernels* panel in the left sidebar. On 2026-12-14, with several notebooks open during a heavy run, the container was at 878 MiB of 1 GiB.
 
-# Use the database
-spark.sql("USE analytics")
+Closing a notebook tab does not stop its kernel, and JupyterLab reopens the tabs of the last session, each with its own kernel. On 2026-12-15 seven idle kernels were running right after the page was opened; ending them took the container's non-reclaimable memory from 504 to 229 MiB.
 
-# Create a Delta table
-spark.sql("""
-    CREATE TABLE IF NOT EXISTS customers (
-        customer_id INT,
-        name STRING,
-        email STRING,
-        country STRING,
-        signup_date DATE,
-        lifetime_value DECIMAL(10,2)
-    ) USING DELTA
-    LOCATION 's3a://lakehouse/warehouse/analytics.db/customers'
-""")
+When the limit is reached, Linux ends a process in the container, usually the largest kernel: JupyterLab reports that the kernel died and starts it again, and its variables are lost. If the server itself is ended, Docker restarts the container and every open kernel is lost. Saved files in `notebooks/` are kept. Idle kernels are **not** shut down automatically: culling is not configured. It is a backlog decision (idle culling and a larger limit, against the memory budget of the [plan](../roadmap/v2-plan.md)).
 
-# Insert sample data
-spark.sql("""
-    INSERT INTO customers VALUES
-    (1, 'Alice Smith', 'alice@example.com', 'USA', '2024-01-15', 1250.50),
-    (2, 'Bob Johnson', 'bob@example.com', 'Canada', '2024-02-20', 890.25),
-    (3, 'Carol Davis', 'carol@example.com', 'UK', '2024-03-10', 2100.00)
-""")
+## DuckDB extensions {#duckdb-extensions}
 
-# Query data
-df = spark.sql("SELECT * FROM customers WHERE lifetime_value > 1000")
-df.show()
-```
+The image does not contain DuckDB's extensions (`httpfs`, `delta`). The example notebooks never need them: they give DuckDB an Arrow dataset made by `deltalake`. DuckDB, however, may try to download an extension on demand when a query needs one (for example `delta_scan` or a direct `s3://` path), and the server configuration does not turn that off, so such a query reaches the internet at run time if the container can. This is a known gap with respect to the no-downloads-at-runtime rule; the backlog is to bake the extensions into the image with checksums from `versions.env`, or to disable the automatic install. Until then, read through `deltalake` and Arrow as the notebooks do.
 
-### DataFrame API
+## Security notes {#security}
 
-```python
-from pyspark.sql.functions import col, avg, count, sum as spark_sum
-
-# Read Delta table as DataFrame
-customers_df = spark.table("analytics.customers")
-
-# Data exploration
-customers_df.printSchema()
-customers_df.describe().show()
-
-# Aggregations
-country_stats = customers_df.groupBy("country") \
-    .agg(
-        count("*").alias("customer_count"),
-        avg("lifetime_value").alias("avg_ltv"),
-        spark_sum("lifetime_value").alias("total_ltv")
-    ) \
-    .orderBy(col("total_ltv").desc())
-
-country_stats.show()
-```
-
-### Reading and Writing Data
-
-```python
-# Read CSV from S3/MinIO
-df = spark.read.csv(
-    "s3a://lakehouse/raw/sales.csv",
-    header=True,
-    inferSchema=True
-)
-
-# Write as Delta table
-df.write.format("delta") \
-    .mode("overwrite") \
-    .option("mergeSchema", "true") \
-    .saveAsTable("analytics.sales")
-
-# Read Delta table
-sales_df = spark.read.format("delta").table("analytics.sales")
-
-# Write to Parquet
-df.write.parquet("s3a://lakehouse/processed/sales.parquet")
-```
-
-### Time Travel with Delta Lake
-
-```python
-# View table history
-spark.sql("DESCRIBE HISTORY analytics.customers").show(truncate=False)
-
-# Query as of specific timestamp
-df_yesterday = spark.read \
-    .format("delta") \
-    .option("timestampAsOf", "2024-11-09 10:00:00") \
-    .table("analytics.customers")
-
-# Query specific version
-df_v0 = spark.read \
-    .format("delta") \
-    .option("versionAsOf", 0) \
-    .table("analytics.customers")
-
-# Restore table to previous version
-spark.sql("RESTORE TABLE analytics.customers TO VERSION AS OF 2")
-```
-
-## Data Analysis and Visualization
-
-### Using pandas
-
-```python
-# Convert Spark DataFrame to pandas
-pandas_df = spark.table("analytics.customers").toPandas()
-
-# Pandas analysis
-print(pandas_df.describe())
-print(pandas_df.groupby('country')['lifetime_value'].mean())
-```
-
-### Visualization
-
-```python
-import matplotlib.pyplot as plt
-import seaborn as sns
-
-# Set style
-sns.set_theme(style="whitegrid")
-
-# Query data
-df = spark.sql("""
-    SELECT country, COUNT(*) as customer_count, AVG(lifetime_value) as avg_ltv
-    FROM analytics.customers
-    GROUP BY country
-""").toPandas()
-
-# Create plots
-fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 5))
-
-# Bar plot
-sns.barplot(data=df, x='country', y='customer_count', ax=ax1)
-ax1.set_title('Customers by Country')
-ax1.set_ylabel('Customer Count')
-
-# Average LTV
-sns.barplot(data=df, x='country', y='avg_ltv', ax=ax2)
-ax2.set_title('Average Lifetime Value by Country')
-ax2.set_ylabel('Average LTV ($)')
-
-plt.tight_layout()
-plt.show()
-```
-
-## Direct S3/MinIO Access
-
-Besides Spark, you can also access MinIO directly using boto3 or s3fs:
-
-```python
-import boto3
-from botocore.client import Config
-
-# Configure S3 client for MinIO
-s3 = boto3.client(
-    's3',
-    endpoint_url='http://minio:9000',
-    aws_access_key_id='minioadmin',
-    aws_secret_access_key='minioadmin123',
-    config=Config(signature_version='s3v4'),
-    region_name='us-east-1'
-)
-
-# List buckets
-buckets = s3.list_buckets()
-for bucket in buckets['Buckets']:
-    print(f"  {bucket['Name']}")
-
-# List objects in bucket
-response = s3.list_objects_v2(Bucket='lakehouse')
-for obj in response.get('Contents', []):
-    print(f"  {obj['Key']}")
-```
-
-Using s3fs for file-like operations:
-
-```python
-import s3fs
-import pandas as pd
-
-# Create s3fs filesystem
-fs = s3fs.S3FileSystem(
-    client_kwargs={'endpoint_url': 'http://minio:9000'},
-    key='minioadmin',
-    secret='minioadmin123'
-)
-
-# Read Parquet file
-df = pd.read_parquet('s3://lakehouse/data/example.parquet', filesystem=fs)
-
-# Write CSV
-df.to_csv('s3://lakehouse/data/output.csv', storage_options={
-    'client_kwargs': {'endpoint_url': 'http://minio:9000'},
-    'key': 'minioadmin',
-    'secret': 'minioadmin123'
-})
-```
-
-## Database Connectivity
-
-JupyterLab includes PostgreSQL client for direct database access:
-
-```python
-import psycopg2
-import pandas as pd
-
-# Connect to FlumenData PostgreSQL
-conn = psycopg2.connect(
-    host="postgres",
-    port=5432,
-    database="metastore",
-    user="postgres",
-    password="postgres123"
-)
-
-# Query using pandas
-df = pd.read_sql("SELECT * FROM metastore.tbls LIMIT 10", conn)
-print(df)
-
-conn.close()
-```
-
-## Installed Python Packages
-
-JupyterLab comes with a comprehensive data science stack:
-
-**Core:**
-- pyspark 4.0.1
-- delta-spark 4.0.0
-
-**Data Processing:**
-- pandas 2.2.2
-- pyarrow 16.1.0
-
-**Visualization:**
-- matplotlib 3.9.0
-- seaborn 0.13.2
-- plotly 5.22.0
-
-**Storage:**
-- boto3 1.34.144
-- s3fs 2024.6.1
-
-**Database:**
-- psycopg2-binary 2.9.9
-- sqlalchemy 2.0.31
-
-**Jupyter:**
-- jupyterlab-git 0.50.1
-- ipywidgets 8.1.3
-
-## Persistent Storage
-
-Notebooks and files are stored in the `flumen_jupyter_notebooks` named volume and persist across container restarts.
-
-Access notebooks at: `/home/jovyan/work`
-
-Shared data directory: `/home/jovyan/shared`
-
-## Troubleshooting
-
-### Cannot connect to Spark cluster
-
-Check Spark master is running:
-```bash
-make health-spark-master
-```
-
-Verify network connectivity:
-```bash
-docker exec flumen_jupyterlab nc -zv spark-master 7077
-```
-
-### Import errors for pyspark
-
-Ensure PySpark is installed:
-```bash
-docker exec flumen_jupyterlab pip list | grep pyspark
-```
-
-Check PYTHONPATH:
-```bash
-docker exec flumen_jupyterlab env | grep PYTHON
-```
-
-### S3A connection issues
-
-Verify MinIO credentials in Spark config:
-```bash
-docker exec flumen_jupyterlab cat /usr/local/spark/conf/spark-defaults.conf | grep s3a
-```
-
-Test MinIO connectivity:
-```bash
-docker exec flumen_jupyterlab curl -I http://minio:9000
-```
-
-### Lost access token
-
-Retrieve token from logs:
-```bash
-make token-jupyterlab
-```
-
-Or from server list:
-```bash
-docker exec flumen_jupyterlab jupyter server list
-```
-
-## Performance Tips
-
-### Spark Driver Memory
-
-For large datasets, increase driver memory:
-
-```python
-spark = SparkSession.builder \
-    .config("spark.driver.memory", "4g") \
-    .config("spark.executor.memory", "4g") \
-    .getOrCreate()
-```
-
-### Optimize DataFrame Operations
-
-```python
-# Cache frequently used DataFrames
-df.cache()
-
-# Use broadcast for small lookup tables
-from pyspark.sql.functions import broadcast
-result = large_df.join(broadcast(small_df), "key")
-
-# Repartition for better parallelism
-df = df.repartition(200)
-```
-
-### Close Spark Sessions
-
-Always stop Spark session when done:
-
-```python
-spark.stop()
-```
-
-## Security Notes
-
-- JupyterLab requires token authentication
-- Tokens are randomly generated on container start
-- Use `make token-jupyterlab` to retrieve the current token
-- Change default MinIO credentials in production
-- Use environment-specific `.env` files for different deployments
-
-## Next Steps
-
-- Build dashboards using [Superset](superset.md)
-- Query curated tables via [Trino](trino.md)
-- Learn about [Delta Lake optimization](spark.md#performance-tips)
+Notebook and terminal code runs with the permissions of the container, with the workload S3 key and the ability to run jobs on the cluster. The accepted scan findings and what they ask of you (above all, do not clone untrusted repositories) are in [Known limitations](../reference/known-limitations.md#jupyterlab-image-findings).

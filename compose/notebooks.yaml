@@ -1,0 +1,80 @@
+# JupyterLab (core, plan task 2.1): the notebook client of the stack. Image
+# flumendata.local/jupyter:${SPARK_VERSION}, built by `just build` (hence `pull_policy: never`).
+#
+# A lean client: Python libraries only, no Java and no Spark distribution. The Spark session
+# runs on the server: SPARK_REMOTE points the notebooks at Spark Connect, and S3 (polars,
+# DuckDB, deltalake, pyarrow) is reached with the least-privilege workload key, never the
+# RustFS root account. From here, shared Delta tables are written through Spark Connect only (ADR-003);
+# the other libraries read them or write their own scratch data.
+#
+# Networks: the CLIENT network (default) only, like any other client. The engine network
+# (Hive Metastore, Spark RPC) is unreachable from here by construction.
+#
+# Authentication (ADR-008, rule 5): a password the user chooses, JUPYTER_PASSWORD in .env
+# (`just jupyter-password`; `just init` generates a random one only when none is set). The
+# port is published on BIND_ADDRESS because the server authenticates by itself. The entrypoint
+# (images/jupyter/entrypoint.py) hashes the password with argon2, writes the hash to the /tmp
+# tmpfs (mode 0400) and unsets the variable before the server starts, so the password is
+# never a command-line argument and is not in the server's or the kernels' environment. That
+# protects against accidents (an environment dump, a child process), not against code that
+# runs in a kernel: kernels run as the same uid as the container's init and can read
+# /proc/1/environ and the hash file, `docker inspect` shows the variable (as it does for every
+# secret that travels in the environment) and `docker compose exec` processes get it. The
+# server configuration is conf/jupyter, mounted read-only.
+#
+# Storage
+#   /home/jupyter                 tmpfs: HOME and the server's root directory, empty at start.
+#   /home/jupyter/examples        notebooks/examples of the repository, read-only.
+#   /home/jupyter/notebooks       ${DATA_DIR}/notebooks, the user's own work. Owned by
+#                                 HOST_UID:HOST_GID (as RustFS's directory), which is also the
+#                                 user the container runs as; `just init` creates it (mode 700).
+services:
+  jupyterlab:
+    extends:
+      file: compose/_common.yaml
+      service: hardened
+    image: flumendata.local/jupyter:${SPARK_VERSION:?SPARK_VERSION is defined in versions.env}
+    pull_policy: never
+    mem_limit: 1024m
+    user: "${HOST_UID:?run \"just init\" to set HOST_UID in .env}:${HOST_GID:?run \"just init\" to set HOST_GID in .env}"
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+      - /home/jupyter:size=64m,mode=0700,uid=${HOST_UID},gid=${HOST_GID}
+    networks:
+      - default
+    depends_on:
+      spark-connect:
+        condition: service_healthy
+      storage-init:
+        condition: service_completed_successfully
+    environment:
+      JUPYTER_PASSWORD: ${JUPYTER_PASSWORD:?run "just init" to generate secrets in .env}
+      SPARK_REMOTE: sc://spark-connect:15002
+      # The workload identity for the S3 libraries (polars, deltalake, pyarrow; boto-style names).
+      AWS_ENDPOINT_URL: http://rustfs:9000
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:?run "just init" to generate secrets in .env}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?run "just init" to generate secrets in .env}
+      AWS_REGION: us-east-1
+      AWS_ALLOW_HTTP: "true"
+      # Where notebooks put scratch files (general-purpose files; `lakehouse` is for tables).
+      S3_BUCKET: storage
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${JUPYTER_PORT:-8888}:8888"
+    volumes:
+      - ./conf/jupyter:/etc/jupyter:ro
+      - ./notebooks/examples:/home/jupyter/examples:ro
+      # Created by `just init`; never auto-created by Docker as root.
+      - type: bind
+        source: ${DATA_DIR:-./data}/notebooks
+        target: /home/jupyter/notebooks
+        bind:
+          create_host_path: false
+    healthcheck:
+      # The login page answers 200 once the server and its extensions are loaded.
+      test: ["CMD", "jupyter-healthcheck"]
+      interval: 10s
+      timeout: 6s
+      retries: 5
+      start_period: 40s
+      start_interval: 2s
