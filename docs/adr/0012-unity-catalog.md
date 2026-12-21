@@ -96,7 +96,7 @@ Which profiles can run beside `uc`, in the plan's own frame (sum of limits again
    - UC grants are not enforced where the data is. With one S3 key for the whole workload the catalog is a naming and metadata layer, not an access control layer.
    - Authorization needs plumbing that FlumenData does not have (see above), and the server is a young project: 0.8.0, with a server image that still ships on an end-of-life base.
 
-## What would change the answer
+## What would change the answer {#what-would-change-the-answer}
 
 - Trino (open source) reading UC, either through a UC connector or through the Iceberg REST endpoint that UC exposes, with Delta tables readable that way.
 - UC vending credentials scoped to a table path on an S3-compatible store, with RustFS enforcing the scope (a session policy test that passes).

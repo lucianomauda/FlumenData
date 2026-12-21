@@ -48,6 +48,8 @@ The full decisions live in `docs/adr/` (EN + PT), one per file: the ADRs impleme
 
 ## 4. Target architecture
 
+For the architecture as released, see the [Architecture](../getting-started/architecture.md) page; this section is the plan of 2026-12-11.
+
 ```mermaid
 graph TB
     subgraph clients["Clients (browser / VS Code / another PC on the LAN)"]
@@ -251,7 +253,24 @@ To be removed: `flumen`, `Makefile`, `scripts/flumendata/`, `scripts/render_conf
 
 - Superset: `allow_multi_catalog` of the provisioned Trino connection (off today), so that one connection shows every catalog the user may read.
 - Superset: TCP keepalive on gunicorn's listener, so that a client that vanished does not keep a connection slot of a worker that is no longer recycled (see `images/superset/serve.sh`).
-- MLflow 3 (with the model registry in Unity Catalog, if the PoC is approved).
+- MLflow 3 (with the model registry in Unity Catalog, if Unity Catalog becomes a go under ADR-012).
+- Unity Catalog for SQL and BI: two short tests on the `uc` profile.
+  - Test 1 checks the first item of "What would change the answer" in [ADR-012](../adr/0012-unity-catalog.md#what-would-change-the-answer). Test 2 is a route the ADR did not consider.
+  - Record both results in ADR-012. A pass is one input to a new go/no-go, not a go: the other reasons of the no-go still stand.
+  1. **Trino reads UC through the Iceberg REST endpoint that UC exposes.** Use Delta tables that also write Iceberg metadata (UniForm), managed and external, on RustFS. The PoC did not try this route. Security, because UC's API has no authorization (H13):
+     - every Trino user would reach UC tables, Superset users and the gateway user included;
+     - so add the catalog to `conf/trino/rules.json` (read-only for `superset`), give Trino the read-only S3 key, and review H13 again.
+
+     Record which table properties UniForm required on the managed tables (UC managed tables are catalog-managed, with deletion vectors, row tracking, column mapping and v2 checkpoints), and whether ADR-003 needs an amendment.
+  2. **A Spark Thrift Server (HiveServer2, JDBC) as a second Superset database next to Trino.** Give it the UC catalog and `spark.sql.defaultCatalog=uc`. Test SQL Lab and one dashboard over a managed UC table, and a join with a Hive Metastore table. Check:
+     - its memory against the 16 GB budget, since it is a second long-running Spark application beside Spark Connect;
+     - whether the Spark image has the Thrift server module;
+     - that Superset needs a HiveServer2 driver, a change to its lock and a rescan, and a new kind of connection, which reopens H9 (PostgreSQL and Trino only);
+     - authentication: none by default (LDAP or custom can be set). The server stays on the internal network, with its ports never published. It can sit behind the gateway only with the HTTP transport;
+     - a read-only connection in Superset (no DML from SQL Lab), because the Thrift server is a second Spark driver and ADR-003 keeps Spark Connect as the writer of shared tables;
+     - executor capacity: it shares the executor of the single default worker with Spark Connect (ADR-007), so its queries queue behind notebook sessions.
+
+     Trino cannot query through the Thrift server, because it has no HiveServer2 connector.
 - Delta Connect (Python `DeltaTable` API over Spark Connect): server jars on the Spark image plus a lock override for `delta-spark` (candidate jars listed in the compatibility page).
 - Slimmer images: replace the full AWS SDK v2 bundle (also the 690 MB one in the bench image) with the modules S3A needs; prune heavy unused jars from the metastore image after the 1.7 catalog tests.
 - Optional checksum-pinned drop-ins for Spark-bundled jars flagged by Trivy (Jackson 2.21.7, snappy-java 1.1.10.9, lz4-java 1.11.4), each kept only if the 1.7 smoke tests pass (see "Accepted Trivy findings" in the compatibility page).
@@ -269,6 +288,10 @@ To be removed: `flumen`, `Makefile`, `scripts/flumendata/`, `scripts/render_conf
 - Benchmark (4.4 reviews and 4.5): the notebook warns when a charted round's `warm_up.status` is not `ok`; the comment in `bench/flumendata_bench/runner.py` (the warm-up) says "Delta log", but the benchmark tables are external Parquet; measure the Spark Connect driver with 1 CPU against an unlimited one (not measured, so the methodology says so).
 - Benchmark (4.5 reviews): re-derive the `4x8` driver heap (1536 MiB in a container of 2048 MiB leaves less than the driver's measured native memory of about 520 MiB; the driver was at 89% of its limit in the reference round) or confirm it over more rounds, and correct the comment at `bench/scenarios/4x8.env:6` ("Heaps follow the rule of 4x4.env").
 - Security scan (SQLite hotfix review): scope the OS rows of `.trivyignore.yaml` by package (`purls`, for example `pkg:deb/debian/libsqlite3-0`) instead of by image and OS only.
+- Security scan (task 5.2 reviews): about 60 MEDIUM findings in the Ubuntu-based images that Ubuntu already fixed (a full upgrade from the pinned snapshot); a build-time check of the Hive image's non-root `USER` (`images/hive` has no `verify-build.sh`); assert that apt sources come only from the snapshot (`sources.list.d` empty, or the candidate's origin); make `gen-trivyignore` refuse an expiry marker outside the Decision cell, and dated plus overlapping undated rows of one ID; make `check-pins` enforce `pull_policy: never` on `flumendata.local/*` images; a newer PostgreSQL image digest (its `gosu` binary has a CRITICAL Go finding; libxml2 CVE-2026-6653 has no fix yet).
+- Checks (task 5.4 reviews):
+  - A lint that every script CI runs by path keeps mode 100755 in the git index. An edit from Windows over `\\wsl.localhost` drops the bit, and `just lint` does not see it.
+  - `check-pins`: the client services (`jupyterlab`, `superset`, `airflow`) never join the `cluster` network, and the Hive and Spark services keep `read_only` (H1 and H3).
 
 ## 7. Agents
 
@@ -350,4 +373,4 @@ Agents **never** commit, push or change versions outside `versions.env`.
 - [x] 5.1 Caddy gateway
 - [x] 5.2 Security review
 - [x] 5.3 Unity Catalog PoC
-- [ ] 5.4 Release 2.0.0
+- [x] 5.4 Release 2.0.0

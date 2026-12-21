@@ -48,6 +48,8 @@ As decisões completas ficam em `docs/adr/` (EN + PT), uma por arquivo: as ADRs 
 
 ## 4. Arquitetura-alvo
 
+Para a arquitetura como foi lançada, veja a página de [Arquitetura](../getting-started/architecture.md); esta seção é o plano de 2026-12-11.
+
 ```mermaid
 graph TB
     subgraph clients["Clientes (navegador / VS Code / outro PC da rede)"]
@@ -251,7 +253,24 @@ Será removido: `flumen`, `Makefile`, `scripts/flumendata/`, `scripts/render_con
 
 - Superset: `allow_multi_catalog` da conexão provisionada do Trino (desligado hoje), para que uma só conexão mostre todos os catálogos que o usuário pode ler.
 - Superset: TCP keepalive no listener do gunicorn, para que um cliente que sumiu não prenda uma vaga de conexão de um worker que não é mais reciclado (veja `images/superset/serve.sh`).
-- MLflow 3 (com registro de modelos no Unity Catalog, se a PoC for aprovada).
+- MLflow 3 (com registro de modelos no Unity Catalog, se o Unity Catalog virar go pelo ADR-012).
+- Unity Catalog para SQL e BI: dois testes curtos sobre o profile `uc`.
+  - O teste 1 verifica o primeiro item de "O que mudaria a resposta" no [ADR-012](../adr/0012-unity-catalog.md#what-would-change-the-answer). O teste 2 é uma rota que o ADR não considerou.
+  - Registrar os dois resultados no ADR-012. Um teste que passe é uma entrada para um novo go/no-go, não um go: os outros motivos do no-go continuam valendo.
+  1. **O Trino lê o UC pelo endpoint Iceberg REST que o UC expõe.** Usar tabelas Delta que também gravam metadados Iceberg (UniForm), gerenciadas e externas, no RustFS. A prova de conceito não tentou essa rota. Segurança, porque a API do UC não tem autorização (H13):
+     - todo usuário do Trino alcançaria as tabelas do UC, inclusive os usuários do Superset e o usuário do gateway;
+     - então incluir o catálogo no `conf/trino/rules.json` (só leitura para `superset`), dar ao Trino a chave S3 de leitura e revisar a H13 de novo.
+
+     Registrar quais propriedades de tabela o UniForm exigiu nas tabelas gerenciadas (as tabelas gerenciadas do UC são gerenciadas pelo catálogo, com deletion vectors, row tracking, column mapping e checkpoints v2) e se o ADR-003 precisa de uma emenda.
+  2. **Um Spark Thrift Server (HiveServer2, JDBC) como segundo banco do Superset, ao lado do Trino.** Ele recebe o catálogo UC e `spark.sql.defaultCatalog=uc`. Testar o SQL Lab e um dashboard sobre uma tabela gerenciada do UC, e um join com uma tabela do Hive Metastore. Verificar:
+     - a memória dele contra o orçamento de 16 GB, por ser uma segunda aplicação Spark sempre ligada ao lado do Spark Connect;
+     - se a imagem do Spark tem o módulo do Thrift Server;
+     - que o Superset precisa de um driver HiveServer2, de uma mudança no lock dele e de uma nova varredura, além de um novo tipo de conexão, o que reabre a H9 (só PostgreSQL e Trino);
+     - a autenticação: nenhuma por padrão (dá para configurar LDAP ou uma personalizada). O servidor fica na rede interna, com as portas nunca publicadas. Ele só pode ficar atrás do gateway com o transporte HTTP;
+     - uma conexão só de leitura no Superset (sem DML pelo SQL Lab), porque o Thrift Server é um segundo driver Spark e o ADR-003 mantém o Spark Connect como o gravador das tabelas compartilhadas;
+     - a capacidade de executor: ele divide o executor do único worker padrão com o Spark Connect (ADR-007), então as consultas dele ficam na fila atrás das sessões de notebook.
+
+     O Trino não consegue consultar através do Thrift Server, porque não tem conector HiveServer2.
 - Delta Connect (API `DeltaTable` do Python via Spark Connect): JARs de servidor na imagem do Spark mais um override de lock para o `delta-spark` (JARs candidatos listados na página de compatibilidade).
 - Imagens mais enxutas: trocar o bundle completo do AWS SDK v2 (também o de 690 MB da imagem do bench) pelos módulos que o S3A usa; remover JARs pesados não usados da imagem do metastore depois dos testes de catálogo da 1.7.
 - Substituições opcionais, travadas por checksum, de JARs empacotados com o Spark e apontados pelo Trivy (Jackson 2.21.7, snappy-java 1.1.10.9, lz4-java 1.11.4), cada uma mantida só se os smoke tests da 1.7 passarem (veja "Achados do Trivy aceitos" na página de compatibilidade).
@@ -269,6 +288,10 @@ Será removido: `flumen`, `Makefile`, `scripts/flumendata/`, `scripts/render_con
 - Benchmark (revisões da 4.4 e da 4.5): o notebook avisa quando o `warm_up.status` de uma rodada exibida não é `ok`; o comentário em `bench/flumendata_bench/runner.py` (o aquecimento) diz "Delta log", mas as tabelas do benchmark são Parquet externo; medir o driver do Spark Connect com 1 CPU contra um sem limite (não foi medido, e por isso a metodologia diz isso).
 - Benchmark (revisões da 4.5): refazer o cálculo do heap do driver do `4x8` (1536 MiB num container de 2048 MiB deixa menos que a memória nativa medida do driver, de cerca de 520 MiB; o driver ficou em 89% do limite na rodada de referência) ou confirmá-lo em mais rodadas, e corrigir o comentário em `bench/scenarios/4x8.env:6` ("Heaps follow the rule of 4x4.env").
 - Varredura de segurança (revisão do hotfix do SQLite): restringir as linhas de SO do `.trivyignore.yaml` por pacote (`purls`, por exemplo `pkg:deb/debian/libsqlite3-0`) em vez de só por imagem e SO.
+- Varredura de segurança (revisões da tarefa 5.2): cerca de 60 achados MEDIUM nas imagens baseadas em Ubuntu que o Ubuntu já corrigiu (um upgrade completo a partir do snapshot travado); uma verificação, no build, do `USER` não-root da imagem do Hive (`images/hive` não tem `verify-build.sh`); garantir que as fontes do apt venham só do snapshot (`sources.list.d` vazio, ou a origem do candidato); o `gen-trivyignore` recusar um marcador de prazo fora da célula Decision, e linhas datadas mais linhas sem data que se sobrepõem para um mesmo ID; o `check-pins` exigir `pull_policy: never` nas imagens `flumendata.local/*`; um digest mais novo da imagem do PostgreSQL (o binário `gosu` tem um achado CRITICAL de Go; o CVE-2026-6653 do libxml2 ainda não tem correção).
+- Verificações (revisões da tarefa 5.4):
+  - Um lint que garanta que todo script que o CI executa pelo caminho mantém o modo 100755 no índice do git. Uma edição feita no Windows por `\\wsl.localhost` derruba o bit, e o `just lint` não percebe.
+  - `check-pins`: os serviços cliente (`jupyterlab`, `superset`, `airflow`) nunca entram na rede `cluster`, e os serviços do Hive e do Spark mantêm `read_only` (H1 e H3).
 
 ## 7. Agentes
 
@@ -350,4 +373,4 @@ Agentes **nunca** fazem commit, push ou alteram versões fora do `versions.env`.
 - [x] 5.1 Gateway Caddy
 - [x] 5.2 Revisão de segurança
 - [x] 5.3 PoC Unity Catalog
-- [ ] 5.4 Release 2.0.0
+- [x] 5.4 Release 2.0.0

@@ -11,7 +11,7 @@ An ADR is not rewritten when the stack changes. A new decision that replaces an 
 | ADR | Decision | Status |
 |---|---|---|
 | [ADR-001](0001-rustfs-object-storage.md) | RustFS replaces MinIO as the S3-compatible storage | Accepted |
-| [ADR-002](0002-hive-metastore-catalog.md) | Hive Metastore is the catalog in phases 1 to 4; Unity Catalog is a phase 5 proof of concept | Accepted |
+| [ADR-002](0002-hive-metastore-catalog.md) | Hive Metastore is the catalog; Unity Catalog stayed an experiment (ADR-012) | Accepted |
 | [ADR-003](0003-spark-delta-connect.md) | Spark and Delta Lake with Spark Connect as the entry point; since 2026-12-15 Spark 4.3.0 and Delta 4.5.0 with conditional-write commits | Accepted, amended 2026-12-15 (decision 5 superseded; decision 2 kept, its reason changed; Trino may write a table Spark also writes, after a race test) |
 | [ADR-004](0004-airflow-orchestration.md) | Apache Airflow for orchestration: the LocalExecutor, the FAB login, one container with a small supervisor and one memory limit, and a socket proxy as the only way to Docker | Accepted, implemented in tasks 3.1 and 3.2 |
 | [ADR-005](0005-compose-include-profiles.md) | One `compose.yaml` with `include` and profiles, `just` as the command line | Accepted |

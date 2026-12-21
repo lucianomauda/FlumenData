@@ -65,6 +65,7 @@ plugins:
             Testing and CI: Testes e CI
             Roadmap: Roteiro
             FlumenData 2.0 plan: Plano FlumenData 2.0
+            Changelog: Histórico de mudanças
             Guides: Guias
             Example Notebooks: Notebooks de exemplo
             Using VS Code: Usando o VS Code
@@ -187,3 +188,4 @@ nav:
       - ADR-012 Unity Catalog: adr/0012-unity-catalog.md
   - Roadmap:
       - FlumenData 2.0 plan: roadmap/v2-plan.md
+      - Changelog: changelog.md

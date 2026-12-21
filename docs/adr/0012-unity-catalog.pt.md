@@ -96,7 +96,7 @@ Quais profiles podem rodar ao lado do `uc`, na moldura do próprio plano (soma d
    - As permissões do UC não são aplicadas onde os dados estão. Com uma chave S3 para toda a carga de trabalho, o catálogo é uma camada de nomes e metadados, não de controle de acesso.
    - A autorização exige uma integração que o FlumenData não tem (veja acima), e o servidor é um projeto jovem: 0.8.0, com uma imagem de servidor que ainda é publicada sobre uma base sem suporte.
 
-## O que mudaria a resposta
+## O que mudaria a resposta {#what-would-change-the-answer}
 
 - O Trino (código aberto) lendo o UC, seja por um conector do UC, seja pelo endpoint Iceberg REST que o UC expõe, com tabelas Delta legíveis por esse caminho.
 - O UC entregando credenciais restritas ao caminho de uma tabela num armazenamento compatível com S3, com o RustFS aplicando a restrição (um teste de session policy que passe).

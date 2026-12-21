@@ -10,14 +10,14 @@
   </div>
 </div>
 
-!!! info "Status: o FlumenData 2.0 está em andamento"
-    As fases 1 e 2 do [plano FlumenData 2.0](roadmap/v2-plan.md) entregam um núcleo reprodutível e as ferramentas construídas sobre ele, que você já pode rodar: notebooks, pipelines, SQL e BI. A fase 3 acrescenta a orquestração com o Airflow (`just up orchestration`) e quatro DAGs de exemplo: um job PySpark, o pipeline medallion, a manutenção do Delta e um gatilho de benchmark. A fase 4 acrescenta o laboratório de engines, que roda as mesmas 22 consultas derivadas do TPC-H em nove engines com um só orçamento de CPU e memória (`just bench`; veja a [metodologia](benchmark/methodology.md)), com um notebook e um dashboard do Superset para os resultados. A fase 5 acrescenta o gateway Caddy (`just gateway-on`), que serve a stack na rede local por TLS com login em toda rota ([Acesso remoto](getting-started/remote-access.md)). Vindo da 1.x? Leia [Atualizando da 1.x](getting-started/upgrade-from-1x.md).
+!!! info "Status: FlumenData 2.0.0"
+    O FlumenData 2.0.0 é um núcleo reprodutível (RustFS, PostgreSQL, Hive Metastore e Spark 4.3.0 com Delta Lake 4.5.0) e as ferramentas construídas sobre ele: notebooks, pipelines, SQL e BI, orquestração com o Airflow (`just up orchestration`), o laboratório de engines, que roda as mesmas 22 consultas derivadas do TPC-H em nove engines com um só orçamento de CPU e memória (`just bench`; veja a [metodologia](benchmark/methodology.md)), e o gateway Caddy (`just gateway-on`), que serve a stack na rede local por TLS com login em toda rota ([Acesso remoto](getting-started/remote-access.md)). O Unity Catalog é um profile experimental, não o catálogo. Veja o [Histórico de mudanças](changelog.md) para tudo o que a versão traz. Vindo da 1.x? Leia [Atualizando da 1.x](getting-started/upgrade-from-1x.md).
 
 ## O que é o FlumenData
 
 O FlumenData é um homelab de lakehouse: os blocos de uma plataforma de dados gerenciada, rodando em uma máquina sob o seu controle. As tabelas são tabelas Delta Lake guardadas como arquivos em um armazenamento de objetos compatível com S3, um metastore mantém o catálogo e o Apache Spark executa as consultas. Tudo sobe com receitas `just` sobre um único projeto Docker Compose, e tudo é travado em versão: imagens de container por digest, JARs e binários por checksum, dependências Python por lockfile. O mesmo repositório roda sem alterações no WSL2, no Linux instalado direto no PC e em um servidor Linux headless na sua rede local.
 
-## O que você já pode rodar
+## O que você pode rodar
 
 | Componente | Papel |
 |---|---|
@@ -32,6 +32,9 @@ O FlumenData é um homelab de lakehouse: os blocos de uma plataforma de dados ge
 | Trino | SQL sobre as mesmas tabelas Delta, com leitura e escrita, iniciado com `just up sql` |
 | Superset | Dashboards e SQL Lab sobre o Trino, somente leitura, iniciado com `just up bi` |
 | Airflow | Orquestração: DAGs que rodam de forma agendada ou sob demanda e alcançam o Spark pelo Spark Connect, com login por senha, iniciado com `just up orchestration`; quatro DAGs de exemplo rodam com `just dag-run` |
+| Laboratório de engines | As mesmas 22 consultas derivadas do TPC-H em nove engines com um só orçamento de CPU e memória, executado com `just bench` ou por uma DAG do Airflow; resultados em uma tabela Delta, um notebook e um dashboard do Superset |
+| Gateway Caddy | O caminho recomendado de entrada pela rede local: o único com TLS e, além de um [túnel SSH](getting-started/remote-access.md#ssh-tunnel), o único para os endpoints sem login próprio (UIs do Spark, Spark Connect, Trino). Ligado com `just gateway-on` e iniciado pelo próximo `just up` |
+| Unity Catalog | Experimental, desligado por padrão (`just up uc`); no-go como catálogo padrão, veja o [ADR-012](adr/0012-unity-catalog.md) |
 | Smoke tests | Uma suíte pytest, executada com `just test`, que exercita o armazenamento, o Delta, o catálogo, o cluster, o JupyterLab, os pipelines, o Trino, o Superset e o Airflow |
 | CI | Lint, build das imagens, a stack completa com seus smoke tests, verificação de paridade bilíngue da documentação e varredura das imagens |
 
@@ -70,6 +73,7 @@ graph TB
     GATEWAY --> SUPERSET
     GATEWAY --> AIRFLOW
     GATEWAY --> MASTER
+    GATEWAY --> HISTORY
     GATEWAY --> CONNECT
     GATEWAY --> TRINO
     GATEWAY --> RUSTFS
@@ -114,78 +118,7 @@ graph TB
 
 Os serviços em verde-azulado são o núcleo e os cinza guardam os dados; o `just up` sempre sobe os dois grupos. Os azuis são opcionais. A seta vai do serviço que faz o pedido para o que o atende; o Spark Connect e os workers conversam nos dois sentidos. A página de [Arquitetura](getting-started/architecture.md) tem as redes, as portas e a ordem de inicialização.
 
-## O que vem a seguir
-
-| Fase | Acrescenta |
-|---|---|
-| 5 | Um gateway com autenticação para o acesso remoto (`just gateway-on`, [Acesso remoto](getting-started/remote-access.md#gateway)), e uma prova de conceito do Unity Catalog |
-
-Com todas as fases prontas, os serviços vão se conectar assim:
-
-```mermaid
-graph TB
-    USERS["Navegador na rede local"]
-    GATEWAY["Gateway Caddy<br/>login, TLS, roteamento"]
-
-    subgraph tools["Notebooks, pipelines, BI e orquestração"]
-        PIPE["Declarative Pipelines"]
-        JUPYTER["JupyterLab"]
-        AIRFLOW["Airflow<br/>jobs agendados"]
-        SUPERSET["Superset"]
-    end
-
-    subgraph engines["Engines"]
-        SPARK["Spark<br/>Connect, master, workers,<br/>History Server"]
-        BENCH["Laboratório de engines<br/>nove engines, um orçamento"]
-        TRINO["Trino"]
-    end
-
-    subgraph foundation["Catálogo e armazenamento"]
-        UNITY["Unity Catalog<br/>prova de conceito<br/>fase 5"]
-        HIVE["Hive Metastore"]
-        RUSTFS[("RustFS · S3")]
-        POSTGRES[("PostgreSQL")]
-    end
-
-    USERS --> GATEWAY
-    GATEWAY --> JUPYTER
-    GATEWAY --> AIRFLOW
-    GATEWAY --> SUPERSET
-    PIPE --> SPARK
-    JUPYTER --> SPARK
-    JUPYTER --> RUSTFS
-    AIRFLOW -->|Spark Connect| SPARK
-    AIRFLOW -->|socket proxy| BENCH
-    SUPERSET --> TRINO
-    BENCH -->|compara| SPARK
-    BENCH -->|compara| TRINO
-    SPARK -.-> UNITY
-    SPARK --> HIVE
-    TRINO --> HIVE
-    SPARK --> RUSTFS
-    BENCH --> RUSTFS
-    TRINO --> RUSTFS
-    HIVE --> RUSTFS
-    HIVE --> POSTGRES
-    AIRFLOW --> POSTGRES
-    SUPERSET --> POSTGRES
-
-    classDef core fill:#00D2C440,stroke:#008497,stroke-width:2px
-    classDef optional fill:#0066FF33,stroke:#0066FF,stroke-width:2px
-    classDef store fill:#9CA3AF66,stroke:#6B7280,stroke-width:2px
-    classDef planned fill:#7B2CBF40,stroke:#A467ED,stroke-width:2px,stroke-dasharray:5 3
-    classDef layer fill:#9CA3AF14,stroke:#9CA3AF
-    class JUPYTER,SPARK,HIVE core
-    class PIPE,SUPERSET,AIRFLOW,TRINO,BENCH optional
-    class POSTGRES,RUSTFS store
-    class GATEWAY optional
-    class UNITY planned
-    class tools,engines,foundation,USERS layer
-```
-
-As cores são as do diagrama da situação atual. A caixa roxa com borda tracejada é o Unity Catalog. O gateway (`just gateway-on`) também fica na frente das UIs do Spark, do Spark Connect, do Trino e do RustFS. A prova de conceito do Unity Catalog está concluída: a recomendação é no-go como catálogo padrão, então o Hive Metastore continua sendo o catálogo e o Unity Catalog fica como um profile experimental opcional, o `uc` ([Unity Catalog](services/unity-catalog.md), [ADR-012](adr/0012-unity-catalog.md)).
-
-As tarefas, as decisões e os critérios de aceite de cada fase estão no [plano FlumenData 2.0](roadmap/v2-plan.md).
+O servidor experimental do Unity Catalog (profile `uc`) fica fora do diagrama de propósito: a prova de conceito terminou em no-go como catálogo padrão, então nada depende dele ([Unity Catalog](services/unity-catalog.md), [ADR-012](adr/0012-unity-catalog.md)). As tarefas, as decisões e os critérios de aceite de cada fase estão no [plano FlumenData 2.0](roadmap/v2-plan.md).
 
 ## Por onde começar
 
@@ -206,4 +139,4 @@ Depois abra o [JupyterLab](services/jupyterlab.md) e rode os [notebooks de exemp
 | Desenvolvimento | Os smoke tests e o pipeline de CI |
 | Referência | A matriz de compatibilidade com todas as versões travadas, e as limitações conhecidas |
 | Decisões de Arquitetura | Os ADRs que explicam por que o repositório é como é |
-| Roteiro | O plano FlumenData 2.0 |
+| Roteiro | O plano FlumenData 2.0 e o [Histórico de mudanças](changelog.md) |

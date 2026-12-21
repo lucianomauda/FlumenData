@@ -24,8 +24,8 @@ git clone https://github.com/lucianomauda/FlumenData.git
 cd FlumenData
 ```
 
-!!! note "The 2.0 code is on the `v2` branch"
-    Until 2.0 is merged into `main`, add `--branch v2` to the `git clone` command to get the 2.0 stack.
+!!! note "Pin a release"
+    The default branch, `main`, carries FlumenData 2.0. To pin this release, clone the tag: `git clone --branch v2.0.0 https://github.com/lucianomauda/FlumenData.git`. A tag checkout has no branch, so `git pull` does not apply to it: to update, run `git fetch --tags` and check out the newer tag.
 
 ## Initialize: `just init`
 
