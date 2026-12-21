@@ -1,15 +1,17 @@
 # Arquitetura
 
-O FlumenData é um único projeto Docker Compose, o `flumendata`. O `compose.yaml` inclui os fragmentos de `compose/` (banco de dados, armazenamento, catálogo, Spark, JupyterLab, pipelines, Trino, Superset, Airflow, o servidor experimental do Unity Catalog, o laboratório de engines e smoke tests), as configurações compartilhadas ficam em `compose/_common.yaml` e os arquivos de configuração ficam em `conf/`. Esta página descreve o que roda hoje e como as partes se conectam. O plano completo, com os serviços das fases seguintes, está no [plano FlumenData 2.0](../roadmap/v2-plan.md).
+O FlumenData é um único projeto Docker Compose, o `flumendata`. O `compose.yaml` inclui os fragmentos de `compose/` (banco de dados, armazenamento, catálogo, Spark, JupyterLab, pipelines, Trino, Superset, Airflow, o servidor experimental do Unity Catalog, o laboratório de engines e smoke tests), as configurações compartilhadas ficam em `compose/_common.yaml` e os arquivos de configuração ficam em `conf/`. Esta página descreve o que roda no FlumenData 2.0.0 e como as partes se conectam. As decisões por trás disso estão no [plano FlumenData 2.0](../roadmap/v2-plan.md) e nos [ADRs](../adr/index.md).
 
 ## Visão geral
 
-O primeiro diagrama é o que roda hoje; o segundo é o plano.
+Um diagrama mostra tudo o que roda; os serviços opcionais sobem com o seu profile.
 
-### Situação atual
+### Os serviços e como se conectam
 
 ```mermaid
 graph TB
+    GATEWAY["Gateway Caddy<br/>TLS, login · profile gateway"]
+
     subgraph tools["Notebooks, pipelines, BI e orquestração"]
         PIPE["Declarative Pipelines<br/>just pipeline-run"]
         JUPYTER["JupyterLab<br/>notebooks"]
@@ -35,12 +37,11 @@ graph TB
         POSTGRES[("PostgreSQL<br/>metadados")]
     end
 
-    GATEWAY["Gateway Caddy<br/>TLS, login · profile gateway"]
-
     GATEWAY -->|TLS, login| JUPYTER
     GATEWAY -->|TLS, login| SUPERSET
     GATEWAY -->|TLS, login| AIRFLOW
-    GATEWAY -->|UIs, token| MASTER
+    GATEWAY -->|UIs, login| MASTER
+    GATEWAY -->|login| HISTORY
     GATEWAY -->|token| CONNECT
     GATEWAY -->|login| TRINO
     GATEWAY -->|S3, console| RUSTFS
@@ -84,70 +85,7 @@ graph TB
 
 Os serviços em verde-azulado são o núcleo e os cinza guardam os dados; o `just up` sempre sobe os dois grupos. Os azuis são opcionais. A seta vai do serviço que faz o pedido para o que o atende; o Spark Connect e os workers conversam nos dois sentidos. Os one-shots de inicialização (`postgres-init`, `storage-init`, `superset-init`, `airflow-init`), o container de testes e o gerador de dados e o carregador do laboratório de engines (`bench-datagen`, `bench-load`) ficaram de fora; a tabela de [Componentes](#componentes) mostra todos. O runner do laboratório de engines é iniciado pelo Airflow através do proxy do socket, ou pelo `just bench`, e compara o Spark Connect, o Trino e sete engines que rodam dentro do próprio runner ([metodologia](../benchmark/methodology.md)). O diagrama em [Redes](#redes) mostra as redes e as portas principais.
 
-### Proposta: a 2.0 completa
-
-```mermaid
-graph TB
-    USERS["Navegador na rede local"]
-    GATEWAY["Gateway Caddy<br/>login, TLS, roteamento"]
-
-    subgraph tools["Notebooks, pipelines, BI e orquestração"]
-        PIPE["Declarative Pipelines"]
-        JUPYTER["JupyterLab"]
-        AIRFLOW["Airflow<br/>jobs agendados"]
-        SUPERSET["Superset"]
-    end
-
-    subgraph engines["Engines"]
-        SPARK["Spark<br/>Connect, master, workers,<br/>History Server"]
-        BENCH["Laboratório de engines<br/>nove engines, um orçamento"]
-        TRINO["Trino"]
-    end
-
-    subgraph foundation["Catálogo e armazenamento"]
-        UNITY["Unity Catalog<br/>prova de conceito<br/>fase 5"]
-        HIVE["Hive Metastore"]
-        RUSTFS[("RustFS · S3")]
-        POSTGRES[("PostgreSQL")]
-    end
-
-    USERS --> GATEWAY
-    GATEWAY --> JUPYTER
-    GATEWAY --> AIRFLOW
-    GATEWAY --> SUPERSET
-    PIPE --> SPARK
-    JUPYTER --> SPARK
-    JUPYTER --> RUSTFS
-    AIRFLOW -->|Spark Connect| SPARK
-    AIRFLOW -->|socket proxy| BENCH
-    SUPERSET --> TRINO
-    BENCH -->|compara| SPARK
-    BENCH -->|compara| TRINO
-    SPARK -.-> UNITY
-    SPARK --> HIVE
-    TRINO --> HIVE
-    SPARK --> RUSTFS
-    BENCH --> RUSTFS
-    TRINO --> RUSTFS
-    HIVE --> RUSTFS
-    HIVE --> POSTGRES
-    AIRFLOW --> POSTGRES
-    SUPERSET --> POSTGRES
-
-    classDef core fill:#00D2C440,stroke:#008497,stroke-width:2px
-    classDef optional fill:#0066FF33,stroke:#0066FF,stroke-width:2px
-    classDef store fill:#9CA3AF66,stroke:#6B7280,stroke-width:2px
-    classDef planned fill:#7B2CBF40,stroke:#A467ED,stroke-width:2px,stroke-dasharray:5 3
-    classDef layer fill:#9CA3AF14,stroke:#9CA3AF
-    class JUPYTER,SPARK,HIVE core
-    class PIPE,SUPERSET,AIRFLOW,TRINO,BENCH optional
-    class POSTGRES,RUSTFS store
-    class GATEWAY optional
-    class UNITY planned
-    class tools,engines,foundation,USERS layer
-```
-
-As cores são as do diagrama da situação atual; o laboratório de engines não é mais planejado. A caixa roxa com borda tracejada é o Unity Catalog. O gateway (`just gateway-on`) também fica na frente das UIs do Spark, do Spark Connect, do Trino e do RustFS. A prova de conceito do Unity Catalog está concluída: a recomendação é no-go como catálogo padrão, então o Hive Metastore continua sendo o catálogo e o Unity Catalog fica como um profile experimental opcional, o `uc` ([Unity Catalog](../services/unity-catalog.md), [ADR-012](../adr/0012-unity-catalog.md)).
+O gateway (`just gateway-on`) é o caminho recomendado de entrada pela rede local: o único com TLS e, além de um [túnel SSH](remote-access.md#ssh-tunnel), o único para os endpoints sem login próprio (UIs do Spark, Spark Connect, Trino). Os serviços com login próprio também podem ser publicados na rede local com `BIND_ADDRESS` ([Acesso remoto](remote-access.md), [na rede local em HTTP puro](remote-access.md#lan)). Os rótulos das setas neste diagrama são a única diferença em relação ao diagrama da página inicial e do README. O Hive Metastore é o catálogo. O servidor experimental do Unity Catalog (profile `uc`) fica fora do diagrama de propósito: a prova de conceito terminou em no-go como catálogo padrão, então nada depende dele ([Unity Catalog](../services/unity-catalog.md), [ADR-012](../adr/0012-unity-catalog.md)).
 
 ## Componentes
 
@@ -200,7 +138,7 @@ graph TB
         W2[spark-worker-2 - profile scale]
         HS[spark-history]
         HMS[hive-metastore :9083]
-        UC[unity-catalog :8080 - profile uc]
+        UC[unity-catalog :8080 - profile uc, experimental]
     end
 
     JL[jupyterlab :8888 - rede de clientes]
@@ -307,7 +245,7 @@ Um `just up` simples sobe o núcleo. Os componentes opcionais são profiles do C
 | `orchestration` | Airflow (`airflow-init`, `airflow`) e `docker-socket-proxy`: `just up orchestration` |
 | `bench` | O laboratório de engines: o gerador de dados (`bench-datagen`), os dois runners (`bench-runner`, `bench-runner-2`) e o carregador (`bench-load`). Nunca habilitado no `up`: o `just bench-data`, o `just bench`, o `just bench-create` e o `just bench-load` cuidam deles, e a DAG de benchmark inicia um runner que o `just bench-create` criou |
 | `gateway` | `caddy`, o gateway TLS: o `just gateway-on` o escreve no `COMPOSE_PROFILES` junto com o arquivo do modo gateway (`COMPOSE_FILE`), e o `just up` o sobe |
-| `uc` | Reservado para uma fase posterior; nenhum serviço o usa ainda |
+| `uc` | O servidor experimental do Unity Catalog (`unity-catalog`), desligado por padrão: `just up uc` ([Unity Catalog](../services/unity-catalog.md)) |
 
 Você também pode definir `COMPOSE_PROFILES` no `.env` para subir um conjunto de profiles a cada `just up`.
 

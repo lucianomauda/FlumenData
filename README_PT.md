@@ -22,13 +22,11 @@ O FlumenData roda os blocos de uma plataforma de dados gerenciada em uma máquin
 
 ## Status
 
-**O FlumenData 2.0 está em andamento** na branch `v2`. A fase 1, o núcleo reprodutível, entrega RustFS, PostgreSQL, Hive Metastore, Spark 4.3.0 com Delta Lake 4.5.0 (master, workers, Spark Connect, History Server), smoke tests e CI. A fase 2 acrescenta JupyterLab com notebooks de exemplo (também usável pelo VS Code), Spark Declarative Pipelines, Trino (`just up sql`) e Superset (`just up bi`). A fase 3 acrescenta o Airflow (`just up orchestration`) com quatro DAGs de exemplo: um job PySpark, o pipeline medallion, a manutenção do Delta e um gatilho de benchmark. A fase 4 acrescenta o laboratório de engines, que roda as mesmas 22 consultas derivadas do TPC-H em nove engines com um só orçamento de CPU e memória (`just bench`; veja a [metodologia](docs/benchmark/methodology.pt.md)), com um notebook e um dashboard do Superset para os resultados. A fase 5 acrescenta o gateway Caddy (`just gateway-on`), que serve a stack na rede local por TLS com login em toda rota ([Acesso remoto](docs/getting-started/remote-access.pt.md)); veja o [plano](docs/roadmap/v2-plan.pt.md). Vindo da 1.x? Leia [Atualizando da 1.x](docs/getting-started/upgrade-from-1x.pt.md).
+**FlumenData 2.0.0.** Um núcleo reprodutível (RustFS, PostgreSQL, Hive Metastore, Spark 4.3.0 com Delta Lake 4.5.0: master, workers, Spark Connect, History Server), com smoke tests e CI. Sobre ele: JupyterLab com notebooks de exemplo (também usável pelo VS Code), Spark Declarative Pipelines, Trino (`just up sql`), Superset (`just up bi`) e Airflow (`just up orchestration`) com quatro DAGs de exemplo. O laboratório de engines roda as mesmas 22 consultas derivadas do TPC-H em nove engines com um só orçamento de CPU e memória (`just bench`; veja a [metodologia](docs/benchmark/methodology.pt.md)), com um notebook e um dashboard do Superset para os resultados. O gateway Caddy (`just gateway-on`) serve a stack na rede local por TLS com login em toda rota ([Acesso remoto](docs/getting-started/remote-access.pt.md)). O Unity Catalog é um profile experimental (`uc`), não o catálogo ([ADR-012](docs/adr/0012-unity-catalog.pt.md)). Leia o [Histórico de mudanças](docs/changelog.pt.md) para a versão inteira e o [plano](docs/roadmap/v2-plan.pt.md) para as decisões. Vindo da 1.x? Leia [Atualizando da 1.x](docs/getting-started/upgrade-from-1x.pt.md).
 
 ## Arquitetura
 
-Como os serviços se conectam entre si, hoje e quando a 2.0 estiver completa.
-
-### Situação atual
+Como os serviços se conectam entre si.
 
 ```mermaid
 graph TB
@@ -63,6 +61,7 @@ graph TB
     GATEWAY --> SUPERSET
     GATEWAY --> AIRFLOW
     GATEWAY --> MASTER
+    GATEWAY --> HISTORY
     GATEWAY --> CONNECT
     GATEWAY --> TRINO
     GATEWAY --> RUSTFS
@@ -107,70 +106,7 @@ graph TB
 
 Os serviços em verde-azulado são o núcleo e os cinza guardam os dados; o `just up` sempre sobe os dois grupos. Os azuis são opcionais. A seta vai do serviço que faz o pedido para o que o atende; o Spark Connect e os workers conversam nos dois sentidos. As redes, as portas e a ordem de inicialização estão na página de [Arquitetura](docs/getting-started/architecture.pt.md).
 
-### Proposta: a 2.0 completa
-
-```mermaid
-graph TB
-    USERS["Navegador na rede local"]
-    GATEWAY["Gateway Caddy<br/>login, TLS, roteamento"]
-
-    subgraph tools["Notebooks, pipelines, BI e orquestração"]
-        PIPE["Declarative Pipelines"]
-        JUPYTER["JupyterLab"]
-        AIRFLOW["Airflow<br/>jobs agendados"]
-        SUPERSET["Superset"]
-    end
-
-    subgraph engines["Engines"]
-        SPARK["Spark<br/>Connect, master, workers,<br/>History Server"]
-        BENCH["Laboratório de engines<br/>nove engines, um orçamento"]
-        TRINO["Trino"]
-    end
-
-    subgraph foundation["Catálogo e armazenamento"]
-        UNITY["Unity Catalog<br/>prova de conceito<br/>fase 5"]
-        HIVE["Hive Metastore"]
-        RUSTFS[("RustFS · S3")]
-        POSTGRES[("PostgreSQL")]
-    end
-
-    USERS --> GATEWAY
-    GATEWAY --> JUPYTER
-    GATEWAY --> AIRFLOW
-    GATEWAY --> SUPERSET
-    PIPE --> SPARK
-    JUPYTER --> SPARK
-    JUPYTER --> RUSTFS
-    AIRFLOW -->|Spark Connect| SPARK
-    AIRFLOW -->|socket proxy| BENCH
-    SUPERSET --> TRINO
-    BENCH -->|compara| SPARK
-    BENCH -->|compara| TRINO
-    SPARK -.-> UNITY
-    SPARK --> HIVE
-    TRINO --> HIVE
-    SPARK --> RUSTFS
-    BENCH --> RUSTFS
-    TRINO --> RUSTFS
-    HIVE --> RUSTFS
-    HIVE --> POSTGRES
-    AIRFLOW --> POSTGRES
-    SUPERSET --> POSTGRES
-
-    classDef core fill:#00D2C440,stroke:#008497,stroke-width:2px
-    classDef optional fill:#0066FF33,stroke:#0066FF,stroke-width:2px
-    classDef store fill:#9CA3AF66,stroke:#6B7280,stroke-width:2px
-    classDef planned fill:#7B2CBF40,stroke:#A467ED,stroke-width:2px,stroke-dasharray:5 3
-    classDef layer fill:#9CA3AF14,stroke:#9CA3AF
-    class JUPYTER,SPARK,HIVE core
-    class PIPE,SUPERSET,AIRFLOW,TRINO,BENCH optional
-    class POSTGRES,RUSTFS store
-    class GATEWAY optional
-    class UNITY planned
-    class tools,engines,foundation,USERS layer
-```
-
-As cores são as do diagrama da situação atual. A caixa roxa com borda tracejada é o Unity Catalog. O gateway (`just gateway-on`) também fica na frente das UIs do Spark, do Spark Connect, do Trino e do RustFS. A prova de conceito do Unity Catalog está concluída: a recomendação é no-go como catálogo padrão, então o Hive Metastore continua sendo o catálogo e o Unity Catalog fica como um profile experimental opcional, o `uc` ([Unity Catalog](docs/services/unity-catalog.pt.md), [ADR-012](docs/adr/0012-unity-catalog.pt.md)).
+O servidor experimental do Unity Catalog (profile `uc`) fica fora do diagrama de propósito: a prova de conceito terminou em no-go como catálogo padrão, então nada depende dele ([Unity Catalog](docs/services/unity-catalog.pt.md), [ADR-012](docs/adr/0012-unity-catalog.pt.md)).
 
 ## Requisitos
 
@@ -181,7 +117,7 @@ As cores são as do diagrama da situação atual. A caixa roxa com borda traceja
 ## Início rápido
 
 ```bash
-git clone --branch v2 https://github.com/lucianomauda/FlumenData.git
+git clone https://github.com/lucianomauda/FlumenData.git
 cd FlumenData
 just init   # .env com segredos aleatórios e o diretório de dados
 just up     # constrói as imagens, sobe a stack e espera até ficar saudável
@@ -203,6 +139,7 @@ A documentação da 2.0 está publicada em <https://lucianomauda.github.io/Flume
 - [Comandos](docs/configuration/commands.pt.md)
 - [Metodologia do benchmark](docs/benchmark/methodology.pt.md)
 - [Limitações conhecidas](docs/reference/known-limitations.pt.md)
+- [Histórico de mudanças](docs/changelog.pt.md)
 
 ## Licença
 

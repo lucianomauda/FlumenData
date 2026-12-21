@@ -24,8 +24,8 @@ git clone https://github.com/lucianomauda/FlumenData.git
 cd FlumenData
 ```
 
-!!! note "O código da 2.0 está na branch `v2`"
-    Até a 2.0 ser integrada à `main`, acrescente `--branch v2` ao comando `git clone` para obter a stack 2.0.
+!!! note "Fixe uma versão"
+    A branch padrão, `main`, traz o FlumenData 2.0. Para fixar esta versão, clone a tag: `git clone --branch v2.0.0 https://github.com/lucianomauda/FlumenData.git`. Um checkout de tag não tem branch, então o `git pull` não se aplica a ele: para atualizar, rode `git fetch --tags` e faça o checkout da tag mais nova.
 
 ## Inicialize: `just init`
 

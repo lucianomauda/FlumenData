@@ -20,6 +20,8 @@
 # other source decides. Wrong bytes from both end the build: then the checksum itself is suspect.
 # Any other failure (a RUN step and its own downloads) ends at once. In GitHub Actions each failed
 # attempt leaves a warning.
+# The mirror and the retries are build_retry in lib.sh, shared with repro-check.sh and
+# stale-cache-check.sh (the weekly jobs run on the same hosted runners).
 # Environment: BUILD_RETRY_PAUSE: first pause in seconds, doubled each time (default 30).
 # Safety: `write` deletes the old cache, so the script only uses a directory that it made
 # (it carries the marker file below) or an empty or missing one; any other CACHE_DIR is refused.
@@ -43,8 +45,6 @@ while [ "${dir%/}" != "$dir" ]; do dir="${dir%/}"; done
 [ -n "$dir" ] || { echo "build-cached: CACHE_DIR must not be /" >&2; exit 2; }
 new="$dir.new"
 marker=.flumendata-buildx-cache
-# Google's mirror of Maven Central: https://storage-download.googleapis.com/maven-central/index.html
-maven_mirror=https://maven-central.storage-download.googleapis.com/maven2
 
 # Captured first: a failure of build-plan.sh must stop the run, not leave a partial list.
 targets_out="$("$REPO_ROOT/scripts/ci/build-plan.sh" targets)" \
@@ -84,66 +84,16 @@ if [ "$mode" = write ]; then
 fi
 
 cd "$REPO_ROOT"
-# The mirror is set only on the targets whose Dockerfile has the build arg.
-mirror_args=()
-for t in "${targets[@]}"; do
-  if grep -q '^ARG MAVEN_REPO=' "images/$t/Dockerfile"; then
-    mirror_args+=(--set "$t.args.MAVEN_REPO=$maven_mirror")
-  fi
-done
-[ "${#mirror_args[@]}" -gt 0 ] || { echo "build-cached: no Dockerfile has 'ARG MAVEN_REPO=' any more" >&2; exit 1; }
+# The mirror is set only on the targets whose Dockerfile has the build arg (lib.sh, build_retry).
+maven_mirror_args "${targets[@]}"
+[ "${#MIRROR_ARGS[@]}" -gt 0 ] || { echo "build-cached: no Dockerfile has 'ARG MAVEN_REPO=' any more" >&2; exit 1; }
 log="$(mktemp)"
 trap 'rm -f "$log"' EXIT
 
-# In GitHub Actions: the attempt, the free disk space before and after, and the failed step's last
-# lines as an annotation. Reading a job log needs a login; annotations are public, so a failure can
-# be read without one.
-free_space() { df -h --output=avail / 2>/dev/null | tail -n 1 | tr -d ' ' || true; }
-report_failure() {
-  local text
-  [ "${GITHUB_ACTIONS:-}" = true ] || return 0
-  # BuildKit prints the output of the failed step between two lines of dashes, then one ERROR line.
-  text="$(
-    sed -n '/^------$/,/^------$/p' "$log" | tail -n 25
-    grep -aE '^(ERROR|error): |No space left on device|no space left on device' "$log" | tail -n 5
-    true
-  )"
-  text="$(printf '%s' "$text" | cut -c1-400)"
-  text="attempt $n of $attempts, ${SECONDS} s, free disk $free_before before, $(free_space) after
-$text"
-  text="${text//%/%25}"
-  text="${text//$'\r'/%0D}"
-  printf '::error title=just build failed::%s\n' "${text//$'\n'/%0A}"
-}
-
-free_before="$(free_space)"
-attempts=5 wrong_from=() pause="${BUILD_RETRY_PAUSE:-30}"
-for ((n = 1; ; n++)); do
-  # Every attempt exports into an empty cache: a failed one may have left part of it.
-  if [ "$mode" = write ]; then rm -rf "$new"; make_cache "$new"; fi
-  repo_args=() source="Maven Central" refused='429|5[0-9][0-9]'
-  if [ $((n % 2)) -eq 1 ]; then
-    repo_args=("${mirror_args[@]}") source="the Maven mirror" refused='403|404|429|5[0-9][0-9]'
-  fi
-  retry="(invalid|unexpected) (response )?status.* ($refused)|digest mismatch sha256:"
-  retry+="|dial tcp|no such host|i/o timeout|connection reset|TLS handshake|unexpected EOF"
-  rc=0
-  just build "${args[@]}" "${repo_args[@]}" "$@" 2>&1 | tee "$log" || rc=$?
-  [ "$rc" -ne 0 ] || break
-  failed="$(grep -aEm 1 "^ERROR: .*($retry)" "$log" | cut -c1-300)" || true
-  problem="download failed"
-  case "$failed" in *"digest mismatch"*) problem="wrong bytes from $source" wrong_from[n % 2]=1 ;; esac
-  if [ "$n" -ge "$attempts" ] || [ -z "$failed" ] || [ "${#wrong_from[@]}" -ge 2 ]; then
-    report_failure
-    exit "$rc"
-  fi
-  if [ "${GITHUB_ACTIONS:-}" = true ]; then
-    echo "::warning title=$problem (attempt $n of $attempts)::jars from $source: ${failed//%/%25}"
-  fi
-  echo "build-cached: a download failed (attempt $n of $attempts, jars from $source), next attempt in ${pause} s"
-  sleep "$pause"
-  pause=$((pause * 2))
-done
+# The attempts, the mirror and the retries are build_retry's (lib.sh). Every attempt exports
+# into an empty cache: a failed one may have left part of it, so that is the pre-attempt hook.
+fresh_new() { if [ "$mode" = write ]; then rm -rf "$new"; make_cache "$new"; fi; }
+build_retry --pre fresh_new "$log" "${targets[*]}" -- "${args[@]}" "$@"
 
 if [ "$mode" = write ]; then
   rm -rf "$dir"
