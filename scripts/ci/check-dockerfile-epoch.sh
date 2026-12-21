@@ -27,7 +27,13 @@
 #   8. the last stage does not `COPY --from` a stage of downloads: COPY keeps the Last-Modified
 #      time that the server sent, which differs between a site and its mirror, when it is older
 #      than the epoch. It installs them with `install` from a bind mount of that stage;
-#   9. an `ADD` of a URL without `--checksum=sha256:` is rejected.
+#   9. an `ADD` of a URL without `--checksum=sha256:` is rejected;
+#  10. `MAVEN_REPO` (the build arg that points the jar downloads at a mirror of Maven Central,
+#      scripts/ci/lib.sh) appears only on an `ARG MAVEN_REPO=` line and on `ADD --checksum=sha256:`
+#      lines, and a stage that declares it has no RUN and is not the last stage. Then the mirror
+#      only changes where a checksummed file is fetched from: never a command, an environment
+#      variable, a layer of the final image or the cache key of a RUN. (Comments are skipped; a
+#      heredoc body is not.)
 # Continued lines are joined (also with a `# escape=` directive), comments and heredoc
 # bodies are skipped (a heredoc starts only at a word that begins with `<<`). This check is a
 # cheap guard that points at the line and cannot see everything (a base image, an ADD of a
@@ -112,6 +118,11 @@ function downloads(s,   n, parts, i) {
 function instr(text, line,   n, tok, op, i, from, link, img, name, srcs, ns, sl, k, rest, w, strip, bad_src) {
   n = split(text, tok, /[ \t]+/)
   op = toupper(tok[1])
+  if (index(text, "MAVEN_REPO") > 0) {
+    if (op == "ARG" && tok[2] ~ /^MAVEN_REPO=/) { if (stage > 0) { has_mr[stage] = 1; mr_line[stage] = line } }
+    else if (op == "ADD" && text ~ /--checksum=["\047]?sha256:/) { }
+    else fail(line, "MAVEN_REPO outside an ARG MAVEN_REPO= line and an ADD --checksum=sha256: line (a mirror must only change where a checksummed file is fetched from)")
+  }
   if (op == "FROM") {
     stage++; has_arg = 0; keyed = 0; seen_run = 0; has_run[stage] = 0; deps[stage] = ""; bases[stage] = ""
     i = 2
@@ -177,6 +188,7 @@ BEGIN { esc = "\\" }
 {
   line = $0; sub(/\r$/, "", line)
   if (inhd) {
+    if (index(line, "MAVEN_REPO") > 0) fail(NR, "MAVEN_REPO in a heredoc body (a mirror must only change where a checksummed file is fetched from)")
     t = line
     if (hs[hi]) sub(/^\t+/, "", t)
     if (t == hw[hi]) { hi++; if (hi > nh) inhd = 0 }
@@ -203,6 +215,10 @@ END {
   if (stage == 0) fail(NR, "no FROM instruction")
   if (dl_stage == stage && stage > 0)
     fail(dl_line, "COPY --from=" dl_from " in the last stage takes a download with the time that its server sent; install it from a bind mount of that stage (RUN --mount=type=bind,from=...)")
+  for (s in has_mr) {
+    if (has_run[s]) fail(mr_line[s], "ARG MAVEN_REPO in stage " s ", which has a RUN: the mirror would reach a RUN environment and its cache key; declare it in a FROM scratch stage with ADD --checksum only")
+    if (s + 0 == stage) fail(mr_line[s], "ARG MAVEN_REPO in the last stage: the mirror would reach the image history; declare it in a FROM scratch stage with ADD --checksum only")
+  }
   if (inhd) fail(hd_line, "heredoc is not terminated before the end of the file")
   exit bad
 }

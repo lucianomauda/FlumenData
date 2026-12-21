@@ -79,8 +79,20 @@ def dockerfile_artifacts(env: dict[str, str]) -> list[tuple[str, str, str]]:
 # versions.env (io.unitycatalog:<artifact>:${UNITYCATALOG_VERSION}). When a Dockerfile starts
 # consuming a key, the Dockerfile URL is used and the template is ignored.
 MAVEN = "https://repo1.maven.org/maven2"
-# Google's mirror, also used by build-cached.sh: the checksum decides, whoever sends the file.
+# Google's mirror: the checksum decides, whoever sends the file. The builds use the same URL
+# (MAVEN_MIRROR in scripts/ci/lib.sh, for build_retry); main() fails when the two differ.
 MAVEN_MIRROR = "https://maven-central.storage-download.googleapis.com/maven2"
+
+
+def check_mirror_is_the_builds() -> None:
+    """The mirror this check falls back to must be the one the builds use."""
+    text = (ROOT / "scripts/ci/lib.sh").read_text(encoding="utf-8")
+    m = re.search(r"^MAVEN_MIRROR=(\S+)$", text, re.M)
+    if not m or m.group(1) != MAVEN_MIRROR:
+        found = m.group(1) if m else "no MAVEN_MIRROR= line"
+        raise SystemExit(f"check-checksums: MAVEN_MIRROR differs from lib.sh ({found} against {MAVEN_MIRROR})")
+
+
 TEMPLATES = {
     "UNITYCATALOG_SPARK_SHA256": "{m}/io/unitycatalog/${{UNITYCATALOG_SPARK_ARTIFACT}}/${{UNITYCATALOG_VERSION}}/"
     "${{UNITYCATALOG_SPARK_ARTIFACT}}-${{UNITYCATALOG_VERSION}}.jar",
@@ -158,6 +170,7 @@ def sha256_of(url: str) -> tuple[str, int, str]:
 
 
 def main() -> int:
+    check_mirror_is_the_builds()
     env = load_env()
     artifacts: dict[str, tuple[str, str]] = {}
     from_docker = dockerfile_artifacts(env)

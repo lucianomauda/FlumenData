@@ -62,10 +62,13 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      # Hundreds of MB: only when versions.env, a Dockerfile or the Airflow constraints checksum
-      # (images/airflow/pyproject.toml) changed, and weekly.
+      # Hundreds of MB: only when versions.env, a Dockerfile, the Airflow constraints checksum
+      # (images/airflow/pyproject.toml) or the Maven mirror URL (scripts/ci/lib.sh, compared by
+      # check-checksums.py) changed, and weekly.
       - id: changed
-        run: scripts/ci/changed.sh versions.env 'images/**/Dockerfile' 'images/Dockerfile*' images/airflow/pyproject.toml
+        run: >-
+          scripts/ci/changed.sh versions.env 'images/**/Dockerfile' 'images/Dockerfile*' images/airflow/pyproject.toml
+          scripts/ci/lib.sh scripts/ci/check-checksums.py
         env:
           EVENT_NAME: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}

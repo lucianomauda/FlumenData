@@ -28,6 +28,10 @@
 # It needs the builder's own cache (the default builder has it; do not point it at an
 # external cache) and takes three builds per image, spark being the longest.
 #
+# The jars come from the Maven mirror and Maven Central as in build-cached.sh (build_retry,
+# lib.sh). The log says what MAVEN_REPO of each build was; a checksum ADD that the builder
+# already has is not downloaded again, so that line is the configuration, not a download.
+#
 # Usage: scripts/ci/stale-cache-check.sh [target...]
 set -euo pipefail
 # shellcheck source=scripts/ci/lib.sh
@@ -35,12 +39,21 @@ set -euo pipefail
 require_cmd just
 cd "$REPO_ROOT"
 
+targets_out="$(scripts/ci/build-plan.sh targets)" \
+  || { echo "stale-cache-check: 'build-plan.sh targets' failed" >&2; exit 1; }
+[ -n "$targets_out" ] || { echo "stale-cache-check: build-plan.sh found no bake target, so nothing would be tested" >&2; exit 1; }
 if [ "$#" -gt 0 ]; then
+  # A target named on the command line must be a bake target of the default group: a name
+  # that starts with '-' would become a bake option, and one with '/' would steer paths.
+  mapfile -t known <<<"$targets_out"
+  for t in "$@"; do
+    found=0
+    for k in "${known[@]}"; do [ "$t" = "$k" ] && found=1 && break; done
+    [ "$found" = 1 ] \
+      || { echo "stale-cache-check: '$t' is not a target of the default group ('build-plan.sh targets')" >&2; exit 2; }
+  done
   targets=("$@")
 else
-  targets_out="$(scripts/ci/build-plan.sh targets)" \
-    || { echo "stale-cache-check: 'build-plan.sh targets' failed" >&2; exit 1; }
-  [ -n "$targets_out" ] || { echo "stale-cache-check: build-plan.sh found no bake target, so nothing would be tested" >&2; exit 1; }
   mapfile -t targets <<<"$targets_out"
 fi
 
@@ -55,12 +68,14 @@ build() {
   local t="$1" epoch="$2" log="$3"
   shift 3
   rm -f "$work/$t.tar"
-  if ! FD_SOURCE_DATE_EPOCH="$epoch" FD_GIT_REVISION="$revision" just build "$t" \
+  if ! FD_SOURCE_DATE_EPOCH="$epoch" FD_GIT_REVISION="$revision" \
+      build_retry --quiet "$log" "$t" -- "$t" \
       --progress=plain --allow "fs.write=$work" \
-      --set "$t.output=type=docker,rewrite-timestamp=true,dest=$work/$t.tar" "$@" >"$log" 2>&1; then
+      --set "$t.output=type=docker,rewrite-timestamp=true,dest=$work/$t.tar" "$@"; then
     tail -n 40 "$log" >&2
     return 1
   fi
+  echo "stale-cache-check: $t: built, ${BUILD_SOURCE_LABEL}"
   rm -f "$work/$t.tar"
 }
 
@@ -70,24 +85,47 @@ build() {
 # re-runs by design, so build 2 itself cannot prove the cache was present: only the FROM and
 # checksum ADD steps of a --no-cache build come out CACHED.) STALE_CACHE_PROBE_FLAGS, a
 # test-only hook, adds bake flags (--no-cache proves the probe can fail).
+# A retry must not hide a miss: the log of every attempt is kept (<log>.a1, <log>.a2, ...) and
+# checked too. In an attempt that failed, a RUN or COPY that was not cached counts only when it
+# ran to the end (a DONE line), because the vertices after the failure never ran.
+probe_log="" probe_n=0
+probe_keep() { # the --pre hook of build_retry: keep the log of the attempt that just ended
+  [ -s "$probe_log" ] || return 0
+  probe_n=$((probe_n + 1))
+  mv "$probe_log" "$probe_log.a$probe_n"
+}
+# vertices_of <final 0|1> <log>: the RUN and COPY vertices of one attempt that were not cached.
+vertices_of() {
+  awk -v final="$1" '
+    /^#[0-9]+ \[[^]]*\] (RUN|COPY) / { n = $1; sub(/^#/, "", n); vert[n] = 1; total++ }
+    /^#[0-9]+ CACHED/ { n = $1; sub(/^#/, "", n); cached[n] = 1 }
+    /^#[0-9]+ DONE/ { n = $1; sub(/^#/, "", n); done[n] = 1 }
+    END {
+      for (n in vert) if (!(n in cached) && (final || (n in done))) miss++
+      printf "stale-cache-check: probe: %d RUN/COPY vertices, %d not cached%s\n", total, miss, (final ? "" : " (an attempt that failed)")
+      exit ((final && total == 0) || miss > 0)
+    }' "$2"
+}
 probe() {
-  local t="$1" epoch="$2" log="$3"
+  local t="$1" epoch="$2" log="$3" f rc=0
   local -a extra=()
+  probe_log="$log" probe_n=0
+  rm -f "$log".a*
   # The test-only flags are split on whitespace into an array (no pathname expansion).
   read -r -a extra <<<"${STALE_CACHE_PROBE_FLAGS:-}"
-  if ! FD_SOURCE_DATE_EPOCH="$epoch" FD_GIT_REVISION="$revision" just build "$t" \
-      --progress=plain --set "$t.output=type=cacheonly" ${extra[@]+"${extra[@]}"} >"$log" 2>&1; then
+  # The same source as build 1 (BUILD_SOURCE of its last attempt), so the configuration repeats.
+  if ! FD_SOURCE_DATE_EPOCH="$epoch" FD_GIT_REVISION="$revision" \
+      build_retry --quiet --start "${BUILD_SOURCE:-mirror}" --pre probe_keep "$log" "$t" -- "$t" \
+      --progress=plain --set "$t.output=type=cacheonly" ${extra[@]+"${extra[@]}"}; then
     tail -n 40 "$log" >&2
     return 1
   fi
-  awk '
-    /^#[0-9]+ \[[^]]*\] (RUN|COPY) / { n = $1; sub(/^#/, "", n); vert[n] = 1; total++ }
-    /^#[0-9]+ CACHED/ { n = $1; sub(/^#/, "", n); cached[n] = 1 }
-    END {
-      for (n in vert) if (!(n in cached)) miss++
-      printf "stale-cache-check: probe: %d RUN/COPY vertices, %d not cached\n", total, miss
-      exit (total == 0 || miss > 0)
-    }' "$log"
+  for f in "$log".a*; do
+    [ -e "$f" ] || continue
+    vertices_of 0 "$f" || rc=1
+  done
+  vertices_of 1 "$log" || rc=1
+  return "$rc"
 }
 
 # The compact digest record of a metadata file, without the CI outputs of record-images.sh.
