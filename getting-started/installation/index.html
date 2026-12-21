@@ -2654,7 +2654,7 @@
 <h2 id="stop-and-start-again">Stop and start again<a class="headerlink" href="#stop-and-start-again" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>just<span class="w"> </span>down
 </code></pre></div>
-<p><code>just down</code> removes the containers and networks and keeps every volume and the data directory. <code>just up</code> brings the same tables back. To delete the data too, use <code>just clean --data</code>, which asks you to type the full path of <code>DATA_DIR</code>; it deletes the objects in RustFS, <strong>your notebooks</strong> in <code>DATA_DIR/notebooks</code> and the gateway's certificate authority in <code>DATA_DIR/gateway</code>. A plain <code>just clean</code> asks for confirmation and, like <code>just down</code>, keeps the data.</p>
+<p><code>just down</code> removes the containers and networks and keeps every volume and the data directory. <code>just up</code> brings the same tables back. To delete the data too, use <code>just clean --data</code>, which asks you to type the full path of <code>DATA_DIR</code>; it deletes every named volume of the project (PostgreSQL, benchmark results, Airflow logs, listed in the prompt), the objects in RustFS, <strong>your notebooks</strong> in <code>DATA_DIR/notebooks</code> and the gateway's certificate authority in <code>DATA_DIR/gateway</code>. A plain <code>just clean</code> asks for confirmation and, like <code>just down</code>, keeps the data.</p>
 <h2 id="notes-per-host">Notes per host<a class="headerlink" href="#notes-per-host" title="Permanent link">&para;</a></h2>
 <h3 id="wsl2">WSL2<a class="headerlink" href="#wsl2" title="Permanent link">&para;</a></h3>
 <ul>

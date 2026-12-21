@@ -3406,7 +3406,7 @@
 <td>Revisão de segurança completa (segredos, portas, imagens, permissões, socket do Docker)</td>
 <td>SR</td>
 <td>—</td>
-<td>Nenhum achado bloqueante aberto; a imagem do Spark e a imagem do bench (uma terceira imagem em Ubuntu jammy) também atualizam o <code>libsqlite3-0</code> (USN-9511-1), e as imagens do Hive, do Spark e do bench têm a correção do Ubuntu para o CVE-2026-150246, se ela já existir</td>
+<td>Nenhum achado bloqueante aberto; as quatro imagens baseadas em Ubuntu (Spark e bench em jammy, Hive e Unity Catalog em noble) atualizam o <code>libsqlite3-0</code> (USN-9511-1); as imagens do Hive e do Unity Catalog têm a correção do Ubuntu para o CVE-2026-150246 (o jammy, base do Spark e do bench, não é afetado)</td>
 </tr>
 <tr>
 <td>5.3</td>
@@ -3608,7 +3608,7 @@
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled checked/><span class="task-list-indicator"></span></label> 4.4 Notebook e dashboard de análise</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled checked/><span class="task-list-indicator"></span></label> 4.5 Metodologia</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled checked/><span class="task-list-indicator"></span></label> 5.1 Gateway Caddy</li>
-<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> 5.2 Revisão de segurança</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled checked/><span class="task-list-indicator"></span></label> 5.2 Revisão de segurança</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled checked/><span class="task-list-indicator"></span></label> 5.3 PoC Unity Catalog</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> 5.4 Release 2.0.0</li>
 </ul>

@@ -2669,7 +2669,7 @@
 <p>Run it after a bump of Spark, Delta or Airflow (the cut-off behaviour depends on how Airflow resets a task and on what Spark Connect does with an interrupted write), and after a change to <code>dags/fd_lib/</code> or to the Docker proxy.</p>
 <h2 id="static-checks">Static checks<a class="headerlink" href="#static-checks" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong><code>scripts/check-pins.sh</code></strong> guards the single source of versions and secure defaults on every <code>just init</code>, <code>just up</code>, <code>just config</code>, <code>just scale-on</code>, <code>just gateway-on</code>, <code>just gateway-off</code>, <code>just pipeline-run</code>, <code>just pipeline-dry-run</code>, <code>just jupyter-password</code>, <code>just superset-password</code>, <code>just airflow-password</code>, <code>just dag-run</code>, <code>just bench-create</code> and <code>just test</code>. It fails when <code>.env</code> or the shell defines a key that <code>versions.env</code> owns, when an image of the resolved configuration is not pinned by digest, when <code>LOCAL_BIND_ADDRESS</code> is not loopback, when <code>PUBLIC_HOST</code> or the CORS origins contain <code>*</code>, when the resolved configuration publishes a port wrongly (an unauthenticated service on a non-loopback address, or any of PostgreSQL, the metastore or the Spark RPC ports at all), when a bind mount comes from outside the repository and <code>DATA_DIR</code>, when a service other than <code>docker-socket-proxy</code> names the Docker socket, and when the proxy's command, its one mount (<code>DOCKER_SOCKET</code>: an absolute path ending in <code>.sock</code>), its <code>internal</code> network or its dropped capabilities differ from what the repository declares. For the gateway it refuses the profile <code>gateway</code> without the mode file in <code>COMPOSE_FILE</code> and the reverse, <code>caddy</code> anywhere but <code>GATEWAY_BIND_ADDRESS</code> or on a port outside 8443 to 8447, another service on <code>GATEWAY_BIND_ADDRESS</code> (when that is a LAN address that differs from <code>BIND_ADDRESS</code>), a root or writable <code>caddy</code> or one without a CPU limit, proxy trust in Superset or Airflow outside the mode (or a published port inside it, or a trusted address other than caddy's), a <code>GATEWAY_PROXY_IP</code> outside <code>GATEWAY_SUBNET</code> or inside <code>GATEWAY_IP_RANGE</code>, and a <code>gateway</code> or <code>edge</code> network that is not internal or has an unexpected member; it prints a warning when the mode is on and <code>BIND_ADDRESS</code> is not loopback. It prints keys and verdicts, never values.</li>
+<li><strong><code>scripts/check-pins.sh</code></strong> guards the single source of versions and secure defaults on every <code>just init</code>, <code>just up</code>, <code>just config</code>, <code>just scale-on</code>, <code>just gateway-on</code>, <code>just gateway-off</code>, <code>just pipeline-run</code>, <code>just pipeline-dry-run</code>, <code>just jupyter-password</code>, <code>just superset-password</code>, <code>just airflow-password</code>, <code>just dag-run</code>, <code>just bench-create</code> and <code>just test</code>. It fails when <code>.env</code> or the shell defines a key that <code>versions.env</code> owns, when an image of the resolved configuration is not pinned by digest, when <code>LOCAL_BIND_ADDRESS</code> is not loopback, when <code>PUBLIC_HOST</code> or the CORS origins contain <code>*</code>, when the resolved configuration publishes a port wrongly (an unauthenticated service on a non-loopback address, or any of PostgreSQL, the metastore or the Spark RPC ports at all), when a bind mount comes from outside the repository and <code>DATA_DIR</code>, when a service other than <code>docker-socket-proxy</code> names the Docker socket, and when the proxy's command, its one mount (<code>DOCKER_SOCKET</code>: an absolute path ending in <code>.sock</code>), its <code>internal</code> network or its dropped capabilities differ from what the repository declares. For the gateway it refuses the profile <code>gateway</code> without the mode file in <code>COMPOSE_FILE</code> and the reverse, <code>caddy</code> anywhere but <code>GATEWAY_BIND_ADDRESS</code> or on a port outside 8443 to 8447, another service on <code>GATEWAY_BIND_ADDRESS</code> (when that is a LAN address that differs from <code>BIND_ADDRESS</code>), a root or writable <code>caddy</code> or one without a CPU limit, proxy trust in Superset or Airflow outside the mode (or a published port inside it, or a trusted address other than caddy's), a <code>GATEWAY_PROXY_IP</code> outside <code>GATEWAY_SUBNET</code> or inside <code>GATEWAY_IP_RANGE</code>, and a <code>gateway</code> or <code>edge</code> network that is not internal or has an unexpected member; it prints a warning when the mode is on and <code>BIND_ADDRESS</code> is not loopback. Since task 5.2 it also refuses a <code>DATA_DIR</code> that is <code>/</code>, a system directory, the home directory, the repository or a parent of it; a bind mount source or a <code>configs</code>/<code>secrets</code> file whose real path (symlinks followed) leaves the repository and <code>DATA_DIR</code>, or that is not written plainly (whitespace, a quote, a backslash or a second line); a natively authenticated service published on an address that is neither loopback nor <code>BIND_ADDRESS</code>; any service that is privileged, has a <code>security_opt</code> entry other than <code>no-new-privileges:true</code>, lacks <code>cap_drop: ALL</code>, has <code>cap_add</code>, a host or shared namespace, <code>devices</code> or <code>sysctls</code>, or a root <code>user:</code> (uid or gid, in any spelling), and any upstream image without an explicit non-root <code>user:</code> (exceptions: <code>postgres</code> and <code>docker-socket-proxy</code>; the same rule refuses <code>HOST_UID</code> or <code>HOST_GID</code> set to root, which would make <code>rustfs</code>, <code>jupyterlab</code> and <code>caddy</code> root); a <code>COMPOSE_PROJECT_NAME</code> other than <code>flumendata</code>; a <code>unity-catalog</code> outside the <code>cluster</code> network; and an invalid <code>PUBLIC_HOST</code>, <code>GATEWAY_USER</code>, <code>SPARK_CONNECT_GATEWAY_TOKEN</code> or <code>GATEWAY_PASSWORD</code> (the last two only with the gateway on). It prints keys and verdicts, never values.</li>
 <li><strong><code>scripts/check-bilingual.py [root]</code></strong> checks that every <code>docs/**/*.md</code> has its <code>.pt.md</code> twin (and <code>README.md</code> its <code>README_PT.md</code>) with the same structure: heading levels, table sizes, code block languages and lengths, and links. It uses only the standard library.</li>
 <li><strong><code>scripts/ci/lint.sh [check...]</code></strong> runs the lint and consistency checks in pinned tool containers: <code>hadolint</code>, <code>shellcheck</code>, <code>yamllint</code>, <code>ruff</code>, <code>actionlint</code>, <code>dockerfile-epoch</code> (every stage of an image Dockerfile that has a <code>RUN</code> declares <code>ARG SOURCE_DATE_EPOCH</code> before it, and in every stage no <code>COPY --from</code> of a stage that has a <code>RUN</code> (directly or through the stages it is built from or copies from) comes before the stage's own first <code>RUN</code>; <code>COPY --link --from</code> is rejected, as are <code>RUN --mount=type=cache</code>, a <code># syntax=</code> directive and a heredoc that is never terminated (a heredoc starts only at a word beginning with <code>&lt;&lt;</code>); a <code>$</code> reference in <code>FROM</code> or <code>COPY --from</code> is checked against every local stage it could match, so it fails closed; and the Dockerfiles checked are those of the bake targets. A cached build then cannot keep the file times of an older build. <code>scripts/ci/check-dockerfile-epoch.sh</code> points at the line; it is a cheap guard that cannot see everything, and the weekly stale-cache test is the final authority), <code>versions</code> (format and cross-checks of <code>versions.env</code>), <code>bench-columns</code> (the columns of <code>bench.results</code> that the engine-lab notebook and dashboard list or read match <code>COLUMNS</code> of <code>bench/flumendata_bench/load.py</code>, in name and type, so that a column cannot be renamed in one place only), <code>docs-versions</code> (the compatibility page agrees with <code>versions.env</code>), <code>bilingual</code>, <code>trivyignore</code>, <code>renovate</code>, <code>pins</code> (tests of <code>check-pins.sh</code>), <code>gateway</code> (the Caddyfile and <code>conf/caddy/start.sh</code>, with the pinned Caddy image; see <code>check-gateway.sh</code> below), <code>conf</code> (no runtime-download settings in <code>conf/</code>), <code>relock</code> (every <code>uv.lock</code> reproduces) and <code>mkdocs</code> (<code>mkdocs build --strict</code>, with anchor validation). No argument runs them all.</li>
 </ul>
@@ -2732,7 +2732,11 @@
 </tr>
 <tr>
 <td><code>scan.sh</code></td>
-<td>Verifies Trivy with cosign and scans the built images</td>
+<td>Verifies Trivy with cosign and scans the built images and the Caddy gateway image (pulled by its digest); HIGH and CRITICAL findings that the ignore file does not cover fail it (<code>--report-only</code>, which only <code>scan-upstream.sh</code> passes, only reports them, and is refused for the Caddy image and the images built here)</td>
+</tr>
+<tr>
+<td><code>scan-upstream.sh</code>, <code>upstream-summary.py</code></td>
+<td>The non-blocking report of the other upstream runtime images (PostgreSQL, RustFS, Trino, the Docker socket proxy): <code>scan.sh --report-only</code>, then a table of HIGH and CRITICAL counts and how many have a fix</td>
 </tr>
 <tr>
 <td><code>verify-signatures.sh</code></td>
@@ -2800,7 +2804,7 @@
 </tr>
 <tr>
 <td><code>test-check-pins.sh</code></td>
-<td>Tests of <code>check-pins.sh</code>, including every way of writing a setting that could bypass it</td>
+<td>Tests of <code>check-pins.sh</code>, including every way of writing a setting that could bypass it. Its <code>real_refusal</code> helper runs the real <code>docker compose config</code> and also checks the text of the verdict, so a case cannot pass for another reason</td>
 </tr>
 <tr>
 <td><code>changed.sh</code></td>
@@ -2812,7 +2816,7 @@
 </tr>
 <tr>
 <td><code>mask-secrets.sh</code></td>
-<td>Masks the generated secrets in CI logs and redacts them in uploaded artifacts</td>
+<td>Masks the generated secrets in CI logs and redacts them in uploaded artifacts; no secret is ever put on a command line (the values reach a single Python process through its environment)</td>
 </tr>
 <tr>
 <td><code>measure-memory.sh</code></td>
@@ -2884,7 +2888,11 @@
 </tr>
 <tr>
 <td><code>scan</code></td>
-<td>Trivy scan of the images the <code>bake</code> job built</td>
+<td>Trivy scan of the images the <code>bake</code> job built, and of the Caddy gateway image pulled by its digest (blocking: HIGH and CRITICAL findings fail the job unless <code>.trivyignore.yaml</code> accepts them; the Caddy findings are accepted until the expiry in the accepted-findings table of the compatibility page)</td>
+</tr>
+<tr>
+<td><code>upstream-report</code></td>
+<td>Not blocking (<code>continue-on-error</code>): a Trivy report of PostgreSQL, RustFS, Trino and the Docker socket proxy, pulled by their digests, with the same pinned Trivy and ignore file and <code>--exit-code 0</code>. It only restores the Trivy cache, never saves it. Runs on the weekly and manual runs and when <code>versions.env</code>, <code>scan-upstream.sh</code>, <code>upstream-summary.py</code>, <code>scan.sh</code> or <code>.trivyignore.yaml</code> changed. The HIGH and CRITICAL counts, and how many have a fix, are a table in the job summary; the JSON reports are an artifact</td>
 </tr>
 <tr>
 <td><code>stack</code></td>
@@ -2930,6 +2938,10 @@
 <tr>
 <td><code>scan</code></td>
 <td><code>just scan</code></td>
+</tr>
+<tr>
+<td><code>upstream-report</code></td>
+<td><code>just scan-upstream</code></td>
 </tr>
 <tr>
 <td><code>stack</code></td>

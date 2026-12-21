@@ -1645,6 +1645,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#scan-upstream" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        scan-upstream
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#test-bootstrap" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3118,6 +3129,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#scan-upstream" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        scan-upstream
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#test-bootstrap" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3301,7 +3323,11 @@
 </tr>
 <tr>
 <td><code>just scan [image...]</code></td>
-<td>Scans the built images with Trivy</td>
+<td>Scans the built images and the Caddy gateway image with Trivy</td>
+</tr>
+<tr>
+<td><code>just scan-upstream</code></td>
+<td>Reports (never fails on) the HIGH and CRITICAL findings of PostgreSQL, RustFS, Trino and the Docker socket proxy</td>
 </tr>
 <tr>
 <td><code>just test-bootstrap [image key...]</code></td>
@@ -3461,7 +3487,7 @@
 <a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a>just<span class="w"> </span>clean<span class="w"> </span>--yes
 <a id="__codelineno-21-3" name="__codelineno-21-3" href="#__codelineno-21-3"></a>just<span class="w"> </span>clean<span class="w"> </span>--data
 </code></pre></div>
-<p>Without flags it asks you to type <code>yes</code>, then does what <code>just down</code> does. <code>--yes</code> skips the question. <code>--data</code> is the destructive one: it also removes <strong>every named volume of the project</strong> (PostgreSQL with the metastore, the Spark work directories, Airflow task logs) <code>$DATA_DIR/rustfs</code> (all RustFS objects), <code>$DATA_DIR/notebooks</code> (<strong>your own notebooks</strong>; the examples in <code>notebooks/examples</code> are part of the repository and stay) and <code>$DATA_DIR/gateway</code> (the gateway's certificate authority, so every client must trust a new root afterwards, and your own <code>own-tls/</code> certificate and key: keep a copy outside <code>DATA_DIR</code>). Before deleting anything it checks that <code>DATA_DIR</code> is not <code>/</code>, your home, the repository or a parent of it, that the directory contains the <code>.flumendata-data</code> marker written by <code>just init</code>, and then makes you type the full path of <code>DATA_DIR</code>. <code>--data</code> is never skippable, and <code>--yes</code> does not apply to it. Images are kept either way.</p>
+<p>Without flags it asks you to type <code>yes</code>, then does what <code>just down</code> does. <code>--yes</code> skips the question. <code>--data</code> is the destructive one: it also removes <strong>every named volume of the project</strong> (listed below), <code>$DATA_DIR/rustfs</code> (all RustFS objects), <code>$DATA_DIR/notebooks</code> (<strong>your own notebooks</strong>; the examples in <code>notebooks/examples</code> are part of the repository and stay) and <code>$DATA_DIR/gateway</code> (the gateway's certificate authority, so every client must trust a new root afterwards, and your own <code>own-tls/</code> certificate and key: keep a copy outside <code>DATA_DIR</code>). Before deleting anything it checks that <code>DATA_DIR</code> is not <code>/</code>, your home, the repository or a parent of it, and that the directory contains the <code>.flumendata-data</code> marker written by <code>just init</code>. It then lists every named volume of the project that exists (PostgreSQL, the benchmark results and data, the Airflow logs, the Spark work directories) and the <code>DATA_DIR</code> directories it will delete, and makes you type the full path of <code>DATA_DIR</code>. It deletes all of them: the benchmark results (<code>bench-results</code>) cannot be rebuilt, so copy out what you want to keep before you answer. Typing anything other than the path aborts with nothing deleted. <code>--data</code> is never skippable, and <code>--yes</code> does not apply to it. Images are kept either way.</p>
 <h2 id="images-and-maintenance">Images and maintenance<a class="headerlink" href="#images-and-maintenance" title="Permanent link">&para;</a></h2>
 <p>These recipes serve people who change the repository; a user who only runs the stack needs <code>up</code>, <code>test</code> and the ones above.</p>
 <h3 id="build">build<a class="headerlink" href="#build" title="Permanent link">&para;</a></h3>
@@ -3517,10 +3543,14 @@
 <h3 id="scan">scan<a class="headerlink" href="#scan" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-29-1" name="__codelineno-29-1" href="#__codelineno-29-1"></a>just<span class="w"> </span>scan
 </code></pre></div>
-<p>Verifies the pinned Trivy with cosign, then scans the built images: the default bake group, or the image names you pass (<code>scripts/ci/image-list.sh</code> prints them). HIGH and CRITICAL findings fail the run unless they are accepted in <code>.trivyignore.yaml</code>. Needs <code>just build</code> first; the Spark image takes long.</p>
+<p>Verifies the pinned Trivy with cosign, then scans the built images: the default bake group plus the Caddy gateway image (<code>CADDY_IMAGE</code>), or the image names you pass (<code>scripts/ci/image-list.sh</code> prints the bake group). With no arguments the Caddy image is pulled by its digest when it is not on the host, so the command may need the network. HIGH and CRITICAL findings fail the run unless they are accepted in <code>.trivyignore.yaml</code>. Needs <code>just build</code> first; the Spark image takes long.</p>
+<h3 id="scan-upstream">scan-upstream<a class="headerlink" href="#scan-upstream" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-30-1" name="__codelineno-30-1" href="#__codelineno-30-1"></a>just<span class="w"> </span>scan-upstream
+</code></pre></div>
+<p>Reports the HIGH and CRITICAL findings of the upstream runtime images the stack runs but does not build: PostgreSQL, RustFS, Trino and the Docker socket proxy (<code>POSTGRES_IMAGE</code>, <code>RUSTFS_IMAGE</code>, <code>TRINO_IMAGE</code>, <code>DOCKER_SOCKET_PROXY_IMAGE</code>). It pulls each one by its digest, verifies the pinned Trivy with cosign and scans with the same Trivy and the same <code>.trivyignore.yaml</code> as <code>just scan</code>, in report mode: findings never fail the command, but an error of Trivy, of cosign or of a pull does. It prints a table per image (HIGH, CRITICAL, how many have a fix and how many have none) and writes the JSON reports to <code>scan-reports/upstream/</code>. Needs the network (the images and the vulnerability database) and no <code>just build</code>. In CI it runs weekly, on manual runs, and when <code>versions.env</code>, the scan scripts or the ignore file change, and does not block anything.</p>
 <h3 id="test-bootstrap">test-bootstrap<a class="headerlink" href="#test-bootstrap" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-30-1" name="__codelineno-30-1" href="#__codelineno-30-1"></a>just<span class="w"> </span>test-bootstrap
-<a id="__codelineno-30-2" name="__codelineno-30-2" href="#__codelineno-30-2"></a>just<span class="w"> </span>test-bootstrap<span class="w"> </span>UBUNTU_2404_IMAGE
+<div class="highlight"><pre><span></span><code><a id="__codelineno-31-1" name="__codelineno-31-1" href="#__codelineno-31-1"></a>just<span class="w"> </span>test-bootstrap
+<a id="__codelineno-31-2" name="__codelineno-31-2" href="#__codelineno-31-2"></a>just<span class="w"> </span>test-bootstrap<span class="w"> </span>UBUNTU_2404_IMAGE
 </code></pre></div>
 <p>Runs the function tests of <code>scripts/bootstrap-host.sh</code> in clean distribution containers (each Ubuntu and Debian release the script supports), as root (uid 0), as the unprivileged <code>nobody</code> (uid 65534) and as uid 4242, which has no <code>passwd</code> entry. The arguments are keys of <code>versions.env</code>.</p>
 

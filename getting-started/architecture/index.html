@@ -2933,7 +2933,7 @@
 </tr>
 </tbody>
 </table>
-<p><code>just down</code> keeps all of it. <code>just clean --data</code> deletes the PostgreSQL volume, <code>DATA_DIR/rustfs</code>, <code>DATA_DIR/gateway</code> (the CA, so clients must trust the new one) and <strong>your notebooks</strong> in <code>DATA_DIR/notebooks</code>, after you type the path. The Spark work-directory volumes are removed by <code>just clean --data</code> as well; they hold only regenerable files.</p>
+<p><code>just down</code> keeps all of it. <code>just clean --data</code> deletes every named volume of the project (the PostgreSQL volume, the benchmark results and data, the Airflow logs and the Spark work directories; the prompt lists them), <code>DATA_DIR/rustfs</code>, <code>DATA_DIR/gateway</code> (the CA, so clients must trust the new one) and <strong>your notebooks</strong> in <code>DATA_DIR/notebooks</code>, after you type the path. PostgreSQL, the benchmark results and the Airflow logs cannot be rebuilt; the rest (the Spark work directories, the staged benchmark data and the benchmark scratch volumes) can.</p>
 <h2 id="profiles">Profiles<a class="headerlink" href="#profiles" title="Permanent link">&para;</a></h2>
 <p>A plain <code>just up</code> starts the core. Optional components are Compose profiles, listed in <code>compose.yaml</code>:</p>
 <table>

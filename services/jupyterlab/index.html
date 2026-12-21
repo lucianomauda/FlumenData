@@ -2575,7 +2575,7 @@
 </tr>
 </tbody>
 </table>
-<p>The home directory itself (<code>/home/jupyter</code>) is a 64 MiB tmpfs: anything you save outside <code>notebooks/</code> is gone when the container restarts. <code>just clean --data</code> deletes <code>${DATA_DIR}/notebooks</code> along with the RustFS objects and the PostgreSQL volume, after you type the full path of <code>DATA_DIR</code>; <code>just clean</code> without <code>--data</code> keeps them. Copy out whatever you want to keep before cleaning the data.</p>
+<p>The home directory itself (<code>/home/jupyter</code>) is a 64 MiB tmpfs: anything you save outside <code>notebooks/</code> is gone when the container restarts. <code>just clean --data</code> deletes <code>${DATA_DIR}/notebooks</code> along with the RustFS objects and every named volume of the project (PostgreSQL included), after you type the full path of <code>DATA_DIR</code>; <code>just clean</code> without <code>--data</code> keeps them. Copy out whatever you want to keep before cleaning the data.</p>
 <h2 id="image">The image<a class="headerlink" href="#image" title="Permanent link">&para;</a></h2>
 <table>
 <thead>

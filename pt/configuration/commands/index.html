@@ -1645,6 +1645,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#scan-upstream" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        scan-upstream
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#test-bootstrap" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3118,6 +3129,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#scan-upstream" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        scan-upstream
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#test-bootstrap" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3301,7 +3323,11 @@
 </tr>
 <tr>
 <td><code>just scan [imagem...]</code></td>
-<td>Escaneia as imagens construídas com o Trivy</td>
+<td>Escaneia com o Trivy as imagens construídas e a imagem do gateway Caddy</td>
+</tr>
+<tr>
+<td><code>just scan-upstream</code></td>
+<td>Relata (sem nunca falhar) os achados HIGH e CRITICAL do PostgreSQL, do RustFS, do Trino e do proxy do socket do Docker</td>
 </tr>
 <tr>
 <td><code>just test-bootstrap [chave de imagem...]</code></td>
@@ -3461,7 +3487,7 @@
 <a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a>just<span class="w"> </span>clean<span class="w"> </span>--yes
 <a id="__codelineno-21-3" name="__codelineno-21-3" href="#__codelineno-21-3"></a>just<span class="w"> </span>clean<span class="w"> </span>--data
 </code></pre></div>
-<p>Sem flags, pede que você digite <code>yes</code> e então faz o que o <code>just down</code> faz. O <code>--yes</code> pula a pergunta. O <code>--data</code> é o destrutivo: remove também <strong>todos os volumes nomeados do projeto</strong> (o PostgreSQL com o metastore, os diretórios de trabalho do Spark, os logs de tarefa do Airflow) o <code>$DATA_DIR/rustfs</code> (todos os objetos do RustFS), o <code>$DATA_DIR/notebooks</code> (<strong>os seus notebooks</strong>; os exemplos em <code>notebooks/examples</code> fazem parte do repositório e ficam) e o <code>$DATA_DIR/gateway</code> (a autoridade certificadora do gateway, então todo cliente terá de confiar em uma raiz nova depois, e o seu certificado e chave próprios em <code>own-tls/</code>: guarde uma cópia fora do <code>DATA_DIR</code>). Antes de apagar qualquer coisa, confere que o <code>DATA_DIR</code> não é <code>/</code>, o seu home, o repositório ou um diretório acima dele, que o diretório tem o marcador <code>.flumendata-data</code> escrito pelo <code>just init</code>, e então faz você digitar o caminho completo do <code>DATA_DIR</code>. O <code>--data</code> nunca pode ser pulado, e o <code>--yes</code> não vale para ele. As imagens são mantidas nos dois casos.</p>
+<p>Sem flags, pede que você digite <code>yes</code> e então faz o que o <code>just down</code> faz. O <code>--yes</code> pula a pergunta. O <code>--data</code> é o destrutivo: remove também <strong>todos os volumes nomeados do projeto</strong> (listados abaixo), o <code>$DATA_DIR/rustfs</code> (todos os objetos do RustFS), o <code>$DATA_DIR/notebooks</code> (<strong>os seus notebooks</strong>; os exemplos em <code>notebooks/examples</code> fazem parte do repositório e ficam) e o <code>$DATA_DIR/gateway</code> (a autoridade certificadora do gateway, então todo cliente terá de confiar em uma raiz nova depois, e o seu certificado e chave próprios em <code>own-tls/</code>: guarde uma cópia fora do <code>DATA_DIR</code>). Antes de apagar qualquer coisa, confere que o <code>DATA_DIR</code> não é <code>/</code>, o seu home, o repositório ou um diretório acima dele, e que o diretório tem o marcador <code>.flumendata-data</code> escrito pelo <code>just init</code>. Em seguida lista todo volume nomeado do projeto que existe (PostgreSQL, os resultados e os dados do benchmark, os logs do Airflow, os diretórios de trabalho do Spark) e os diretórios do <code>DATA_DIR</code> que vai apagar, e faz você digitar o caminho completo do <code>DATA_DIR</code>. Ele apaga todos eles: os resultados do benchmark (<code>bench-results</code>) não podem ser reconstruídos, então copie para fora o que quiser guardar antes de responder. Digitar qualquer coisa diferente do caminho aborta sem apagar nada. O <code>--data</code> nunca pode ser pulado, e o <code>--yes</code> não vale para ele. As imagens são mantidas nos dois casos.</p>
 <h2 id="imagens-e-manutencao">Imagens e manutenção<a class="headerlink" href="#imagens-e-manutencao" title="Permanent link">&para;</a></h2>
 <p>Estas receitas servem a quem altera o repositório; quem só roda a stack precisa de <code>up</code>, <code>test</code> e das anteriores.</p>
 <h3 id="build">build<a class="headerlink" href="#build" title="Permanent link">&para;</a></h3>
@@ -3517,10 +3543,14 @@
 <h3 id="scan">scan<a class="headerlink" href="#scan" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-29-1" name="__codelineno-29-1" href="#__codelineno-29-1"></a>just<span class="w"> </span>scan
 </code></pre></div>
-<p>Verifica o Trivy travado com o cosign e então escaneia as imagens construídas: o grupo default do bake, ou os nomes de imagem que você passar (o <code>scripts/ci/image-list.sh</code> os imprime). Achados HIGH e CRITICAL falham a execução, a menos que estejam aceitos no <code>.trivyignore.yaml</code>. Precisa do <code>just build</code> antes; a imagem do Spark demora.</p>
+<p>Verifica o Trivy travado com o cosign e então escaneia as imagens construídas: o grupo default do bake mais a imagem do gateway Caddy (<code>CADDY_IMAGE</code>), ou os nomes de imagem que você passar (o <code>scripts/ci/image-list.sh</code> imprime o grupo do bake). Sem argumentos, a imagem do Caddy é baixada pelo digest quando não está no host, então o comando pode precisar de rede. Achados HIGH e CRITICAL falham a execução, a menos que estejam aceitos no <code>.trivyignore.yaml</code>. Precisa do <code>just build</code> antes; a imagem do Spark demora.</p>
+<h3 id="scan-upstream">scan-upstream<a class="headerlink" href="#scan-upstream" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-30-1" name="__codelineno-30-1" href="#__codelineno-30-1"></a>just<span class="w"> </span>scan-upstream
+</code></pre></div>
+<p>Relata os achados HIGH e CRITICAL das imagens upstream de runtime que a stack executa mas não constrói: PostgreSQL, RustFS, Trino e o proxy do socket do Docker (<code>POSTGRES_IMAGE</code>, <code>RUSTFS_IMAGE</code>, <code>TRINO_IMAGE</code>, <code>DOCKER_SOCKET_PROXY_IMAGE</code>). Baixa cada uma pelo digest, verifica o Trivy travado com o cosign e escaneia com o mesmo Trivy e o mesmo <code>.trivyignore.yaml</code> do <code>just scan</code>, em modo relatório: achados nunca fazem o comando falhar, mas um erro do Trivy, do cosign ou de um download faz. Imprime uma tabela por imagem (HIGH, CRITICAL, quantos têm correção e quantos não têm) e grava os relatórios JSON em <code>scan-reports/upstream/</code>. Precisa de rede (as imagens e a base de vulnerabilidades) e não precisa do <code>just build</code>. No CI roda toda semana, nas execuções manuais e quando o <code>versions.env</code>, os scripts do scan ou o arquivo de ignore mudam, e não bloqueia nada.</p>
 <h3 id="test-bootstrap">test-bootstrap<a class="headerlink" href="#test-bootstrap" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-30-1" name="__codelineno-30-1" href="#__codelineno-30-1"></a>just<span class="w"> </span>test-bootstrap
-<a id="__codelineno-30-2" name="__codelineno-30-2" href="#__codelineno-30-2"></a>just<span class="w"> </span>test-bootstrap<span class="w"> </span>UBUNTU_2404_IMAGE
+<div class="highlight"><pre><span></span><code><a id="__codelineno-31-1" name="__codelineno-31-1" href="#__codelineno-31-1"></a>just<span class="w"> </span>test-bootstrap
+<a id="__codelineno-31-2" name="__codelineno-31-2" href="#__codelineno-31-2"></a>just<span class="w"> </span>test-bootstrap<span class="w"> </span>UBUNTU_2404_IMAGE
 </code></pre></div>
 <p>Roda os testes de função do <code>scripts/bootstrap-host.sh</code> em containers de distribuições limpas (cada release de Ubuntu e Debian que o script suporta), como root (uid 0), como o <code>nobody</code> sem privilégios (uid 65534) e como o uid 4242, que não tem entrada no <code>passwd</code>. Os argumentos são chaves do <code>versions.env</code>.</p>
 

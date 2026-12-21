@@ -3406,7 +3406,7 @@
 <td>Full security review (secrets, ports, images, permissions, Docker socket)</td>
 <td>SR</td>
 <td>—</td>
-<td>No open blocking findings; the Spark image and the bench image (a third image on Ubuntu jammy) upgrade <code>libsqlite3-0</code> too (USN-9511-1), and the Hive, Spark and bench images have the Ubuntu fix for CVE-2026-150246 if it is out</td>
+<td>No open blocking findings; the four Ubuntu-based images (Spark and bench on jammy, Hive and Unity Catalog on noble) upgrade <code>libsqlite3-0</code> (USN-9511-1); the Hive and Unity Catalog images have the Ubuntu fix for CVE-2026-150246 (jammy, the base of Spark and bench, is not affected)</td>
 </tr>
 <tr>
 <td>5.3</td>
@@ -3608,7 +3608,7 @@
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled checked/><span class="task-list-indicator"></span></label> 4.4 Analysis notebook and dashboard</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled checked/><span class="task-list-indicator"></span></label> 4.5 Methodology</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled checked/><span class="task-list-indicator"></span></label> 5.1 Caddy gateway</li>
-<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> 5.2 Security review</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled checked/><span class="task-list-indicator"></span></label> 5.2 Security review</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled checked/><span class="task-list-indicator"></span></label> 5.3 Unity Catalog PoC</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> 5.4 Release 2.0.0</li>
 </ul>

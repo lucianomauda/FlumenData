@@ -2933,7 +2933,7 @@
 </tr>
 </tbody>
 </table>
-<p>O <code>just down</code> mantém tudo isso. O <code>just clean --data</code> apaga o volume do PostgreSQL, o <code>DATA_DIR/rustfs</code>, o <code>DATA_DIR/gateway</code> (a CA, então os clientes precisam confiar na nova) e <strong>os seus notebooks</strong> em <code>DATA_DIR/notebooks</code>, depois que você digita o caminho. Os volumes de diretório de trabalho do Spark também são removidos pelo <code>just clean --data</code>; eles só guardam arquivos regeneráveis.</p>
+<p>O <code>just down</code> mantém tudo isso. O <code>just clean --data</code> apaga todo volume nomeado do projeto (o volume do PostgreSQL, os resultados e os dados do benchmark, os logs do Airflow e os diretórios de trabalho do Spark; o prompt os lista), o <code>DATA_DIR/rustfs</code>, o <code>DATA_DIR/gateway</code> (a CA, então os clientes precisam confiar na nova) e <strong>os seus notebooks</strong> em <code>DATA_DIR/notebooks</code>, depois que você digita o caminho. O PostgreSQL, os resultados do benchmark e os logs do Airflow não podem ser reconstruídos; o resto (os diretórios de trabalho do Spark, os dados preparados do benchmark e os volumes de rascunho do benchmark) pode.</p>
 <h2 id="profiles">Profiles<a class="headerlink" href="#profiles" title="Permanent link">&para;</a></h2>
 <p>Um <code>just up</code> simples sobe o núcleo. Os componentes opcionais são profiles do Compose, listados no <code>compose.yaml</code>:</p>
 <table>

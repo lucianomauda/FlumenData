@@ -1195,7 +1195,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#dados-no-host" class="md-nav__link">
+  <a href="#data-on-the-host" class="md-nav__link">
     <span class="md-ellipsis">
       
         Dados no host
@@ -2396,7 +2396,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#dados-no-host" class="md-nav__link">
+  <a href="#data-on-the-host" class="md-nav__link">
     <span class="md-ellipsis">
       
         Dados no host
@@ -2615,12 +2615,12 @@
 <tr>
 <td><code>PUBLIC_HOST</code></td>
 <td><code>localhost</code></td>
-<td>Nome de host que as pessoas digitam no navegador. Compõe a origem CORS padrão do console do RustFS. Use o nome DNS ou o IP da LAN do servidor quando a stack roda em outra máquina. É também o único nome de <code>Host</code> extra que o Superset e o Airflow aceitam (além de <code>localhost</code>, do nome do próprio serviço e de endereços IP). Com o gateway, é também o nome que os clientes digitam, o nome no certificado (use aqui o IP do servidor na LAN quando não há DNS) e a URL pública do Airflow. Não pode conter <code>*</code></td>
+<td>Nome de host que as pessoas digitam no navegador. Compõe a origem CORS padrão do console do RustFS. Use o nome DNS ou o IP da LAN do servidor quando a stack roda em outra máquina. É também o único nome de <code>Host</code> extra que o Superset e o Airflow aceitam (além de <code>localhost</code>, do nome do próprio serviço e de endereços IP). Com o gateway, é também o nome que os clientes digitam, o nome no certificado (use aqui o IP do servidor na LAN quando não há DNS) e a URL pública do Airflow. Precisa ser um nome de host ou um endereço IP: letras, dígitos, <code>.</code>, <code>-</code> e <code>_</code>, começando e terminando com letra ou dígito, ou um endereço IPv6 entre <code>[colchetes]</code>. Espaço, porta, chaves (<code>{</code> <code>}</code>) ou <code>*</code> são recusados pelo <code>scripts/check-pins.sh</code> e pelo container do gateway na partida, porque o Caddyfile lê este valor como texto</td>
 </tr>
 </tbody>
 </table>
 <p>A justificativa e as receitas de acesso estão em <a href="../../getting-started/remote-access/">Acesso remoto</a>.</p>
-<h2 id="dados-no-host">Dados no host<a class="headerlink" href="#dados-no-host" title="Permanent link">&para;</a></h2>
+<h2 id="data-on-the-host">Dados no host<a class="headerlink" href="#data-on-the-host" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
 <tr>
@@ -2633,7 +2633,7 @@
 <tr>
 <td><code>DATA_DIR</code></td>
 <td><code>./data</code></td>
-<td>Onde o RustFS guarda os objetos (<code>$DATA_DIR/rustfs</code>), onde o JupyterLab guarda os seus notebooks (<code>$DATA_DIR/notebooks</code>) e onde o gateway guarda a autoridade certificadora e o seu certificado próprio (<code>$DATA_DIR/gateway</code>). Caminhos relativos partem da raiz do repositório. Mantenha no sistema de arquivos do Linux (ext4 ou xfs), não em <code>/mnt/c</code> no WSL2. O PostgreSQL não fica aqui: usa o volume nomeado <code>postgres-data</code>, e cada serviço do Spark tem seu próprio volume de work-dir</td>
+<td>Onde o RustFS guarda os objetos (<code>$DATA_DIR/rustfs</code>), onde o JupyterLab guarda os seus notebooks (<code>$DATA_DIR/notebooks</code>) e onde o gateway guarda a autoridade certificadora e o seu certificado próprio (<code>$DATA_DIR/gateway</code>). Caminhos relativos partem da raiz do repositório. O <code>scripts/check-pins.sh</code> recusa <code>/</code>, um diretório de sistema em si (<code>/etc</code>, <code>/usr</code>, <code>/var</code>, <code>/bin</code>, <code>/sbin</code>, <code>/lib*</code>, <code>/boot</code>, <code>/dev</code>, <code>/proc</code>, <code>/sys</code>, <code>/run</code>, <code>/root</code>, <code>/opt</code>, <code>/srv</code>, <code>/tmp</code>, <code>/home</code>), qualquer coisa sob <code>/etc</code>, <code>/usr</code>, <code>/bin</code>, <code>/sbin</code>, <code>/lib*</code>, <code>/boot</code>, <code>/dev</code>, <code>/proc</code> ou <code>/sys</code>, o seu próprio diretório home, o repositório e qualquer diretório pai dele. Um subdiretório dedicado do seu home, de <code>/srv</code>, <code>/opt</code> ou <code>/var</code> (por exemplo <code>/srv/flumendata</code>) vale. Um subdiretório de <code>/tmp</code> é aceito, mas não para dados que você quer guardar: o <code>/tmp</code> costuma ser um tmpfs ou ser limpo na inicialização. Os bind mounts são julgados pelo caminho real, então um link simbólico dentro do repositório que sai dele é recusado, enquanto um <code>DATA_DIR</code> que é ele mesmo um link simbólico (um disco de dados) funciona. Mantenha no sistema de arquivos do Linux (ext4 ou xfs), não em <code>/mnt/c</code> no WSL2. O PostgreSQL não fica aqui: usa o volume nomeado <code>postgres-data</code>, e cada serviço do Spark tem seu próprio volume de work-dir</td>
 </tr>
 <tr>
 <td><code>RUSTFS_MEM_LIMIT</code></td>
@@ -2643,7 +2643,7 @@
 <tr>
 <td><code>HOST_UID</code>, <code>HOST_GID</code></td>
 <td>seu <code>id -u</code> e <code>id -g</code></td>
-<td>Dono dos arquivos do RustFS e dos notebooks em <code>DATA_DIR</code>, e o usuário e grupo com que o container do JupyterLab roda. O <code>just init</code> preenche; o <code>scripts/gen-secrets.sh</code> se recusa a rodar como root, a menos que <code>FLUMEN_ALLOW_ROOT=1</code> esteja definido</td>
+<td>Dono dos arquivos do RustFS e dos notebooks em <code>DATA_DIR</code>, e o usuário e grupo com que o container do JupyterLab roda. O <code>just init</code> preenche; o <code>scripts/gen-secrets.sh</code> se recusa a rodar como root, a menos que <code>FLUMEN_ALLOW_ROOT=1</code> esteja definido. <span id="host-uid"></span>Nem assim o root é aceito, como uid ou como gid e em qualquer grafia (<code>0</code>, <code>00</code>, <code>+0</code>, <code>-0</code>): o <code>scripts/check-pins.sh</code> recusa uma configuração em que <code>rustfs</code>, <code>jupyterlab</code> ou <code>caddy</code> rodariam como root (<a href="../../reference/compatibility/#h15">H15</a>). Rode o <code>just init</code> como um usuário comum. Se ele já rodou como root (depois do <code>FLUMEN_ALLOW_ROOT=1</code>), ponha no <code>.env</code> um <code>HOST_UID</code> e um <code>HOST_GID</code> de um usuário comum, depois rode <code>chown -R &lt;uid&gt;:&lt;gid&gt; "$DATA_DIR"/rustfs "$DATA_DIR"/notebooks "$DATA_DIR"/gateway</code> e também <code>chown &lt;uid&gt;:&lt;gid&gt; .env</code> se o <code>just</code> for rodar com esse usuário: o <code>just init</code> os criou como root com modo 700 (e o <code>.env</code> com modo 600), e os serviços não conseguiriam abri-los</td>
 </tr>
 <tr>
 <td><code>COMPOSE_PROFILES</code></td>
@@ -2655,9 +2655,14 @@
 <td>não definido</td>
 <td>Escrito pelo <code>just gateway-on</code> como <code>compose.yaml:compose/gateway-mode.yaml</code> e removido pelo <code>just gateway-off</code>. O segundo arquivo é o modo gateway: o Superset e o Airflow não publicam porta e confiam nos cabeçalhos encaminhados do gateway. O <code>scripts/check-pins.sh</code> recusa o profile <code>gateway</code> sem este arquivo e este arquivo sem o profile</td>
 </tr>
+<tr>
+<td><code>COMPOSE_PROJECT_NAME</code></td>
+<td>não definido</td>
+<td>Não o defina. O nome do projeto é fixo, o <code>name:</code> do <code>compose.yaml</code> (<code>flumendata</code>): o <code>just clean --data</code> lista os volumes desse nome, e o proxy do socket do Docker libera só <code>flumendata-bench-runner-1</code> e <code>flumendata-bench-runner-2-1</code>. O <code>scripts/check-pins.sh</code> recusa qualquer outro valor, no ambiente ou no <code>.env</code></td>
+</tr>
 </tbody>
 </table>
-<p>O <code>just init</code> cria <code>$DATA_DIR/rustfs</code>, <code>$DATA_DIR/notebooks</code> e <code>$DATA_DIR/gateway</code> (modo 700) e um arquivo marcador, <code>$DATA_DIR/.flumendata-data</code>. O <code>just clean --data</code> se recusa a apagar qualquer coisa num diretório sem esse marcador; quando roda, apaga os seus notebooks junto com os objetos, e também o <code>$DATA_DIR/gateway</code>: a autoridade certificadora do gateway (todo cliente terá de confiar em uma raiz nova) e o seu certificado e chave próprios (guarde uma cópia fora do <code>DATA_DIR</code>).</p>
+<p>O <code>just init</code> cria <code>$DATA_DIR/rustfs</code>, <code>$DATA_DIR/notebooks</code> e <code>$DATA_DIR/gateway</code> (modo 700) e um arquivo marcador, <code>$DATA_DIR/.flumendata-data</code>. O <code>just clean --data</code> se recusa a apagar qualquer coisa num diretório sem esse marcador; quando roda, apaga também todo volume nomeado do Docker do projeto (não só o do PostgreSQL), os seus notebooks junto com os objetos, e também o <code>$DATA_DIR/gateway</code>: a autoridade certificadora do gateway (todo cliente terá de confiar em uma raiz nova) e o seu certificado e chave próprios (guarde uma cópia fora do <code>DATA_DIR</code>).</p>
 <h2 id="dimensionamento-do-spark">Dimensionamento do Spark<a class="headerlink" href="#dimensionamento-do-spark" title="Permanent link">&para;</a></h2>
 <p>Estas três configurações valem para cada worker do Spark. O desenho padrão tem dois workers, cada um num container de 4,5 GiB que roda um executor de 3 GiB. O worker 2 só roda com o profile <code>scale</code> (<code>just scale-on</code>).</p>
 <table>
@@ -2898,7 +2903,7 @@
 <tr>
 <td><code>GATEWAY_USER</code></td>
 <td><code>flumen</code></td>
-<td>O usuário do gateway: o login da UI do Spark master, do History Server e do Trino, e a identidade no Trino de toda consulta que passa pelo gateway. Não é secreto</td>
+<td>O usuário do gateway: o login da UI do Spark master, do History Server e do Trino, e a identidade no Trino de toda consulta que passa pelo gateway. Não é secreto. Só letras, dígitos, <code>.</code>, <code>_</code> e <code>-</code> (<code>[A-Za-z0-9._-]+</code>)</td>
 </tr>
 <tr>
 <td><code>GATEWAY_CPUS</code></td>
@@ -3098,12 +3103,12 @@
 <tr>
 <td><code>GATEWAY_PASSWORD</code></td>
 <td>Gateway (profile <code>gateway</code>)</td>
-<td>Senha do usuário do gateway <code>GATEWAY_USER</code>, em texto puro no <code>.env</code> (modo 600). O container do gateway a transforma em hash bcrypt a cada partida e remove o valor em texto puro do seu ambiente. Ela protege as UIs do Spark e o Trino, e não tem limite de tentativas, então mantenha-a aleatória</td>
+<td>Senha do usuário do gateway <code>GATEWAY_USER</code>, em texto puro no <code>.env</code> (modo 600). O container do gateway a transforma em hash bcrypt a cada partida e remove o valor em texto puro do seu ambiente. Ela protege as UIs do Spark e o Trino, e não tem limite de tentativas, então mantenha-a aleatória. No mínimo 24 caracteres; com o gateway ligado, o <code>scripts/check-pins.sh</code> e o container recusam uma senha menor (o valor gerado é maior)</td>
 </tr>
 <tr>
 <td><code>SPARK_CONNECT_GATEWAY_TOKEN</code></td>
 <td>Gateway (profile <code>gateway</code>), testes</td>
-<td>O token bearer que os clientes do Spark Connect enviam pelo gateway: <code>sc://&lt;host&gt;:8443/;use_ssl=true;token=&lt;este valor&gt;</code>. O próprio servidor Spark nunca o verifica</td>
+<td>O token bearer que os clientes do Spark Connect enviam pelo gateway: <code>sc://&lt;host&gt;:8443/;use_ssl=true;token=&lt;este valor&gt;</code>. O próprio servidor Spark nunca o verifica. No mínimo 32 letras e dígitos, nada além disso (um <code>*</code> agiria como curinga na comparação do cabeçalho no gateway); com o gateway ligado, o <code>scripts/check-pins.sh</code> e o container recusam qualquer outra coisa. Os 48 caracteres hexadecimais gerados servem</td>
 </tr>
 <tr>
 <td><code>UC_DB_PASSWORD</code></td>

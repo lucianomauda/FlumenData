@@ -2575,7 +2575,7 @@
 <li>The Spark UIs reached directly (port 8080, an SSH tunnel) are broken in gateway mode; use the gateway for them.</li>
 <li>Superset and Airflow run in two shapes: at <code>/</code> normally, and under a path in gateway mode (JupyterLab has one, at <code>/</code> on its own port). Both shapes run in CI on every push (the <code>core</code>, <code>bi</code> and <code>orchestration</code> entries and the <code>gateway</code> entry), and a bump of Superset, Airflow, JupyterLab or Caddy must pass the <code>gateway</code> entry.</li>
 <li>On WSL2, reaching the loopback ports from Windows depends on WSL's localhost forwarding or mirrored networking. That is a documentation note, not stack code.</li>
-<li>The Caddy image has accepted vulnerability findings that are not written yet; they belong to the security review of phase 5 (task 5.2) and the release (task 5.4).</li>
+<li>The Caddy image has vulnerability findings with no fixed release. They are accepted until the expiry date in the table, each with its reachability note, under condition H14 of the <a href="../../reference/compatibility/#accepted-trivy-findings-in-the-built-images">accepted findings</a>. CI scans the image on every run, and task 5.4 re-checks for a fixed release.</li>
 </ul>
 <h2 id="implementation">Implementation<a class="headerlink" href="#implementation" title="Permanent link">&para;</a></h2>
 <ul>

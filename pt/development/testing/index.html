@@ -2669,7 +2669,7 @@
 <p>Rode-o depois de uma atualização do Spark, do Delta ou do Airflow (o comportamento na interrupção depende de como o Airflow redefine uma tarefa e do que o Spark Connect faz com uma escrita interrompida) e depois de uma mudança em <code>dags/fd_lib/</code> ou no proxy do Docker.</p>
 <h2 id="verificacoes-estaticas">Verificações estáticas<a class="headerlink" href="#verificacoes-estaticas" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong><code>scripts/check-pins.sh</code></strong> protege a fonte única de versões e os padrões seguros a cada <code>just init</code>, <code>just up</code>, <code>just config</code>, <code>just scale-on</code>, <code>just gateway-on</code>, <code>just gateway-off</code>, <code>just pipeline-run</code>, <code>just pipeline-dry-run</code>, <code>just jupyter-password</code>, <code>just superset-password</code>, <code>just airflow-password</code>, <code>just dag-run</code>, <code>just bench-create</code> e <code>just test</code>. Ele falha quando o <code>.env</code> ou o shell define uma chave que o <code>versions.env</code> possui, quando uma imagem da configuração resolvida não está travada por digest, quando o <code>LOCAL_BIND_ADDRESS</code> não é loopback, quando o <code>PUBLIC_HOST</code> ou as origens CORS contêm <code>*</code>, quando a configuração resolvida publica uma porta indevidamente (um serviço sem autenticação num endereço fora do loopback, ou qualquer porta do PostgreSQL, do metastore ou do RPC do Spark), quando um bind mount vem de fora do repositório e do <code>DATA_DIR</code>, quando um serviço que não seja o <code>docker-socket-proxy</code> cita o socket do Docker, e quando o comando do proxy, o seu único mount (<code>DOCKER_SOCKET</code>: um caminho absoluto terminado em <code>.sock</code>), a rede <code>internal</code> dele ou as capabilities removidas diferem do que o repositório declara. Para o gateway, ele recusa o profile <code>gateway</code> sem o arquivo do modo no <code>COMPOSE_FILE</code> e o contrário, o <code>caddy</code> fora de <code>GATEWAY_BIND_ADDRESS</code> ou em uma porta fora de 8443 a 8447, outro serviço em <code>GATEWAY_BIND_ADDRESS</code> (quando ele é um endereço da LAN diferente de <code>BIND_ADDRESS</code>), um <code>caddy</code> root, gravável ou sem limite de CPU, confiança em proxy no Superset ou no Airflow fora do modo (ou uma porta publicada dentro dele, ou um endereço confiável que não é o do caddy), um <code>GATEWAY_PROXY_IP</code> fora de <code>GATEWAY_SUBNET</code> ou dentro de <code>GATEWAY_IP_RANGE</code>, e uma rede <code>gateway</code> ou <code>edge</code> que não é interna ou tem um membro inesperado; e imprime um aviso quando o modo está ligado e <code>BIND_ADDRESS</code> não é loopback. Ele imprime chaves e veredictos, nunca valores.</li>
+<li><strong><code>scripts/check-pins.sh</code></strong> protege a fonte única de versões e os padrões seguros a cada <code>just init</code>, <code>just up</code>, <code>just config</code>, <code>just scale-on</code>, <code>just gateway-on</code>, <code>just gateway-off</code>, <code>just pipeline-run</code>, <code>just pipeline-dry-run</code>, <code>just jupyter-password</code>, <code>just superset-password</code>, <code>just airflow-password</code>, <code>just dag-run</code>, <code>just bench-create</code> e <code>just test</code>. Ele falha quando o <code>.env</code> ou o shell define uma chave que o <code>versions.env</code> possui, quando uma imagem da configuração resolvida não está travada por digest, quando o <code>LOCAL_BIND_ADDRESS</code> não é loopback, quando o <code>PUBLIC_HOST</code> ou as origens CORS contêm <code>*</code>, quando a configuração resolvida publica uma porta indevidamente (um serviço sem autenticação num endereço fora do loopback, ou qualquer porta do PostgreSQL, do metastore ou do RPC do Spark), quando um bind mount vem de fora do repositório e do <code>DATA_DIR</code>, quando um serviço que não seja o <code>docker-socket-proxy</code> cita o socket do Docker, e quando o comando do proxy, o seu único mount (<code>DOCKER_SOCKET</code>: um caminho absoluto terminado em <code>.sock</code>), a rede <code>internal</code> dele ou as capabilities removidas diferem do que o repositório declara. Para o gateway, ele recusa o profile <code>gateway</code> sem o arquivo do modo no <code>COMPOSE_FILE</code> e o contrário, o <code>caddy</code> fora de <code>GATEWAY_BIND_ADDRESS</code> ou em uma porta fora de 8443 a 8447, outro serviço em <code>GATEWAY_BIND_ADDRESS</code> (quando ele é um endereço da LAN diferente de <code>BIND_ADDRESS</code>), um <code>caddy</code> root, gravável ou sem limite de CPU, confiança em proxy no Superset ou no Airflow fora do modo (ou uma porta publicada dentro dele, ou um endereço confiável que não é o do caddy), um <code>GATEWAY_PROXY_IP</code> fora de <code>GATEWAY_SUBNET</code> ou dentro de <code>GATEWAY_IP_RANGE</code>, e uma rede <code>gateway</code> ou <code>edge</code> que não é interna ou tem um membro inesperado; e imprime um aviso quando o modo está ligado e <code>BIND_ADDRESS</code> não é loopback. Desde a tarefa 5.2 ele também recusa um <code>DATA_DIR</code> que seja <code>/</code>, um diretório de sistema, o home, o repositório ou um pai dele; a origem de um bind mount ou um arquivo de <code>configs</code>/<code>secrets</code> cujo caminho real (links simbólicos seguidos) sai do repositório e do <code>DATA_DIR</code>, ou que não está escrito de forma simples (espaço em branco, aspas, barra invertida ou uma segunda linha); um serviço de autenticação nativa publicado em um endereço que não é loopback nem <code>BIND_ADDRESS</code>; qualquer serviço privilegiado, com uma entrada de <code>security_opt</code> que não seja <code>no-new-privileges:true</code>, sem <code>cap_drop: ALL</code>, com <code>cap_add</code>, com namespace do host ou compartilhado, com <code>devices</code> ou <code>sysctls</code>, ou com <code>user:</code> root (uid ou gid, em qualquer grafia), e qualquer imagem upstream sem um <code>user:</code> explícito que não seja root (exceções: <code>postgres</code> e <code>docker-socket-proxy</code>; a mesma regra recusa <code>HOST_UID</code> ou <code>HOST_GID</code> root, que tornaria <code>rustfs</code>, <code>jupyterlab</code> e <code>caddy</code> root); um <code>COMPOSE_PROJECT_NAME</code> diferente de <code>flumendata</code>; um <code>unity-catalog</code> fora da rede <code>cluster</code>; e um <code>PUBLIC_HOST</code>, <code>GATEWAY_USER</code>, <code>SPARK_CONNECT_GATEWAY_TOKEN</code> ou <code>GATEWAY_PASSWORD</code> inválido (os dois últimos só com o gateway ligado). Ele imprime chaves e veredictos, nunca valores.</li>
 <li><strong><code>scripts/check-bilingual.py [raiz]</code></strong> confere que todo <code>docs/**/*.md</code> tem o gêmeo <code>.pt.md</code> (e o <code>README.md</code> o <code>README_PT.md</code>) com a mesma estrutura: níveis de título, tamanho das tabelas, linguagem e comprimento dos blocos de código, e links. Usa só a biblioteca padrão.</li>
 <li><strong><code>scripts/ci/lint.sh [verificação...]</code></strong> roda as verificações de lint e consistência em containers de ferramentas travadas: <code>hadolint</code>, <code>shellcheck</code>, <code>yamllint</code>, <code>ruff</code>, <code>actionlint</code>, <code>dockerfile-epoch</code> (todo estágio do Dockerfile de uma imagem que tem um <code>RUN</code> declara <code>ARG SOURCE_DATE_EPOCH</code> antes dele, e em todo estágio nenhum <code>COPY --from</code> de um estágio que tem um <code>RUN</code> (direto ou pelos estágios dos quais ele parte ou copia) vem antes do primeiro <code>RUN</code> do próprio estágio; o <code>COPY --link --from</code> é rejeitado, assim como <code>RUN --mount=type=cache</code>, uma diretiva <code># syntax=</code> e um heredoc que nunca termina (um heredoc só começa em uma palavra que começa com <code>&lt;&lt;</code>); uma referência <code>$</code> em <code>FROM</code> ou <code>COPY --from</code> é conferida contra todo estágio local que poderia casar, então falha fechada; e os Dockerfiles verificados são os dos alvos do bake. Assim, um build em cache não guarda as datas de arquivo de um build mais antigo. O <code>scripts/ci/check-dockerfile-epoch.sh</code> aponta a linha; é uma proteção barata que não enxerga tudo, e a verificação semanal de cache obsoleto (stale-cache check) é a autoridade final), <code>versions</code> (formato e conferências cruzadas do <code>versions.env</code>), <code>bench-columns</code> (as colunas de <code>bench.results</code> que o notebook e o dashboard do laboratório de engines listam ou leem batem com o <code>COLUMNS</code> de <code>bench/flumendata_bench/load.py</code>, em nome e tipo, para que uma coluna não possa ser renomeada em um lugar só), <code>docs-versions</code> (a página de compatibilidade concorda com o <code>versions.env</code>), <code>bilingual</code>, <code>trivyignore</code>, <code>renovate</code>, <code>pins</code> (testes do <code>check-pins.sh</code>), <code>gateway</code> (o Caddyfile e o <code>conf/caddy/start.sh</code>, com a imagem do Caddy travada; veja o <code>check-gateway.sh</code> abaixo), <code>conf</code> (nenhuma configuração de download em tempo de execução em <code>conf/</code>), <code>relock</code> (todo <code>uv.lock</code> se reproduz) e <code>mkdocs</code> (<code>mkdocs build --strict</code>, com validação de âncoras). Sem argumento, roda todas.</li>
 </ul>
@@ -2732,7 +2732,11 @@
 </tr>
 <tr>
 <td><code>scan.sh</code></td>
-<td>Verifica o Trivy com o cosign e escaneia as imagens construídas</td>
+<td>Verifica o Trivy com o cosign e escaneia as imagens construídas e a imagem do gateway Caddy (baixada pelo digest); achados HIGH e CRITICAL que o arquivo de ignorados não cobre o fazem falhar (<code>--report-only</code>, que só o <code>scan-upstream.sh</code> passa, só os relata, e é recusado para a imagem do Caddy e as imagens construídas aqui)</td>
+</tr>
+<tr>
+<td><code>scan-upstream.sh</code>, <code>upstream-summary.py</code></td>
+<td>O relatório não bloqueante das outras imagens upstream de runtime (PostgreSQL, RustFS, Trino, o proxy do socket do Docker): o <code>scan.sh --report-only</code> e depois uma tabela com as contagens de HIGH e CRITICAL e quantos têm correção</td>
 </tr>
 <tr>
 <td><code>verify-signatures.sh</code></td>
@@ -2800,7 +2804,7 @@
 </tr>
 <tr>
 <td><code>test-check-pins.sh</code></td>
-<td>Testes do <code>check-pins.sh</code>, incluindo cada forma de escrever uma configuração que poderia contorná-lo</td>
+<td>Testes do <code>check-pins.sh</code>, incluindo cada forma de escrever uma configuração que poderia contorná-lo. O auxiliar <code>real_refusal</code> roda o <code>docker compose config</code> de verdade e também confere o texto do veredito, para que um caso não passe por outro motivo</td>
 </tr>
 <tr>
 <td><code>changed.sh</code></td>
@@ -2812,7 +2816,7 @@
 </tr>
 <tr>
 <td><code>mask-secrets.sh</code></td>
-<td>Mascara os segredos gerados nos logs do CI e os oculta nos artefatos enviados</td>
+<td>Mascara os segredos gerados nos logs do CI e os oculta nos artefatos enviados; nenhum segredo é posto numa linha de comando (os valores chegam a um único processo Python pelo ambiente)</td>
 </tr>
 <tr>
 <td><code>measure-memory.sh</code></td>
@@ -2884,7 +2888,11 @@
 </tr>
 <tr>
 <td><code>scan</code></td>
-<td>Scan com o Trivy das imagens que o job <code>bake</code> construiu</td>
+<td>Scan com o Trivy das imagens que o job <code>bake</code> construiu, e da imagem do gateway Caddy baixada pelo digest (bloqueante: achados HIGH e CRITICAL falham o job, a menos que o <code>.trivyignore.yaml</code> os aceite; os achados do Caddy estão aceitos até a expiração da tabela de achados aceitos da página de compatibilidade)</td>
+</tr>
+<tr>
+<td><code>upstream-report</code></td>
+<td>Não bloqueante (<code>continue-on-error</code>): um relatório do Trivy do PostgreSQL, do RustFS, do Trino e do proxy do socket do Docker, baixados pelos digests, com o mesmo Trivy travado e o mesmo arquivo de ignorados e <code>--exit-code 0</code>. Só restaura o cache do Trivy, nunca o grava. Roda nas execuções semanal e manual e quando o <code>versions.env</code>, o <code>scan-upstream.sh</code>, o <code>upstream-summary.py</code>, o <code>scan.sh</code> ou o <code>.trivyignore.yaml</code> mudou. As contagens de HIGH e CRITICAL, e quantos têm correção, saem numa tabela no resumo do job; os relatórios JSON ficam como artefato</td>
 </tr>
 <tr>
 <td><code>stack</code></td>
@@ -2930,6 +2938,10 @@
 <tr>
 <td><code>scan</code></td>
 <td><code>just scan</code></td>
+</tr>
+<tr>
+<td><code>upstream-report</code></td>
+<td><code>just scan-upstream</code></td>
 </tr>
 <tr>
 <td><code>stack</code></td>
