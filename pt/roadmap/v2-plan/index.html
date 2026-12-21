@@ -18,6 +18,8 @@
         <link rel="prev" href="../../adr/0012-unity-catalog/">
       
       
+        <link rel="next" href="../../changelog/">
+      
       
         
           <link rel="alternate" href="../../../roadmap/v2-plan/" hreflang="en">
@@ -2410,6 +2412,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Histórico de mudanças
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2817,6 +2847,7 @@
 </table>
 <p>As decisões completas ficam em <code>docs/adr/</code> (EN + PT), uma por arquivo: as ADRs implementadas nas fases 0–1 são escritas na tarefa 1.9; as seguintes, junto com as tarefas que as implementam.</p>
 <h2 id="4-arquitetura-alvo">4. Arquitetura-alvo<a class="headerlink" href="#4-arquitetura-alvo" title="Permanent link">&para;</a></h2>
+<p>Para a arquitetura como foi lançada, veja a página de <a href="../../getting-started/architecture/">Arquitetura</a>; esta seção é o plano de 2026-12-11.</p>
 <pre class="mermaid"><code>graph TB
     subgraph clients["Clientes (navegador / VS Code / outro PC da rede)"]
         U[Usuário]
@@ -3428,24 +3459,47 @@
 <ul>
 <li>Superset: <code>allow_multi_catalog</code> da conexão provisionada do Trino (desligado hoje), para que uma só conexão mostre todos os catálogos que o usuário pode ler.</li>
 <li>Superset: TCP keepalive no listener do gunicorn, para que um cliente que sumiu não prenda uma vaga de conexão de um worker que não é mais reciclado (veja <code>images/superset/serve.sh</code>).</li>
-<li>MLflow 3 (com registro de modelos no Unity Catalog, se a PoC for aprovada).</li>
-<li>Delta Connect (API <code>DeltaTable</code> do Python via Spark Connect): JARs de servidor na imagem do Spark mais um override de lock para o <code>delta-spark</code> (JARs candidatos listados na página de compatibilidade).</li>
-<li>Imagens mais enxutas: trocar o bundle completo do AWS SDK v2 (também o de 690 MB da imagem do bench) pelos módulos que o S3A usa; remover JARs pesados não usados da imagem do metastore depois dos testes de catálogo da 1.7.</li>
-<li>Substituições opcionais, travadas por checksum, de JARs empacotados com o Spark e apontados pelo Trivy (Jackson 2.21.7, snappy-java 1.1.10.9, lz4-java 1.11.4), cada uma mantida só se os smoke tests da 1.7 passarem (veja "Achados do Trivy aceitos" na página de compatibilidade).</li>
-<li>Um heap maior para o driver do Spark Connect quando a memória permitir (isso elevaria a proteção de 64 MiB para uploads).</li>
-<li>dbt (adapter Spark).</li>
-<li>VS Code além do servidor JupyterLab (2.1): um ambiente cliente local do Spark Connect travado (o jeito de trabalhar do Databricks Connect) e um devcontainer sobre a imagem do Jupyter.</li>
-<li>Endurecimento do JupyterLab (revisões da 2.1): extensões do DuckDB embutidas na imagem (httpfs, delta) com checksums do <code>versions.env</code>, ou a instalação automática de extensões desligada; uma chave S3 própria dos notebooks (lê o lakehouse, escreve só no rascunho <code>storage/</code>) no lugar da chave de workload; um endereço de bind opcional para o JupyterLab, separado do <code>BIND_ADDRESS</code>.</li>
-<li>Memória do JupyterLab (revisões da 2.5): um limite de memória do JupyterLab configurável no <code>.env</code>, mantendo 1 GiB como padrão para que o orçamento de 16 GB se sustente, com uma nota sobre como aumentá-lo em hosts maiores; e uma decisão sobre encerrar kernels ociosos automaticamente (<code>cull_idle_timeout</code>).</li>
-<li>Teste de corrida entre Spark e Trino (2.5): trazer os scripts das sessões de 2026-12-15 para <code>tests/</code>, atrás de um marcador que o <code>just test</code> não executa por padrão, para que a repetição pedida pelo ADR-003 não dependa de nada fora do repositório.</li>
-<li>Notebook de início rápido (revisão da 2.5): a célula c09 de <code>notebooks/examples/01_quickstart.ipynb</code> ainda diz que as tabelas Delta compartilhadas são escritas somente pelo Spark Connect; reescrevê-la para a regra do ADR-003 (vale para clientes de notebook, mas não é a regra inteira).</li>
-<li>Migração da documentação para o Zensical quando houver i18n nativo.</li>
-<li>Cache local de imagens (registry <em>pull-through</em>) para não depender de registries externos.</li>
-<li>Benchmark (revisões da 4.3): o layout dos cenários é um arquivo por cenário (<code>bench/scenarios/*.env</code>, feito); o uid 10004 do usuário de execução como uma variável de bake compartilhada pelas imagens bench e airflow; apagar o Parquet em staging depois de um upload verificado; um aquecimento mais pesado, que rode código de varredura e agregação numa tabela média que não seja a <code>lineitem</code>; registrar o tempo de atividade de cada servidor na verificação antes da rodada; um limite de tempo no aquecimento e no retrato do Spark depois da rodada; um teste unitário de <code>_run_engine</code> com o Trino (aquecimento antes da leitura do cgroup e do amostrador); rodar uma rodada sob um limite real de 16 GB antes de a documentação afirmar 16 GB; autenticação por token no Spark Connect e autenticação no Trino em toda a stack (fase 5, G4); incluir o volume <code>airflow-logs</code> nas varreduras de segredos.</li>
-<li>Benchmark (segundas revisões da 4.3): ler e verificar ao vivo os limites de memória e de memória mais swap do driver do Spark e do Trino, como no RustFS; registrar o caminho de execução (<code>just bench</code> ou a DAG), os serviços que rodam ao lado da rodada e as versões do Docker Engine e do Compose; a memória do RustFS por cenário em <code>bench/scenarios/*.env</code> como fonte única; digests de <code>conf/trino-scenario</code> e <code>conf/spark</code> na proveniência; o <code>just up</code> derivar os serviços de cenário do rótulo em vez de uma lista fixa; pular no carregamento uma rodada interrompida cujas linhas já estão todas na tabela; um teste de que os digests do pacote em shell e em Python coincidem; opcionalmente uma tarefa observadora separada em vez de falhar o carregador; o carregador abrir cada diretório de rodada com <code>O_DIRECTORY|O_NOFOLLOW</code> e ler relativo a ele (<code>dir_fd</code>).</li>
-<li>Benchmark (revisões da 4.4 e da 4.5): o notebook avisa quando o <code>warm_up.status</code> de uma rodada exibida não é <code>ok</code>; o comentário em <code>bench/flumendata_bench/runner.py</code> (o aquecimento) diz "Delta log", mas as tabelas do benchmark são Parquet externo; medir o driver do Spark Connect com 1 CPU contra um sem limite (não foi medido, e por isso a metodologia diz isso).</li>
-<li>Benchmark (revisões da 4.5): refazer o cálculo do heap do driver do <code>4x8</code> (1536 MiB num container de 2048 MiB deixa menos que a memória nativa medida do driver, de cerca de 520 MiB; o driver ficou em 89% do limite na rodada de referência) ou confirmá-lo em mais rodadas, e corrigir o comentário em <code>bench/scenarios/4x8.env:6</code> ("Heaps follow the rule of 4x4.env").</li>
-<li>Varredura de segurança (revisão do hotfix do SQLite): restringir as linhas de SO do <code>.trivyignore.yaml</code> por pacote (<code>purls</code>, por exemplo <code>pkg:deb/debian/libsqlite3-0</code>) em vez de só por imagem e SO.</li>
+<li>MLflow 3 (com registro de modelos no Unity Catalog, se o Unity Catalog virar go pelo ADR-012).</li>
+<li>Unity Catalog para SQL e BI: dois testes curtos sobre o profile <code>uc</code>.</li>
+<li>O teste 1 verifica o primeiro item de "O que mudaria a resposta" no <a href="../../adr/0012-unity-catalog/#what-would-change-the-answer">ADR-012</a>. O teste 2 é uma rota que o ADR não considerou.</li>
+<li>Registrar os dois resultados no ADR-012. Um teste que passe é uma entrada para um novo go/no-go, não um go: os outros motivos do no-go continuam valendo.</li>
+<li>
+<p><strong>O Trino lê o UC pelo endpoint Iceberg REST que o UC expõe.</strong> Usar tabelas Delta que também gravam metadados Iceberg (UniForm), gerenciadas e externas, no RustFS. A prova de conceito não tentou essa rota. Segurança, porque a API do UC não tem autorização (H13):</p>
+<ul>
+<li>todo usuário do Trino alcançaria as tabelas do UC, inclusive os usuários do Superset e o usuário do gateway;</li>
+<li>então incluir o catálogo no <code>conf/trino/rules.json</code> (só leitura para <code>superset</code>), dar ao Trino a chave S3 de leitura e revisar a H13 de novo.</li>
+</ul>
+<p>Registrar quais propriedades de tabela o UniForm exigiu nas tabelas gerenciadas (as tabelas gerenciadas do UC são gerenciadas pelo catálogo, com deletion vectors, row tracking, column mapping e checkpoints v2) e se o ADR-003 precisa de uma emenda.
+  2. <strong>Um Spark Thrift Server (HiveServer2, JDBC) como segundo banco do Superset, ao lado do Trino.</strong> Ele recebe o catálogo UC e <code>spark.sql.defaultCatalog=uc</code>. Testar o SQL Lab e um dashboard sobre uma tabela gerenciada do UC, e um join com uma tabela do Hive Metastore. Verificar:
+ - a memória dele contra o orçamento de 16 GB, por ser uma segunda aplicação Spark sempre ligada ao lado do Spark Connect;
+ - se a imagem do Spark tem o módulo do Thrift Server;
+ - que o Superset precisa de um driver HiveServer2, de uma mudança no lock dele e de uma nova varredura, além de um novo tipo de conexão, o que reabre a H9 (só PostgreSQL e Trino);
+ - a autenticação: nenhuma por padrão (dá para configurar LDAP ou uma personalizada). O servidor fica na rede interna, com as portas nunca publicadas. Ele só pode ficar atrás do gateway com o transporte HTTP;
+ - uma conexão só de leitura no Superset (sem DML pelo SQL Lab), porque o Thrift Server é um segundo driver Spark e o ADR-003 mantém o Spark Connect como o gravador das tabelas compartilhadas;
+ - a capacidade de executor: ele divide o executor do único worker padrão com o Spark Connect (ADR-007), então as consultas dele ficam na fila atrás das sessões de notebook.</p>
+<p>O Trino não consegue consultar através do Thrift Server, porque não tem conector HiveServer2.
+- Delta Connect (API <code>DeltaTable</code> do Python via Spark Connect): JARs de servidor na imagem do Spark mais um override de lock para o <code>delta-spark</code> (JARs candidatos listados na página de compatibilidade).
+- Imagens mais enxutas: trocar o bundle completo do AWS SDK v2 (também o de 690 MB da imagem do bench) pelos módulos que o S3A usa; remover JARs pesados não usados da imagem do metastore depois dos testes de catálogo da 1.7.
+- Substituições opcionais, travadas por checksum, de JARs empacotados com o Spark e apontados pelo Trivy (Jackson 2.21.7, snappy-java 1.1.10.9, lz4-java 1.11.4), cada uma mantida só se os smoke tests da 1.7 passarem (veja "Achados do Trivy aceitos" na página de compatibilidade).
+- Um heap maior para o driver do Spark Connect quando a memória permitir (isso elevaria a proteção de 64 MiB para uploads).
+- dbt (adapter Spark).
+- VS Code além do servidor JupyterLab (2.1): um ambiente cliente local do Spark Connect travado (o jeito de trabalhar do Databricks Connect) e um devcontainer sobre a imagem do Jupyter.
+- Endurecimento do JupyterLab (revisões da 2.1): extensões do DuckDB embutidas na imagem (httpfs, delta) com checksums do <code>versions.env</code>, ou a instalação automática de extensões desligada; uma chave S3 própria dos notebooks (lê o lakehouse, escreve só no rascunho <code>storage/</code>) no lugar da chave de workload; um endereço de bind opcional para o JupyterLab, separado do <code>BIND_ADDRESS</code>.
+- Memória do JupyterLab (revisões da 2.5): um limite de memória do JupyterLab configurável no <code>.env</code>, mantendo 1 GiB como padrão para que o orçamento de 16 GB se sustente, com uma nota sobre como aumentá-lo em hosts maiores; e uma decisão sobre encerrar kernels ociosos automaticamente (<code>cull_idle_timeout</code>).
+- Teste de corrida entre Spark e Trino (2.5): trazer os scripts das sessões de 2026-12-15 para <code>tests/</code>, atrás de um marcador que o <code>just test</code> não executa por padrão, para que a repetição pedida pelo ADR-003 não dependa de nada fora do repositório.
+- Notebook de início rápido (revisão da 2.5): a célula c09 de <code>notebooks/examples/01_quickstart.ipynb</code> ainda diz que as tabelas Delta compartilhadas são escritas somente pelo Spark Connect; reescrevê-la para a regra do ADR-003 (vale para clientes de notebook, mas não é a regra inteira).
+- Migração da documentação para o Zensical quando houver i18n nativo.
+- Cache local de imagens (registry <em>pull-through</em>) para não depender de registries externos.
+- Benchmark (revisões da 4.3): o layout dos cenários é um arquivo por cenário (<code>bench/scenarios/*.env</code>, feito); o uid 10004 do usuário de execução como uma variável de bake compartilhada pelas imagens bench e airflow; apagar o Parquet em staging depois de um upload verificado; um aquecimento mais pesado, que rode código de varredura e agregação numa tabela média que não seja a <code>lineitem</code>; registrar o tempo de atividade de cada servidor na verificação antes da rodada; um limite de tempo no aquecimento e no retrato do Spark depois da rodada; um teste unitário de <code>_run_engine</code> com o Trino (aquecimento antes da leitura do cgroup e do amostrador); rodar uma rodada sob um limite real de 16 GB antes de a documentação afirmar 16 GB; autenticação por token no Spark Connect e autenticação no Trino em toda a stack (fase 5, G4); incluir o volume <code>airflow-logs</code> nas varreduras de segredos.
+- Benchmark (segundas revisões da 4.3): ler e verificar ao vivo os limites de memória e de memória mais swap do driver do Spark e do Trino, como no RustFS; registrar o caminho de execução (<code>just bench</code> ou a DAG), os serviços que rodam ao lado da rodada e as versões do Docker Engine e do Compose; a memória do RustFS por cenário em <code>bench/scenarios/*.env</code> como fonte única; digests de <code>conf/trino-scenario</code> e <code>conf/spark</code> na proveniência; o <code>just up</code> derivar os serviços de cenário do rótulo em vez de uma lista fixa; pular no carregamento uma rodada interrompida cujas linhas já estão todas na tabela; um teste de que os digests do pacote em shell e em Python coincidem; opcionalmente uma tarefa observadora separada em vez de falhar o carregador; o carregador abrir cada diretório de rodada com <code>O_DIRECTORY|O_NOFOLLOW</code> e ler relativo a ele (<code>dir_fd</code>).
+- Benchmark (revisões da 4.4 e da 4.5): o notebook avisa quando o <code>warm_up.status</code> de uma rodada exibida não é <code>ok</code>; o comentário em <code>bench/flumendata_bench/runner.py</code> (o aquecimento) diz "Delta log", mas as tabelas do benchmark são Parquet externo; medir o driver do Spark Connect com 1 CPU contra um sem limite (não foi medido, e por isso a metodologia diz isso).
+- Benchmark (revisões da 4.5): refazer o cálculo do heap do driver do <code>4x8</code> (1536 MiB num container de 2048 MiB deixa menos que a memória nativa medida do driver, de cerca de 520 MiB; o driver ficou em 89% do limite na rodada de referência) ou confirmá-lo em mais rodadas, e corrigir o comentário em <code>bench/scenarios/4x8.env:6</code> ("Heaps follow the rule of 4x4.env").
+- Varredura de segurança (revisão do hotfix do SQLite): restringir as linhas de SO do <code>.trivyignore.yaml</code> por pacote (<code>purls</code>, por exemplo <code>pkg:deb/debian/libsqlite3-0</code>) em vez de só por imagem e SO.
+- Varredura de segurança (revisões da tarefa 5.2): cerca de 60 achados MEDIUM nas imagens baseadas em Ubuntu que o Ubuntu já corrigiu (um upgrade completo a partir do snapshot travado); uma verificação, no build, do <code>USER</code> não-root da imagem do Hive (<code>images/hive</code> não tem <code>verify-build.sh</code>); garantir que as fontes do apt venham só do snapshot (<code>sources.list.d</code> vazio, ou a origem do candidato); o <code>gen-trivyignore</code> recusar um marcador de prazo fora da célula Decision, e linhas datadas mais linhas sem data que se sobrepõem para um mesmo ID; o <code>check-pins</code> exigir <code>pull_policy: never</code> nas imagens <code>flumendata.local/*</code>; um digest mais novo da imagem do PostgreSQL (o binário <code>gosu</code> tem um achado CRITICAL de Go; o CVE-2026-6653 do libxml2 ainda não tem correção).
+- Verificações (revisões da tarefa 5.4):
+  - Um lint que garanta que todo script que o CI executa pelo caminho mantém o modo 100755 no índice do git. Uma edição feita no Windows por <code>\\wsl.localhost</code> derruba o bit, e o <code>just lint</code> não percebe.
+  - <code>check-pins</code>: os serviços cliente (<code>jupyterlab</code>, <code>superset</code>, <code>airflow</code>) nunca entram na rede <code>cluster</code>, e os serviços do Hive e do Spark mantêm <code>read_only</code> (H1 e H3).</p>
+</li>
 </ul>
 <h2 id="7-agentes">7. Agentes<a class="headerlink" href="#7-agentes" title="Permanent link">&para;</a></h2>
 <p>Os agentes ficam em <code>.claude/agents/</code> e seguem <code>CLAUDE.md</code>.</p>
@@ -3610,7 +3664,7 @@
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled checked/><span class="task-list-indicator"></span></label> 5.1 Gateway Caddy</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled checked/><span class="task-list-indicator"></span></label> 5.2 Revisão de segurança</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled checked/><span class="task-list-indicator"></span></label> 5.3 PoC Unity Catalog</li>
-<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> 5.4 Release 2.0.0</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled checked/><span class="task-list-indicator"></span></label> 5.4 Release 2.0.0</li>
 </ul>
 
 

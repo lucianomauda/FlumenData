@@ -2340,6 +2340,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2671,7 +2699,7 @@
 <ul>
 <li><strong><code>scripts/check-pins.sh</code></strong> guards the single source of versions and secure defaults on every <code>just init</code>, <code>just up</code>, <code>just config</code>, <code>just scale-on</code>, <code>just gateway-on</code>, <code>just gateway-off</code>, <code>just pipeline-run</code>, <code>just pipeline-dry-run</code>, <code>just jupyter-password</code>, <code>just superset-password</code>, <code>just airflow-password</code>, <code>just dag-run</code>, <code>just bench-create</code> and <code>just test</code>. It fails when <code>.env</code> or the shell defines a key that <code>versions.env</code> owns, when an image of the resolved configuration is not pinned by digest, when <code>LOCAL_BIND_ADDRESS</code> is not loopback, when <code>PUBLIC_HOST</code> or the CORS origins contain <code>*</code>, when the resolved configuration publishes a port wrongly (an unauthenticated service on a non-loopback address, or any of PostgreSQL, the metastore or the Spark RPC ports at all), when a bind mount comes from outside the repository and <code>DATA_DIR</code>, when a service other than <code>docker-socket-proxy</code> names the Docker socket, and when the proxy's command, its one mount (<code>DOCKER_SOCKET</code>: an absolute path ending in <code>.sock</code>), its <code>internal</code> network or its dropped capabilities differ from what the repository declares. For the gateway it refuses the profile <code>gateway</code> without the mode file in <code>COMPOSE_FILE</code> and the reverse, <code>caddy</code> anywhere but <code>GATEWAY_BIND_ADDRESS</code> or on a port outside 8443 to 8447, another service on <code>GATEWAY_BIND_ADDRESS</code> (when that is a LAN address that differs from <code>BIND_ADDRESS</code>), a root or writable <code>caddy</code> or one without a CPU limit, proxy trust in Superset or Airflow outside the mode (or a published port inside it, or a trusted address other than caddy's), a <code>GATEWAY_PROXY_IP</code> outside <code>GATEWAY_SUBNET</code> or inside <code>GATEWAY_IP_RANGE</code>, and a <code>gateway</code> or <code>edge</code> network that is not internal or has an unexpected member; it prints a warning when the mode is on and <code>BIND_ADDRESS</code> is not loopback. Since task 5.2 it also refuses a <code>DATA_DIR</code> that is <code>/</code>, a system directory, the home directory, the repository or a parent of it; a bind mount source or a <code>configs</code>/<code>secrets</code> file whose real path (symlinks followed) leaves the repository and <code>DATA_DIR</code>, or that is not written plainly (whitespace, a quote, a backslash or a second line); a natively authenticated service published on an address that is neither loopback nor <code>BIND_ADDRESS</code>; any service that is privileged, has a <code>security_opt</code> entry other than <code>no-new-privileges:true</code>, lacks <code>cap_drop: ALL</code>, has <code>cap_add</code>, a host or shared namespace, <code>devices</code> or <code>sysctls</code>, or a root <code>user:</code> (uid or gid, in any spelling), and any upstream image without an explicit non-root <code>user:</code> (exceptions: <code>postgres</code> and <code>docker-socket-proxy</code>; the same rule refuses <code>HOST_UID</code> or <code>HOST_GID</code> set to root, which would make <code>rustfs</code>, <code>jupyterlab</code> and <code>caddy</code> root); a <code>COMPOSE_PROJECT_NAME</code> other than <code>flumendata</code>; a <code>unity-catalog</code> outside the <code>cluster</code> network; and an invalid <code>PUBLIC_HOST</code>, <code>GATEWAY_USER</code>, <code>SPARK_CONNECT_GATEWAY_TOKEN</code> or <code>GATEWAY_PASSWORD</code> (the last two only with the gateway on). It prints keys and verdicts, never values.</li>
 <li><strong><code>scripts/check-bilingual.py [root]</code></strong> checks that every <code>docs/**/*.md</code> has its <code>.pt.md</code> twin (and <code>README.md</code> its <code>README_PT.md</code>) with the same structure: heading levels, table sizes, code block languages and lengths, and links. It uses only the standard library.</li>
-<li><strong><code>scripts/ci/lint.sh [check...]</code></strong> runs the lint and consistency checks in pinned tool containers: <code>hadolint</code>, <code>shellcheck</code>, <code>yamllint</code>, <code>ruff</code>, <code>actionlint</code>, <code>dockerfile-epoch</code> (every stage of an image Dockerfile that has a <code>RUN</code> declares <code>ARG SOURCE_DATE_EPOCH</code> before it, and in every stage no <code>COPY --from</code> of a stage that has a <code>RUN</code> (directly or through the stages it is built from or copies from) comes before the stage's own first <code>RUN</code>; <code>COPY --link --from</code> is rejected, as are <code>RUN --mount=type=cache</code>, a <code># syntax=</code> directive and a heredoc that is never terminated (a heredoc starts only at a word beginning with <code>&lt;&lt;</code>); a <code>$</code> reference in <code>FROM</code> or <code>COPY --from</code> is checked against every local stage it could match, so it fails closed; and the Dockerfiles checked are those of the bake targets. A cached build then cannot keep the file times of an older build. <code>scripts/ci/check-dockerfile-epoch.sh</code> points at the line; it is a cheap guard that cannot see everything, and the weekly stale-cache test is the final authority), <code>versions</code> (format and cross-checks of <code>versions.env</code>), <code>bench-columns</code> (the columns of <code>bench.results</code> that the engine-lab notebook and dashboard list or read match <code>COLUMNS</code> of <code>bench/flumendata_bench/load.py</code>, in name and type, so that a column cannot be renamed in one place only), <code>docs-versions</code> (the compatibility page agrees with <code>versions.env</code>), <code>bilingual</code>, <code>trivyignore</code>, <code>renovate</code>, <code>pins</code> (tests of <code>check-pins.sh</code>), <code>gateway</code> (the Caddyfile and <code>conf/caddy/start.sh</code>, with the pinned Caddy image; see <code>check-gateway.sh</code> below), <code>conf</code> (no runtime-download settings in <code>conf/</code>), <code>relock</code> (every <code>uv.lock</code> reproduces) and <code>mkdocs</code> (<code>mkdocs build --strict</code>, with anchor validation). No argument runs them all.</li>
+<li><strong><code>scripts/ci/lint.sh [check...]</code></strong> runs the lint and consistency checks in pinned tool containers: <code>hadolint</code>, <code>shellcheck</code>, <code>yamllint</code>, <code>ruff</code>, <code>actionlint</code>, <code>dockerfile-epoch</code> (every stage of an image Dockerfile that has a <code>RUN</code> declares <code>ARG SOURCE_DATE_EPOCH</code> before it, and in every stage no <code>COPY --from</code> of a stage that has a <code>RUN</code> (directly or through the stages it is built from or copies from) comes before the stage's own first <code>RUN</code>; <code>COPY --link --from</code> is rejected, as are <code>RUN --mount=type=cache</code>, a <code># syntax=</code> directive and a heredoc that is never terminated (a heredoc starts only at a word beginning with <code>&lt;&lt;</code>); <code>MAVEN_REPO</code> (the build arg of the Maven mirror) appears only on an <code>ARG MAVEN_REPO=</code> line and on <code>ADD --checksum=sha256:</code> lines, in a heredoc body or anywhere else (comments aside) it fails, and a stage that declares it has no <code>RUN</code> and is not the last stage, so the mirror cannot reach a command, a layer of the final image or the cache key of a <code>RUN</code>; a <code>$</code> reference in <code>FROM</code> or <code>COPY --from</code> is checked against every local stage it could match, so it fails closed; and the Dockerfiles checked are those of the bake targets. A cached build then cannot keep the file times of an older build. <code>scripts/ci/check-dockerfile-epoch.sh</code> points at the line; it is a cheap guard that cannot see everything, and the weekly stale-cache test is the final authority), <code>versions</code> (format and cross-checks of <code>versions.env</code>), <code>bench-columns</code> (the columns of <code>bench.results</code> that the engine-lab notebook and dashboard list or read match <code>COLUMNS</code> of <code>bench/flumendata_bench/load.py</code>, in name and type, so that a column cannot be renamed in one place only), <code>docs-versions</code> (the compatibility page agrees with <code>versions.env</code>), <code>bilingual</code>, <code>trivyignore</code>, <code>renovate</code>, <code>pins</code> (tests of <code>check-pins.sh</code>), <code>gateway</code> (the Caddyfile and <code>conf/caddy/start.sh</code>, with the pinned Caddy image; see <code>check-gateway.sh</code> below), <code>conf</code> (no runtime-download settings in <code>conf/</code>), <code>relock</code> (every <code>uv.lock</code> reproduces) and <code>mkdocs</code> (<code>mkdocs build --strict</code>, with anchor validation). No argument runs them all.</li>
 </ul>
 <h2 id="scripts-in-scriptsci">Scripts in <code>scripts/ci/</code><a class="headerlink" href="#scripts-in-scriptsci" title="Permanent link">&para;</a></h2>
 <table>
@@ -2692,7 +2720,7 @@
 </tr>
 <tr>
 <td><code>lib.sh</code></td>
-<td>Helpers sourced by the others: repository root, <code>versions.env</code> lookups, running a tool image</td>
+<td>Helpers sourced by the others: repository root, <code>versions.env</code> lookups, running a tool image, and <code>build_retry</code> (<code>just build</code> with the Maven mirror and the retries, shared by <code>build-cached.sh</code>, <code>repro-check.sh</code> and <code>stale-cache-check.sh</code>; its options are arguments, and <code>BUILD_RETRY_PAUSE</code>, digits only, is the only setting it takes from the environment (<code>GITHUB_ACTIONS</code> only adds annotations); a build with no Maven jars uses Maven Central alone)</td>
 </tr>
 <tr>
 <td><code>load-versions.sh</code></td>
@@ -2776,11 +2804,11 @@
 </tr>
 <tr>
 <td><code>repro-check.sh</code></td>
-<td>Rebuilds with <code>--no-cache</code> and requires the same digests as the cached build</td>
+<td>Rebuilds with <code>--no-cache</code> and requires the same digests as the cached build; the jars come from the Maven mirror and Maven Central as in <code>build-cached.sh</code> (<code>build_retry</code>), and the digests do not depend on which one served them: <code>MAVEN_REPO</code> is only on <code>ADD --checksum</code> lines of a stage without a <code>RUN</code> (the <code>dockerfile-epoch</code> check enforces it)</td>
 </tr>
 <tr>
 <td><code>stale-cache-check.sh</code></td>
-<td>Builds each image with the cache at a new epoch and without cache at the same epoch, proves with a cache-only probe that the cache is present, requires the same digests and writes tars instead of loading images</td>
+<td>Builds each image (the targets named on its command line, which must be targets of the default group, or the whole group) with the cache at a new epoch and without cache at the same epoch, proves with a cache-only probe that the cache is present, requires the same digests and writes tars instead of loading images; the jars come from the Maven mirror and Central as in <code>build-cached.sh</code> (<code>build_retry</code>), the probe repeats the <code>MAVEN_REPO</code> of the build it checks and keeps the log of every attempt (a retry cannot hide a cache miss), and the log of each build says which <code>MAVEN_REPO</code> it was configured with (the Maven mirror or Maven Central: the configuration, not proof of a download, since a checksum <code>ADD</code> that the builder already has is not fetched again)</td>
 </tr>
 <tr>
 <td><code>check-buildkit.sh</code></td>

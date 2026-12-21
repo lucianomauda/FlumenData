@@ -567,10 +567,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#o-que-voce-ja-pode-rodar" class="md-nav__link">
+  <a href="#o-que-voce-pode-rodar" class="md-nav__link">
     <span class="md-ellipsis">
       
-        O que você já pode rodar
+        O que você pode rodar
       
     </span>
   </a>
@@ -582,17 +582,6 @@
     <span class="md-ellipsis">
       
         Como os serviços se conectam
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#o-que-vem-a-seguir" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        O que vem a seguir
       
     </span>
   </a>
@@ -2263,6 +2252,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Histórico de mudanças
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2308,10 +2325,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#o-que-voce-ja-pode-rodar" class="md-nav__link">
+  <a href="#o-que-voce-pode-rodar" class="md-nav__link">
     <span class="md-ellipsis">
       
-        O que você já pode rodar
+        O que você pode rodar
       
     </span>
   </a>
@@ -2323,17 +2340,6 @@
     <span class="md-ellipsis">
       
         Como os serviços se conectam
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#o-que-vem-a-seguir" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        O que vem a seguir
       
     </span>
   </a>
@@ -2394,12 +2400,12 @@
 </div>
 
 <div class="admonition info">
-<p class="admonition-title">Status: o FlumenData 2.0 está em andamento</p>
-<p>As fases 1 e 2 do <a href="roadmap/v2-plan/">plano FlumenData 2.0</a> entregam um núcleo reprodutível e as ferramentas construídas sobre ele, que você já pode rodar: notebooks, pipelines, SQL e BI. A fase 3 acrescenta a orquestração com o Airflow (<code>just up orchestration</code>) e quatro DAGs de exemplo: um job PySpark, o pipeline medallion, a manutenção do Delta e um gatilho de benchmark. A fase 4 acrescenta o laboratório de engines, que roda as mesmas 22 consultas derivadas do TPC-H em nove engines com um só orçamento de CPU e memória (<code>just bench</code>; veja a <a href="benchmark/methodology/">metodologia</a>), com um notebook e um dashboard do Superset para os resultados. A fase 5 acrescenta o gateway Caddy (<code>just gateway-on</code>), que serve a stack na rede local por TLS com login em toda rota (<a href="getting-started/remote-access/">Acesso remoto</a>). Vindo da 1.x? Leia <a href="getting-started/upgrade-from-1x/">Atualizando da 1.x</a>.</p>
+<p class="admonition-title">Status: FlumenData 2.0.0</p>
+<p>O FlumenData 2.0.0 é um núcleo reprodutível (RustFS, PostgreSQL, Hive Metastore e Spark 4.3.0 com Delta Lake 4.5.0) e as ferramentas construídas sobre ele: notebooks, pipelines, SQL e BI, orquestração com o Airflow (<code>just up orchestration</code>), o laboratório de engines, que roda as mesmas 22 consultas derivadas do TPC-H em nove engines com um só orçamento de CPU e memória (<code>just bench</code>; veja a <a href="benchmark/methodology/">metodologia</a>), e o gateway Caddy (<code>just gateway-on</code>), que serve a stack na rede local por TLS com login em toda rota (<a href="getting-started/remote-access/">Acesso remoto</a>). O Unity Catalog é um profile experimental, não o catálogo. Veja o <a href="changelog/">Histórico de mudanças</a> para tudo o que a versão traz. Vindo da 1.x? Leia <a href="getting-started/upgrade-from-1x/">Atualizando da 1.x</a>.</p>
 </div>
 <h2 id="o-que-e-o-flumendata">O que é o FlumenData<a class="headerlink" href="#o-que-e-o-flumendata" title="Permanent link">&para;</a></h2>
 <p>O FlumenData é um homelab de lakehouse: os blocos de uma plataforma de dados gerenciada, rodando em uma máquina sob o seu controle. As tabelas são tabelas Delta Lake guardadas como arquivos em um armazenamento de objetos compatível com S3, um metastore mantém o catálogo e o Apache Spark executa as consultas. Tudo sobe com receitas <code>just</code> sobre um único projeto Docker Compose, e tudo é travado em versão: imagens de container por digest, JARs e binários por checksum, dependências Python por lockfile. O mesmo repositório roda sem alterações no WSL2, no Linux instalado direto no PC e em um servidor Linux headless na sua rede local.</p>
-<h2 id="o-que-voce-ja-pode-rodar">O que você já pode rodar<a class="headerlink" href="#o-que-voce-ja-pode-rodar" title="Permanent link">&para;</a></h2>
+<h2 id="o-que-voce-pode-rodar">O que você pode rodar<a class="headerlink" href="#o-que-voce-pode-rodar" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
 <tr>
@@ -2453,6 +2459,18 @@
 <td>Orquestração: DAGs que rodam de forma agendada ou sob demanda e alcançam o Spark pelo Spark Connect, com login por senha, iniciado com <code>just up orchestration</code>; quatro DAGs de exemplo rodam com <code>just dag-run</code></td>
 </tr>
 <tr>
+<td>Laboratório de engines</td>
+<td>As mesmas 22 consultas derivadas do TPC-H em nove engines com um só orçamento de CPU e memória, executado com <code>just bench</code> ou por uma DAG do Airflow; resultados em uma tabela Delta, um notebook e um dashboard do Superset</td>
+</tr>
+<tr>
+<td>Gateway Caddy</td>
+<td>O caminho recomendado de entrada pela rede local: o único com TLS e, além de um <a href="getting-started/remote-access/#ssh-tunnel">túnel SSH</a>, o único para os endpoints sem login próprio (UIs do Spark, Spark Connect, Trino). Ligado com <code>just gateway-on</code> e iniciado pelo próximo <code>just up</code></td>
+</tr>
+<tr>
+<td>Unity Catalog</td>
+<td>Experimental, desligado por padrão (<code>just up uc</code>); no-go como catálogo padrão, veja o <a href="adr/0012-unity-catalog/">ADR-012</a></td>
+</tr>
+<tr>
 <td>Smoke tests</td>
 <td>Uma suíte pytest, executada com <code>just test</code>, que exercita o armazenamento, o Delta, o catálogo, o cluster, o JupyterLab, os pipelines, o Trino, o Superset e o Airflow</td>
 </tr>
@@ -2495,6 +2513,7 @@
     GATEWAY --&gt; SUPERSET
     GATEWAY --&gt; AIRFLOW
     GATEWAY --&gt; MASTER
+    GATEWAY --&gt; HISTORY
     GATEWAY --&gt; CONNECT
     GATEWAY --&gt; TRINO
     GATEWAY --&gt; RUSTFS
@@ -2536,82 +2555,7 @@
     class tools,engines,foundation layer
     class spark group</code></pre>
 <p>Os serviços em verde-azulado são o núcleo e os cinza guardam os dados; o <code>just up</code> sempre sobe os dois grupos. Os azuis são opcionais. A seta vai do serviço que faz o pedido para o que o atende; o Spark Connect e os workers conversam nos dois sentidos. A página de <a href="getting-started/architecture/">Arquitetura</a> tem as redes, as portas e a ordem de inicialização.</p>
-<h2 id="o-que-vem-a-seguir">O que vem a seguir<a class="headerlink" href="#o-que-vem-a-seguir" title="Permanent link">&para;</a></h2>
-<table>
-<thead>
-<tr>
-<th>Fase</th>
-<th>Acrescenta</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>5</td>
-<td>Um gateway com autenticação para o acesso remoto (<code>just gateway-on</code>, <a href="getting-started/remote-access/#gateway">Acesso remoto</a>), e uma prova de conceito do Unity Catalog</td>
-</tr>
-</tbody>
-</table>
-<p>Com todas as fases prontas, os serviços vão se conectar assim:</p>
-<pre class="mermaid"><code>graph TB
-    USERS["Navegador na rede local"]
-    GATEWAY["Gateway Caddy&lt;br/&gt;login, TLS, roteamento"]
-
-    subgraph tools["Notebooks, pipelines, BI e orquestração"]
-        PIPE["Declarative Pipelines"]
-        JUPYTER["JupyterLab"]
-        AIRFLOW["Airflow&lt;br/&gt;jobs agendados"]
-        SUPERSET["Superset"]
-    end
-
-    subgraph engines["Engines"]
-        SPARK["Spark&lt;br/&gt;Connect, master, workers,&lt;br/&gt;History Server"]
-        BENCH["Laboratório de engines&lt;br/&gt;nove engines, um orçamento"]
-        TRINO["Trino"]
-    end
-
-    subgraph foundation["Catálogo e armazenamento"]
-        UNITY["Unity Catalog&lt;br/&gt;prova de conceito&lt;br/&gt;fase 5"]
-        HIVE["Hive Metastore"]
-        RUSTFS[("RustFS · S3")]
-        POSTGRES[("PostgreSQL")]
-    end
-
-    USERS --&gt; GATEWAY
-    GATEWAY --&gt; JUPYTER
-    GATEWAY --&gt; AIRFLOW
-    GATEWAY --&gt; SUPERSET
-    PIPE --&gt; SPARK
-    JUPYTER --&gt; SPARK
-    JUPYTER --&gt; RUSTFS
-    AIRFLOW --&gt;|Spark Connect| SPARK
-    AIRFLOW --&gt;|socket proxy| BENCH
-    SUPERSET --&gt; TRINO
-    BENCH --&gt;|compara| SPARK
-    BENCH --&gt;|compara| TRINO
-    SPARK -.-&gt; UNITY
-    SPARK --&gt; HIVE
-    TRINO --&gt; HIVE
-    SPARK --&gt; RUSTFS
-    BENCH --&gt; RUSTFS
-    TRINO --&gt; RUSTFS
-    HIVE --&gt; RUSTFS
-    HIVE --&gt; POSTGRES
-    AIRFLOW --&gt; POSTGRES
-    SUPERSET --&gt; POSTGRES
-
-    classDef core fill:#00D2C440,stroke:#008497,stroke-width:2px
-    classDef optional fill:#0066FF33,stroke:#0066FF,stroke-width:2px
-    classDef store fill:#9CA3AF66,stroke:#6B7280,stroke-width:2px
-    classDef planned fill:#7B2CBF40,stroke:#A467ED,stroke-width:2px,stroke-dasharray:5 3
-    classDef layer fill:#9CA3AF14,stroke:#9CA3AF
-    class JUPYTER,SPARK,HIVE core
-    class PIPE,SUPERSET,AIRFLOW,TRINO,BENCH optional
-    class POSTGRES,RUSTFS store
-    class GATEWAY optional
-    class UNITY planned
-    class tools,engines,foundation,USERS layer</code></pre>
-<p>As cores são as do diagrama da situação atual. A caixa roxa com borda tracejada é o Unity Catalog. O gateway (<code>just gateway-on</code>) também fica na frente das UIs do Spark, do Spark Connect, do Trino e do RustFS. A prova de conceito do Unity Catalog está concluída: a recomendação é no-go como catálogo padrão, então o Hive Metastore continua sendo o catálogo e o Unity Catalog fica como um profile experimental opcional, o <code>uc</code> (<a href="services/unity-catalog/">Unity Catalog</a>, <a href="adr/0012-unity-catalog/">ADR-012</a>).</p>
-<p>As tarefas, as decisões e os critérios de aceite de cada fase estão no <a href="roadmap/v2-plan/">plano FlumenData 2.0</a>.</p>
+<p>O servidor experimental do Unity Catalog (profile <code>uc</code>) fica fora do diagrama de propósito: a prova de conceito terminou em no-go como catálogo padrão, então nada depende dele (<a href="services/unity-catalog/">Unity Catalog</a>, <a href="adr/0012-unity-catalog/">ADR-012</a>). As tarefas, as decisões e os critérios de aceite de cada fase estão no <a href="roadmap/v2-plan/">plano FlumenData 2.0</a>.</p>
 <h2 id="por-onde-comecar">Por onde começar<a class="headerlink" href="#por-onde-comecar" title="Permanent link">&para;</a></h2>
 <ol>
 <li><a href="getting-started/host-setup/">Preparação do host</a>: prepare um host WSL2, Linux bare-metal ou Linux headless com Docker, Compose e <code>just</code>.</li>
@@ -2658,7 +2602,7 @@
 </tr>
 <tr>
 <td>Roteiro</td>
-<td>O plano FlumenData 2.0</td>
+<td>O plano FlumenData 2.0 e o <a href="changelog/">Histórico de mudanças</a></td>
 </tr>
 </tbody>
 </table>

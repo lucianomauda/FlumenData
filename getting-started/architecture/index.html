@@ -738,21 +738,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#today" class="md-nav__link">
+  <a href="#the-services-and-how-they-connect" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Today
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#target-20-complete" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Target: 2.0 complete
+        The services and how they connect
       
     </span>
   </a>
@@ -2318,6 +2307,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2364,21 +2381,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#today" class="md-nav__link">
+  <a href="#the-services-and-how-they-connect" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Today
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#target-20-complete" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Target: 2.0 complete
+        The services and how they connect
       
     </span>
   </a>
@@ -2488,11 +2494,13 @@
 
 
 <h1 id="architecture">Architecture<a class="headerlink" href="#architecture" title="Permanent link">&para;</a></h1>
-<p>FlumenData is one Docker Compose project, <code>flumendata</code>. <code>compose.yaml</code> includes the fragments in <code>compose/</code> (database, storage, catalog, Spark, JupyterLab, pipelines, Trino, Superset, Airflow, the experimental Unity Catalog server, the engine lab and the smoke tests), shared settings live in <code>compose/_common.yaml</code>, and configuration files live in <code>conf/</code>. This page describes what runs today and how the parts connect. The full plan, including the services that arrive in later phases, is in the <a href="../../roadmap/v2-plan/">FlumenData 2.0 plan</a>.</p>
+<p>FlumenData is one Docker Compose project, <code>flumendata</code>. <code>compose.yaml</code> includes the fragments in <code>compose/</code> (database, storage, catalog, Spark, JupyterLab, pipelines, Trino, Superset, Airflow, the experimental Unity Catalog server, the engine lab and the smoke tests), shared settings live in <code>compose/_common.yaml</code>, and configuration files live in <code>conf/</code>. This page describes what runs in FlumenData 2.0.0 and how the parts connect. The decisions behind it are in the <a href="../../roadmap/v2-plan/">FlumenData 2.0 plan</a> and the <a href="../../adr/">ADRs</a>.</p>
 <h2 id="overview">Overview<a class="headerlink" href="#overview" title="Permanent link">&para;</a></h2>
-<p>The first diagram is what runs today; the second is the plan.</p>
-<h3 id="today">Today<a class="headerlink" href="#today" title="Permanent link">&para;</a></h3>
+<p>One diagram shows everything that runs; the optional services start with their profile.</p>
+<h3 id="the-services-and-how-they-connect">The services and how they connect<a class="headerlink" href="#the-services-and-how-they-connect" title="Permanent link">&para;</a></h3>
 <pre class="mermaid"><code>graph TB
+    GATEWAY["Caddy gateway&lt;br/&gt;TLS, login · profile gateway"]
+
     subgraph tools["Notebooks, pipelines, BI and orchestration"]
         PIPE["Declarative Pipelines&lt;br/&gt;just pipeline-run"]
         JUPYTER["JupyterLab&lt;br/&gt;notebooks"]
@@ -2518,12 +2526,11 @@
         POSTGRES[("PostgreSQL&lt;br/&gt;metadata")]
     end
 
-    GATEWAY["Caddy gateway&lt;br/&gt;TLS, login · profile gateway"]
-
     GATEWAY --&gt;|TLS, login| JUPYTER
     GATEWAY --&gt;|TLS, login| SUPERSET
     GATEWAY --&gt;|TLS, login| AIRFLOW
-    GATEWAY --&gt;|UIs, token| MASTER
+    GATEWAY --&gt;|UIs, login| MASTER
+    GATEWAY --&gt;|login| HISTORY
     GATEWAY --&gt;|token| CONNECT
     GATEWAY --&gt;|login| TRINO
     GATEWAY --&gt;|S3, console| RUSTFS
@@ -2564,66 +2571,7 @@
     class tools,engines,foundation layer
     class spark group</code></pre>
 <p>Green-blue services are the core and grey ones store the data; <code>just up</code> always starts both. Blue ones are optional. An arrow goes from the service that makes a request to the one that serves it; Spark Connect and the workers talk in both directions. The initialization one-shots (<code>postgres-init</code>, <code>storage-init</code>, <code>superset-init</code>, <code>airflow-init</code>), the tests container and the data generator and loader of the engine lab (<code>bench-datagen</code>, <code>bench-load</code>) are left out; the <a href="#components">Components</a> table lists them. The engine lab runner is started by Airflow through the socket proxy, or by <code>just bench</code>, and compares Spark Connect, Trino and seven engines that run inside the runner itself (<a href="../../benchmark/methodology/">methodology</a>). The diagram in <a href="#networks">Networks</a> shows the main networks and ports.</p>
-<h3 id="target-20-complete">Target: 2.0 complete<a class="headerlink" href="#target-20-complete" title="Permanent link">&para;</a></h3>
-<pre class="mermaid"><code>graph TB
-    USERS["Browser on the LAN"]
-    GATEWAY["Caddy gateway&lt;br/&gt;login, TLS, routing"]
-
-    subgraph tools["Notebooks, pipelines, BI and orchestration"]
-        PIPE["Declarative Pipelines"]
-        JUPYTER["JupyterLab"]
-        AIRFLOW["Airflow&lt;br/&gt;scheduled jobs"]
-        SUPERSET["Superset"]
-    end
-
-    subgraph engines["Engines"]
-        SPARK["Spark&lt;br/&gt;Connect, master, workers,&lt;br/&gt;History Server"]
-        BENCH["Engine lab&lt;br/&gt;nine engines, one budget"]
-        TRINO["Trino"]
-    end
-
-    subgraph foundation["Catalog and storage"]
-        UNITY["Unity Catalog&lt;br/&gt;proof of concept&lt;br/&gt;phase 5"]
-        HIVE["Hive Metastore"]
-        RUSTFS[("RustFS · S3")]
-        POSTGRES[("PostgreSQL")]
-    end
-
-    USERS --&gt; GATEWAY
-    GATEWAY --&gt; JUPYTER
-    GATEWAY --&gt; AIRFLOW
-    GATEWAY --&gt; SUPERSET
-    PIPE --&gt; SPARK
-    JUPYTER --&gt; SPARK
-    JUPYTER --&gt; RUSTFS
-    AIRFLOW --&gt;|Spark Connect| SPARK
-    AIRFLOW --&gt;|socket proxy| BENCH
-    SUPERSET --&gt; TRINO
-    BENCH --&gt;|compares| SPARK
-    BENCH --&gt;|compares| TRINO
-    SPARK -.-&gt; UNITY
-    SPARK --&gt; HIVE
-    TRINO --&gt; HIVE
-    SPARK --&gt; RUSTFS
-    BENCH --&gt; RUSTFS
-    TRINO --&gt; RUSTFS
-    HIVE --&gt; RUSTFS
-    HIVE --&gt; POSTGRES
-    AIRFLOW --&gt; POSTGRES
-    SUPERSET --&gt; POSTGRES
-
-    classDef core fill:#00D2C440,stroke:#008497,stroke-width:2px
-    classDef optional fill:#0066FF33,stroke:#0066FF,stroke-width:2px
-    classDef store fill:#9CA3AF66,stroke:#6B7280,stroke-width:2px
-    classDef planned fill:#7B2CBF40,stroke:#A467ED,stroke-width:2px,stroke-dasharray:5 3
-    classDef layer fill:#9CA3AF14,stroke:#9CA3AF
-    class JUPYTER,SPARK,HIVE core
-    class PIPE,SUPERSET,AIRFLOW,TRINO,BENCH optional
-    class POSTGRES,RUSTFS store
-    class GATEWAY optional
-    class UNITY planned
-    class tools,engines,foundation,USERS layer</code></pre>
-<p>The colours are those of the diagram of today; the engine lab is no longer planned. The purple box with a dashed border is Unity Catalog. The gateway (<code>just gateway-on</code>) also fronts the Spark UIs, Spark Connect, Trino and RustFS. The Unity Catalog proof of concept is done: the recommendation is no-go as the default catalog, so the Hive Metastore stays the catalog and Unity Catalog remains an optional experimental profile, <code>uc</code> (<a href="../../services/unity-catalog/">Unity Catalog</a>, <a href="../../adr/0012-unity-catalog/">ADR-012</a>).</p>
+<p>The gateway (<code>just gateway-on</code>) is the recommended way in from the LAN: the only one with TLS, and, apart from an <a href="../remote-access/#ssh-tunnel">SSH tunnel</a>, the only one for the endpoints without their own login (Spark UIs, Spark Connect, Trino). Services with their own login can also be published on the LAN with <code>BIND_ADDRESS</code> (<a href="../remote-access/">Remote access</a>, <a href="../remote-access/#lan">on the LAN in plain HTTP</a>). The edge labels in this diagram are the only difference from the diagram on the Home page and in the README. The Hive Metastore is the catalog. The experimental Unity Catalog server (profile <code>uc</code>) is not in the diagram on purpose: the proof of concept ended in a no-go as the default catalog, so nothing depends on it (<a href="../../services/unity-catalog/">Unity Catalog</a>, <a href="../../adr/0012-unity-catalog/">ADR-012</a>).</p>
 <h2 id="components">Components<a class="headerlink" href="#components" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -2770,7 +2718,7 @@
         W2[spark-worker-2 - profile scale]
         HS[spark-history]
         HMS[hive-metastore :9083]
-        UC[unity-catalog :8080 - profile uc]
+        UC[unity-catalog :8080 - profile uc, experimental]
     end
 
     JL[jupyterlab :8888 - client network]
@@ -2974,7 +2922,7 @@
 </tr>
 <tr>
 <td><code>uc</code></td>
-<td>Reserved for a later phase; no service uses it yet</td>
+<td>The experimental Unity Catalog server (<code>unity-catalog</code>), off by default: <code>just up uc</code> (<a href="../../services/unity-catalog/">Unity Catalog</a>)</td>
 </tr>
 </tbody>
 </table>

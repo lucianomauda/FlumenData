@@ -18,6 +18,8 @@
         <link rel="prev" href="../../adr/0012-unity-catalog/">
       
       
+        <link rel="next" href="../../changelog/">
+      
       
         
           <link rel="alternate" href="./" hreflang="en">
@@ -2410,6 +2412,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2817,6 +2847,7 @@
 </table>
 <p>The full decisions live in <code>docs/adr/</code> (EN + PT), one per file: the ADRs implemented in phases 0–1 are written in task 1.9; later ones together with the tasks that implement them.</p>
 <h2 id="4-target-architecture">4. Target architecture<a class="headerlink" href="#4-target-architecture" title="Permanent link">&para;</a></h2>
+<p>For the architecture as released, see the <a href="../../getting-started/architecture/">Architecture</a> page; this section is the plan of 2026-12-11.</p>
 <pre class="mermaid"><code>graph TB
     subgraph clients["Clients (browser / VS Code / another PC on the LAN)"]
         U[User]
@@ -3428,24 +3459,47 @@
 <ul>
 <li>Superset: <code>allow_multi_catalog</code> of the provisioned Trino connection (off today), so that one connection shows every catalog the user may read.</li>
 <li>Superset: TCP keepalive on gunicorn's listener, so that a client that vanished does not keep a connection slot of a worker that is no longer recycled (see <code>images/superset/serve.sh</code>).</li>
-<li>MLflow 3 (with the model registry in Unity Catalog, if the PoC is approved).</li>
-<li>Delta Connect (Python <code>DeltaTable</code> API over Spark Connect): server jars on the Spark image plus a lock override for <code>delta-spark</code> (candidate jars listed in the compatibility page).</li>
-<li>Slimmer images: replace the full AWS SDK v2 bundle (also the 690 MB one in the bench image) with the modules S3A needs; prune heavy unused jars from the metastore image after the 1.7 catalog tests.</li>
-<li>Optional checksum-pinned drop-ins for Spark-bundled jars flagged by Trivy (Jackson 2.21.7, snappy-java 1.1.10.9, lz4-java 1.11.4), each kept only if the 1.7 smoke tests pass (see "Accepted Trivy findings" in the compatibility page).</li>
-<li>A larger Spark Connect driver heap when memory allows (it would raise the 64 MiB upload guard).</li>
-<li>dbt (Spark adapter).</li>
-<li>VS Code beyond the JupyterLab server (2.1): a locked local Spark Connect client environment (the Databricks Connect way of working) and a devcontainer on the Jupyter image.</li>
-<li>JupyterLab hardening (2.1 reviews): DuckDB extensions baked into the image (httpfs, delta) with checksums from <code>versions.env</code>, or extension auto-install turned off; a notebook-scoped S3 key (reads the lakehouse, writes only <code>storage/</code> scratch) instead of the workload key; an optional bind address for JupyterLab separate from <code>BIND_ADDRESS</code>.</li>
-<li>JupyterLab memory (2.5 reviews): a JupyterLab memory limit that can be set in <code>.env</code>, keeping 1 GiB as the default so the 16 GB budget holds, with a note on how to raise it on larger hosts; and a decision on ending idle kernels automatically (<code>cull_idle_timeout</code>).</li>
-<li>Spark and Trino race test (2.5): bring the scripts of the 2026-12-15 sessions into <code>tests/</code>, behind a marker that <code>just test</code> does not run by default, so that the repeat ADR-003 asks for needs nothing outside the repository.</li>
-<li>Quickstart notebook (2.5 review): cell c09 of <code>notebooks/examples/01_quickstart.ipynb</code> still says shared Delta tables are written only through Spark Connect; reword it to match the rule of ADR-003 (true for notebook clients, but not the whole rule).</li>
-<li>Migrate the documentation to Zensical once it has native i18n.</li>
-<li>Local image cache (pull-through registry) to avoid depending on external registries.</li>
-<li>Benchmark (4.3 reviews): the scenario layout is one file per scenario (<code>bench/scenarios/*.env</code>, done); the uid 10004 of the runtime user as one bake variable shared by the bench and airflow images; wipe the staged Parquet after a verified upload; a heavier warm-up that runs scan and aggregation code on a mid-size table other than <code>lineitem</code>; record each server's uptime in the pre-run check; a time limit on the warm-up and on the post-run Spark snapshot; a <code>_run_engine</code> unit test with Trino (warm-up before the cgroup reading and the sampler); run a round under a real 16 GB limit before the docs claim 16 GB; token authentication for Spark Connect and authentication for Trino across the stack (phase 5, G4); add the <code>airflow-logs</code> volume to the secret scans.</li>
-<li>Benchmark (4.3 second reviews): read and verify the memory and memory-plus-swap limits of the Spark driver and of Trino live, like RustFS; record the run path (<code>just bench</code> or the DAG), the services running beside the round and the Docker Engine and Compose versions; RustFS's scenario memory in <code>bench/scenarios/*.env</code> as the single source; digests of <code>conf/trino-scenario</code> and <code>conf/spark</code> in the provenance; <code>just up</code> derives the scenario services from the label instead of a hard-coded list; skip a cut-off round on load when all its rows are already in the table; a test that the shell and Python package digests agree; optionally a separate watcher task instead of failing the loader; the loader opens each round directory with <code>O_DIRECTORY|O_NOFOLLOW</code> and reads relative to it (<code>dir_fd</code>).</li>
-<li>Benchmark (4.4 reviews and 4.5): the notebook warns when a charted round's <code>warm_up.status</code> is not <code>ok</code>; the comment in <code>bench/flumendata_bench/runner.py</code> (the warm-up) says "Delta log", but the benchmark tables are external Parquet; measure the Spark Connect driver with 1 CPU against an unlimited one (not measured, so the methodology says so).</li>
-<li>Benchmark (4.5 reviews): re-derive the <code>4x8</code> driver heap (1536 MiB in a container of 2048 MiB leaves less than the driver's measured native memory of about 520 MiB; the driver was at 89% of its limit in the reference round) or confirm it over more rounds, and correct the comment at <code>bench/scenarios/4x8.env:6</code> ("Heaps follow the rule of 4x4.env").</li>
-<li>Security scan (SQLite hotfix review): scope the OS rows of <code>.trivyignore.yaml</code> by package (<code>purls</code>, for example <code>pkg:deb/debian/libsqlite3-0</code>) instead of by image and OS only.</li>
+<li>MLflow 3 (with the model registry in Unity Catalog, if Unity Catalog becomes a go under ADR-012).</li>
+<li>Unity Catalog for SQL and BI: two short tests on the <code>uc</code> profile.</li>
+<li>Test 1 checks the first item of "What would change the answer" in <a href="../../adr/0012-unity-catalog/#what-would-change-the-answer">ADR-012</a>. Test 2 is a route the ADR did not consider.</li>
+<li>Record both results in ADR-012. A pass is one input to a new go/no-go, not a go: the other reasons of the no-go still stand.</li>
+<li>
+<p><strong>Trino reads UC through the Iceberg REST endpoint that UC exposes.</strong> Use Delta tables that also write Iceberg metadata (UniForm), managed and external, on RustFS. The PoC did not try this route. Security, because UC's API has no authorization (H13):</p>
+<ul>
+<li>every Trino user would reach UC tables, Superset users and the gateway user included;</li>
+<li>so add the catalog to <code>conf/trino/rules.json</code> (read-only for <code>superset</code>), give Trino the read-only S3 key, and review H13 again.</li>
+</ul>
+<p>Record which table properties UniForm required on the managed tables (UC managed tables are catalog-managed, with deletion vectors, row tracking, column mapping and v2 checkpoints), and whether ADR-003 needs an amendment.
+  2. <strong>A Spark Thrift Server (HiveServer2, JDBC) as a second Superset database next to Trino.</strong> Give it the UC catalog and <code>spark.sql.defaultCatalog=uc</code>. Test SQL Lab and one dashboard over a managed UC table, and a join with a Hive Metastore table. Check:
+ - its memory against the 16 GB budget, since it is a second long-running Spark application beside Spark Connect;
+ - whether the Spark image has the Thrift server module;
+ - that Superset needs a HiveServer2 driver, a change to its lock and a rescan, and a new kind of connection, which reopens H9 (PostgreSQL and Trino only);
+ - authentication: none by default (LDAP or custom can be set). The server stays on the internal network, with its ports never published. It can sit behind the gateway only with the HTTP transport;
+ - a read-only connection in Superset (no DML from SQL Lab), because the Thrift server is a second Spark driver and ADR-003 keeps Spark Connect as the writer of shared tables;
+ - executor capacity: it shares the executor of the single default worker with Spark Connect (ADR-007), so its queries queue behind notebook sessions.</p>
+<p>Trino cannot query through the Thrift server, because it has no HiveServer2 connector.
+- Delta Connect (Python <code>DeltaTable</code> API over Spark Connect): server jars on the Spark image plus a lock override for <code>delta-spark</code> (candidate jars listed in the compatibility page).
+- Slimmer images: replace the full AWS SDK v2 bundle (also the 690 MB one in the bench image) with the modules S3A needs; prune heavy unused jars from the metastore image after the 1.7 catalog tests.
+- Optional checksum-pinned drop-ins for Spark-bundled jars flagged by Trivy (Jackson 2.21.7, snappy-java 1.1.10.9, lz4-java 1.11.4), each kept only if the 1.7 smoke tests pass (see "Accepted Trivy findings" in the compatibility page).
+- A larger Spark Connect driver heap when memory allows (it would raise the 64 MiB upload guard).
+- dbt (Spark adapter).
+- VS Code beyond the JupyterLab server (2.1): a locked local Spark Connect client environment (the Databricks Connect way of working) and a devcontainer on the Jupyter image.
+- JupyterLab hardening (2.1 reviews): DuckDB extensions baked into the image (httpfs, delta) with checksums from <code>versions.env</code>, or extension auto-install turned off; a notebook-scoped S3 key (reads the lakehouse, writes only <code>storage/</code> scratch) instead of the workload key; an optional bind address for JupyterLab separate from <code>BIND_ADDRESS</code>.
+- JupyterLab memory (2.5 reviews): a JupyterLab memory limit that can be set in <code>.env</code>, keeping 1 GiB as the default so the 16 GB budget holds, with a note on how to raise it on larger hosts; and a decision on ending idle kernels automatically (<code>cull_idle_timeout</code>).
+- Spark and Trino race test (2.5): bring the scripts of the 2026-12-15 sessions into <code>tests/</code>, behind a marker that <code>just test</code> does not run by default, so that the repeat ADR-003 asks for needs nothing outside the repository.
+- Quickstart notebook (2.5 review): cell c09 of <code>notebooks/examples/01_quickstart.ipynb</code> still says shared Delta tables are written only through Spark Connect; reword it to match the rule of ADR-003 (true for notebook clients, but not the whole rule).
+- Migrate the documentation to Zensical once it has native i18n.
+- Local image cache (pull-through registry) to avoid depending on external registries.
+- Benchmark (4.3 reviews): the scenario layout is one file per scenario (<code>bench/scenarios/*.env</code>, done); the uid 10004 of the runtime user as one bake variable shared by the bench and airflow images; wipe the staged Parquet after a verified upload; a heavier warm-up that runs scan and aggregation code on a mid-size table other than <code>lineitem</code>; record each server's uptime in the pre-run check; a time limit on the warm-up and on the post-run Spark snapshot; a <code>_run_engine</code> unit test with Trino (warm-up before the cgroup reading and the sampler); run a round under a real 16 GB limit before the docs claim 16 GB; token authentication for Spark Connect and authentication for Trino across the stack (phase 5, G4); add the <code>airflow-logs</code> volume to the secret scans.
+- Benchmark (4.3 second reviews): read and verify the memory and memory-plus-swap limits of the Spark driver and of Trino live, like RustFS; record the run path (<code>just bench</code> or the DAG), the services running beside the round and the Docker Engine and Compose versions; RustFS's scenario memory in <code>bench/scenarios/*.env</code> as the single source; digests of <code>conf/trino-scenario</code> and <code>conf/spark</code> in the provenance; <code>just up</code> derives the scenario services from the label instead of a hard-coded list; skip a cut-off round on load when all its rows are already in the table; a test that the shell and Python package digests agree; optionally a separate watcher task instead of failing the loader; the loader opens each round directory with <code>O_DIRECTORY|O_NOFOLLOW</code> and reads relative to it (<code>dir_fd</code>).
+- Benchmark (4.4 reviews and 4.5): the notebook warns when a charted round's <code>warm_up.status</code> is not <code>ok</code>; the comment in <code>bench/flumendata_bench/runner.py</code> (the warm-up) says "Delta log", but the benchmark tables are external Parquet; measure the Spark Connect driver with 1 CPU against an unlimited one (not measured, so the methodology says so).
+- Benchmark (4.5 reviews): re-derive the <code>4x8</code> driver heap (1536 MiB in a container of 2048 MiB leaves less than the driver's measured native memory of about 520 MiB; the driver was at 89% of its limit in the reference round) or confirm it over more rounds, and correct the comment at <code>bench/scenarios/4x8.env:6</code> ("Heaps follow the rule of 4x4.env").
+- Security scan (SQLite hotfix review): scope the OS rows of <code>.trivyignore.yaml</code> by package (<code>purls</code>, for example <code>pkg:deb/debian/libsqlite3-0</code>) instead of by image and OS only.
+- Security scan (task 5.2 reviews): about 60 MEDIUM findings in the Ubuntu-based images that Ubuntu already fixed (a full upgrade from the pinned snapshot); a build-time check of the Hive image's non-root <code>USER</code> (<code>images/hive</code> has no <code>verify-build.sh</code>); assert that apt sources come only from the snapshot (<code>sources.list.d</code> empty, or the candidate's origin); make <code>gen-trivyignore</code> refuse an expiry marker outside the Decision cell, and dated plus overlapping undated rows of one ID; make <code>check-pins</code> enforce <code>pull_policy: never</code> on <code>flumendata.local/*</code> images; a newer PostgreSQL image digest (its <code>gosu</code> binary has a CRITICAL Go finding; libxml2 CVE-2026-6653 has no fix yet).
+- Checks (task 5.4 reviews):
+  - A lint that every script CI runs by path keeps mode 100755 in the git index. An edit from Windows over <code>\\wsl.localhost</code> drops the bit, and <code>just lint</code> does not see it.
+  - <code>check-pins</code>: the client services (<code>jupyterlab</code>, <code>superset</code>, <code>airflow</code>) never join the <code>cluster</code> network, and the Hive and Spark services keep <code>read_only</code> (H1 and H3).</p>
+</li>
 </ul>
 <h2 id="7-agents">7. Agents<a class="headerlink" href="#7-agents" title="Permanent link">&para;</a></h2>
 <p>The agents live in <code>.claude/agents/</code> and follow <code>CLAUDE.md</code>.</p>
@@ -3610,7 +3664,7 @@
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled checked/><span class="task-list-indicator"></span></label> 5.1 Caddy gateway</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled checked/><span class="task-list-indicator"></span></label> 5.2 Security review</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled checked/><span class="task-list-indicator"></span></label> 5.3 Unity Catalog PoC</li>
-<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> 5.4 Release 2.0.0</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled checked/><span class="task-list-indicator"></span></label> 5.4 Release 2.0.0</li>
 </ul>
 
 
